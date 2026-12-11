@@ -75,6 +75,35 @@ drive to a police station or sheriff's office, open **F4** → **Extensions &
 Custom Menus** → **Leonida Patrol** and pick **Add police station here** or
 **Add sheriff's department here**. Up to 32 stations are kept.
 
+## First steps
+
+Do this once, in this order:
+
+1. **Go on duty.** Drive to the Key Lento Police Department (or a station you
+   added) and use the **GO ON DUTY** prompt. You get the uniform, health, armour
+   and ammo, and $500 duty pay to start with.
+2. **Open the locker room.** On duty, the same prompt at the station now reads
+   **LOCKER ROOM**. It sells armour, a first aid kit and ammo, and holds the
+   car options below.
+3. **Buy a patrol car.** Police cars stay locked until you buy that model.
+   Stand near parked patrol cars (the showroom shows the ones within 70 m, so
+   the station lot is the place), then pick **Patrol car showroom**. The camera
+   visits each car: **LB / RB** switch, **A** buys, **B** leaves. The first model
+   costs $300; better models cost up to $2,000 and need a higher rank. The car
+   you buy is unlocked and marked.
+4. **Bring the car to you.** Lost it or parked far away? Locker room →
+   **Patrol car garage: bring my car**. **Repair patrol car** costs $100.
+5. **Get in and take a call.** Dispatch offers a call every minute or so:
+   **D-pad Right** takes it. No call yet? Pull over any car in front of you
+   with **D-pad Left**.
+6. **Earn money.** Duty pay grows with your XP (about $1.50 per XP). Good
+   stops, backed tickets and arrests pay; wrongful ones cost you. At a gas
+   station your patrol car can be refilled for $25.
+
+If the locker room or the showroom is empty, make sure you are on duty and
+standing close to the station and to parked patrol cars. The mod learns police
+models from cars it has seen, so give it a moment near the lot.
+
 ## Buttons
 
 | Controller | Keyboard | Does |
