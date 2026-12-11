@@ -24,7 +24,7 @@ return function(M: any)
     C.EVENT_LIFE_S = 100
     C.EVENT_GONE_M = 180
 
-    V.radar = { own = 0.0, tgt = nil :: any, t = 0.0, show = false, fast = 0.0, fast_t = 0.0, fast_h = nil :: any }
+    V.radar = { own = 0.0, tgt = nil :: any, t = 0.0, show = false, blink = 0.0, fast = 0.0, fast_t = 0.0, fast_h = nil :: any }
     V.plates = {} :: { [string]: string }
     V.plate_count = 0
 
@@ -54,6 +54,7 @@ return function(M: any)
             return
         end
         R.show = true
+        R.blink = (R.blink + dt) % 1.0
         R.own = kmh(mine)
         local tg = R.tgt
         if tg ~= nil then
@@ -133,17 +134,27 @@ return function(M: any)
         end
     end
 
-    -- a 3-digit window; value nil shows dashes
-    local function window(Draw: any, x: number, y: number, value: number?, col: any)
+    -- a 3-digit window with unlit ghost segments, a soft glow and lit digits; value nil shows dashes
+    local function window(Draw: any, x: number, y: number, value: number?, col: any, ghost: boolean)
         local w, h, t, gap = 30, 52, 6, 8
-        Draw.rect(x, y, 122, h + 16, { 4, 4, 6, 1 })
+        local WH = h + 16
+        Draw.rect(x, y, 122, WH, { 3, 3, 5, 1 })
+        Draw.rect(x, y, 122, 2, { 0, 0, 0, 1 }) -- inner shadow, top
+        Draw.rect(x, y + WH - 1, 122, 1, { 52, 56, 66, 1 }) -- glass edge, bottom
         local dx, dy = x + 8, y + 8
+        local dim = { col[1] * 0.16, col[2] * 0.16, col[3] * 0.16, 1 }
+        if ghost then
+            for k = 0, 2 do
+                digit(Draw, dx + k * (w + gap), dy, w, h, t, 8, dim)
+            end
+        end
         if value == nil then
             for k = 0, 2 do
                 Draw.rect(dx + k * (w + gap) + 6, dy + (h - t) / 2, w - 12, t, col)
             end
             return
         end
+        Draw.rect(x + 3, y + 3, 116, WH - 6, { col[1], col[2], col[3], 0.07 }) -- glow
         local v = math.clamp(math.floor(value + 0.5), 0, 999)
         local ds = { math.floor(v / 100), math.floor(v / 10) % 10, v % 10 }
         for k = 1, 3 do
@@ -154,6 +165,12 @@ return function(M: any)
         end
     end
 
+    -- a small round lamp
+    local function lamp(Draw: any, x: number, y: number, on: boolean, col: any)
+        Draw.shape("circle", x, y, 12, 12, { 30, 32, 38, 1 })
+        Draw.shape("circle", x + 2, y + 2, 8, 8, if on then col else { col[1] * 0.22, col[2] * 0.22, col[3] * 0.22, 1 })
+    end
+
     -- top right, drawn by the UI kit (called from V.kit_hud)
     function V.draw_radar()
         local R = V.radar
@@ -162,29 +179,47 @@ return function(M: any)
         end
         local UI = V.UI
         local Draw = UI.draw
-        local W, H = 430, 124
+        local W, H = 430, 138
         local x, y = Draw.width() - W - 56, 30
         local cond = function(cap: number): number
             return Draw.cap_size(cap, "condensed")
         end
-        local green, red = { 70, 240, 100, 1 }, { 255, 64, 52, 1 }
-        Draw.rect(x - 2, y - 2, W + 4, H + 4, { 70, 74, 84, 1 })
-        Draw.rect(x, y, W, H, { 16, 17, 21, 0.96 })
-        UI.text("LEONIDA  DUAL RADAR", x + 20, y + 9, { size = cond(11), face = "condensed", capline = true, tracking = 1.8, color = C.HUD_GREY })
+        local green, red, amber = { 70, 240, 100, 1 }, { 255, 64, 52, 1 }, { 255, 190, 60, 1 }
         local tg = R.tgt
+        local fast = tg ~= nil and tg.kmh > C.RADAR_FAST_KMH
+        local ghost = V.card == nil -- the kit draws about 360 pieces a frame: no ghosts while a card is up
+        -- housing: bezel, brushed top edge, black body
+        Draw.rect(x - 3, y - 3, W + 6, H + 6, { 58, 62, 72, 1 })
+        Draw.rect(x - 3, y - 3, W + 6, 2, { 120, 126, 140, 1 })
+        Draw.rect(x, y, W, H, { 15, 16, 20, 0.97 })
+        Draw.rect(x, y + 26, W, 1, { 40, 43, 52, 1 })
+        -- header: lamps and name on the left, the tag as a small plate on the right
+        lamp(Draw, x + 14, y + 7, tg ~= nil, green)
+        lamp(Draw, x + 32, y + 7, fast and R.blink < 0.5, red)
+        UI.text("DUAL RADAR", x + 54, y + 8, { size = cond(11), face = "condensed", capline = true, tracking = 2.0, color = C.HUD_GREY })
         if tg ~= nil then
-            UI.text(string.format("TAG %s  ·  %d M", tg.plate, math.floor(tg.d + 0.5)), x + W - 20, y + 9,
+            local ptxt = tg.plate
+            local pw = 108
+            local px = x + W - pw - 14
+            Draw.rect(px, y + 3, pw, 20, { 236, 232, 214, 1 })
+            Draw.rect(px, y + 3, pw, 5, { 31, 79, 140, 1 })
+            UI.text(ptxt, px + pw / 2, y + 9, { size = cond(11), face = "bold", capline = true, tracking = 1.4, align = "center", color = { 24, 28, 40, 1 } })
+            UI.text(string.format("%d M", math.floor(tg.d + 0.5)), px - 10, y + 8,
                 { size = cond(11), face = "condensed", capline = true, tracking = 1.2, align = "right", color = C.HUD_SOFT })
         end
-        local wy = y + 32
+        local wy = y + 38
         local x1, x2, x3 = x + 20, x + 20 + 134, x + 20 + 268
-        window(Draw, x1, wy, if tg ~= nil then tg.kmh else nil, green)
-        window(Draw, x2, wy, if R.fast > 0 then R.fast else nil, red)
-        window(Draw, x3, wy, R.own, green)
+        window(Draw, x1, wy, if tg ~= nil then tg.kmh else nil, green, ghost)
+        window(Draw, x2, wy, if R.fast > 0 then R.fast else nil, red, ghost)
+        window(Draw, x3, wy, R.own, green, ghost)
         local ly = wy + 76
-        UI.text("TARGET", x1 + 61, ly, { size = cond(11), face = "condensed", capline = true, tracking = 1.6, align = "center", color = C.HUD_GREY })
-        UI.text("FAST", x2 + 61, ly, { size = cond(11), face = "condensed", capline = true, tracking = 1.6, align = "center", color = C.HUD_GREY })
-        UI.text("PATROL", x3 + 61, ly, { size = cond(11), face = "condensed", capline = true, tracking = 1.6, align = "center", color = C.HUD_GREY })
+        local lab = { size = cond(11), face = "condensed", capline = true, tracking = 1.8, align = "center" }
+        lab.color = C.HUD_GREY
+        UI.text("TARGET", x1 + 61, ly, lab)
+        UI.text(if fast then "FAST !" else "FAST", x2 + 61, ly,
+            { size = cond(11), face = "condensed", capline = true, tracking = 1.8, align = "center", color = if fast then red else C.HUD_GREY })
+        UI.text("PATROL", x3 + 61, ly, lab)
+        UI.text("MPH", x + W - 14, y + H - 16, { size = cond(10), face = "condensed", capline = true, tracking = 1.8, align = "right", color = amber })
     end
 
     -- ---------------------------------------------------------------------------

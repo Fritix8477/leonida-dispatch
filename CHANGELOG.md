@@ -6,6 +6,15 @@ until 1.0.0 every new feature step raises the middle number.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 0.9.1 – 2026-12-11
+
+### Changed
+- **Radar redesigned:** metal housing, seven-segment displays with unlit ghost
+  segments and a soft glow, a lamp that lights when a target is locked, a red
+  lamp that blinks for a fast target, and the tag shown as a small plate.
+- Accident scenes: the cars stand further apart so trucks no longer clip into
+  the other car.
+
 ## 0.9.0 – 2026-12-11
 
 ### Added
