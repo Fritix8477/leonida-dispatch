@@ -12,6 +12,8 @@ return function(M: any)
     local vehicle_of = M.vehicle_of
     local is_dead = M.is_dead
     local hint = M.hint
+    local pos = M.pos
+    local handle_buf = M.handle_buf
 
     -- ---------------------------------------------------------------------------
     -- Emergency lights and siren (separately)
@@ -54,6 +56,16 @@ return function(M: any)
         return nil
     end
 
+    -- the game stops the engine when the player gets out, and with the engine off the
+    -- bar stays dark although IS_VEHICLE_SIREN_ON says true (seen 2026-12-11)
+    -- SET_VEHICLE_ENGINE_ON "h,b,b,b->" and SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED
+    -- "h,b->" (both verified): the lit car keeps its engine when the player gets out.
+    V.engine_kept = nil :: string?
+    function V.engine_on(veh: string)
+        call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", veh, true, true, false)
+        log("lights: engine on")
+    end
+
     function V.restart_lights(veh: string, why: string)
         call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, false) -- toggle: off
         local _, now = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
@@ -74,14 +86,119 @@ return function(M: any)
         end
     end
 
+    -- Alone in the car (no partner): a hidden officer takes the wheel. VISE::_CREATE_PED
+    -- ("u64,v3,f32->i32", VISE 0.4.0 cookbook §10) spawns him behind the car; he is found
+    -- in the nearby list by model and distance, made a mission entity, invisible and
+    -- invincible, seated at -1, and deleted (ENTITY::DELETE_ENTITY) when the player
+    -- comes back within C.WHEEL_BACK_M, goes off duty, or the script unloads.
+    C.GHOST_MODEL = "0x48FA43A3052A9F80" -- vise-validate: model-hash; s_m_x_kl_policedispatch_00 (Key Lento officer)
+    C.GHOST_SPAWN_M = 6 -- player at least this far from the car
+    C.GHOST_WAIT_S = 6 -- give up looking for the spawned ped after this
+    C.GHOST_TRIES = 3 -- spawns per exit from the car
+    V.ghost = nil :: any -- { ped, veh } or { asked, veh, x, y, z, waited }
+    V.ghost_tries = 0
+    V.ghost_broken = false
+
+    function V.drop_ghost(why: string)
+        local g = V.ghost
+        if g == nil then
+            return
+        end
+        V.ghost = nil
+        if g.ped ~= nil and valid(g.ped) then
+            V.keep_driver(g.ped, false)
+            local ok, err = pcall(vise.native.call, "ENTITY::DELETE_ENTITY", "buf->", handle_buf(g.ped))
+            log("lights: hidden driver removed (" .. why .. ")" .. (if ok then "" else ": " .. tostring(err)))
+        end
+    end
+
+    local function ghost_seat(g: any, ped: string)
+        g.ped = ped
+        call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
+        call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+        V.keep_driver(ped, true)
+        local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", g.veh, -1)
+        if ok and free == true then
+            call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, g.veh, -1)
+            V.wheel_pending = true -- restart at the next check, the seat change shows a frame later
+            log("lights: hidden driver at the wheel to keep the bar on")
+        else
+            V.drop_ghost("driver seat taken")
+        end
+    end
+
+    -- every 0.5 s while the player is out of the lit car, alone
+    local function update_ghost(me: string, veh: string, d: number)
+        local g = V.ghost
+        if g ~= nil and g.veh ~= veh then
+            V.drop_ghost("other car")
+            g = nil
+        end
+        if g == nil then
+            if V.ghost_broken or V.ghost_tries >= C.GHOST_TRIES or V.lights_out_s < 1.0 or d < C.GHOST_SPAWN_M then
+                return
+            end
+            local x, y, z = pos(veh)
+            local okf, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", veh)
+            if x == nil or not okf or type(fx) ~= "number" or type(fy) ~= "number" then
+                return
+            end
+            local sx, sy = (x :: number) - fx * 3.5, (y :: number) - fy * 3.5
+            local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32",
+                C.GHOST_MODEL, sx, sy, z, 0.0)
+            if not ok then
+                V.ghost_broken = true
+                log("lights: hidden driver off for this session: " .. tostring(taken))
+                return
+            end
+            if taken == 1 then
+                V.ghost_tries += 1
+                V.ghost = { veh = veh, x = sx, y = sy, z = z, waited = 0 }
+                log("lights: hidden driver asked for")
+            end
+            return
+        end
+        if g.ped ~= nil then
+            if not valid(g.ped) or is_dead(g.ped) then
+                V.ghost = nil
+            elseif d <= C.WHEEL_BACK_M then
+                V.drop_ghost("player back at the car") -- make room: the player is about to get in
+            elseif V.wheel_pending then
+                V.wheel_pending = false
+                V.engine_on(veh)
+                V.restart_lights(veh, "hidden driver")
+            end
+            return
+        end
+        -- spawned: find him in the nearby list
+        g.waited += 0.5
+        for _, h in V.nearby_peds(me) do
+            local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+            if ok_m and type(model) == "string" and model:upper() == C.GHOST_MODEL:upper() and vehicle_of(h) == nil then
+                local px, py = pos(h)
+                if px ~= nil and ((px :: number) - g.x) ^ 2 + ((py :: number) - g.y) ^ 2 < 16 then
+                    ghost_seat(g, h)
+                    return
+                end
+            end
+        end
+        if g.waited >= C.GHOST_WAIT_S then
+            V.ghost = nil
+            log("lights: hidden driver not found after " .. C.GHOST_WAIT_S .. " s")
+        end
+    end
+
     -- every 0.5 s while on duty
     function V.keep_lights(me: string)
         local veh = V.lights_veh
         if veh == nil then
+            V.drop_ghost("lights off")
             return
         end
         if not valid(veh) or dist_between(me, veh) > C.LIGHTS_KEEP_M then
             V.lights_veh = nil
+            V.drop_ghost("car left behind")
             return
         end
         if V.lights_restart_veh == veh then
@@ -95,8 +212,15 @@ return function(M: any)
             return
         end
         if vehicle_of(me) == veh then
+            V.drop_ghost("player in the car")
+            if V.engine_kept ~= veh then
+                V.engine_kept = veh
+                call("VEHICLE::SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED", "h,b->", veh, true)
+                log("lights: engine kept on when the player gets out")
+            end
             if V.lights_left then
                 V.lights_left = false
+                V.ghost_tries = 0
                 local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
                 if ok and on == true then
                     call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, not V.siren_sound)
@@ -110,18 +234,21 @@ return function(M: any)
         end
         if not V.lights_left then
             V.lights_left, V.lights_out_s = true, 0.0
-            log("lights: player out, nobody at the wheel keeps the bar dark")
+            log("lights: player out of the lit car")
         end
         V.lights_out_s += 0.5
         call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, true)
         local p = V.partner_in(veh)
+        local d = dist_between(me, veh)
         if p == nil then
+            update_ghost(me, veh, d)
             return
         end
-        local d = dist_between(me, veh)
+        V.drop_ghost("partner in the car")
         if p.at_wheel then
             if V.wheel_pending then
                 V.wheel_pending = false
+                V.engine_on(veh)
                 V.restart_lights(veh, "partner at the wheel")
             elseif d <= C.WHEEL_BACK_M then
                 V.partner_off_wheel(p, veh) -- make room: the player is about to get in
@@ -139,8 +266,8 @@ return function(M: any)
         end
     end
 
-    -- L3 in a car: once = lights only (or all off when on), twice = lights + siren
-    -- (or siren off when it is on). On foot L3 stays the game's.
+    -- L3 in a car: once = lights only (or all off), twice = lights + siren. The siren
+    -- key (V.press_stage) cycles lights only -> lights + siren -> off. On foot L3 stays the game's.
     C.DOUBLE_TAP_S = 0.35
     V.l3_taps = 0
     V.l3_timer = 0.0
@@ -160,6 +287,10 @@ return function(M: any)
             lights_on = not lights_on
         end
         local now_on = ok and on == true -- what the car shows right now
+        -- L3 is the game's own light-bar button, so it cannot be staged: after the
+        -- game flipped the bar off, a script switch-on does not take (seen 2026-12-11).
+        -- One tap = lights only (or all off when on); two quick taps = lights + siren
+        -- (or siren off when it is on). The 3-stage cycle is on the siren key.
         if taps == 1 then
             if lights_on then
                 lights_on, V.siren_sound = false, false
@@ -175,11 +306,8 @@ return function(M: any)
         end
         if lights_key then
             lights_on = not lights_on
-        end
-        if siren_key then
-            V.siren_sound = not V.siren_sound
-            if V.siren_sound then
-                lights_on = true -- a siren without lights is not a thing
+            if not lights_on then
+                V.siren_sound = false
             end
         end
         -- vise-menu's toggle (only SET_VEHICLE_SIREN, unmuted) works in game; muting
@@ -207,7 +335,8 @@ return function(M: any)
         end
         log(string.format("siren: asked lights=%s sound=%s; after switch %s; after mute %s",
             tostring(lights_on), tostring(V.siren_sound), after_switch, after_mute))
-        V.siren_check_timer = 1.0
+        V.siren_check_timer = 0.8
+        V.siren_want_lights, V.siren_want_sound, V.siren_retry = lights_on, V.siren_sound, 0
         V.siren_check_veh = veh
         V.mute_veh = if lights_on and not V.siren_sound then veh else nil
         V.mute_timer = 1.0
@@ -220,4 +349,121 @@ return function(M: any)
         hint("PATROL", text, 2)
     end
     M.toggle_emergency = toggle_emergency
+
+    -- ---------------------------------------------------------------------------
+    -- One button, three stages: off -> lights only -> lights + siren -> off.
+    -- Reading the car right after L3 is unreliable (the game flips the bar by itself,
+    -- sometimes late, and IS_VEHICLE_SIREN_ON lags a frame or more). So the stage is
+    -- ours: a press only moves V.em_stage; V.update_emergency then steers the car to
+    -- it, one flip at a time with a pause, and keeps checking for 1.5 s after the
+    -- last press so a late flip of the game is corrected too.
+    -- ---------------------------------------------------------------------------
+    V.em_stage = 0
+    V.em_target = nil :: number?
+    V.em_veh = nil :: string?
+    V.em_t = 0.0 -- own clock (seconds)
+    V.em_last_press = -10.0
+    V.em_last_flip = -10.0
+    V.em_flips = 0
+    V.em_idle = 0.0
+
+    local function derive_stage(veh: string): number?
+        local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
+        if not ok then
+            return nil
+        end
+        if on ~= true then
+            return 0
+        end
+        local ok_a, snd = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", veh)
+        if ok_a and snd == true then
+            return 2
+        end
+        return 1
+    end
+
+    function V.press_stage(me: string)
+        local veh = vehicle_of(me)
+        if veh == nil then
+            hint("PATROL", "Get in a police car first.", 3)
+            return
+        end
+        if V.em_veh ~= veh then
+            V.em_veh = veh
+            V.em_stage = derive_stage(veh) or 0
+        end
+        V.em_stage = (V.em_stage + 1) % 3
+        V.em_target = V.em_stage
+        V.em_last_press = V.em_t
+        V.em_flips = 0
+        local text = if V.em_stage == 0 then "Lights off." elseif V.em_stage == 1 then "Lights on, siren off." else "Lights and siren on."
+        hint("PATROL", text, 2)
+        log("emergency: stage " .. V.em_stage)
+    end
+
+    -- every tick, with the player ped
+    function V.update_emergency(me: string, dt: number)
+        V.em_t += dt
+        local veh = vehicle_of(me)
+        if veh == nil or V.l3_taps > 0 then
+            return
+        end
+        if V.em_veh ~= veh then
+            V.em_veh, V.em_target = veh, nil
+            V.em_stage = derive_stage(veh) or 0
+            return
+        end
+        local since = V.em_t - V.em_last_press
+        if since < 0.5 then
+            return -- let the game's own flip land first
+        end
+        local target = V.em_target
+        if target == nil then
+            -- nothing pending: follow what the car shows (other keys, the game's own button)
+            V.em_idle += dt
+            if V.em_idle >= 0.5 then
+                V.em_idle = 0
+                local d = derive_stage(veh)
+                if d ~= nil then
+                    V.em_stage = d
+                end
+            end
+            return
+        end
+        V.em_idle = 0
+        local want_lights, want_sound = target >= 1, target == 2
+        local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
+        if not ok then
+            return
+        end
+        if (on == true) ~= want_lights then
+            if V.em_t - V.em_last_flip >= 1.1 and V.em_flips < 4 then
+                V.em_last_flip = V.em_t
+                V.em_flips += 1
+                -- unmute first (muting first left the car dark), then the toggle
+                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, false)
+                call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, want_lights)
+                log(string.format("emergency: flip %d towards stage %d (car says lights=%s)", V.em_flips, target, tostring(on)))
+            end
+        else
+            -- lights are right: set the sound, then keep it (muted bar = lights only)
+            call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, want_lights and not want_sound)
+            V.siren_sound = want_sound
+            V.mute_veh = if want_lights and not want_sound then veh else nil
+            V.mute_timer = 1.0
+            V.lights_veh = if want_lights then veh else nil
+            V.lights_left, V.lights_tries = false, 0
+            if want_lights then
+                V.learn_car(veh)
+            end
+            if since >= 1.5 then
+                log("emergency: car is at stage " .. target)
+                V.em_target = nil
+            end
+        end
+        if V.em_flips >= 4 and since >= 1.5 then
+            log("emergency: could not reach stage " .. target .. ", giving up")
+            V.em_target = nil
+        end
+    end
 end

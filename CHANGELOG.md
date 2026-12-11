@@ -6,6 +6,102 @@ until 1.0.0 every new feature step raises the middle number.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 0.8.0 – 2026-12-11
+
+### Added
+- **Reputation** (0–100, shown as REP in the HUD): clean arrests, backed
+  tickets, polite stops and won pursuits raise it; wrongful arrests, contested
+  tickets, letting criminals go, lost court cases and use of force lower it.
+  High reputation brings more serious calls. Low reputation keeps you on minor
+  calls, Internal Affairs warns you, and below 10 you are suspended.
+- **Evidence in court:** when a prisoner is booked, every charge needs its
+  proof: breath test for DUI, ID check for a warrant, plate check for a stolen
+  car, search or frisk for drugs. Nothing proven means the case is dismissed
+  (−40 XP), everything proven earns a bonus.
+- **Shift report** when you go off duty: time, arrests, tickets, warnings,
+  pursuits, court cases, mistakes, XP, pay and reputation change.
+- **GPS route to calls:** a call across the map sets a waypoint, so the
+  minimap shows the route line. It is cleared when you arrive or the call ends
+  (a waypoint you set yourself in the meantime stays).
+- **XP and money page** in the F4 menu ("Leonida Patrol: XP and money"): give
+  or take 100 / 1000 XP and $100 / $1000, or reset either to zero.
+- **Refuel patrol cars** ($25): the game's pumps do not take police cars, so at
+  a gas station your patrol car shows a REFUEL prompt when you stand next to it.
+- **Backup** *(experimental)* (Alt+B or F4): a patrol unit drives to you with
+  lights on, joins a pursuit, and clears when the call is done.
+- **Your partner works with you:** runs the plate at a stop, gets out and
+  covers the car, and talks on the radio during a pursuit.
+- **Radio traffic:** other units and dispatch talk now and then; F4 page
+  "Leonida Patrol: radio" sends 10-4, Code 4, 10-8 or asks for your status
+  (Code 4 also sends backup home).
+- **Locker room: Repair patrol car** ($100): fixes the patrol car you drove
+  last (within 60 m), otherwise the nearest police car.
+
+### Added
+- **More kinds of calls:** armed robbery suspect, road rage, street racing, gas station drive-off
+  (by car), and a man with a gun, drug activity and trespassing (on foot). Some come with a
+  dispatch update that the suspect is armed; a frisk or search can find the weapon.
+
+- **Launcher window:** `LeonidaPatrolInstaller.exe` (from the release page) installs, updates and removes the mod,
+  finds your VISE folder by itself and can start the game.
+- **Partner combat test** *(experimental)*: F4 entry "Experiment: partner engages the suspect (5 s)" sends your
+  partner at the suspect for five seconds. Never automatic; suspects still do not shoot.
+
+### Changed
+- **Ask for ID goes over the radio:** you call the check in (10-29), dispatch answers by voice
+  with random wording: clear, active warrant, or invalid license. The warrant no longer
+  shows on the license card.
+- **Radio chatter is spoken** by other units and dispatch, not only shown as text.
+- **Emergency lights in stages:** one button (Alt+K / RB + D-pad Down) steps through
+  lights only, lights and siren, and off. L3 keeps the game's behaviour.
+
+### Fixed
+- Stops are more reliable: stopped drivers stay put, fleeing drivers keep fleeing, and released cars drive on again.
+- During a stop the driver-check message lost letters (too much drawn at once); the text is shorter now.
+- Dogs are no longer picked as suspects on foot.
+- Map markers from older mod versions stayed in the world after an update;
+  they are now removed when the mod loads.
+- Animals (birds on roofs and the like) are no longer picked as suspects on foot.
+- Suspects on foot are now found at the reported place, not wherever you
+  happen to arrive from.
+
+## 0.7.0 – 2026-12-11
+
+### Added
+- **Calls on foot:** shoplifting, public intoxication, disturbance and
+  suspicious person. The suspect is a pedestrian marked in red; walk up and
+  they stop for you. Ask for ID, ask questions, breathalyzer, frisk, then ticket,
+  arrest or let them go. Some wave you off the first time.
+- **New tickets on foot:** public intoxication, disorderly conduct, petty theft,
+  drug paraphernalia, loitering.
+- **Calls change on the way:** dispatch passes on new reports while you look
+  for the suspect ("the stolen car was used in a robbery", "the driver looked
+  drunk"), and the suspect's record or behaviour changes with them.
+- **Dispatch follows the suspect car** while you look for it: heading, area and
+  speed every 15 s.
+- **Time of day matters:** drunk drivers and public intoxication mostly at
+  night, shoplifting mostly by day.
+- Calls happen at fitting places: shoplifting at shops and gas stations, drunk
+  people at bars.
+- Test calls for the new calls on foot.
+- **Light bar stays on when you get out alone** *(experimental)*: a hidden
+  officer keeps the driver seat warm and leaves when you walk back to the car.
+- **Locker room:** on duty the station door says LOCKER ROOM and opens a menu:
+  body armour, first aid kit, ammo, full restock, a patrol car, or go off duty.
+  You pay with **duty pay**, earned with every XP (shown in the HUD; you start
+  with $500). Mistakes cost money too. The patrol car is the nearest parked
+  police car, marked on the map, or a new one brought around behind you
+  *(experimental)*. Weapons can't be handed out by a script: use vise-menu
+  loadouts.
+
+### Changed
+- The free "Restock at the station" is now the locker room (going on duty
+  still gives you a full kit for free).
+
+### Fixed
+- The "can't aim" symbol on people on duty: the "everyone ignores you" setting
+  from 0.5.0 is off again (officers are kept calm another way).
+
 ## 0.6.0 – 2026-12-11
 
 ### Added

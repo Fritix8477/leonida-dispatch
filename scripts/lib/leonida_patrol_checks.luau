@@ -84,8 +84,8 @@ return function(M: any)
             },
             stamp = stamp,
             stamp_bad = bad,
-            foot_l = if r.warrant then "WARRANT: " .. string.upper(r.warrant_for or "on file") else "Warrant: none",
-            foot_l_bad = r.warrant,
+            foot_l = "Leonida Dept. of Motor Vehicles",
+            foot_l_bad = false,
             foot_r = "Priors: " .. tostring(#r.priors),
         }
     end
@@ -185,16 +185,15 @@ return function(M: any)
     function V.id_text(r: Record): string
         local lic = if r.license == "None" then "NO LICENSE ON FILE" elseif r.license == "Valid" then "valid"
             else string.upper(r.license)
-        local t = string.format("%s, %d, %s. License: %s.", r.name, r.age, r.address, lic)
+        -- short on purpose: the card shows age and address, and the kit draws only ~360 pieces a
+        -- frame (a long text lost its letters during a stop, 2026-12-11)
+        local t = string.format("%s. License: %s.", r.name, lic)
         if #r.priors > 0 then
-            t ..= " Priors: " .. table.concat(r.priors, ", ") .. "."
+            t ..= " Priors: " .. tostring(#r.priors) .. "."
         else
             t ..= " No priors."
         end
-        if r.warrant then
-            t ..= " ACTIVE WARRANT: " .. (r.warrant_for or "on file") .. "."
-        end
-        return t
+        return t -- a warrant is not on the card: dispatch tells it (V.radio_id)
     end
 
     C.QUESTIONS = {

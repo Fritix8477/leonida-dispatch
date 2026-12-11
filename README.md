@@ -11,7 +11,7 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.4.0 or newer |
-| **Version** | 0.6.0, see the [changelog](CHANGELOG.md) |
+| **Version** | 0.8.0, see the [changelog](CHANGELOG.md) |
 | **State** | Early build, no release yet. Some parts are untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 
@@ -38,16 +38,16 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 ## Getting started
 
 **Install.** Set up VISE first (`Install-VISE.cmd` from the VISE Runner Bundle).
-Then download this repo (**Code** → **Download ZIP**), unpack it and run
-**`Install.cmd`**. It finds your VISE folder (the one holding `vise_core.dll`),
+Then download **`LeonidaPatrolInstaller.exe`** from the
+[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest) and run it. It finds your VISE folder (the one holding `vise_core.dll`),
 copies the mod into its `scripts` folder and sets two values in `vise.ini`:
 `enable_overlay = true` and `max_source_bytes = 262144`. Your old `vise.ini` is
 kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
 
 ```
-Install.cmd                      find VISE and install
-Install.cmd -Target "D:\Game"    install into that folder
-Install.cmd -Uninstall           remove the mod, keep your saved data
+LeonidaPatrolInstaller.exe                      find VISE and install
+LeonidaPatrolInstaller.exe -Target "D:\Game"    install into that folder
+LeonidaPatrolInstaller.exe -Uninstall           remove the mod, keep your saved data
 ```
 
 <details>
@@ -82,10 +82,12 @@ Custom Menus** → **Leonida Patrol** and pick **Add police station here** or
 | LB + D-pad Down | Alt+P | Go on or off duty (at a station) |
 | D-pad Right | Alt+Y | Take the call dispatch is offering |
 | D-pad Left | Alt+E | Pull over the call's car, or the car in front of you |
+| – | Alt+B | Request backup |
 | LB + D-pad Left | Alt+X | End the current call |
 | RB + D-pad Right | Alt+T | Call prisoner transport |
-| L3 | Alt+L | Light bar on, or everything off (in a police car) |
-| L3 twice, quickly | Alt+K | Lights and siren, or siren off |
+| RB + D-pad Down (press again for each stage) | Alt+K | Emergency stages in a police car: lights only, then siren, then off |
+| L3 in a police car (once / twice quickly) | – | The game's light bar button: lights only or off / lights and siren |
+| RB + D-pad Up | Alt+L | Light bar on / off |
 | RB + D-pad Left, then F4 menu | Alt+H | Show or hide the HUD |
 
 The HUD always shows the next step and the button for it, so you don't have to
@@ -143,6 +145,8 @@ These parts are built but haven't been tested in the game. Expect bugs:
 - suspect behaviour (running at the lights, flooring it at the stop, ignoring you
   until the siren) and the use-of-force penalty
 - calls across the map, and a running stop surviving a mod update
+- calls on foot (shoplifting, drunk person, disturbance, suspicious person)
+- the locker room and its patrol car
 
 ## Limits
 

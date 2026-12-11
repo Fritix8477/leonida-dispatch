@@ -131,7 +131,7 @@ return function(M: any)
                 Draw.shape("fade_mid", x, y, w, h, c)
             end
         end
-        local steps = 6
+        local steps = 3 -- every band is up to 2 pieces of the ~360 a frame
         local sh = 66 / steps
         band(top, bottom - top, a)
         for i = 1, steps do
@@ -195,7 +195,7 @@ return function(M: any)
                 UI.text(if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%d XP", h.xp),
                     x + 236, ly, { size = cond(12), face = "condensed", capline = true, tracking = 1.2, color = C.HUD_SOFT })
                 ly += 12 + 16
-                UI.text(string.format("%d ARRESTS  ·  %d CITATIONS  ·  %d PURSUITS", h.arrests, h.citations, h.pursuits),
+                UI.text(string.format("$%d  ·  REP %d  ·  %d ARRESTS  ·  %d CITATIONS  ·  %d PURSUITS", h.pay or 0, h.rep or 50, h.arrests, h.citations, h.pursuits),
                     x, ly, { size = cond(13), face = "condensed", capline = true, tracking = 1.2, color = C.HUD_SOFT })
                 if h.prisoners > 0 then
                     ly += 13 + 14
@@ -215,6 +215,9 @@ return function(M: any)
     -- The newest message that is still up, lower third: kicker chip, headline,
     -- body, and the button that answers it. Fades in 0.22 s, out 0.18 s.
     function V.draw_toast()
+        if V.show ~= nil then
+            return -- the showroom owns the lower screen
+        end
         local t: Toast? = nil
         for _, c in toasts do
             if c.expires > M.clock_s() then
@@ -312,12 +315,15 @@ return function(M: any)
     -- runs inside V.UI.tick (registered once); nothing on loading screens / fades
     function V.kit_hud(_dt: number)
         if V.UI == nil or V.hud_failed or V.UI.busy() or V.screen_shown == false then
-            return
+            return -- loading screen or stop page
         end
         local ok, err = pcall(function()
             V.draw_markers()
             V.draw_doc()
             V.draw_hud_a()
+            if V.draw_showroom_kit ~= nil then
+                V.draw_showroom_kit()
+            end
         end)
         if not ok then
             V.UI.draw.set_alpha(1)

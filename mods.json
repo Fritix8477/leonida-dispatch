@@ -2,7 +2,7 @@
   "schema": "vise.mod_package.v1",
   "id": "leonida-patrol",
   "name": "Leonida Patrol",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "author": "Leonida Patrol contributors",
   "description": "Play as a police officer: go on duty at your station, take dispatch calls read out over the radio, pull drivers over, check papers, chase suspects and arrest them.",
   "type": "luau",
@@ -18,6 +18,11 @@
     "scripts/lib/leonida_patrol_voice.luau",
     "scripts/lib/leonida_patrol_places.luau",
     "scripts/lib/leonida_patrol_calls.luau",
+    "scripts/lib/leonida_patrol_foot.luau",
+    "scripts/lib/leonida_patrol_locker.luau",
+    "scripts/lib/leonida_patrol_career.luau",
+    "scripts/lib/leonida_patrol_backup.luau",
+    "scripts/lib/leonida_patrol_showroom.luau",
     "scripts/leonida_patrol/police_station.png",
     "scripts/leonida_patrol/sheriff_station.png",
     "scripts/leonida_patrol/voice/"
@@ -35,6 +40,8 @@
     "Alt+T": "Call prisoner transport (RB + D-pad Right)",
     "Alt+H": "Toggle HUD",
     "Alt+L": "Emergency lights (RB + D-pad Up)",
-    "Alt+K": "Siren sound (RB + D-pad Down)"
+    "Alt+K": "Lights, then siren, then off (RB + D-pad Down)",
+    "Alt+B": "Request backup",
+    "Alt+K": "Save the current look as uniform"
   }
 }

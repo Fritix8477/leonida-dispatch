@@ -28,11 +28,17 @@ return function(M: any)
     V.own_coll = vise.storage.get("uniform_own_coll") -- number?: the player's own clothes
     V.cop_coll = vise.storage.get("uniform_cop_coll") -- number?: an officer's outfit
     V.uniform_worn = vise.storage.get("uniform_worn") == true
+    -- the player's own saved uniform look (F4 "Save my current look as uniform"):
+    -- a copy of what he wears with the vest on, so his own head stays
+    V.custom_coll = vise.storage.get("uniform_custom_coll") -- number?
+    V.save_look_want = false
+    V.forget_look_want = false
 
     -- called on the first tick of a new game (or after a crash): the save loaded
     -- the player's own clothes and old collection ids mean nothing any more
     function V.forget_uniform()
-        V.own_coll, V.cop_coll, V.uniform_worn = nil, nil, false
+        V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
+        vise.storage.remove("uniform_custom_coll")
         vise.storage.remove("uniform_own_coll")
         vise.storage.remove("uniform_cop_coll")
         vise.storage.set("uniform_worn", false)
@@ -61,6 +67,11 @@ return function(M: any)
             vise.storage.set("uniform_cop_coll", V.cop_coll)
         else
             vise.storage.remove("uniform_cop_coll")
+        end
+        if V.custom_coll ~= nil then
+            vise.storage.set("uniform_custom_coll", V.custom_coll)
+        else
+            vise.storage.remove("uniform_custom_coll")
         end
         vise.storage.set("uniform_worn", V.uniform_worn)
     end
@@ -127,6 +138,11 @@ return function(M: any)
             V.own_coll = V.outfit_copy(me)
             V.store_outfit_state()
         end
+        if V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
+            V.dress.custom = true
+            V.uniform_retry = -1
+            return
+        end
         if V.cop_coll ~= nil and V.outfit_put_on(V.cop_coll :: number, "uniform") then
             V.uniform_retry = -1
             return
@@ -169,7 +185,7 @@ return function(M: any)
             end
         end
         V.uniform_tries += 1
-        if V.uniform_tries < C.UNIFORM_MAX_TRIES and not V.uniform_off then
+        if not V.uniform_off then -- keeps looking every 15 s while on duty (no try cap since 2026-12-11)
             V.uniform_retry = C.UNIFORM_RETRY_S
             if V.uniform_tries == 1 then
                 hint("UNIFORM", "No officer on foot nearby to take the uniform from. It goes on as soon as one is within 50 m.", 6)
@@ -210,6 +226,24 @@ return function(M: any)
                 end
             end
         end
+        if V.forget_look_want then
+            V.forget_look_want = false
+            V.outfit_release(V.custom_coll)
+            V.custom_coll = nil
+            V.store_outfit_state()
+            hint("UNIFORM", "Saved uniform look removed. The next uniform is copied from an officer again.", 5)
+        end
+        if V.save_look_want and V.dress == nil then
+            V.save_look_want = false
+            local coll = V.outfit_copy(me)
+            if coll ~= nil then
+                V.outfit_release(V.custom_coll)
+                V.custom_coll = coll
+                V.store_outfit_state()
+                log("uniform: own look saved as the uniform (collection " .. tostring(coll) .. ")")
+                hint("UNIFORM", "Look saved. On duty you now get exactly this look (until the game restarts).", 5)
+            end
+        end
         local d = V.dress
         if d == nil then
             return
@@ -246,7 +280,10 @@ return function(M: any)
         if not ok then
             V.uniform_off = true
         end
-        if d.what == "uniform" then
+        if d.what == "uniform" and d.custom then
+            V.custom_coll = nil -- the saved look did not load: fall back to an officer
+            V.uniform_retry = if V.uniform_off then -1 else 2
+        elseif d.what == "uniform" then
             V.cop_coll = nil -- copy again from the next officer
             V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
         else
@@ -268,11 +305,16 @@ return function(M: any)
     -- player for a moment). PLAYER::SET_EVERYONE_IGNORE_PLAYER ("h,b->", verified,
     -- twin of SET_POLICE_IGNORE_PLAYER) keeps every ped from reacting to the
     -- player's gun while on duty. Suspects run on driving tasks, so they still flee.
+    -- OFF since 2026-12-11 (C.USE_IGNORE_ALL nil): with it on, every ped still showed
+    -- the game's "can't target" reticle after the COP group was gone; V.calm_cops
+    -- keeps the officers calm instead. Always switched off here, so a session
+    -- that had it on gets it back to normal.
     function V.join_police(me: string, on: boolean)
-        if V.ignore_on ~= on or V.ignore_ped ~= me then
-            if call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, on) then
-                V.ignore_on, V.ignore_ped = on, me
-                log("everyone ignores player: " .. tostring(on))
+        local ignore = on and C.USE_IGNORE_ALL == true
+        if V.ignore_on ~= ignore or V.ignore_ped ~= me then
+            if call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, ignore) then
+                V.ignore_on, V.ignore_ped = ignore, me
+                log("everyone ignores player: " .. tostring(ignore))
             end
         end
         local ok, g = call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", me)

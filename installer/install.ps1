@@ -6,10 +6,10 @@ vise_core.dll and vise.ini), copies the mod's scripts into its scripts
 folder and sets the vise.ini values the mod needs. Your saved mod data
 (scripts\.data\leonida_patrol.json) is never touched.
 
-  Install.cmd                       find VISE, ask which one, install
-  Install.cmd -Target "D:\Game"     install into that folder
-  Install.cmd -Uninstall            remove the mod (keeps your saved data)
-  Install.cmd -Yes                  no questions (first install found)
+  LeonidaPatrolInstaller.exe                       find VISE, ask which one, install
+  LeonidaPatrolInstaller.exe -Target "D:\Game"     install into that folder
+  LeonidaPatrolInstaller.exe -Uninstall            remove the mod (keeps your saved data)
+  LeonidaPatrolInstaller.exe -Yes                  no questions (first install found)
 #>
 param(
     [string]$Target = "",

@@ -7,3 +7,10 @@ __pycache__/
 ROADMAP.md
 tools/
 scripts/leonida_patrol/voice/lengths.txt
+
+# local dev notes (not for players)
+CLAUDE.md
+zwischenstand.md
+
+# built launcher: attached to the GitHub release, not stored in the repo
+LeonidaPatrolInstaller.exe

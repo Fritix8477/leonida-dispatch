@@ -46,6 +46,8 @@ return function(M: any)
     -- directly. Officers are found with GET_CLOSEST_PED, ped type 6 (confirmed).
     -- ---------------------------------------------------------------------------
     V.partner = nil :: Partner?
+    V.want_combat_test = false
+    V.combat_test = nil :: any
     V.cop_near = nil :: string? -- an officer on foot close enough to talk to
     V.cop_scan_timer = 0.0
     V.cop_menu_open = false
@@ -237,7 +239,7 @@ return function(M: any)
         local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
         local fresh = 0
         for _, h in V.nearby_peds(me) do
-            if not V.calmed[h] and h ~= partner and not is_dead(h) and is_cop_quiet(h)
+            if not V.calmed[h] and h ~= partner and not (V.ghost ~= nil and h == V.ghost.ped) and not is_dead(h) and is_cop_quiet(h)
                 and dist_between(me, h) <= C.CALM_COP_M then
                 if V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true) then
                     V.calmed[h] = true
@@ -282,6 +284,70 @@ return function(M: any)
     end
 
     -- every tick while on duty
+    -- ---------------------------------------------------------------------
+    -- The partner works the call (2026-12-11, untested): at a stopped car they
+    -- run the plate after C.PARTNER_PLATE_S, get out and cover the passenger
+    -- side (TASK_GO_TO_ENTITY, as following); in a pursuit they talk on the radio.
+    -- Returns true while covering (the normal follow logic waits).
+    -- ---------------------------------------------------------------------
+    C.PARTNER_PLATE_S = 3
+    C.PARTNER_TALK_S = 22
+    C.PARTNER_CHASE_LINES = {
+        "Stay on him, I've got eyes on the plate!",
+        "He's not stopping. Watch the intersection!",
+        "Dispatch, we're still in pursuit, speeds are climbing.",
+        "Careful, he's cutting through traffic!",
+        "He's slowing down, get ready!",
+    }
+    function V.partner_works(me: string, p: any, d: number, dt: number): boolean
+        local s = M.stop()
+        if s == nil then
+            p.work_stop, p.cover = nil, false
+            return false
+        end
+        if p.work_stop ~= s then
+            p.work_stop, p.work_t, p.plate_done, p.cover, p.talk_t = s, 0, false, false, 0
+        end
+        p.work_t += dt
+        if s.stage == "pursuit" then
+            p.talk_t += dt
+            if p.talk_t >= C.PARTNER_TALK_S and vehicle_of(p.ped) ~= nil then
+                p.talk_t = 0
+                hint("PARTNER", p.name .. ": " .. pick(C.PARTNER_CHASE_LINES), 4)
+            end
+            return false
+        end
+        if s.stage ~= "stopped" or s.foot or p.waiting then
+            return false
+        end
+        if not p.plate_done and p.work_t >= C.PARTNER_PLATE_S then
+            p.plate_done = true
+            if not s.record.plate_run then
+                hint("PARTNER", p.name .. ": I'll run the plate.", 3)
+                V.run_plate(s.record)
+                log("partner: ran the plate")
+            end
+        end
+        -- cover the stopped car once the player is out
+        if vehicle_of(me) ~= nil then
+            return false
+        end
+        if not p.cover then
+            p.cover = true
+            p.task_timer = 99
+            if vehicle_of(p.ped) ~= nil then
+                call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped)
+                p.at_wheel = false
+            end
+            log("partner: covering the stopped car")
+        end
+        if p.task_timer > 3 and valid(s.vehicle) and dist_between(p.ped, s.vehicle) > 4 then
+            p.task_timer = 0
+            task_call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", p.ped, s.vehicle, -1, 3.0, 1.0)
+        end
+        return true
+    end
+
     function V.update_partner(me: string, dt: number)
         V.cop_scan_timer -= dt
         if V.cop_scan_timer <= 0 then
@@ -295,6 +361,35 @@ return function(M: any)
                 V.release_partner((V.partner :: Partner).name .. " goes back to their beat.")
             else
                 hint("PARTNER", "You have no partner right now.", 3)
+            end
+        end
+        -- EXPERIMENT (user-approved 2026-12-11, F4 action only, never automatic): the partner
+        -- (an armed officer) engages the suspect for a few seconds. TASK_COMBAT_PED has only a
+        -- research signature "h,h,u32,i32,i32,i32->" (ped, target, combatFlags, threatFlags,
+        -- durationMs, p5); an error switches the "combat" group off for the session.
+        if V.want_combat_test then
+            V.want_combat_test = false
+            local cp, cs = V.partner, M.stop()
+            if cp == nil then
+                hint("EXPERIMENT", "You need a patrol partner first (talk to an officer on foot).", 5)
+            elseif cs == nil or not valid(cs.driver) or cs.driver == cp.ped then
+                hint("EXPERIMENT", "Start a call first: the partner engages the suspect.", 5)
+            else
+                local ok = V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", cp.ped, cs.driver, 0, 16, 5000, 0)
+                log("experiment: partner combat task: " .. tostring(ok))
+                V.combat_test = { ped = cp.ped, t = 0.0 }
+                hint("EXPERIMENT", if ok then cp.name .. " engages the suspect for 5 seconds." else "The combat task is not available.", 5)
+            end
+        end
+        local ct = V.combat_test
+        if ct ~= nil then
+            ct.t += dt
+            if ct.t > 6 then
+                V.combat_test = nil
+                if valid(ct.ped) then
+                    call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ct.ped, false, false)
+                end
+                log("experiment: partner combat test over")
             end
         end
         local p = V.partner
@@ -312,6 +407,9 @@ return function(M: any)
         local d = dist_between(me, p.ped)
         if d > C.PARTNER_LOST_M then
             V.release_partner("You lost " .. p.name .. ". They went back to their beat.")
+            return
+        end
+        if V.partner_works(me, p, d, dt) then
             return
         end
         local my_car = vehicle_of(me)

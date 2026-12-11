@@ -139,6 +139,80 @@ return function(M: any)
         j_place_vice_dale = 1.00,
         place_leonard = 1.11,
         j_place_leonard = 1.30,
+        id_clear_1 = 4.43,
+        id_clear_2 = 3.32,
+        id_wanted_1 = 6.35,
+        id_wanted_2 = 4.93,
+        id_license_1 = 3.76,
+        id_clear_3 = 3.98,
+        id_clear_4 = 4.12,
+        id_wanted_3 = 5.42,
+        id_wanted_4 = 5.08,
+        id_license_2 = 4.97,
+        id_license_3 = 4.35,
+        id_license_4 = 4.44,
+        j_id_1 = 4.68,
+        j_id_2 = 5.48,
+        j_id_3 = 4.81,
+        j_id_4 = 5.41,
+        ch_u1_1 = 2.83,
+        ch_u1_2 = 4.20,
+        ch_u1_3 = 2.93,
+        ch_u1_4 = 4.13,
+        ch_u1_5 = 3.09,
+        ch_u1_6 = 2.46,
+        ch_u1_7 = 2.85,
+        ch_u1_8 = 3.25,
+        ch_u1_9 = 2.79,
+        ch_u1_10 = 4.65,
+        ch_dcopy_1 = 2.21,
+        ch_u2_1 = 3.25,
+        ch_u2_2 = 4.56,
+        ch_u2_3 = 3.22,
+        ch_u2_4 = 4.42,
+        ch_u2_5 = 3.58,
+        ch_u2_6 = 3.05,
+        ch_u2_7 = 3.10,
+        ch_u2_8 = 3.80,
+        ch_u2_9 = 3.47,
+        ch_u2_10 = 5.02,
+        ch_dcopy_2 = 2.15,
+        ch_u3_1 = 2.70,
+        ch_u3_2 = 3.92,
+        ch_u3_3 = 2.54,
+        ch_u3_4 = 3.61,
+        ch_u3_5 = 3.19,
+        ch_u3_6 = 2.52,
+        ch_u3_7 = 2.71,
+        ch_u3_8 = 3.10,
+        ch_u3_9 = 2.59,
+        ch_u3_10 = 4.17,
+        ch_dcopy_3 = 2.24,
+        ch_u4_1 = 3.01,
+        ch_u4_2 = 4.66,
+        ch_u4_3 = 3.35,
+        ch_u4_4 = 4.49,
+        ch_u4_5 = 3.62,
+        ch_u4_6 = 2.88,
+        ch_u4_7 = 3.23,
+        ch_u4_8 = 3.60,
+        ch_u4_9 = 3.19,
+        ch_u4_10 = 5.50,
+        ch_dcopy_4 = 2.06,
+        ch_u5_1 = 2.72,
+        ch_u5_2 = 4.07,
+        ch_u5_3 = 2.76,
+        ch_u5_4 = 3.81,
+        ch_u5_5 = 3.03,
+        ch_u5_6 = 2.49,
+        ch_u5_7 = 2.72,
+        ch_u5_8 = 3.03,
+        ch_u5_9 = 2.66,
+        ch_u5_10 = 4.36,
+        ch_dcopy_5 = 1.97,
+        ch_d1 = 3.04,
+        ch_d2 = 3.70,
+        ch_d3 = 3.40,
     }
     -- area names with points (districts from vise-menu's world POI catalog plus the
     -- impound places); the nearest point names the area
@@ -179,9 +253,9 @@ return function(M: any)
         return "place_" .. best
     end
 
-    -- one of id_1 / id_2
-    function V.voice_pick(stem: string): string
-        return stem .. "_" .. tostring(math.random(1, 2))
+    -- one of stem_1 .. stem_n (default 2)
+    function V.voice_pick(stem: string, n: number?): string
+        return stem .. "_" .. tostring(math.random(1, n or 2))
     end
 
     -- replace whatever is being said with these clips (append = after it)
@@ -259,8 +333,45 @@ return function(M: any)
         V.say(ids)
     end
 
+    -- "Ask for ID": the officer calls a wants/warrants check (10-29) in, dispatch answers
+    -- by voice (random wording), and the same words appear as text when dispatch speaks.
+    V.id_reply = nil :: { wait: number, text: string }?
+    function V.radio_id(r: Record)
+        if r.wants_run then
+            return
+        end
+        r.wants_run = true
+        local reply, text
+        if r.warrant then
+            reply = V.voice_pick("id_wanted", 4)
+            text = "Subject has an active warrant (" .. string.lower(r.warrant_for or "on file") .. "). Use caution."
+        elseif r.license ~= "Valid" then
+            reply = V.voice_pick("id_license", 4)
+            text = "No warrants, but the license is " .. (if r.license == "None" then "not on file" else string.lower(r.license)) .. "."
+        else
+            reply = V.voice_pick("id_clear", 4)
+            text = "Subject is clear. No wants or warrants."
+        end
+        local ask = V.voice_pick("j_id", 4)
+        local wait = 3.0
+        if V.voice_enabled and not V.voice_broken and C.VOICE_LEN[ask] ~= nil then
+            wait = C.VOICE_LEN[ask] + C.VOICE_GAP_S + 0.4
+            V.say({ ask, reply })
+        end
+        V.id_reply = { wait = wait, text = text }
+        log("radio id: " .. (if r.warrant then "wanted" else "clear/license") .. ", clips " .. ask .. " + " .. reply)
+    end
+
     -- every tick
     function V.update_voice(dt: number)
+        local pending = V.id_reply
+        if pending ~= nil then
+            pending.wait -= dt
+            if pending.wait <= 0 then
+                V.id_reply = nil
+                M.hint("DISPATCH", pending.text, 7)
+            end
+        end
         if #V.voice_queue == 0 then
             return
         end
