@@ -1,0 +1,32 @@
+{
+  "schema": "vise.mod_package.v1",
+  "id": "leonida-patrol",
+  "name": "Leonida Patrol",
+  "version": "0.3.0",
+  "author": "Leonida Patrol contributors",
+  "description": "Play as a police officer: go on duty at your station, take dispatch calls read out over the radio, pull drivers over, check papers, chase suspects and arrest them.",
+  "type": "luau",
+  "target_build": "1.0.2.1",
+  "vise_abi": "1.1",
+  "files": [
+    "scripts/leonida_patrol.luau",
+    "scripts/leonida_patrol/police_station.png",
+    "scripts/leonida_patrol/sheriff_station.png",
+    "scripts/leonida_patrol/voice/"
+  ],
+  "requires_libs": [
+    "game_ui",
+    "menu_bridge",
+    "ui_kit"
+  ],
+  "hotkeys": {
+    "Alt+P": "Go on / off duty",
+    "Alt+Y": "Accept dispatch call",
+    "Alt+E": "Pull over",
+    "Alt+X": "End callout",
+    "Alt+T": "Call prisoner transport (RB + D-pad Right)",
+    "Alt+H": "Toggle HUD",
+    "Alt+L": "Emergency lights (RB + D-pad Up)",
+    "Alt+K": "Siren sound (RB + D-pad Down)"
+  }
+}
