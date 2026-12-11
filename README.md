@@ -2,175 +2,153 @@
   <img src=".github/banner.jpg" alt="Leonida Patrol" width="100%">
 </p>
 
-<p align="center">
-  <b>Play GTA VI as a police officer.</b><br>
-  Go on duty at your station, take dispatch calls, pull drivers over, check their papers,<br>
-  write tickets, chase the ones who run and drive the ones you arrest back to the station.
-</p>
+**Leonida Patrol** makes you a patrol officer in GTA VI. You pick your own
+stations, the radio crackles with calls, your officer answers in real Florida
+Highway Patrol 10-codes, and every stop ends with a call you have to get right:
+ticket, arrest or let them go. Get it wrong and it costs you.
 
-<p align="center">
-  <img alt="GTA VI 1.0.2.1" src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-EC3A9F?style=flat-square">
-  <img alt="Built for VISE 0.4.0" src="https://img.shields.io/badge/built%20for-VISE%200.4.0-2b3240?style=flat-square">
-  <img alt="Luau" src="https://img.shields.io/badge/Luau-script-2b3240?style=flat-square">
-  <img alt="Status: work in progress" src="https://img.shields.io/badge/status-work%20in%20progress-2b3240?style=flat-square">
-  <img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2b3240?style=flat-square">
-</p>
+|  |  |
+| :--- | :--- |
+| **Game** | GTA VI 1.0.2.1, PC |
+| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.4.0 or newer |
+| **State** | Early build, no release yet. Some parts are untested, see [Not played through yet](#not-played-through-yet) |
+| **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 
----
+## A shift in Leonida
 
-Leonida Patrol is a police mod for GTA VI, written as a Luau script for
-[VISE](https://github.com/letilav0/VISE). Dispatch talks to you over the radio,
-your officer answers with real Florida Highway Patrol 10-codes, and every
-traffic stop ends with a decision you have to justify.
+1. **Clock in.** Drive to one of your stations and use the **GO ON DUTY** prompt.
+   You get the uniform of the nearest officer, full health, armour and a fresh
+   magazine. Police cars around you unlock, and the cops leave you alone.
+2. **Wait for the radio.** Every 45 to 110 seconds dispatch puts out a call:
+   a traffic violation, a stolen car, a drunk driver, a wanted fugitive or a
+   pursuit already running. Take it and your officer answers *"10-51, en route"*.
+3. **Light them up.** Find the red marker and pull the car over, or stop any car
+   in front of you on your own. Your officer reads the tag over the radio in
+   NATO phonetics and dispatch comes back with what it found.
+4. **Work the stop.** Walk up to the window and talk. Check the papers, ask
+   questions, run a breath test, search the car. The license and the
+   registration show up as cards on screen.
+5. **Decide.** A ticket backed by something you actually checked pays well.
+   Ticketing or cuffing someone who did nothing costs XP.
+6. **Bring them in.** Some drivers floor it. Ram them or box them in. A cuffed
+   suspect climbs into your back seat. At the station they get out and you walk
+   them to the door to book them. Or call prisoner transport for less XP.
 
-> [!NOTE]
-> Work in progress, no release yet.
+## Getting started
 
-> [!WARNING]
-> Some parts have not been played through in the game yet: the driving AI
-> (pull over, flee), "Order out of the vehicle", keeping the light bar on when
-> you get out, the document cards and the new HUD. Expect bugs there.
+**Install.** Set up VISE first (`Install-VISE.cmd` from the VISE Runner Bundle).
+Then download this repo (**Code** → **Download ZIP**), unpack it and run
+**`Install.cmd`**. It finds your VISE folder (the one holding `vise_core.dll`),
+copies the mod into its `scripts` folder and sets two values in `vise.ini`:
+`enable_overlay = true` and `max_source_bytes = 262144`. Your old `vise.ini` is
+kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
 
-## Install
+```
+Install.cmd                      find VISE and install
+Install.cmd -Target "D:\Game"    install into that folder
+Install.cmd -Uninstall           remove the mod, keep your saved data
+```
 
-You need GTA VI **1.0.2.1** on PC and **[VISE](https://github.com/letilav0/VISE) 0.4.0** or newer
-with `enable_overlay = true` in `vise.ini`.
+<details>
+<summary>Installing by hand</summary>
 
-1. Install VISE first (run `Install-VISE.cmd` from the VISE Runner Bundle). Any
-   runner or game folder works.
-2. Download this repo (**Code** -> **Download ZIP**) and unpack it.
-3. Double-click **`Install.cmd`**. It searches your drives for VISE (the folder
-   with `vise_core.dll`), asks which one if it finds several, copies the mod
-   into its `scripts` folder and sets `enable_overlay = true` and
-   `max_source_bytes = 262144` in `vise.ini` (a backup is kept as
-   `vise.ini.leonida-backup`). Your saved progress is never touched.
+Set the two `vise.ini` values above, then copy this repo's `scripts` folder next
+to your runner `.exe`:
 
-   ```
-   Install.cmd                      search and install
-   Install.cmd -Target "D:\Game"    install into that folder
-   Install.cmd -Uninstall           remove the mod (keeps your saved data)
-   ```
+```
+scripts\
+├── leonida_patrol.luau      the script VISE loads
+└── leonida_patrol\
+    ├── police_station.png   station icons
+    ├── sheriff_station.png
+    └── voice\               radio clips (.opus)
+```
 
-To install by hand instead, set those two `vise.ini` values and copy this
-repo's `scripts` folder into the `scripts` folder next to your runner `.exe`:
+Start the game and look for `leonida_patrol: loaded` in `vise.log`.
+</details>
 
-   ```
-   scripts\
-   ├── leonida_patrol.luau      the script VISE loads
-   └── leonida_patrol\
-       ├── police_station.png   station icons
-       ├── sheriff_station.png
-       └── voice\               dispatch and officer radio clips (.opus)
-   ```
+**Your first station.** Key Lento Police Department is already built in. For more,
+drive to a police station or sheriff's office, open **F4** → **Extensions &
+Custom Menus** → **Leonida Patrol** and pick **Add police station here** or
+**Add sheriff's department here**. Up to 32 stations are kept.
 
-Then start the game and look in `vise.log` for `leonida_patrol: loaded`.
+## Buttons
 
-The script hot-reloads: save a change and it is live in the game within a second.
-
-## First time
-
-1. Drive to a police station or a sheriff's office. Key Lento Police Department
-   is built in.
-2. Press **F4** -> **Extensions & Custom Menus** -> **Leonida Patrol** and pick
-   **Add police station here** or **Add sheriff's department here**.
-   Up to 32 stations are saved.
-3. Stand at a station and use the **GO ON DUTY** prompt, or press **Alt+P**.
-
-## Controls
-
-| Action | Keyboard | Controller |
+| Controller | Keyboard | Does |
 | :--- | :--- | :--- |
-| Go on / off duty (at the station) | Alt+P | LB + D-pad Down |
-| Accept a dispatch call | Alt+Y | D-pad Right (while a call is waiting) |
-| Pull over (the callout car, or the car in front of you) | Alt+E | D-pad Left (on duty) |
-| End the current callout | Alt+X | LB + D-pad Left |
-| Call prisoner transport | Alt+T | RB + D-pad Right |
-| Show / hide the HUD | Alt+H | F4 menu (RB + D-pad Left opens it) |
-| Light bar only / all off (in a police car) | Alt+L | L3 once |
-| Lights and siren / siren off (in a police car) | Alt+K | L3 twice quickly |
+| LB + D-pad Down | Alt+P | Go on or off duty (at a station) |
+| D-pad Right | Alt+Y | Take the call dispatch is offering |
+| D-pad Left | Alt+E | Pull over the call's car, or the car in front of you |
+| LB + D-pad Left | Alt+X | End the current call |
+| RB + D-pad Right | Alt+T | Call prisoner transport |
+| L3 | Alt+L | Light bar on, or everything off (in a police car) |
+| L3 twice, quickly | Alt+K | Lights and siren, or siren off |
+| RB + D-pad Left, then F4 menu | Alt+H | Show or hide the HUD |
 
-## Features
+The HUD always shows the next step and the button for it, so you don't have to
+learn this table.
 
-### Duty
+## On the radio
 
-- **On duty** at any station you marked. The police ignore you and your wanted level stays at zero.
-- **Uniform:** you put on the uniform of the nearest officer on foot (same sex,
-  within 50 m). Your own clothes come back when you go off duty.
-- **Duty kit:** full health, all six armour zones and a refilled magazine.
-  **Restock at the station** does it again.
-- **Police cars** near you are unlocked, so there is no hotwiring.
-- **Light bar and siren** on L3, as in the game. The lights stay on when you get out.
-- **Career:** XP from Cadet to Captain; arrests, citations and pursuits are kept between sessions.
+Dispatch and your officer have their own voices, made with
+[Piper](https://github.com/rhasspy/piper) and run through a radio filter.
 
-### Dispatch and radio
+| When | Your officer says | Dispatch says |
+| :--- | :--- | :--- |
+| You clock in / out | 10-8 / 10-7 | Copy |
+| You take a call | 10-51, en route | |
+| You light someone up | 10-50, area, tag in NATO phonetics | Result of the tag check |
+| They run | 10-31 | All units |
+| You make an arrest | 10-15, one in custody | Copy |
+| The stop is over | 10-98 | Copy |
 
-Every 45 to 110 seconds dispatch sends a call: traffic violation, stolen
-vehicle, drunk driver, wanted fugitive or a pursuit in progress. Dispatch reads
-it out over the radio with the area and asks for a free unit. Your officer
-answers with Florida Highway Patrol codes:
+Calls use the state's signal codes: signal 1 for a drunk driver, 10 for a stolen
+car, 99 for a hit. Turn the voices off under **Dispatch voice** in the F4 menu.
 
-| Moment | Your officer | Dispatch |
-|---|---|---|
-| On / off duty | 10-8 / 10-7 | Copy |
-| Call accepted | 10-51, en route | |
-| Traffic stop | 10-50, area and tag in NATO phonetics | Tag check result |
-| Pursuit | 10-31 | All units |
-| Arrest | 10-15, one in custody | Copy |
-| Stop cleared | 10-98 | Copy |
+## At the driver's window
 
-The voices are made with [Piper](https://github.com/rhasspy/piper) and a radio
-filter. Turn them off in the F4 menu
-(**Dispatch voice**).
+- **License and ID:** the license card: name, address, date of birth, status,
+  warrants and priors.
+- **Run the plate:** the registration card: owner, registration, insurance,
+  reported stolen.
+- **Questions:** five of them. Nervous and drunk drivers give themselves away.
+- **Breath test:** blood alcohol against the 0.08 % limit.
+- **Order out, frisk, search the car:** for what they carry and what's in the car.
+- **Citation:** ten offences, from a red light ($150) to DUI ($1,000).
+- **Arrest** or **let them go**.
 
-### Traffic stops
+## Your career
 
-Walk up to the driver and use **TALK**. The menu:
+You start as a Cadet and work up to Captain. Arrests, citations and won pursuits
+count, and so does being right. Stations, XP and stats are saved in
+`scripts\.data\leonida_patrol.json`.
 
-| Option | What happens |
-|---|---|
-| Ask for license and ID | The driver's license appears top right: name, address, date of birth, number, status, warrant, priors |
-| Run the plate | The registration appears: owner, registration, insurance, stolen |
-| Ask questions | Five questions; nervous or drunk drivers answer differently |
-| Breathalyzer test | Blood alcohol content against the 0.08 % limit |
-| Frisk the driver | After ordering them out |
-| Search the vehicle | Contraband or nothing |
-| Order out of the vehicle | The driver steps out and stays out |
-| Issue a citation | Ten offences from a red light ($150) to DUI ($1,000) |
-| Arrest / Let them go | |
+Stations show a blue shield (police) or a gold star (sheriff) above the building
+from 6 m to 100 m away, and a marker on the map named after the nearest police
+impound, for example "Key Lento Police Department".
 
-XP depends on whether you were right. A citation backed by a check you made
-pays more; ticketing or arresting an innocent driver costs XP.
+## Not played through yet
 
-### Pursuits and prisoners
+These parts are built but haven't been tested in the game. Expect bugs:
 
-- Some drivers run when you pull them over. Ram them until the engine is
-  wrecked, or box them in.
-- An arrested suspect waits cuffed with a yellow marker. Get in your car near
-  them and they climb in the back. Drive to a station to book them, or call
-  prisoner transport (less XP).
-
-### Stations
-
-Police stations get a blue shield, county sheriff's offices a gold star badge,
-drawn over the station between 6 m and 100 m away. On the map they get a white
-(police) or yellow (sheriff) marker, named after the nearest police impound
-("Key Lento Police Department").
+- the driving AI: drivers pulling over to the kerb, or fleeing
+- "Order out of the vehicle"
+- the light bar staying on after you get out
+- the license and registration cards, and the new HUD
+- prisoners getting out at the station and being walked to the door
 
 ## Limits
 
-- Suspects are real drivers from the traffic around you. If there is no
-  traffic nearby, dispatch says it lost the suspect.
-- The driving AI commands come from research signatures that are not verified
-  for 1.0.2.1. Each group switches itself off after an error
-  (`driving ai '...' off` in `vise.log`).
-- A script cannot give weapons. Use vise-menu's weapon loadout presets
-  (they no longer crash in VISE 0.4.0).
-- The game has no plate-text or zone-name native: tags are made up per stop,
+- Suspects are real drivers from the traffic around you. With no traffic nearby,
+  dispatch reports the suspect lost.
+- The driving AI uses commands that aren't verified for game build 1.0.2.1.
+  Each group switches itself off after its first error (`driving ai '...' off`
+  in `vise.log`).
+- A script can't hand out weapons. Use the loadout presets in vise-menu.
+- The game gives no plate text or zone names, so tags are made up per stop and
   areas come from a list of named places.
 
-Your stations, XP and stats are saved in `scripts\.data\leonida_patrol.json`.
-
-## Credits and licenses
+## Credits
 
 - Code: [GPL-3.0](LICENSE).
 - Dispatch voice (`voice\*.opus` except `j_*`): Piper voice
