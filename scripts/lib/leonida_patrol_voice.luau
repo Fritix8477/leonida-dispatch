@@ -138,7 +138,8 @@ return function(M: any)
         place_vice_dale = 1.06,
         j_place_vice_dale = 1.00,
         place_leonard = 1.11,
-        j_place_leonard = 1.30,}
+        j_place_leonard = 1.30,
+    }
     -- area names with points (districts from vise-menu's world POI catalog plus the
     -- impound places); the nearest point names the area
     C.VOICE_PLACES = {
@@ -184,9 +185,17 @@ return function(M: any)
     end
 
     -- replace whatever is being said with these clips (append = after it)
-    function V.say(ids: { string }, append: boolean?)
+    function V.say(ids_in: { string }, append: boolean?)
         if not V.voice_enabled or V.voice_broken or type(vise.audio) ~= "table" then
             return
+        end
+        -- only clips that exist (a new call without its "kind_" clip must not
+        -- switch the voice off for the session)
+        local ids: { string } = {}
+        for _, id in ids_in do
+            if C.VOICE_LEN[id] ~= nil then
+                table.insert(ids, id)
+            end
         end
         if append and #V.voice_queue > 0 then
             for _, id in ids do

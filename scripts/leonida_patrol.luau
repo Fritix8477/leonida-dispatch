@@ -72,33 +72,8 @@ C.RANKS = {
     { xp = 6000, name = "Captain" },
 }
 
-C.CALLOUTS = {
-    {
-        id = "traffic", title = "Traffic violation",
-        brief = "A driver just ran a red light near you.",
-        flee = 0.08, warrant = 0.08, contraband = 0.2, violation = true,
-    },
-    {
-        id = "stolen", title = "Stolen vehicle",
-        brief = "A car reported stolen was seen in your area.",
-        flee = 0.5, warrant = 0.15, contraband = 0.3, stolen = true,
-    },
-    {
-        id = "dui", title = "Possible drunk driver",
-        brief = "Callers report a car swerving across lanes.",
-        flee = 0.2, warrant = 0.05, contraband = 0.15, dui = true,
-    },
-    {
-        id = "fugitive", title = "Wanted fugitive",
-        brief = "A driver with an active warrant was spotted.",
-        flee = 0.4, warrant = 1.0, contraband = 0.4,
-    },
-    {
-        id = "pursuit", title = "Pursuit in progress",
-        brief = "Units need help: a suspect is fleeing at high speed.",
-        flee = 1.0, warrant = 0.5, contraband = 0.5, start_pursuit = true,
-    },
-}
+-- the dispatch calls are data: lib/leonida_patrol_calls.luau (fields explained there)
+C.CALLOUTS = require("leonida_patrol_calls")
 
 C.FIRST_NAMES = {
     "Marco", "Denise", "Tyrell", "Ashley", "Ramon", "Kayla", "Dwayne", "Brianna",
@@ -1201,7 +1176,7 @@ local function make_record(kind: any): Record
     local stolen = kind.stolen == true
     local warrant = rand() < (kind.warrant or 0)
     local guilty = warrant or stolen or bac >= C.LEGAL_BAC or contraband ~= nil or carry ~= nil
-    return {
+    local rec: any = {
         name = name,
         plate = V.make_plate(),
         age = rand_int(18, 74),
@@ -1227,6 +1202,12 @@ local function make_record(kind: any): Record
         breath_tested = false,
         frisked = false,
     }
+    if type(kind.record) == "table" then -- fixed fields from the call (lib/leonida_patrol_calls.luau)
+        for k, v in kind.record do
+            rec[k] = v
+        end
+    end
+    return rec
 end
 
 local function arrest_justified(r: Record): boolean
@@ -1967,7 +1948,39 @@ C.SELF_STOP = { id = "self", title = "Traffic stop", flee = 0.1, warrant = 0.08,
 --   comply    : pulls over and waits
 C.SPOT_M = 45
 C.FLOOR_IT_M = 7
+-- a call by weight (C.CALLOUTS[i].weight, default 1)
+function V.pick_kind(): any
+    local total = 0
+    for _, k in C.CALLOUTS do
+        total += k.weight or 1
+    end
+    local r = rand() * total
+    for _, k in C.CALLOUTS do
+        r -= k.weight or 1
+        if r <= 0 then
+            return k
+        end
+    end
+    return C.CALLOUTS[1]
+end
+
 function V.roll_mood(kind: any): string
+    if V.force_mood ~= nil then -- a test call chose it
+        local m = V.force_mood
+        V.force_mood = nil
+        return m
+    end
+    local mo = kind.moods
+    if type(mo) == "table" then
+        local r = rand()
+        for _, m in { "flee_early", "flee_late", "stall" } do
+            r -= mo[m] or 0
+            if r < 0 then
+                return m
+            end
+        end
+        return "comply"
+    end
     local f = kind.flee or 0
     local r = rand()
     if r < f * 0.55 then
@@ -2729,6 +2742,28 @@ end)
 page:add_action("restock", "Restock at the station", "Health, body armour and ammo; on duty, at any of your stations.", function()
     V.want_restock = true
 end)
+-- Test calls (2026-12-11): start a call with a chosen suspect behaviour at once,
+-- so a fix can be tried in minutes instead of waiting for the dice.
+do
+    local tests = bridge:add_menu("leonida_patrol_test", "Leonida Patrol: test calls",
+        "Start a call right away with a chosen suspect behaviour (on duty).")
+    local list = {
+        { "t_flee", "Suspect runs at once", "Flees at the pull-over or when it sees your lights.", "traffic", "flee_early" },
+        { "t_late", "Driver floors it at the stop", "Pulls over, drives off when you walk up.", "traffic", "flee_late" },
+        { "t_stall", "Driver ignores you", "Keeps driving until the siren is on.", "traffic", "stall" },
+        { "t_comply", "Cooperative driver", "Pulls over and waits.", "traffic", "comply" },
+        { "t_pursuit", "Pursuit in progress", "A chase starts as soon as the suspect is found.", "pursuit", nil },
+        { "t_fugitive", "Wanted fugitive", "Driver with a warrant (normal behaviour roll).", "fugitive", nil },
+        { "t_far", "Call across the map", "A call at a place 300 m - 1.5 km away.", "stolen", "far" },
+    }
+    for _, t in list do
+        local entry = t
+        tests:add_action(entry[1], entry[2], entry[3], function()
+            V.test = { kind = entry[4], mood = entry[5], label = entry[2] }
+        end)
+    end
+end
+
 page:add_action("callout_now", "Request a callout now", "Ask dispatch for the next call right away.", function()
     want_callout_now = true
 end)
@@ -3412,10 +3447,10 @@ local function update_dispatch(dt: number)
     end
     next_callout -= dt
     if next_callout <= 0 then
-        offer = pick(C.CALLOUTS)
+        offer = V.pick_kind()
         offer_timer = C.CALLOUT_ACCEPT_S
         local me = player_ped()
-        local place = V.pick_call_place(me)
+        local place = if offer.far == false then nil else V.pick_call_place(me)
         V.offer_place = place
         local brief = offer.brief
         local where = V.area_of(me)
@@ -3532,6 +3567,193 @@ local function update_hud(me: string)
         h.partner = string.upper(pt.name) .. (if pt.waiting then "  ·  WAITING" else "")
     end
     hud_lines = lines
+end
+
+function V.run_test(me: string)
+    local t = V.test
+    V.test = nil
+    if stop ~= nil or search ~= nil or V.respond ~= nil then
+        hint("TEST", "Finish the current call first (" .. ctl("finish") .. ").", 4)
+        return
+    end
+    offer = nil
+    V.offer_place = nil
+    local kind = V.kind_by_id(t.kind)
+    log("test call: " .. t.label)
+    if t.mood == "far" then
+        local place = V.pick_call_place(me)
+        if place == nil then
+            hint("TEST", "No place 300 m - 1.5 km from here.", 4)
+            return
+        end
+        V.begin_respond(me, kind, place)
+        return
+    end
+    V.force_mood = t.mood
+    if not start_search(me, "callout", kind) then
+        V.force_mood = nil
+        hint("TEST", "Dispatch cannot search right now.", 4)
+        return
+    end
+    hint("TEST", t.label .. ": dispatch is looking for a driver near you.", 4)
+end
+
+-- ---------------------------------------------------------------------------
+-- Work survives a script reload (2026-12-11: every mod update threw the running
+-- stop away). The tick saves the stop, the prisoners, the partner and the call
+-- being driven to into storage "work" every C.WORK_SAVE_S (writes made in
+-- on_unload are lost in VISE 0.4.0). On a reload the old version keeps the
+-- people (cleanup with reason "reload") and the new one takes them over on its
+-- first tick when the session stamp says "same game".
+-- Handles are 16 raw bytes; storage is JSON, so they are kept as hex.
+-- ---------------------------------------------------------------------------
+C.WORK_SAVE_S = 1
+V.work_timer = 0
+V.work_empty_saved = false
+
+function V.hex(h: string): string
+    return (h:gsub(".", function(c: string): string
+        return string.format("%02x", string.byte(c))
+    end))
+end
+
+function V.unhex(t: any): string?
+    if type(t) ~= "string" or #t ~= 32 then
+        return nil
+    end
+    local ok, h = pcall(function()
+        return (t:gsub("%x%x", function(b: string): string
+            return string.char(tonumber(b, 16) :: number)
+        end))
+    end)
+    return if ok then h else nil
+end
+
+function V.kind_by_id(id: any): any
+    for _, k in C.CALLOUTS do
+        if k.id == id then
+            return k
+        end
+    end
+    return C.SELF_STOP
+end
+
+function V.save_work()
+    local data: { [string]: any } = {}
+    local s = stop
+    if s ~= nil then
+        data.stop = {
+            kind = s.kind.id, stage = s.stage, veh = V.hex(s.vehicle), drv = V.hex(s.driver),
+            record = s.record, doc = V.doc_extra and V.doc_extra[s.record], mood = s.mood,
+            mood_done = s.mood_done, stall_tries = s.stall_tries, driver_out = s.driver_out, max_v = s.max_v,
+        }
+    end
+    if #prisoners > 0 then
+        local list = {}
+        for _, p in prisoners do
+            table.insert(list, { ped = V.hex(p.ped), stage = p.stage, name = p.name, seat_try = p.seat_try })
+        end
+        data.prisoners = list
+    end
+    local pt = V.partner
+    if pt ~= nil then
+        data.partner = { ped = V.hex(pt.ped), name = pt.name, stage = pt.stage, waiting = pt.waiting,
+            at_wheel = pt.at_wheel }
+    end
+    local r = V.respond
+    if r ~= nil then
+        data.respond = { kind = r.kind.id, place = r.place, timer = r.timer }
+    end
+    if next(data) == nil then
+        if not V.work_empty_saved then
+            vise.storage.remove("work")
+            V.work_empty_saved = true
+        end
+        return
+    end
+    V.work_empty_saved = false
+    vise.storage.set("work", data)
+end
+
+function V.load_work(me: string)
+    local data = vise.storage.get("work")
+    vise.storage.remove("work")
+    if type(data) ~= "table" then
+        return
+    end
+    local told = {}
+    local sd = data.stop
+    if type(sd) == "table" then
+        local veh, drv = V.unhex(sd.veh), V.unhex(sd.drv)
+        if veh ~= nil and drv ~= nil and valid(veh) and valid(drv) and not is_dead(drv) then
+            local kind = V.kind_by_id(sd.kind)
+            begin_stop(kind, veh, drv, sd.stage or "locate")
+            local st = stop :: Stop
+            if type(sd.record) == "table" then
+                st.record = sd.record
+                if V.doc_extra ~= nil and type(sd.doc) == "table" then
+                    V.doc_extra[st.record] = sd.doc
+                end
+            end
+            st.mood = sd.mood or st.mood
+            st.mood_done = sd.mood_done == true
+            st.stall_tries = sd.stall_tries or 0
+            st.driver_out = sd.driver_out == true
+            st.max_v = sd.max_v or 0
+            if st.driver_out then
+                move_blip(st.blip, drv)
+            end
+            if st.stage == "pursuit" then
+                st.ai_ok = V.flee(veh, drv, me)
+            elseif st.stage == "halting" then
+                hold_vehicle(veh)
+                st.held = true
+            elseif st.stage == "stopped" then
+                lock_vehicle(veh)
+            end
+            table.insert(told, "the stop")
+        else
+            log("work: the stopped car or driver is gone")
+        end
+    end
+    if type(data.prisoners) == "table" then
+        for _, pd in data.prisoners do
+            local ped = V.unhex(pd.ped)
+            if ped ~= nil and valid(ped) and not is_dead(ped) then
+                table.insert(prisoners, {
+                    ped = ped, stage = pd.stage or "cuffed", blip = follow_blip(ped, C.COLOR_YELLOW), timer = 0,
+                    seat_try = pd.seat_try or 1, name = pd.name or "Prisoner", task_timer = nil,
+                })
+            end
+        end
+        if #prisoners > 0 then
+            table.insert(told, string.format("%d prisoner(s)", #prisoners))
+        end
+    end
+    local pd = data.partner
+    if type(pd) == "table" then
+        local ped = V.unhex(pd.ped)
+        if ped ~= nil and valid(ped) and not is_dead(ped) then
+            V.partner = {
+                ped = ped, name = pd.name or "Officer", stage = pd.stage or "follow", timer = 0, task_timer = 99,
+                seat_try = 1, blip = follow_blip(ped, C.COLOR_WHITE), waiting = pd.waiting == true,
+                at_wheel = pd.at_wheel,
+            }
+            table.insert(told, pd.name or "your partner")
+        end
+    end
+    local rd = data.respond
+    if type(rd) == "table" and type(rd.place) == "table" and stop == nil then
+        local pl = rd.place
+        local id = GameUI.blip({ coords = { x = pl.x, y = pl.y, z = pl.z }, style = C.BLIP_STYLE_WAYPOINT,
+            color = C.BLIP_YELLOW })
+        V.respond = { kind = V.kind_by_id(rd.kind), place = pl, blip = id, timer = rd.timer or 0 }
+        table.insert(told, "the call")
+    end
+    if #told > 0 then
+        log("work resumed: " .. table.concat(told, ", "))
+        hint("PATROL", "Mod updated: you kept " .. table.concat(told, ", ") .. ".", 5)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -3654,6 +3876,9 @@ vise.on_tick(function(dt: number)
             set_duty(me, true)
             V.resuming = false
             log("back on duty after the script reload")
+            V.load_work(me)
+        else
+            vise.storage.remove("work") -- a new game: the people of the last one are gone
         end
     end
 
@@ -3770,6 +3995,9 @@ vise.on_tick(function(dt: number)
     end
 
     if on_duty then
+        if V.test ~= nil then
+            V.run_test(me)
+        end
         if want_callout_now then
             want_callout_now = false
             if stop == nil and offer == nil then
@@ -3846,13 +4074,19 @@ vise.on_tick(function(dt: number)
             page:set_toggle("on_duty", on_duty)
         end
         V.update_respond(me, step)
+        V.work_timer -= step
+        if V.work_timer <= 0 then
+            V.work_timer = C.WORK_SAVE_S
+            V.save_work()
+        end
         update_search(me)
         update_dispatch(step)
         update_stop(me, step)
         update_prisoners(me, step)
         V.update_partner(me, step) -- also keeps nearby officers calm (V.calm_cops)
     else
-        if want_accept or want_stop or want_end or want_transport or want_callout_now then
+        if want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
+            V.test = nil
             hint("PATROL", "You are off duty. Go on duty first (" .. ctl("duty") .. ").", 4)
         end
         want_accept, want_stop, want_end, want_transport, want_callout_now = false, false, false, false, false
@@ -3961,13 +4195,36 @@ end)
 -- ---------------------------------------------------------------------------
 
 local function cleanup(reason: string?)
-    clear_stop(true)
-    V.cancel_respond(nil)
-    for _, p in prisoners do
-        free_prisoner(p)
+    if reason == "reload" then
+        -- the new version takes the work over (V.load_work): keep the suspect, the
+        -- prisoners and the partner as they are; only this version's marks go
+        local s = stop
+        if s ~= nil then
+            remove_blip(s.blip)
+            remove_prompt(s.prompt)
+            if V.talk_open then
+                GameUI.close_menu()
+                V.talk_open = false
+            end
+            stop = nil
+        end
+        for _, p in prisoners do
+            remove_blip(p.blip)
+        end
+        prisoners = {}
+        if V.partner ~= nil then
+            remove_blip((V.partner :: any).blip)
+            V.partner = nil
+        end
+    else
+        clear_stop(true)
+        for _, p in prisoners do
+            free_prisoner(p)
+        end
+        prisoners = {}
+        V.release_partner(nil)
     end
-    prisoners = {}
-    V.release_partner(nil)
+    V.cancel_respond(nil)
     V.forget_cop_near()
     clear_station_markers()
     clear_station_labels()
