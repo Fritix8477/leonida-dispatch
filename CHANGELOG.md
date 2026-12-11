@@ -20,6 +20,7 @@
 - **Order out of the vehicle:** the driver stays out (doors locked) and gets
   back in when released.
 - **Uniform** survives script reloads and comes off on a new game.
+- **Installer:** `Install.cmd` finds any VISE install, copies the mod and sets `vise.ini`.
 - Fixes from a full review: wrong globals, the voice queue on duty changes,
   L3 only in police cars.
 

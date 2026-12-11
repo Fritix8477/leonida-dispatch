@@ -35,10 +35,23 @@ traffic stop ends with a decision you have to justify.
 You need GTA VI **1.0.2.1** on PC and **[VISE](https://github.com/letilav0/VISE) 0.4.0** or newer
 with `enable_overlay = true` in `vise.ini`.
 
-1. Install VISE into your runner folder (run `Install-VISE.cmd` from the VISE Runner Bundle).
-2. The script is bigger than VISE loads by default. In `vise.ini` set
-   `max_source_bytes = 262144`.
-3. Copy this repo's `scripts` folder into the `scripts` folder next to your runner `.exe`:
+1. Install VISE first (run `Install-VISE.cmd` from the VISE Runner Bundle). Any
+   runner or game folder works.
+2. Download this repo (**Code** -> **Download ZIP**) and unpack it.
+3. Double-click **`Install.cmd`**. It searches your drives for VISE (the folder
+   with `vise_core.dll`), asks which one if it finds several, copies the mod
+   into its `scripts` folder and sets `enable_overlay = true` and
+   `max_source_bytes = 262144` in `vise.ini` (a backup is kept as
+   `vise.ini.leonida-backup`). Your saved progress is never touched.
+
+   ```
+   Install.cmd                      search and install
+   Install.cmd -Target "D:\Game"    install into that folder
+   Install.cmd -Uninstall           remove the mod (keeps your saved data)
+   ```
+
+To install by hand instead, set those two `vise.ini` values and copy this
+repo's `scripts` folder into the `scripts` folder next to your runner `.exe`:
 
    ```
    scripts\
@@ -49,7 +62,7 @@ with `enable_overlay = true` in `vise.ini`.
        └── voice\               dispatch and officer radio clips (.opus)
    ```
 
-4. Start the game and look in `vise.log` for `leonida_patrol: loaded`.
+Then start the game and look in `vise.log` for `leonida_patrol: loaded`.
 
 The script hot-reloads: save a change and it is live in the game within a second.
 
