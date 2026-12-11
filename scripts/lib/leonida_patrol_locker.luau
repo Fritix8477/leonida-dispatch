@@ -137,8 +137,12 @@ return function(M: any)
         end
         local tx, ty = (x :: number) - fx * 8, (y :: number) - fy * 8
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
-        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, tx, ty, (z :: number) + 0.6, false, false, false, 0.0)
+        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, tx, ty, (z :: number) + 0.2, false, false, false, 0.0)
         call("ENTITY::SET_ENTITY_HEADING", "h,f32->", car, math.deg(math.atan2(-fx, fy)))
+        -- snap it onto the road: a car put on a raised spot (steps, car port) otherwise hangs in the air
+        -- (VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY, verified 5-cell form: veh, false, 0, false)
+        call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", car, false, 0, false)
+        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, false)
         call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
         V.my_car = car
         log("garage: brought the patrol car")

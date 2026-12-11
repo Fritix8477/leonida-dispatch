@@ -18,6 +18,7 @@
 --   day, night    weight factor by the game clock (night = 21:00 - 5:00)
 --   twists        { { chance, after, text, record, mood } }: dispatch passes on a new
 --                 report while you look for the suspect (one per call)
+-- scene        "accident": no suspect; two traffic cars are staged as a crash (lib/leonida_patrol_scene.luau)
 -- Calls on foot (lib/leonida_patrol_foot.luau):
 --   on_foot       the suspect is a pedestrian; walk up and talk
 --   crime         "theft" | "drunk" | "disturbance" | "suspicious"
@@ -106,6 +107,11 @@ return {
         brief = "A driver filled up and left without paying near you.",
         moods = { flee_early = 0.25, flee_late = 0.2, stall = 0.25 },
         warrant = 0.1, contraband = 0.15, violation = true,
+    },
+    {
+        id = "accident", title = "Traffic accident", weight = 1.6, scene = "accident",
+        brief = "A two-car collision was reported near you. Someone may be hurt.",
+        warrant = 0.05, contraband = 0.05,
     },
 
     -- on foot ------------------------------------------------------------------

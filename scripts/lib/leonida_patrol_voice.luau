@@ -28,6 +28,8 @@ return function(M: any)
         kind_dui = 2.31,
         kind_fugitive = 2.51,
         kind_pursuit = 3.75,
+        kind_accident = 3.07,
+        j_cmd_hands = 1.77, j_cmd_out = 3.37, j_cmd_still = 1.93,
         place_none = 0.93,
         ask_1 = 1.93,
         ask_2 = 1.99,

@@ -28,7 +28,7 @@ return function(M: any)
     C.HUD_CHIP_BLUE = { 47, 95, 208, 1 }
     C.HUD_CHIP_RED = { 198, 40, 40, 1 }
     C.PAD_ICON = {
-        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3",
+        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x",
         ["D-pad Left"] = "btn_dpad_left", ["D-pad Right"] = "btn_dpad_right",
         ["D-pad Up"] = "btn_dpad_up", ["D-pad Down"] = "btn_dpad_down",
     }
@@ -320,6 +320,9 @@ return function(M: any)
         local ok, err = pcall(function()
             V.draw_markers()
             V.draw_doc()
+            if V.draw_radar ~= nil then
+                V.draw_radar()
+            end
             V.draw_hud_a()
             if V.draw_showroom_kit ~= nil then
                 V.draw_showroom_kit()

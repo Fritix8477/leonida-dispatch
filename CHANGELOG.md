@@ -6,6 +6,35 @@ until 1.0.0 every new feature step raises the middle number.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 0.9.0 – 2026-12-11
+
+### Added
+- **Patrol radar** (top right, on duty in a car): dual radar with your speed, the
+  speed of the car right ahead and its tag, in mph. A target over 60 mph shows red
+  in the FAST window.
+- **Random traffic events:** every minute or two a car near you runs red lights,
+  speeds or weaves through traffic. A yellow marker follows it; pull it over for a
+  justified stop (+XP, the right offence on the ticket).
+- **Personalities:** drivers and people on foot answer differently (polite,
+  annoyed, panicked, cocky, tired, chatty, drunk). Honest people repeat their story,
+  liars change it.
+- **People run:** a shoplifter or other guilty person on foot can bolt. They show
+  warning signs first (nervous, looking around) and flee when the stress gets too
+  high; catch them within 3 m or lose them.
+- **Armed drivers** *(experimental)*: some get out after the stop and fight with
+  fists or run. No shots are fired.
+- **Gun pointed at someone:** they get scared and may raise their hands. A command
+  button (X, Alt+G) shouts "Show me your hands", "Step out of the vehicle" and "Don't move".
+- **Every call in the test list:** F4 page "test every call".
+- New officer voice clips for the commands and the accident call.
+
+### Changed
+- People now leave a car through the door instead of teleporting out.
+- Fleeing drivers push harder through traffic.
+- Accident scenes: cars stand closer together and drivers walk out.
+- The patrol car from the locker room is placed lower (no more floating).
+- The stop key works again at buses and trucks.
+
 ## 0.8.0 – 2026-12-11
 
 ### Added

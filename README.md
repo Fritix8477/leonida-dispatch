@@ -11,7 +11,7 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.4.0 or newer |
-| **Version** | 0.8.0, see the [changelog](CHANGELOG.md) |
+| **Version** | 0.9.0, see the [changelog](CHANGELOG.md) |
 | **State** | Early build, no release yet. Some parts are untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 
@@ -88,6 +88,7 @@ Custom Menus** → **Leonida Patrol** and pick **Add police station here** or
 | RB + D-pad Down (press again for each stage) | Alt+K | Emergency stages in a police car: lights only, then siren, then off |
 | L3 in a police car (once / twice quickly) | – | The game's light bar button: lights only or off / lights and siren |
 | RB + D-pad Up | Alt+L | Light bar on / off |
+| X (while aiming a gun at someone) | Alt+G | Shout a command: hands up, step out, don't move |
 | RB + D-pad Left, then F4 menu | Alt+H | Show or hide the HUD |
 
 The HUD always shows the next step and the button for it, so you don't have to

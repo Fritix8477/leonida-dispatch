@@ -26,6 +26,7 @@ return function(M: any)
     C.FOOT_STAGE_NEXT = {
         locate = "Find the person marked in red and walk up",
         stopped = "Talk to the person",
+        foot_chase = "Run after them and catch them on foot",
     }
 
     C.FOOT_QUESTIONS = {
@@ -181,6 +182,11 @@ return function(M: any)
         local s = M.stop() :: Stop
         s.foot = true
         V.foot_record(s.record, kind)
+        -- a guilty or scared person may run (forced by the test call "Shoplifter runs")
+        s.foot_flee = s.mood == "flee_early" -- forced by the test call: runs at 11 m
+        if V.foot_flee_will ~= nil and V.mind_new ~= nil then
+            V.mind_new(s, V.foot_flee_will(s.record)) -- otherwise stress decides (lib/leonida_patrol_mind.luau)
+        end
         hint(string.upper(kind.title), "Suspect marked in red. Walk up to them on foot.", 7)
         return true
     end
@@ -192,12 +198,66 @@ return function(M: any)
         V.keep_driver(s.driver, true)
         s.stage = "stopped"
         s.timer = 99 -- make the TALK prompt on the next check
+        s.mind = nil
         log("foot stop: contact, mood " .. tostring(s.mood))
         hint("STOP", s.record.name .. " stops. Talk to them (" .. ctl("stop") .. " or TALK).", 5)
+        if V.opener ~= nil then
+            hint(string.upper(s.record.name), V.opener(s.record), 5)
+        end
     end
 
     -- every tick for a stop on foot; the main update_stop does the rest
+    -- Foot chase (user-approved experiment 2026-12-11, untested): TASK_FLEE_PED "h,h,i32,u64->"
+    -- (research signature). Any error switches V.ai group "footflee" off and the person just stays.
+    C.FOOT_FLEE_START_M = 11 -- the person bolts when the officer gets this close
+    C.FOOT_CATCH_M = 3.0 -- caught when the officer on foot is this close
+    C.FOOT_ESCAPE_M = 150
+    C.FOOT_CHASE_S = 80
+
+    local function flee_task(s: Stop, me: string): boolean
+        return V.ai("footflee", "TASK::TASK_FLEE_PED", "h,h,i32,u64->", s.driver, me, 0, 0)
+    end
+
     function V.update_foot_stop(s: Stop, me: string, dt: number, d: number)
+        local bolt = false
+        if s.stage == "locate" then
+            if s.foot_flee and d <= C.FOOT_FLEE_START_M then
+                bolt = true
+            elseif s.mind ~= nil and V.mind_tick ~= nil then
+                bolt = V.mind_tick(s, me, dt, d, false)
+            end
+        end
+        if bolt then
+            s.foot_flee = false
+            s.mind = nil
+            call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", s.driver, true, true)
+            V.keep_driver(s.driver, true)
+            if flee_task(s, me) then
+                s.stage, s.timer, s.ai_timer = "foot_chase", 0, 0
+                s.record.evaded = true
+                log("foot chase: " .. s.record.name .. " runs")
+                hint("FOOT PURSUIT", s.record.name .. " is running! Chase them on foot.", 6)
+                return
+            end
+            log("foot chase: flee task unavailable, the person stays")
+        end
+        if s.stage == "foot_chase" then
+            s.timer += dt
+            s.ai_timer = (s.ai_timer or 0) + dt
+            if s.ai_timer >= 3 then
+                s.ai_timer = 0
+                flee_task(s, me)
+            end
+            if d <= C.FOOT_CATCH_M and vehicle_of(me) == nil then
+                hint("FOOT PURSUIT", "You caught " .. s.record.name .. ".", 4)
+                V.foot_contact(s, me)
+            elseif d > C.FOOT_ESCAPE_M or s.timer > C.FOOT_CHASE_S then
+                hint("DISPATCH", s.record.name .. " got away. Call closed.", 5)
+                M.add_xp(-15, "the suspect got away")
+                M.clear_stop(true)
+            end
+            return
+        end
         if s.stage == "locate" then
             if d <= C.FOOT_CONTACT_M and vehicle_of(me) == nil then
                 V.foot_contact(s, me)
