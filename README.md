@@ -1,4 +1,6 @@
-<h1 align="center">Leonida Patrol</h1>
+<p align="center">
+  <img src=".github/banner.jpg" alt="Leonida Patrol" width="100%">
+</p>
 
 <p align="center">
   <b>Play GTA VI as a police officer.</b><br>
