@@ -1,4 +1,4 @@
-// Leonida Patrol installer / launcher: one self-contained, custom-drawn window.
+﻿// Leonida Patrol installer / launcher: one self-contained, custom-drawn window.
 // The mod files and the logo are embedded. Finds the VISE folder, installs or
 // removes the mod, sets the vise.ini values it needs and starts the game runner.
 // Silent use: LeonidaPatrolInstaller.exe -Target "D:\Game" [-Uninstall]
@@ -53,6 +53,22 @@ static class Theme
             {
                 using (var b = new LinearGradientBrush(r, Color.FromArgb(20, 30, 84), Color.FromArgb(84, 18, 92), 60f)) g.FillPath(b, p);
                 using (var pen = new Pen(Color.FromArgb(200, Pink), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
+            }
+            Bitmap emblem = null;
+            try { using (var rs = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.png")) if (rs != null) emblem = new Bitmap(rs); } catch { }
+            if (emblem != null)
+            {
+                // the star of the logo, cut out by the build script
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                using (var p = Round(r, size * 0.2f))
+                {
+                    g.SetClip(p);
+                    g.DrawImage(emblem, r);
+                    g.ResetClip();
+                    using (var pen = new Pen(Color.FromArgb(200, Pink), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
+                }
+                emblem.Dispose();
+                return bmp;
             }
             using (var f = new Font("Segoe UI Black", size * 0.46f, FontStyle.Italic, GraphicsUnit.Pixel))
             {

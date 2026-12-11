@@ -48,6 +48,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
   partner at the suspect for five seconds. Never automatic; suspects still do not shoot.
 
 ### Changed
+- **New logo** ("Neon Leonida Patrol Skyline") in the README, the launcher window and the program icon.
 - **Ask for ID goes over the radio:** you call the check in (10-29), dispatch answers by voice
   with random wording: clear, active warrant, or invalid license. The warrant no longer
   shows on the license card.
