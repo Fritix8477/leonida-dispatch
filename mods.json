@@ -10,6 +10,12 @@
   "vise_abi": "1.1",
   "files": [
     "scripts/leonida_patrol.luau",
+    "scripts/lib/leonida_patrol_checks.luau",
+    "scripts/lib/leonida_patrol_hud.luau",
+    "scripts/lib/leonida_patrol_lights.luau",
+    "scripts/lib/leonida_patrol_uniform.luau",
+    "scripts/lib/leonida_patrol_partner.luau",
+    "scripts/lib/leonida_patrol_voice.luau",
     "scripts/leonida_patrol/police_station.png",
     "scripts/leonida_patrol/sheriff_station.png",
     "scripts/leonida_patrol/voice/"

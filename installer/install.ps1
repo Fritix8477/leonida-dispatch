@@ -22,6 +22,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Source = Join-Path $RepoRoot "scripts"
 $ModFiles = @("leonida_patrol.luau")
 $ModDirs = @("leonida_patrol")
+$LibPattern = "leonida_patrol_*.luau" # the mod's require() modules in scripts\lib
 $IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144" }
 
 function Say([string]$text, [string]$color = "Gray") { Write-Host $text -ForegroundColor $color }
@@ -149,6 +150,7 @@ $Scripts = Join-Path $Target "scripts"
 if ($Uninstall) {
     foreach ($f in $ModFiles) { $p = Join-Path $Scripts $f; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     foreach ($d in $ModDirs) { $p = Join-Path $Scripts $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Get-ChildItem -Path (Join-Path $Scripts "lib") -Filter $LibPattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
     Say "Leonida Patrol removed from $Scripts (your saved data in scripts\.data is kept)." "Green"
     exit 0
 }
@@ -168,8 +170,12 @@ foreach ($d in $ModDirs) {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item -Path (Join-Path (Join-Path $Source $d) "*") -Destination $dest -Recurse -Force
 }
+$libDest = Join-Path $Scripts "lib"
+New-Item -ItemType Directory -Force -Path $libDest | Out-Null
+$libFiles = @(Get-ChildItem -Path (Join-Path $Source "lib") -Filter $LibPattern -File)
+foreach ($l in $libFiles) { Copy-Item -LiteralPath $l.FullName -Destination $libDest -Force }
 Set-ViseIni (Join-Path $Target "vise.ini") $IniValues
-$count = (Get-ChildItem -LiteralPath (Join-Path $Scripts "leonida_patrol") -Recurse -File).Count + $ModFiles.Count
+$count = (Get-ChildItem -LiteralPath (Join-Path $Scripts "leonida_patrol") -Recurse -File).Count + $ModFiles.Count + $libFiles.Count
 Say ""
 Say "Installed: $count files in $Scripts" "Green"
 Say "Start the game (or keep it running: the script reloads itself) and look for 'leonida_patrol: loaded' in $Target\vise.log."

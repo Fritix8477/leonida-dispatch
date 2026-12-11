@@ -58,6 +58,8 @@ to your runner `.exe`:
 ```
 scripts\
 ├── leonida_patrol.luau      the script VISE loads
+├── lib\
+│   └── leonida_patrol_*.luau  parts of the mod (HUD, lights, partner, ...)
 └── leonida_patrol\
     ├── police_station.png   station icons
     ├── sheriff_station.png
