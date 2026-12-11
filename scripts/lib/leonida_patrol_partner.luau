@@ -221,12 +221,64 @@ return function(M: any)
         V.cop_near = if first ~= nil and dist_between(me, first) <= C.COP_TALK_M then first else nil
     end
 
+    -- Officers still drew their guns on the armed player at the station
+    -- (2026-12-11), even with the COP group and SET_EVERYONE_IGNORE_PLAYER. On
+    -- duty every officer within C.CALM_COP_M gets SET_BLOCKING_OF_NON_TEMPORARY_EVENTS
+    -- (the research signature the driver/partner code already uses, V.ai group
+    -- "keep"), so a seen gun does not start their threat reaction; released past
+    -- C.CALM_FREE_M, off duty and on unload. The partner is left to its own code.
+    C.CALM_COP_M = 45
+    C.CALM_FREE_M = 90
+    V.calmed = {} :: { [string]: boolean }
+    function V.calm_cops(me: string)
+        if V.nearby_peds_broken then
+            return
+        end
+        local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
+        local fresh = 0
+        for _, h in V.nearby_peds(me) do
+            if not V.calmed[h] and h ~= partner and not is_dead(h) and is_cop_quiet(h)
+                and dist_between(me, h) <= C.CALM_COP_M then
+                if V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true) then
+                    V.calmed[h] = true
+                    fresh += 1
+                end
+            end
+        end
+        for h in V.calmed do
+            if not valid(h) or is_dead(h) or dist_between(me, h) > C.CALM_FREE_M then
+                if valid(h) and h ~= partner then
+                    V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, false)
+                end
+                V.calmed[h] = nil
+            end
+        end
+        if fresh > 0 then
+            local n = 0
+            for _ in V.calmed do
+                n += 1
+            end
+            log(string.format("calm cops: %d new, %d kept calm", fresh, n))
+        end
+    end
+
+    function V.release_calm()
+        local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
+        for h in V.calmed do
+            if valid(h) and h ~= partner then
+                V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, false)
+            end
+        end
+        V.calmed = {}
+    end
+
     function V.forget_cop_near()
         for _, pr in V.cop_prompts do
             remove_prompt(pr)
         end
         V.cop_prompts = {}
         V.cop_near = nil
+        V.release_calm()
     end
 
     -- every tick while on duty
@@ -235,6 +287,7 @@ return function(M: any)
         if V.cop_scan_timer <= 0 then
             V.cop_scan_timer = 1.5
             V.scan_cop_near(me)
+            V.calm_cops(me)
         end
         if V.want_dismiss then
             V.want_dismiss = false

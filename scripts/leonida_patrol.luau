@@ -444,7 +444,11 @@ local function add_xp(amount: number, why: string)
     local sign = if amount >= 0 then "+" else ""
     hint("PATROL", string.format("%s%d XP: %s", sign, amount, why), 6)
     if after ~= before then
-        hint("PROMOTION", "You have been promoted to " .. after .. "!", 8)
+        if amount >= 0 then
+            hint("PROMOTION", "You have been promoted to " .. after .. "!", 8)
+        else
+            hint("DEMOTION", "You have been demoted to " .. after .. ".", 8)
+        end
     end
 end
 
@@ -495,6 +499,13 @@ type Stop = {
     ai_ok: boolean, -- a driving task (pull aside / flee) was handed to the driver
     ai_timer: number, -- seconds since that task was (re)issued
     held: boolean, -- BRING_VEHICLE_TO_HALT already applied
+    mood: string, -- "comply" | "flee_early" | "flee_late" | "stall"
+    mood_done: boolean, -- the mood's surprise already happened
+    stall_tries: number, -- pull-over attempts a "stall" driver ignored
+    max_v: number, -- fastest the suspect car went in this pursuit
+    news_timer: number, -- seconds to the next dispatch update in a pursuit
+    news_x: number?, -- where the last update saw the car
+    news_y: number?,
 }
 
 type Prisoner = {
@@ -1948,6 +1959,63 @@ end
 
 C.SELF_STOP = { id = "self", title = "Traffic stop", flee = 0.1, warrant = 0.08, contraband = 0.2 }
 
+-- How the suspect reacts (2026-12-11, "the NPCs do nothing"): rolled per stop
+-- from the call's flee chance.
+--   flee_early: runs as soon as it sees police lights within C.SPOT_M, or at the pull-over
+--   flee_late : pulls over, then floors it when the officer walks up to the car
+--   stall     : ignores the pull-over until the siren sounds (or the 3rd try)
+--   comply    : pulls over and waits
+C.SPOT_M = 45
+C.FLOOR_IT_M = 7
+function V.roll_mood(kind: any): string
+    local f = kind.flee or 0
+    local r = rand()
+    if r < f * 0.55 then
+        return "flee_early"
+    elseif r < f then
+        return "flee_late"
+    elseif r < f + 0.18 then
+        return "stall"
+    end
+    return "comply"
+end
+
+-- Lethal force (2026-12-11): a suspect or prisoner who dies within
+-- C.SHOT_WINDOW_S of the player firing (PED::IS_PED_SHOOTING, verified "h->b")
+-- and within C.SHOT_RANGE_M counts as shot by the player. Only a fleeing suspect
+-- with a warrant is a reviewable shooting; anything else (stopped, pulling over,
+-- in custody, no warrant) is misconduct: big XP loss, suspension from duty.
+C.SHOT_WINDOW_S = 4
+C.SHOT_RANGE_M = 120
+C.SUSPEND_S = 300
+V.last_shot = nil :: number?
+V.suspended_until = 0
+V.misconduct = vise.storage.get("misconduct")
+if type(V.misconduct) ~= "number" then
+    V.misconduct = 0
+end
+function V.shot_by_player(me: string, victim: string): boolean
+    return V.last_shot ~= nil and clock_s - (V.last_shot :: number) <= C.SHOT_WINDOW_S
+        and dist_between(me, victim) <= C.SHOT_RANGE_M
+end
+function V.use_of_force(me: string, stage: string, r: any)
+    if stage == "pursuit" and r ~= nil and r.warrant then
+        log("use of force: fleeing suspect with a warrant, reviewed")
+        add_xp(-100, "use of force under review")
+        hint("INTERNAL AFFAIRS", "A fleeing suspect with a warrant was shot. The shooting is under review.", 8)
+        return
+    end
+    V.misconduct += 1
+    vise.storage.set("misconduct", V.misconduct)
+    log(string.format("use of force: unjustified (stage %s), misconduct %d", stage, V.misconduct))
+    local why = if stage == "custody" then "You killed a prisoner in your custody."
+        elseif stage == "pursuit" then "You shot a fleeing suspect who posed no deadly threat."
+        else "You shot a suspect who posed no threat."
+    add_xp(-500, "unjustified use of deadly force")
+    hint("INTERNAL AFFAIRS", why .. string.format(" You are suspended for %d minutes.", C.SUSPEND_S // 60), 10)
+    V.want_suspend = true
+end
+
 local function begin_stop(kind: any, veh: string, drv: string, stage: string)
     local blip = follow_blip(veh, C.COLOR_RED)
     stop = {
@@ -1955,7 +2023,10 @@ local function begin_stop(kind: any, veh: string, drv: string, stage: string)
         record = make_record(kind), blip = blip, prompt = nil,
         timer = 0, lost_timer = 0, boxed_timer = 0, driver_out = false,
         ai_ok = false, ai_timer = 0, held = false,
+        mood = V.roll_mood(kind), mood_done = false, stall_tries = 0,
+        max_v = 0, news_timer = 12, news_x = nil, news_y = nil,
     }
+    log("suspect mood: " .. (stop :: Stop).mood)
 end
 
 local function start_pursuit(s: Stop, me: string)
@@ -1988,8 +2059,11 @@ local function try_pull_over(me: string)
         hint("TRAFFIC STOP", string.format("Get within %d m of the suspect car first.", C.PULLOVER_RANGE_M), 4)
         return
     end
-    if rand() < (s.kind.flee or 0) then
+    if s.mood == "flee_early" then
         start_pursuit(s, me)
+    elseif s.mood == "stall" and not V.siren_sound and s.stall_tries < 2 then
+        s.stall_tries += 1
+        hint("TRAFFIC STOP", "The driver ignores you. Turn on the siren (L3 twice) and try again.", 5)
     else
         s.stage = "halting"
         s.timer = 0
@@ -2024,6 +2098,12 @@ local function accept_offer(me: string)
         return
     end
     offer = nil
+    local place = V.offer_place
+    V.offer_place = nil
+    if place ~= nil then
+        V.begin_respond(me, kind, place)
+        return
+    end
     if not start_search(me, "callout", kind) then
         hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
@@ -2031,6 +2111,114 @@ local function accept_offer(me: string)
     end
     hint("DISPATCH", "Responding. Dispatch is locating the suspect...", 3)
     V.say({ "j_enroute" })
+end
+
+-- Calls spread over the map (2026-12-11): dispatch names a real place (shop,
+-- gas station, bar, bank from the VISE POI catalog, lib/leonida_patrol_places)
+-- between C.CALL_MIN_M and C.CALL_MAX_M away. The player drives there (yellow
+-- map marker + on-screen marker); within C.CALL_ARRIVE_M the usual search for a
+-- driver in the traffic starts. Without a place in range the call is local.
+C.CALL_MIN_M = 300
+C.CALL_MAX_M = 1500
+C.CALL_ARRIVE_M = 110
+C.CALL_RESPOND_S = 300
+C.BLIP_YELLOW = 0x96085F9C
+do
+    local ok, places = pcall(require, "leonida_patrol_places")
+    V.places = if ok and type(places) == "table" then places else {}
+    if not ok then
+        log("call places not available, calls stay local: " .. tostring(places))
+    end
+end
+V.offer_place = nil
+V.respond = nil
+
+function V.fmt_dist(m: number): string
+    if m < 1000 then
+        return string.format("%d M", math.floor(m / 10 + 0.5) * 10)
+    end
+    return string.format("%.1f KM", m / 1000)
+end
+
+function V.pick_call_place(me: string?): any
+    if me == nil or #V.places == 0 then
+        return nil
+    end
+    local px, py = pos(me)
+    if px == nil then
+        return nil
+    end
+    local fits = {}
+    for _, pl in V.places do
+        local dx, dy = pl[2] - (px :: number), pl[3] - (py :: number)
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d >= C.CALL_MIN_M and d <= C.CALL_MAX_M then
+            table.insert(fits, pl)
+        end
+    end
+    if #fits == 0 then
+        return nil
+    end
+    local pl = pick(fits)
+    return { name = pl[1], x = pl[2], y = pl[3], z = pl[4] }
+end
+
+function V.place_dist(me: string, pl: any): number
+    local px, py = pos(me)
+    if px == nil then
+        return 0
+    end
+    local dx, dy = pl.x - (px :: number), pl.y - (py :: number)
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+function V.begin_respond(me: string, kind: any, place: any)
+    local id, err = GameUI.blip({ coords = { x = place.x, y = place.y, z = place.z },
+        style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW })
+    if id == nil then
+        log("call marker failed: " .. tostring(err))
+    end
+    V.respond = { kind = kind, place = place, blip = id, timer = 0 }
+    log(string.format("respond: %s at %s (%.0f, %.0f), %.0f m", kind.id, place.name, place.x, place.y,
+        V.place_dist(me, place)))
+    hint("DISPATCH", string.format("Respond to %s, %s away. Marked in yellow on your map.", place.name,
+        string.lower(V.fmt_dist(V.place_dist(me, place)))), 7)
+    V.say({ "j_enroute" })
+end
+
+function V.cancel_respond(why: string?)
+    local r = V.respond
+    if r == nil then
+        return
+    end
+    remove_blip(r.blip)
+    V.respond = nil
+    if why ~= nil then
+        hint("DISPATCH", why, 5)
+    end
+end
+
+function V.update_respond(me: string, dt: number)
+    local r = V.respond
+    if r == nil then
+        return
+    end
+    r.timer += dt
+    if r.timer > C.CALL_RESPOND_S then
+        V.cancel_respond("You took too long. Call reassigned to another unit.")
+        next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+        return
+    end
+    if search ~= nil or V.place_dist(me, r.place) > C.CALL_ARRIVE_M then
+        return
+    end
+    V.cancel_respond(nil)
+    if not start_search(me, "callout", r.kind) then
+        hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
+        next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+        return
+    end
+    hint("DISPATCH", "On scene at " .. r.place.name .. ". Dispatch is locating the suspect...", 4)
 end
 
 -- called every tick: finishes a running search and starts the stop
@@ -2393,6 +2581,8 @@ local function set_duty(me: string, on: boolean)
             call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
         end
     else
+        V.cancel_respond(nil)
+        V.offer_place = nil
         V.release_partner(if V.partner ~= nil then (V.partner :: any).name .. " goes back to their beat." else nil)
         V.forget_cop_near()
         become_story_character()
@@ -2464,6 +2654,11 @@ local function near_station(me: string): boolean
 end
 
 local function toggle_duty(me: string)
+    if not on_duty and clock_s < V.suspended_until then
+        hint("INTERNAL AFFAIRS", string.format("You are suspended for another %d s.",
+            math.ceil(V.suspended_until - clock_s)), 5)
+        return
+    end
     if not on_duty and not near_station(me) then
         hint("PATROL", "Go to a police station or sheriff's department (marked on your map) to start your shift.", 6)
         return
@@ -2761,6 +2956,23 @@ local function update_targets(me: string, dt: number)
         end
     end
     local st = stop
+    local rc = V.respond
+    if st == nil and rc ~= nil then
+        local pl = rc.place
+        local ok, on = pcall(vise.native.call, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b",
+            pl.x, pl.y, pl.z + 6, proj_x, proj_y)
+        if ok and on == true then
+            local sx, sy = buffer.readf32(proj_x, 0), buffer.readf32(proj_y, 0)
+            if sx >= 0 and sx <= 1 and sy >= 0 and sy <= 1 then
+                local d = V.place_dist(me, pl)
+                V.suspect_draw = { x = sx * screen_w, y = sy * screen_h, fx = sx, fy = sy, call = true,
+                    label = "CALL  " .. V.fmt_dist(d), klabel = "CALL  ·  " .. V.fmt_dist(d) }
+                return
+            end
+        end
+        V.suspect_draw = nil
+        return
+    end
     if st == nil or not valid(st.vehicle) then
         V.suspect_draw = nil
         return
@@ -2831,6 +3043,38 @@ local function update_station_icons(me: string, dt: number)
     icon_draws = draws
 end
 
+-- Dispatch talks during a chase: every C.NEWS_S the suspect's heading, area and
+-- speed (from its own movement since the last update).
+C.NEWS_S = 15
+C.COMPASS = { "east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast" }
+function V.pursuit_news(s: Stop, dt: number)
+    s.news_timer -= dt
+    if s.news_timer > 0 then
+        return
+    end
+    s.news_timer = C.NEWS_S
+    local x, y = pos(s.vehicle)
+    if x == nil then
+        return
+    end
+    local lx, ly = s.news_x, s.news_y
+    s.news_x, s.news_y = x, y
+    if lx == nil or ly == nil then
+        return
+    end
+    local dx, dy = (x :: number) - lx, (y :: number) - ly
+    if dx * dx + dy * dy < 400 then
+        hint("DISPATCH", "Suspect vehicle has stopped moving. Approach with caution.", 5)
+        return
+    end
+    local a = math.atan2(dy, dx) -- 0 = east (+x), counter-clockwise; +y is north on the map
+    local i = (math.floor(a / (math.pi / 4) + 0.5) % 8) + 1
+    local place = V.voice_place(x :: number, y :: number)
+    local area = C.PLACE_NAMES[place] or "the area"
+    hint("DISPATCH", string.format("Suspect heading %s through %s, about %d km/h.", C.COMPASS[i], area,
+        math.floor(speed(s.vehicle) * 3.6 / 5 + 0.5) * 5), 5)
+end
+
 local function update_stop(me: string, dt: number)
     local s = stop
     if s == nil then
@@ -2846,7 +3090,11 @@ local function update_stop(me: string, dt: number)
         return
     end
     if is_dead(s.driver) then
-        add_xp(-25, "the suspect did not survive")
+        if V.shot_by_player(me, s.driver) then
+            V.use_of_force(me, s.stage, s.record)
+        else
+            add_xp(-25, "the suspect did not survive")
+        end
         clear_stop(false)
         return
     end
@@ -2854,6 +3102,19 @@ local function update_stop(me: string, dt: number)
     local d = dist_between(me, s.vehicle)
 
     if s.stage == "locate" then
+        s.ai_timer += dt
+        if s.mood == "flee_early" and s.ai_timer > 1 then
+            s.ai_timer = 0
+            local car = vehicle_of(me)
+            if car ~= nil and d < C.SPOT_M then
+                local ok_l, lit = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                if ok_l and lit == true then
+                    hint("PURSUIT", "The suspect spotted your lights and is running!", 5)
+                    start_pursuit(s, me)
+                    return
+                end
+            end
+        end
         if s.timer > 240 then
             hint("DISPATCH", "Too slow, another unit took the call.", 5)
             clear_stop(true)
@@ -2866,10 +3127,14 @@ local function update_stop(me: string, dt: number)
         local still_driving = vehicle_of(s.driver) == s.vehicle
         local v = speed(s.vehicle)
         s.ai_timer += dt
+        s.max_v = math.max(s.max_v, v)
+        V.pursuit_news(s, dt)
         if not disabled and still_driving then
             if s.ai_ok then
-                -- the flee task drives; re-issue it if the car sits still away from us
-                if s.ai_timer > 4 and v < 3 and d > 20 then
+                -- the flee task drives; re-issue it if the car sits still (every 2 s while
+                -- it never got going, else every 4 s away from us)
+                local stuck = (s.max_v < 8 and s.ai_timer > 2) or (s.ai_timer > 4 and d > 20)
+                if stuck and v < 3 then
                     s.ai_timer = 0
                     s.ai_ok = V.flee(s.vehicle, s.driver, me)
                 end
@@ -2883,7 +3148,9 @@ local function update_stop(me: string, dt: number)
                 end
             end
         end
-        if d < 15 and v < 3 then
+        -- boxed in only counts once the car got going (or tried for 10 s): a fresh
+        -- flee task needs a moment, and ended the chase after 3 s before
+        if d < 15 and v < 3 and (s.max_v >= 8 or s.timer > 10) then
             s.boxed_timer += dt
         else
             s.boxed_timer = 0
@@ -2925,6 +3192,14 @@ local function update_stop(me: string, dt: number)
             s.stage = "stopped"
             s.timer = 0
         end
+    elseif s.stage == "stopped" and s.mood == "flee_late" and not s.mood_done and not s.driver_out
+        and not V.talk_open and vehicle_of(me) == nil and d <= C.FLOOR_IT_M then
+        s.mood_done = true
+        remove_prompt(s.prompt)
+        s.prompt = nil
+        release_vehicle(s.vehicle)
+        hint("PURSUIT", "The driver floors it!", 5)
+        start_pursuit(s, me)
     elseif s.stage == "stopped" then
         -- keep the engine off so the AI driver does not drive away
         -- and (re)make the TALK prompt; checked every 1.5 s, not every frame
@@ -2973,6 +3248,9 @@ local function update_prisoners(me: string, dt: number)
     for _, p in prisoners do
         local alive = valid(p.ped) and not is_dead(p.ped)
         local done = false
+        if not alive and valid(p.ped) and V.shot_by_player(me, p.ped) then
+            V.use_of_force(me, "custody", nil)
+        end
         if not alive then
             remove_blip(p.blip)
             done = true
@@ -3122,23 +3400,36 @@ local function update_dispatch(dt: number)
         offer_timer -= dt
         if offer_timer <= 0 then
             offer = nil
+            V.offer_place = nil
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
             hint("DISPATCH", "Call reassigned to another unit.", 4)
             V.say({ V.voice_pick("gone") })
         end
         return
     end
-    if stop ~= nil or search ~= nil or not callouts_enabled then
+    if stop ~= nil or search ~= nil or V.respond ~= nil or not callouts_enabled then
         return
     end
     next_callout -= dt
     if next_callout <= 0 then
         offer = pick(C.CALLOUTS)
         offer_timer = C.CALLOUT_ACCEPT_S
+        local me = player_ped()
+        local place = V.pick_call_place(me)
+        V.offer_place = place
+        local brief = offer.brief
+        local where = V.area_of(me)
+        if place ~= nil and me ~= nil then
+            local b = (brief:gsub(" near you%.$", "."))
+            b = (b:gsub(" in your area%.$", "."))
+            brief = string.format("%s Near %s, %s away.", b, place.name,
+                string.lower(V.fmt_dist(V.place_dist(me, place))))
+            where = V.voice_place(place.x, place.y)
+        end
         -- stays until the call is taken or runs out (update_hud closes it)
-        V.offer_toast = hint("DISPATCH: " .. string.upper(offer.title), offer.brief, C.CALLOUT_ACCEPT_S,
+        V.offer_toast = hint("DISPATCH: " .. string.upper(offer.title), brief, C.CALLOUT_ACCEPT_S,
             { key = "accept", label = "Accept call" })
-        V.say({ V.voice_pick("intro"), "kind_" .. offer.id, "place_" .. V.area_of(player_ped()), V.voice_pick("ask") })
+        V.say({ V.voice_pick("intro"), "kind_" .. offer.id, "place_" .. where, V.voice_pick("ask") })
     end
 end
 
@@ -3202,6 +3493,14 @@ local function update_hud(me: string)
             else
                 h.prompt = { key = "finish", label = "End stop" }
             end
+        elseif V.respond ~= nil then
+            local r = V.respond
+            local d = V.place_dist(me, r.place)
+            table.insert(lines, string.format("%s: drive to %s (%s)", r.kind.title, r.place.name, V.fmt_dist(d)))
+            h.head = string.upper(r.kind.title)
+            h.sub = string.format("NEAR %s  ·  %s", string.upper(r.place.name), V.fmt_dist(d))
+            h.status = "Drive to the yellow marker"
+            h.prompt = { key = "finish", label = "Cancel call" }
         elseif offer ~= nil then
             table.insert(lines, string.format("DISPATCH: %s  - %s to respond (%ds)", offer.title, ctl("accept"), math.ceil(offer_timer)))
             h.head = string.upper(offer.title)
@@ -3510,6 +3809,11 @@ vise.on_tick(function(dt: number)
                 self_initiated_stop(me)
             end
         end
+        if want_end and V.respond ~= nil then
+            want_end = false
+            V.cancel_respond("Call cancelled.")
+            next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+        end
         if want_end then
             want_end = false
             if stop ~= nil then
@@ -3530,11 +3834,23 @@ vise.on_tick(function(dt: number)
             V.join_police(me, true) -- again after a morph, respawn or reload
         end
 
+        -- lethal force check: remember when the player last fired
+        local ok_sh, shooting = call("PED::IS_PED_SHOOTING", "h->b", me)
+        if ok_sh and shooting == true then
+            V.last_shot = clock_s
+        end
+        if V.want_suspend then
+            V.want_suspend = false
+            V.suspended_until = clock_s + C.SUSPEND_S
+            set_duty(me, false)
+            page:set_toggle("on_duty", on_duty)
+        end
+        V.update_respond(me, step)
         update_search(me)
         update_dispatch(step)
         update_stop(me, step)
         update_prisoners(me, step)
-        V.update_partner(me, step)
+        V.update_partner(me, step) -- also keeps nearby officers calm (V.calm_cops)
     else
         if want_accept or want_stop or want_end or want_transport or want_callout_now then
             hint("PATROL", "You are off duty. Go on duty first (" .. ctl("duty") .. ").", 4)
@@ -3646,6 +3962,7 @@ end)
 
 local function cleanup(reason: string?)
     clear_stop(true)
+    V.cancel_respond(nil)
     for _, p in prisoners do
         free_prisoner(p)
     end

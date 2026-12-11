@@ -303,7 +303,8 @@ return function(M: any)
         if sd ~= nil and sd.fx ~= nil then
             local x, y = sd.fx * W, sd.fy * H
             Draw.shape("tri_down", x - 17, y - 36, 34, 32, { 255, 255, 255, 1 })
-            Draw.shape("tri_down", x - 12, y - 33, 24, 23, { 227, 52, 47, 1 })
+            -- red for the suspect, yellow for a call location to drive to
+            Draw.shape("tri_down", x - 12, y - 33, 24, 23, if sd.call then { 240, 190, 40, 1 } else { 227, 52, 47, 1 })
             V.draw_marker_label(sd.klabel, x, y + 2)
         end
     end

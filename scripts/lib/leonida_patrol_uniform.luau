@@ -280,6 +280,11 @@ return function(M: any)
             return
         end
         local cop = C.COP_GROUP % 0x100000000
+        -- The COP group is off since 2026-12-11: suspects showed the "can't target"
+        -- reticle (likely because the player was on the police side), and the group
+        -- did not stop officers aiming anyway (V.calm_cops does that now).
+        -- A player still in COP (older version) is put back.
+        on = on and C.USE_COP_GROUP == true
         if on and g ~= cop then
             V.saved_rel_group = g
             call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", me, cop)
