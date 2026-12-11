@@ -22,8 +22,7 @@ your officer answers with real Florida Highway Patrol 10-codes, and every
 traffic stop ends with a decision you have to justify.
 
 > [!NOTE]
-> Work in progress, no release yet. What changed is in the [changelog](CHANGELOG.md),
-> what comes next in the [roadmap](ROADMAP.md).
+> Work in progress, no release yet.
 
 > [!WARNING]
 > Some parts have not been played through in the game yet: the driving AI
@@ -118,7 +117,7 @@ answers with Florida Highway Patrol codes:
 | Stop cleared | 10-98 | Copy |
 
 The voices are made with [Piper](https://github.com/rhasspy/piper) and a radio
-filter (`tools/make_dispatch_voice.py`). Turn them off in the F4 menu
+filter. Turn them off in the F4 menu
 (**Dispatch voice**).
 
 ### Traffic stops

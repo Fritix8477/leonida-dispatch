@@ -2,3 +2,9 @@ samples/
 .data/
 __pycache__/
 *.wav
+
+# not needed to play the mod (kept locally only)
+ROADMAP.md
+CHANGELOG.md
+tools/
+scripts/leonida_patrol/voice/lengths.txt
