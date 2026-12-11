@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.jpg" alt="Leonida Patrol" width="100%">
+  <img src=".github/banner-skyline.jpg" alt="Leonida Patrol" width="100%">
 </p>
 
 **Leonida Patrol** makes you a patrol officer in GTA VI. You pick your own
