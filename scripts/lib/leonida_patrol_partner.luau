@@ -6,13 +6,14 @@
 type Partner = {
     ped: string,
     name: string,
-    stage: string, -- "follow" | "boarding" | "in_car"
+    stage: string, -- "follow" | "in_car" (only for the saved state)
     timer: number,
     task_timer: number,
     seat_try: number,
     blip: number?,
     waiting: boolean, -- told to wait here
-    at_wheel: boolean?, -- moved behind the wheel to keep the light bar on
+    at_wheel: boolean?, -- no longer used (the wheel trick for the light bar is gone)
+    joined: boolean?, -- in the player's ped group (done in the next tick)
 }
 
 return function(M: any)
@@ -32,18 +33,16 @@ return function(M: any)
     local follow_blip = M.follow_blip
     local remove_blip = M.remove_blip
     local remove_prompt = M.remove_prompt
-    local task_call = M.task_call
     local officer_spots = M.officer_spots
     local scan_officers = M.scan_officers
-    local seat_free = M.seat_free
 
     -- ---------------------------------------------------------------------------
     -- Patrol partner (2026-12-11): on duty and on foot, talk to an officer (game
     -- TALK prompt, or the stop key within C.COP_TALK_M) and ask them to ride along.
-    -- They follow you on foot, get into your car (front passenger first) and wait
-    -- in it while you work a stop. Same tasks as the prisoners (TASK_GO_TO_ENTITY /
-    -- TASK_ENTER_VEHICLE, user-approved experiment); without them they are seated
-    -- directly. Officers are found with GET_CLOSEST_PED, ped type 6 (confirmed).
+    -- Rebuilt 2026-12-12: they join the player's ped group (leonida_patrol_group.luau)
+    -- and the game's own AI makes them follow, get in, get out and fight. Our old
+    -- follow / enter / cover orders overwrote each other and pulled the player out of
+    -- the car: give the partner NO task orders here.
     -- ---------------------------------------------------------------------------
     V.partner = nil :: Partner?
     V.want_combat_test = false
@@ -53,8 +52,14 @@ return function(M: any)
     V.cop_menu_open = false
     V.want_dismiss = false
     C.COP_TALK_M = 4
-    C.PARTNER_SEATS = { 0, 1, 2 } -- front passenger first; prisoners take the back first
-    C.PARTNER_LOST_M = 150
+    C.PARTNER_ON = true -- false = officers no longer offer to ride along
+    -- what the player reads when the partner is out of the group by themselves
+    C.PARTNER_END = {
+        dead = "%s is down.",
+        lost = "You lost %s. They went back to their beat.",
+        wheel = "%s got into the wrong seat and stepped out. Ask them again.",
+        attack = "%s turned on you and is off the patrol.",
+    }
     C.COP_SMALL_TALK = {
         "Quiet so far. Too quiet, if you ask me.",
         "Some guy tried to pay a parking ticket with a coupon. Long day.",
@@ -71,11 +76,9 @@ return function(M: any)
         end
         V.partner = nil
         remove_blip(p.blip)
-        if valid(p.ped) then
-            if vehicle_of(p.ped) ~= nil then
-                call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped) -- never drive off in your car
-            end
-            V.keep_driver(p.ped, false)
+        if V.group_test ~= nil and V.group_ped == p.ped then
+            V.group_release("partner released")
+        elseif valid(p.ped) then
             call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(p.ped))
         end
         log("partner: " .. p.name .. " released")
@@ -85,13 +88,14 @@ return function(M: any)
     end
 
     function V.take_partner(cop: string)
+        if C.PARTNER_ON ~= true then
+            hint("PARTNER", "Patrol partners are switched off for now.", 4)
+            return
+        end
         if V.partner ~= nil then
             V.release_partner(nil)
         end
-        -- ours now, and deaf to what happens around them, or their own police work
-        -- takes them away again (as with the prisoners)
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", cop, true, true)
-        V.keep_driver(cop, true)
         local name = "Officer " .. pick(C.LAST_NAMES)
         V.partner = {
             ped = cop, name = name, stage = "follow", timer = 0, task_timer = 99, seat_try = 1,
@@ -162,7 +166,8 @@ return function(M: any)
         local found: { { any } } = {}
         if not V.nearby_peds_broken then
             for _, h in V.nearby_peds(me) do
-                if not is_dead(h) and vehicle_of(h) == nil and is_cop_quiet(h) then
+                -- the partner carries the player's relationship group and may no longer count as police
+                if not is_dead(h) and vehicle_of(h) == nil and (h == V.group_ped or is_cop_quiet(h)) then
                     local d = dist_between(me, h)
                     if d <= C.COP_PROMPT_M then
                         table.insert(found, { h, d })
@@ -239,7 +244,9 @@ return function(M: any)
         local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
         local fresh = 0
         for _, h in V.nearby_peds(me) do
-            if not V.calmed[h] and h ~= partner and not (V.ghost ~= nil and h == V.ghost.ped) and not is_dead(h) and is_cop_quiet(h)
+            if h == V.group_ped then
+                V.calmed[h] = true -- group test: left alone here, the mark only keeps them out of the suspect search
+            elseif not V.calmed[h] and h ~= partner and not (V.ghost ~= nil and h == V.ghost.ped) and not is_dead(h) and is_cop_quiet(h)
                 and dist_between(me, h) <= C.CALM_COP_M then
                 if V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true) then
                     V.calmed[h] = true
@@ -285,10 +292,8 @@ return function(M: any)
 
     -- every tick while on duty
     -- ---------------------------------------------------------------------
-    -- The partner works the call (2026-12-11, untested): at a stopped car they
-    -- run the plate after C.PARTNER_PLATE_S, get out and cover the passenger
-    -- side (TASK_GO_TO_ENTITY, as following); in a pursuit they talk on the radio.
-    -- Returns true while covering (the normal follow logic waits).
+    -- The partner works the call: at a stopped car they run the plate after
+    -- C.PARTNER_PLATE_S, in a pursuit they talk on the radio. No task orders.
     -- ---------------------------------------------------------------------
     C.PARTNER_PLATE_S = 3
     C.PARTNER_TALK_S = 22
@@ -299,14 +304,14 @@ return function(M: any)
         "Careful, he's cutting through traffic!",
         "He's slowing down, get ready!",
     }
-    function V.partner_works(me: string, p: any, d: number, dt: number): boolean
+    function V.partner_works(p: any, dt: number)
         local s = M.stop()
         if s == nil then
-            p.work_stop, p.cover = nil, false
-            return false
+            p.work_stop = nil
+            return
         end
         if p.work_stop ~= s then
-            p.work_stop, p.work_t, p.plate_done, p.cover, p.talk_t = s, 0, false, false, 0
+            p.work_stop, p.work_t, p.plate_done, p.talk_t = s, 0, false, 0
         end
         p.work_t += dt
         if s.stage == "pursuit" then
@@ -315,37 +320,40 @@ return function(M: any)
                 p.talk_t = 0
                 hint("PARTNER", p.name .. ": " .. pick(C.PARTNER_CHASE_LINES), 4)
             end
-            return false
+            return
         end
-        if s.stage ~= "stopped" or s.foot or p.waiting then
-            return false
+        if s.stage ~= "stopped" or s.foot or p.waiting or p.plate_done or p.work_t < C.PARTNER_PLATE_S then
+            return
         end
-        if not p.plate_done and p.work_t >= C.PARTNER_PLATE_S then
-            p.plate_done = true
-            if not s.record.plate_run then
-                hint("PARTNER", p.name .. ": I'll run the plate.", 3)
-                V.run_plate(s.record)
-                log("partner: ran the plate")
+        p.plate_done = true
+        if not s.record.plate_run then
+            hint("PARTNER", p.name .. ": I'll run the plate.", 3)
+            V.run_plate(s.record)
+            log("partner: ran the plate")
+        end
+    end
+
+    -- lights.luau put a partner left in the car behind the wheel to keep the light bar on. The group AI gets out
+    -- with the player, so nobody is moved around any more: the hidden driver (V.ghost) keeps the bar on instead.
+    function V.partner_in(_veh: string): any
+        return nil
+    end
+
+    -- into the player's ped group; after a script reload too (V.load_work brings back a partner without `joined`)
+    local function join(me: string, p: any)
+        p.joined, p.at_wheel = true, false
+        local ok = V.group_start(me, p.ped, function(why: string)
+            if V.partner ~= p then
+                return -- released by us
             end
+            V.partner = nil
+            remove_blip(p.blip)
+            hint("PARTNER", string.format(C.PARTNER_END[why] or "%s goes back to their beat.", p.name), 5)
+            log("partner: " .. p.name .. " out (" .. why .. ")")
+        end)
+        if not ok then
+            V.release_partner(p.name .. " can't ride along right now.")
         end
-        -- cover the stopped car once the player is out
-        if vehicle_of(me) ~= nil then
-            return false
-        end
-        if not p.cover then
-            p.cover = true
-            p.task_timer = 99
-            if vehicle_of(p.ped) ~= nil then
-                call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped)
-                p.at_wheel = false
-            end
-            log("partner: covering the stopped car")
-        end
-        if p.task_timer > 3 and valid(s.vehicle) and dist_between(p.ped, s.vehicle) > 4 then
-            p.task_timer = 0
-            task_call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", p.ped, s.vehicle, -1, 3.0, 1.0)
-        end
-        return true
     end
 
     function V.update_partner(me: string, dt: number)
@@ -396,61 +404,14 @@ return function(M: any)
         if p == nil then
             return
         end
-        if not valid(p.ped) or is_dead(p.ped) then
-            remove_blip(p.blip)
-            V.partner = nil
-            hint("PARTNER", p.name .. " is down.", 5)
-            return
-        end
-        p.timer += dt
-        p.task_timer += dt
-        local d = dist_between(me, p.ped)
-        if d > C.PARTNER_LOST_M then
-            V.release_partner("You lost " .. p.name .. ". They went back to their beat.")
-            return
-        end
-        if V.partner_works(me, p, d, dt) then
-            return
-        end
-        local my_car = vehicle_of(me)
-        local their_car = vehicle_of(p.ped)
-        if my_car ~= nil then
-            if their_car == my_car then
-                if p.stage ~= "in_car" then
-                    p.stage = "in_car"
-                    log("partner: in the car")
-                end
-            elseif p.waiting then
-                -- told to wait: stays put
-            elseif p.stage == "boarding" then
-                if p.timer > 15 then
-                    call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, my_car, C.PARTNER_SEATS[p.seat_try])
-                    p.stage = "follow"
-                    p.timer = 0
-                    log("partner: seated directly after 15 s")
-                end
-            elseif d < 30 then
-                p.seat_try = 1
-                while p.seat_try <= #C.PARTNER_SEATS and not seat_free(my_car, C.PARTNER_SEATS[p.seat_try]) do
-                    p.seat_try += 1
-                end
-                if p.seat_try <= #C.PARTNER_SEATS then
-                    local seat = C.PARTNER_SEATS[p.seat_try]
-                    if not task_call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", p.ped, my_car, 15000, seat, 2.0, 1) then
-                        call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, my_car, seat)
-                    end
-                    p.stage = "boarding"
-                    p.timer = 0
-                end
-            end
-        elseif their_car ~= nil then
-            p.stage = "in_car" -- you got out: they wait in the car
-        else
-            p.stage = "follow"
-            if not p.waiting and p.task_timer > 2.5 and d > 3 then
-                p.task_timer = 0
-                task_call("TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", p.ped, me, -1, 2.5, if d > 8 then 2.0 else 1.0)
+        if not p.joined then
+            join(me, p)
+            if V.partner ~= p then
+                return
             end
         end
+        V.group_hold(p.waiting)
+        p.stage = if vehicle_of(p.ped) ~= nil then "in_car" else "follow"
+        V.partner_works(p, dt)
     end
 end

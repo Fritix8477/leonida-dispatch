@@ -84,7 +84,7 @@ return function(M: any)
             },
             stamp = stamp,
             stamp_bad = bad,
-            foot_l = "Leonida Dept. of Motor Vehicles",
+            foot_l = "Leonida DMV",
             foot_l_bad = false,
             foot_r = "Priors: " .. tostring(#r.priors),
         }
@@ -112,7 +112,7 @@ return function(M: any)
             },
             stamp = stamp,
             stamp_bad = bad,
-            foot_l = if r.stolen then "REPORTED STOLEN" else "Dept. of Motor Vehicles",
+            foot_l = if r.stolen then "REPORTED STOLEN" else "Leonida DMV",
             foot_l_bad = r.stolen,
             foot_r = "",
         }
@@ -129,9 +129,9 @@ return function(M: any)
         local ink = { 28, 40, 60, 1 }
         local W = 480
         local band_h, foot_h = 40, 38
-        local body_h = if c.photo then 150 else 56 + #c.lines * 28
+        local body_h = if c.photo then 174 else 56 + #c.lines * 28
         local H = band_h + body_h + foot_h
-        local x, y = Draw.width() - W - 56, 150
+        local x, y = Draw.width() - W - 52, (V.unit_bottom or 28) + 12 -- under the patrol computer
         Draw.rect(x, y, W, H, { 245, 240, 226, 0.97 })
         Draw.rect(x, y, W, band_h, { 31, 79, 140, 1 })
         Draw.rect(x, y + H - foot_h, W, foot_h, { 227, 220, 202, 0.97 })
@@ -149,7 +149,8 @@ return function(M: any)
             Draw.round_rect(px + 14, py + 68, 72, 56, 22, { 143, 135, 120, 1 })
             tx = x + 134
         end
-        UI.text(c.name, tx, ty, { size = cond(22), face = "condensed", capline = true, color = ink, max_width = x + W - tx - 16 })
+        local ncap = if Draw.measure(c.name, cond(22), "condensed") > x + W - tx - 16 then 17 else 22
+        UI.text(c.name, tx, ty + (22 - ncap), { size = cond(ncap), face = "condensed", capline = true, color = ink, max_width = x + W - tx - 16 })
         local ly = ty + 36
         local small = Draw.cap_size(14, "plain")
         for _, line in c.lines do

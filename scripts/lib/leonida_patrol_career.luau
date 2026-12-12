@@ -178,7 +178,7 @@ return function(M: any)
     end
 
     -- ---------------------------------------------------------------------
-    -- Shift report (shown as a notice for now)
+    -- Shift report: the card of lib/leonida_patrol_screens.luau, a text notice without the UI kit
     -- ---------------------------------------------------------------------
     function V.shift_report()
         local sh = V.shift
@@ -190,7 +190,9 @@ return function(M: any)
             if sh.xp >= 0 then "+" else "", sh.xp, if sh.pay >= 0 then "+" else "-", math.abs(sh.pay),
             V.rep, if rep_d >= 0 then "+" else "", rep_d)
         log("shift report: " .. text)
-        hint("SHIFT REPORT", text, 14)
+        if V.want_report == nil or not V.want_report(sh) then
+            hint("SHIFT REPORT", text, 14)
+        end
     end
 
     function V.note(event: string, a: any, b: any)

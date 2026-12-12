@@ -11,8 +11,8 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.4.0 or newer |
-| **Version** | 0.9.1, see the [changelog](CHANGELOG.md) |
-| **State** | Early build, no release yet. Some parts are untested, see [Not played through yet](#not-played-through-yet) |
+| **Version** | 1.0.0, see the [changelog](CHANGELOG.md) |
+| **State** | 1.0.0. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 
 ## A shift in Leonida
@@ -72,7 +72,7 @@ Start the game and look for `leonida_patrol: loaded` in `vise.log`.
 
 **Your first station.** Key Lento Police Department is already built in. For more,
 drive to a police station or sheriff's office, open **F4** → **Extensions &
-Custom Menus** → **Leonida Patrol** and pick **Add police station here** or
+Custom Menus** → **Leonida Patrol: Places** and pick **Add police station here** or
 **Add sheriff's department here**. Up to 32 stations are kept.
 
 ## First steps
@@ -85,14 +85,14 @@ Do this once, in this order:
 2. **Open the locker room.** On duty, the same prompt at the station now reads
    **LOCKER ROOM**. It sells armour, a first aid kit and ammo, and holds the
    car options below.
-3. **Buy a patrol car.** Police cars stay locked until you buy that model.
-   Stand near parked patrol cars (the showroom shows the ones within 70 m, so
-   the station lot is the place), then pick **Patrol car showroom**. The camera
-   visits each car: **LB / RB** switch, **A** buys, **B** leaves. The first model
-   costs $300; better models cost up to $2,000 and need a higher rank. The car
-   you buy is unlocked and marked.
+3. **Buy a patrol car.** Police cars stay locked; yours comes from the patrol
+   car shop next to the station (locker room → **Patrol car
+   shop**). **LB / RB** switch the model, **A** buys it and opens its equipment:
+   light bar, livery, push bar, cage and paint. **X** takes the car, **B** leaves.
+   The first model costs $300; better models cost more and need a higher rank.
+   To change the car you drive, park it near the shop and open the shop again.
 4. **Bring the car to you.** Lost it or parked far away? Locker room →
-   **Patrol car garage: bring my car**. **Repair patrol car** costs $100.
+   **Bring my car**. **Repair patrol car** costs $100.
 5. **Get in and take a call.** Dispatch offers a call every minute or so:
    **D-pad Right** takes it. No call yet? Pull over any car in front of you
    with **D-pad Left**.
@@ -100,9 +100,9 @@ Do this once, in this order:
    stops, backed tickets and arrests pay; wrongful ones cost you. At a gas
    station your patrol car can be refilled for $25.
 
-If the locker room or the showroom is empty, make sure you are on duty and
-standing close to the station and to parked patrol cars. The mod learns police
-models from cars it has seen, so give it a moment near the lot.
+If the locker room or the shop is empty, make sure you are on duty. The mod
+learns police models and their equipment from patrol cars it has seen, so give
+it a moment near parked ones.
 
 ## Buttons
 
@@ -138,7 +138,8 @@ Dispatch and your officer have their own voices, made with
 | The stop is over | 10-98 | Copy |
 
 Calls use the state's signal codes: signal 1 for a drunk driver, 10 for a stolen
-car, 99 for a hit. Turn the voices off under **Dispatch voice** in the F4 menu.
+car, 99 for a hit. Turn the voices off in the F4 menu: **Leonida Patrol: Settings** →
+**Dispatch voice**.
 
 ## At the driver's window
 
@@ -177,6 +178,8 @@ These parts are built but haven't been tested in the game. Expect bugs:
 - calls across the map, and a running stop surviving a mod update
 - calls on foot (shoplifting, drunk person, disturbance, suspicious person)
 - the locker room and its patrol car
+- the weapon store, the patrol car shop and the uniform with your own face
+- the new patrol computer (top right), the message cards and the introduction
 
 ## Limits
 
@@ -185,9 +188,13 @@ These parts are built but haven't been tested in the game. Expect bugs:
 - The driving AI uses commands that aren't verified for game build 1.0.2.1.
   Each group switches itself off after its first error (`driving ai '...' off`
   in `vise.log`).
-- A script can't hand out weapons. Use the loadout presets in vise-menu.
+- Weapons come from the weapon store (the small plugin `leonida_native.asi` hands them out). There is no taser: the game refuses the Coil Shocker for the player.
 - The game gives no plate text or zone names, so tags are made up per stop and
   areas come from a list of named places.
+
+## The plugin
+
+The small plugin `plugins/leonida_native.asi` gives out weapons and builds the uniform with your own face. Its source is in [`plugin-src`](plugin-src). Build it with CMake against the VISE SDK (`-DCMAKE_PREFIX_PATH=<sdk folder>`). The mod also runs without it, then weapons, armed suspects and the own-head uniform are missing.
 
 ## Credits
 
@@ -201,3 +208,4 @@ These parts are built but haven't been tested in the game. Expect bugs:
   trained on RyanSpeech, **CC BY-NC-SA 4.0**: no commercial use.
 - 10-codes: the Florida Highway Patrol list on RadioReference.
 - Built on [VISE](https://github.com/letilav0/VISE) and its UI kit.
+- `plugins/leonida_native.asi` (source in [`plugin-src`](plugin-src), built with the VISE C++ SDK): the weapon hand-out and outfit code are ported from vise-menu (MIT) by the VISE authors.

@@ -47,7 +47,7 @@ $csPath = Join-Path $tmp "Installer.cs"
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $out = Join-Path $root "LeonidaPatrolInstaller.exe"
 $refs = @("/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll")
-$res = @("/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png")
+$res = @("/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi")
 
 # pass 1: plain build, only used to draw the icon (same drawing code as the program)
 $probe = Join-Path $tmp "probe.exe"

@@ -35,7 +35,7 @@ return function(M: any)
     local function delete(h: string?)
         if h ~= nil and valid(h) then
             V.keep_driver(h, false)
-            pcall(vise.native.call, "ENTITY::DELETE_ENTITY", "buf->", handle_buf(h))
+            V.delete_entity(h)
         end
     end
 

@@ -89,6 +89,15 @@ return {
         twists = { { chance = 0.5, text = "Update: the suspect is believed to be armed. Use caution.", mood = "flee_early" } },
     },
     {
+        -- Always ends in a shoot-out: the driver pulls over, gets a pistol from the native plugin and shoots at you
+        -- (record.shoots, see lib/leonida_patrol_armed.luau). Without the plugin it is a fist fight.
+        id = "shooter", title = "Gunman: shots fired", weight = 0.7, night = 1.3,
+        brief = "Shots were fired from a car. The driver is armed and dangerous. Approach with caution.",
+        flee = 0.0, warrant = 1.0, contraband = 0.0,
+        record = { warrant = true, warrant_for = "Assault with a deadly weapon", armed = true, shoots = true,
+            carry = { text = "a loaded handgun", arrest = true } },
+    },
+    {
         id = "roadrage", title = "Road rage", weight = 1.2,
         brief = "Two drivers are fighting on the road near you.",
         moods = { flee_early = 0.1, flee_late = 0.3, stall = 0.3 },

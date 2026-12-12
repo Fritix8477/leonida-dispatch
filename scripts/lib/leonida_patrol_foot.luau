@@ -118,6 +118,7 @@ return function(M: any)
         ["5B60C3986164BFBB"] = true,
         -- seen as a "suspect" in game, not in the catalog (found by the foot suspect log line)
         ["90672F82474E460F"] = true, -- dog (2026-12-11)
+        ["ED4418E4994E2A59"] = true, -- animal marked as a suspect in the screenshot (2026-12-12, group 0x9BA3F8C6)
     }
     C.FOOT_LEVEL_M = 2.5 -- a person stands about level with the officer (not on a roof)
 

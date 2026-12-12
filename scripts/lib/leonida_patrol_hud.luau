@@ -12,8 +12,7 @@ return function(M: any)
     local toasts = M.toasts
 
     -- ---------------------------------------------------------------------------
-    -- Patrol HUD, layout A (user pick 2026-12-11): no boxes, the game's own
-    -- condensed capitals over a soft dark blur. Top left: duty block; bottom
+    -- Patrol HUD: the patrol computer top right, messages bottom
     -- centre: the newest message. Drawn by the UI kit on the tick (V.kit_hud),
     -- in the game's font. Our own overlay fonts (vise.ui.load_font) are NOT used:
     -- in game they drew as blue/white blocks (2026-12-11).
@@ -28,7 +27,7 @@ return function(M: any)
     C.HUD_CHIP_BLUE = { 47, 95, 208, 1 }
     C.HUD_CHIP_RED = { 198, 40, 40, 1 }
     C.PAD_ICON = {
-        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x",
+        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x", A = "btn_a", B = "btn_b",
         ["D-pad Left"] = "btn_dpad_left", ["D-pad Right"] = "btn_dpad_right",
         ["D-pad Up"] = "btn_dpad_up", ["D-pad Down"] = "btn_dpad_down",
     }
@@ -141,146 +140,363 @@ return function(M: any)
         end
     end
 
-    -- Patrol HUD, "call first" (user OK 2026-12-11, made with the ui-ux-pro-max
-    -- rules): the active call is the headline, ON DUTY a small chip, every text at
-    -- least cap 12 in near white, alerts carry a word, the next step and its button
-    -- are always shown.
-    function V.draw_hud_a()
-        local UI = V.UI
-        local Draw = UI.draw
-        local white = UI.look.colors.text
-        local function cond(cap: number): number
-            return Draw.cap_size(cap, "condensed")
+    -- a message is up (the toast uses up to ~60 of the ~360 sprites a frame the game allows)
+    function V.toast_active(): boolean
+        if V.show ~= nil then
+            return false
         end
-        local h = V.hud
-        local compact = V.card ~= nil -- the card needs the sprites: short block during a stop
-        if h ~= nil and M.show_hud() then
-            local x, y = 52, 96
-            local bh = 28 + 18 + 26 + (if h.sub ~= nil then 28 else 0) + 30 + (if h.prompt ~= nil then 44 else 0)
-                + (if h.prompt2 ~= nil then 40 else 0) + (if h.partner ~= nil then 26 else 0)
-                + (if compact then 0 else 64 + (if h.prisoners > 0 then 26 else 0))
-            V.draw_shade("right", 0, 900, y - 24, y + bh, 0.62)
-            local cx = x
-            cx += V.draw_chip("ON DUTY", cx, y, 13, C.HUD_CHIP_BLUE, true) + 10
-            if h.alert_text ~= nil then
-                cx += V.draw_chip(h.alert_text, cx, y, 13, C.HUD_CHIP_RED, false) + 10
-            end
-            UI.text(string.upper(h.rank) .. "  ·  " .. (h.area or "LEONIDA"), cx + 2, y + 6.5,
-                { size = cond(13), face = "condensed", capline = true, tracking = 1.4, color = C.HUD_SOFT,
-                    max_width = math.max(60, 600 - (cx - x)) })
-            local ly = y + 26 + 20
-            UI.text(h.head or "ON PATROL", x, ly, { size = cond(26), face = "condensed", capline = true, tracking = 0.6,
-                max_width = 600 })
-            ly += 26 + 16
-            if h.sub ~= nil then
-                UI.text(h.sub, x, ly, { size = Draw.cap_size(14, "plain"), capline = true, color = C.HUD_SOFT, max_width = 600 })
-                ly += 14 + 14
-            end
-            Draw.shape("chevron_right", x - 5, ly - 4, 22, 22, white)
-            UI.text(h.status, x + 22, ly, { size = Draw.cap_size(14, "bold"), face = "bold", capline = true, max_width = 578 })
-            ly += 14 + 16
-            if h.prompt ~= nil then
-                V.draw_prompt(h.prompt, x, ly, 28)
-                ly += 28 + 16
-            end
-            if h.prompt2 ~= nil then
-                V.draw_prompt(h.prompt2, x, ly - 4, 24)
-                ly += 24 + 16
-            end
-            if not compact then
-                ly += 6
-                local frac = if h.next_xp ~= nil and h.next_xp > 0 then math.clamp(h.xp / h.next_xp, 0, 1) else 1
-                Draw.round_rect(x, ly + 3, 220, 6, 3, { 255, 255, 255, 0.3 })
-                Draw.round_rect(x, ly + 3, math.max(6, 220 * frac), 6, 3, white)
-                UI.text(if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%d XP", h.xp),
-                    x + 236, ly, { size = cond(12), face = "condensed", capline = true, tracking = 1.2, color = C.HUD_SOFT })
-                ly += 12 + 16
-                UI.text(string.format("$%d  ·  REP %d  ·  %d ARRESTS  ·  %d CITATIONS  ·  %d PURSUITS", h.pay or 0, h.rep or 50, h.arrests, h.citations, h.pursuits),
-                    x, ly, { size = cond(13), face = "condensed", capline = true, tracking = 1.2, color = C.HUD_SOFT })
-                if h.prisoners > 0 then
-                    ly += 13 + 14
-                    UI.text(string.format("%d IN CUSTODY", h.prisoners), x, ly,
-                        { size = cond(13), face = "condensed", capline = true, tracking = 1.2, color = C.HUD_SOFT })
-                end
-                ly += 13 + 14
-            end
-            if h.partner ~= nil then
-                UI.text("PARTNER  ·  " .. h.partner, x, ly, { size = cond(13), face = "condensed", capline = true,
-                    tracking = 1.2, color = C.HUD_SOFT, max_width = 600 })
+        for _, c in toasts do
+            if c.expires > M.clock_s() then
+                return true
             end
         end
-        V.draw_toast()
+        return false
     end
 
-    -- The newest message that is still up, lower third: kicker chip, headline,
-    -- body, and the button that answers it. Fades in 0.22 s, out 0.18 s.
+    -- ---------------------------------------------------------------------------
+    -- The patrol computer (design C, user pick 2026-12-12): one card top right with the duty header, the call, the
+    -- buttons, and the radar while driving. Same shape as the game's own cards: flat, dark, no blur.
+    -- ---------------------------------------------------------------------------
+    C.UI_PANEL = { 27, 30, 43, 1 }
+    C.UI_CARD = { 31, 33, 45, 1 }
+    C.UI_STRIP = { 42, 46, 64, 1 }
+    C.UI_LINE = { 51, 56, 76, 1 }
+    C.UI_BLUE = { 47, 95, 208, 1 }
+    C.UI_RED = { 179, 38, 30, 1 }
+    C.UI_HOT = { 255, 138, 128, 1 } -- red text on the dark card
+    C.UI_SOFT = { 213, 218, 230, 1 }
+    C.UI_DIM = { 174, 182, 200, 1 }
+    C.UI_INK = { 20, 22, 31, 1 }
+    C.UNIT_W = 404
+    C.UNIT_PIECES = 350 -- the game draws ~360 pieces a frame, the rest is dropped
+    C.UNIT_STATUS_S = 6 -- the next step is shown this long after it changed, then the place / the tag
+    C.UNIT_XP_S = 6 -- XP, pay and reputation show this long after a change
+
+    -- text size for a capital height; asking the kit costs ~100 steps, the answer only changes with font or screen
+    local caps: { [string]: number } = {}
+    local caps_for = ""
+    function V.cap(n: number, face: string): number
+        local Draw = V.UI.draw
+        local now = Draw.font_source() .. tostring(Draw.state.screen_h)
+        if now ~= caps_for then
+            caps, caps_for = {}, now
+        end
+        local key = face .. n
+        local s = caps[key]
+        if s == nil then
+            s = Draw.cap_size(n, face)
+            caps[key] = s
+        end
+        return s
+    end
+
+    -- one line of text: face "condensed" (labels, headlines), "plain" or "bold"; y = top of the capitals
+    function V.put(text: string, x: number, y: number, n: number, face: string, color: any?, align: string?, max_w: number?)
+        V.UI.draw.text(text, x, y, { size = V.cap(n, face), face = face, capline = true, align = align, max_width = max_w,
+            color = color or { 255, 255, 255, 1 }, tracking = if face == "condensed" then 0.5 else nil })
+    end
+
+    function V.money(n: number): string
+        local s = string.format("%d", math.abs(math.floor(n + 0.5)))
+        local out = ""
+        while #s > 3 do
+            out = "," .. string.sub(s, -3) .. out
+            s = string.sub(s, 1, -4)
+        end
+        return (if n < 0 then "-$" else "$") .. s .. out
+    end
+
+    -- a card with round corners and a coloured head (clipped, so the two colours never mix at the corners)
+    function V.card_box(x: number, y: number, w: number, h: number, top_h: number, top: any, body: any)
+        local Draw = V.UI.draw
+        local r = 8
+        Draw.clip({ x, y, w, top_h })
+        Draw.round_rect(x, y, w, top_h + r * 2, r, top)
+        Draw.clip({ x, y + top_h, w, h - top_h })
+        Draw.round_rect(x, y + top_h - r * 2, w, h - top_h + r * 2, r, body)
+        Draw.clip(nil)
+    end
+
+    -- the police star in front of a title; returns the room it takes (0 while the game has not loaded the picture)
+    function V.put_star(x: number, y: number, size: number): number
+        local Draw = V.UI.draw
+        return if Draw.icon("star", x, y, size, size, { 255, 255, 255, 1 }) then size + 10 else 0
+    end
+
+    local unit = { status = "", status_t = -math.huge, sum = "", sum_t = -math.huge }
+
+    function V.draw_unit()
+        local h = V.hud
+        V.unit_bottom = nil
+        if h == nil or V.show ~= nil then
+            return
+        end
+        local Draw = V.UI.draw
+        local now = M.clock_s()
+        local R = V.radar
+        local radar = R ~= nil and R.show == true and V.card == nil -- the ID card needs the room and the pieces
+        local show = M.show_hud()
+        if not show and not radar then
+            return
+        end
+        -- the ID card and a message need sprites (the game draws ~360 a frame): only the call itself while one is up
+        local compact = V.card ~= nil or V.toast_active()
+        if h.status ~= unit.status then
+            unit.status, unit.status_t = h.status, now
+        end
+        local sum = h.xp .. "/" .. tostring(h.pay) .. "/" .. tostring(h.rep)
+        if sum ~= unit.sum then
+            unit.sum, unit.sum_t = sum, now
+        end
+        -- Card and message together come close to the limit: the second line or the button then stays out for these
+        -- seconds. The rows keep their place, so nothing jumps. ~28 / ~22 pieces each, 50 for head and headline.
+        local left = C.UNIT_PIECES - Draw.count() - 50
+        local with_line = left >= 30
+        local with_prompt = left >= (if with_line then 52 else 22)
+        local W = C.UNIT_W
+        local x, y0 = Draw.width() - W - 52, 40
+        local ix, rx = x + 18, x + W - 18
+        local info: string? = nil
+        if show and not compact then
+            local parts = {}
+            if h.partner ~= nil then
+                table.insert(parts, "PARTNER " .. h.partner)
+            end
+            if h.prisoners > 0 then
+                table.insert(parts, h.prisoners .. " IN CUSTODY")
+            end
+            if #parts > 0 then
+                info = table.concat(parts, "  ·  ")
+            end
+        end
+        local prompt2 = if compact then nil else h.prompt2
+        local xp_row = show and not compact and now - unit.sum_t < C.UNIT_XP_S
+
+        -- height first, the card is drawn behind its text
+        local H = 44
+        if show then
+            H += 20 + 25 + 15 + 14 + 18
+            if h.prompt ~= nil then
+                H += 26 + 14
+            end
+            if prompt2 ~= nil then
+                H += 26 + 14
+            end
+            if info ~= nil then
+                H += 12 + 16
+            end
+        end
+        if radar then
+            H += (if show then 2 else 0) + 18 + 33 + 13 + 11 + 16 + 38
+        end
+        if xp_row then
+            H += 40
+        end
+        V.unit_bottom = y0 + H
+        V.card_box(x, y0, W, H, 44, if h.alert_text ~= nil then C.UI_RED else C.UI_BLUE, C.UI_PANEL)
+
+        -- head: rank and area, or the alert
+        local sx = ix - 4
+        sx += V.put_star(sx, y0 + 10, 24)
+        local area = h.area or "LEONIDA"
+        V.put(h.alert_text or string.upper(h.rank), if sx < ix then ix else sx, y0 + 14, 16, "condensed", nil, nil, 220)
+        V.put(area, rx, y0 + 14, 16, "condensed", nil, "right", 160)
+        local y = y0 + 44
+
+        if show then
+            y += 20
+            -- the distance stands beside the headline; a long headline gets the whole line, the distance goes below it
+            local room, line_room = W - 36, W - 36
+            local head = h.head or "ON PATROL"
+            local dw = if h.dist ~= nil then Draw.measure(h.dist, V.cap(20, "condensed"), "condensed", 0.5) + 16 else 0
+            local hw = Draw.measure(head, V.cap(25, "condensed"), "condensed", 0.5)
+            local n = if hw <= room - dw then 25 elseif hw * 0.84 <= room - dw then 21 else 20
+            V.put(head, ix, y + (25 - n), n, "condensed", nil, nil, if n == 20 then room else room - dw + 4)
+            if h.dist ~= nil then
+                if n == 20 then
+                    V.put(h.dist, rx, y + 25 + 14, 15, "condensed", nil, "right")
+                    line_room -= dw
+                else
+                    V.put(h.dist, rx, y + 5, 20, "condensed", nil, "right")
+                end
+            end
+            y += 25 + 15
+            local line = if h.sub == nil or now - unit.status_t < C.UNIT_STATUS_S then h.status else h.sub
+            if with_line then
+                V.put(line, ix, y, 14, "plain", C.UI_SOFT, nil, line_room)
+            end
+            y += 14 + 18
+            if h.prompt ~= nil then
+                if with_prompt then
+                    V.draw_prompt(h.prompt, ix, y, 26)
+                end
+                y += 26 + 14
+            end
+            if prompt2 ~= nil then
+                V.draw_prompt(prompt2, ix, y, 26)
+                y += 26 + 14
+            end
+            if info ~= nil then
+                V.put(info, ix, y, 12, "condensed", C.UI_DIM, nil, W - 36)
+                y += 12 + 16
+            end
+        end
+
+        if radar then
+            if show then
+                Draw.rect(x, y, W, 2, C.UI_LINE)
+                y += 2
+            end
+            y += 18
+            local tg = R.tgt
+            local third = W / 3
+            local function cell(i: number, value: number?, label: string, col: any)
+                local cx = x + third * (i - 0.5)
+                V.put(if value ~= nil then string.format("%d", math.floor(value + 0.5)) else "--", cx, y, 33, "condensed",
+                    if value ~= nil then col else C.UI_DIM, "center")
+                V.put(label, cx, y + 33 + 13, 11, "condensed", C.UI_DIM, "center")
+            end
+            cell(1, if tg ~= nil then tg.kmh else nil, "AHEAD", { 255, 255, 255, 1 })
+            cell(2, if R.fast > 0 then R.fast else nil, "FASTEST", if R.fast > C.RADAR_FAST_KMH then C.UI_HOT else { 255, 255, 255, 1 })
+            cell(3, R.own, "YOU", C.UI_DIM)
+            y += 33 + 13 + 11 + 16
+            local foot_r = if xp_row then 0 else 8
+            Draw.rect(x, y, W, 38 - foot_r, C.UI_STRIP)
+            if foot_r > 0 then
+                Draw.round_rect(x, y + 14, W, 24, 8, C.UI_STRIP)
+            end
+            V.put(if tg ~= nil then "TAG " .. tg.plate else "NO CAR AHEAD", ix, y + 12, 14, "condensed", if tg ~= nil then nil else C.UI_DIM)
+            V.put(if tg ~= nil then V.fmt_dist(tg.d) .. "  ·  MPH" else "MPH", rx, y + 12, 14, "condensed", C.UI_SOFT, "right")
+            y += 38
+        end
+
+        if xp_row then
+            local frac = if h.next_xp ~= nil and h.next_xp > 0 then math.clamp(h.xp / h.next_xp, 0, 1) else 1
+            Draw.rect(x, y, W, 3, C.UI_LINE)
+            Draw.rect(x, y, W * frac, 3, { 255, 255, 255, 1 })
+            V.put(if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%d XP", h.xp),
+                ix, y + 14, 14, "condensed")
+            V.put(V.money(h.pay or 0) .. "  ·  REP " .. tostring(h.rep or 50), rx, y + 14, 14, "condensed", C.UI_SOFT, "right")
+        end
+    end
+
+    -- A message's text in lines. Wrapped once per message, word by word: measuring the growing line again for every
+    -- word on every frame cost ~7300 of the 20000 steps a handler may use and stopped the whole mod (2026-12-12).
+    function V.wrap_lines(t: any, text: string, size: number, room: number): { string }
+        local Draw = V.UI.draw
+        local font = Draw.font_source()
+        if t.lines_out == nil or t.lines_font ~= font then
+            local out: { string } = {}
+            local line, width = "", 0
+            local space = Draw.measure(" ", size, "plain")
+            for word in string.gmatch(text, "%S+") do
+                local w = Draw.measure(word, size, "plain")
+                if line == "" then
+                    line, width = word, w
+                elseif width + space + w > room then
+                    table.insert(out, line)
+                    line, width = word, w
+                else
+                    line, width = line .. " " .. word, width + space + w
+                end
+            end
+            if line ~= "" then
+                table.insert(out, line)
+            end
+            t.lines_out, t.lines_font = out, font
+        end
+        return t.lines_out
+    end
+    local function toast_lines(t: any, size: number, room: number): { string }
+        return V.wrap_lines(t, table.concat(t.lines, " "), size, room)
+    end
+
+    -- Two kinds of messages: short notices sit small above the map, everything with weight (dispatch, pursuit, a
+    -- question with a button, longer texts) is a card at the bottom centre.
+    local function is_note(t: any): boolean
+        if t.note == nil then
+            t.note = t.prompt == nil and t.expires - (t.born or 0) <= 5.1 and string.find(t.title, ":") == nil
+                and t.title ~= "DISPATCH" and t.title ~= "PURSUIT" and string.find(t.title, "WARRANT") == nil
+        end
+        return t.note
+    end
+
+    local function toast_alpha(t: any): number
+        return math.min(math.clamp((M.clock_s() - (t.born or 0)) / 0.18, 0, 1), math.clamp((t.expires - M.clock_s()) / 0.15, 0, 1))
+    end
+
+    local function draw_note(t: any)
+        local Draw = V.UI.draw
+        local W = 404
+        local lines = toast_lines(t, V.cap(13, "plain"), W - 36)
+        local H = 16 + 13 + (if #lines > 0 then 12 + (#lines - 1) * 24 + 13 else 0) + 17
+        local x, y = 33, 812 - H -- ends above the game's turn hint and the map
+        Draw.set_alpha(toast_alpha(t))
+        Draw.round_rect(x, y, W, H, 8, C.UI_CARD)
+        V.put(t.title, x + 18, y + 18, 13, "condensed", nil, nil, W - 36)
+        for i, ln in lines do
+            V.put(ln, x + 18, y + 18 + 13 + 12 + (i - 1) * 24, 13, "plain", C.UI_SOFT)
+        end
+        Draw.set_alpha(1)
+    end
+
+    local function draw_message(t: any)
+        local Draw = V.UI.draw
+        local kicker, head = string.match(t.title, "^(%u[%u ]*):%s*(.+)$")
+        if kicker == nil or head == nil then
+            kicker, head = "LEONIDA PATROL", t.title
+            if t.title == "DISPATCH" or t.title == "RADIO" then
+                kicker, head = t.title, nil
+            end
+        end
+        local red = kicker == "DISPATCH" or kicker == "PURSUIT"
+            or (head ~= nil and (string.find(head, "PURSUIT") ~= nil or string.find(head, "WARRANT") ~= nil))
+        local W = 700
+        local lines = toast_lines(t, V.cap(14, "plain"), W - 40)
+        local H = 34 + 20 + (if head ~= nil then 22 else 0) + (if #lines > 0 then (if head ~= nil then 16 else 0)
+            + (#lines - 1) * 27 + 14 else 0) + 20
+        local pw = if t.prompt ~= nil then V.draw_prompt(t.prompt, 0, 0, 28, true) else 0
+        local a = toast_alpha(t)
+        local x = (Draw.width() - W) / 2
+        local y = Draw.height() - 62 - H + (1 - a) * 8
+        Draw.set_alpha(a)
+        V.card_box(x, y, W, H, 34, if red then C.UI_RED else C.UI_BLUE, C.UI_CARD)
+        V.put(kicker, x + 20, y + 10, 14, "condensed")
+        if t.prompt ~= nil then
+            V.draw_prompt(t.prompt, x + W - 20 - pw, y + 34 + 16, 28)
+        end
+        local ly = y + 34 + 20
+        if head ~= nil then
+            V.put(string.upper(head), x + 20, ly, 22, "condensed", nil, nil, W - 40 - (if pw > 0 then pw + 20 else 0))
+            ly += 22 + 16
+        end
+        for i, ln in lines do
+            V.put(ln, x + 20, ly + (i - 1) * 27, 14, "plain", C.UI_SOFT)
+        end
+        Draw.set_alpha(1)
+    end
+
     function V.draw_toast()
         if V.show ~= nil then
             return -- the showroom owns the lower screen
         end
-        local t: Toast? = nil
-        for _, c in toasts do
+        local note, msg = nil, nil
+        for _, c in toasts do -- newest first
             if c.expires > M.clock_s() then
-                t = c
-                break
+                if is_note(c) then
+                    note = note or c
+                else
+                    msg = msg or c
+                end
             end
         end
-        if t == nil then
-            return
+        if msg ~= nil then
+            draw_message(msg)
         end
-        local UI = V.UI
-        local Draw = UI.draw
-        local kicker, head = string.match(t.title, "^(%u[%u ]*):%s*(.+)$")
-        if kicker == nil or head == nil then
-            kicker, head = "LEONIDA PATROL", t.title
+        -- both at once only when the long one leaves room, else the newer one waits
+        if note ~= nil and V.UI.draw.count() < 130 then
+            draw_note(note)
         end
-        local red = kicker == "DISPATCH" or kicker == "PURSUIT" or string.find(head, "PURSUIT") ~= nil
-            or string.find(head, "WARRANT") ~= nil
-        local a_in = math.clamp((M.clock_s() - (t.born or 0)) / 0.22, 0, 1)
-        local al = math.min(a_in, math.clamp((t.expires - M.clock_s()) / 0.18, 0, 1))
-        local bcap = 15
-        local bsize = Draw.cap_size(bcap, "plain")
-        local lines = {}
-        local line = ""
-        for word in string.gmatch(table.concat(t.lines, " "), "%S+") do
-            local try = if line == "" then word else line .. " " .. word
-            if line ~= "" and Draw.measure(try, bsize, "plain") > 860 then
-                table.insert(lines, line)
-                line = word
-            else
-                line = try
-            end
-        end
-        if line ~= "" then
-            table.insert(lines, line)
-        end
-        local step = 28
-        local hb = 28
-        local total = 28 + 16 + 26 + (if #lines > 0 then 18 + (#lines - 1) * step + bcap else 0)
-            + (if t.prompt ~= nil then 18 + hb else 0)
-        local cx = Draw.width() / 2
-        local top = Draw.height() - 150 - total + (1 - a_in) * 12
-        Draw.set_alpha(al)
-        V.draw_shade("mid", cx - 760, 1520, top - 20, top + total + 20, 0.66)
-        local kcol = if red then C.HUD_CHIP_RED else C.HUD_CHIP_BLUE
-        local kw = V.draw_chip(kicker, 0, 0, 14, kcol, false, true)
-        V.draw_chip(kicker, cx - kw / 2, top, 14, kcol, false)
-        local y = top + 28 + 16
-        UI.text(string.upper(head), cx, y, { size = Draw.cap_size(26, "condensed"), face = "condensed", capline = true,
-            tracking = 0.8, align = "center", max_width = 1200 })
-        y += 26
-        if #lines > 0 then
-            y += 18
-            for i, ln in lines do
-                UI.text(ln, cx, y + (i - 1) * step, { size = bsize, capline = true, align = "center", color = C.HUD_SOFT })
-            end
-            y += (#lines - 1) * step + bcap
-        end
-        if t.prompt ~= nil then
-            local pw = V.draw_prompt(t.prompt, 0, 0, hb, true)
-            V.draw_prompt(t.prompt, cx - pw / 2, y + 18, hb)
-        end
-        Draw.set_alpha(1)
     end
 
     -- Station and suspect labels in the game's font (the station picture itself
@@ -313,19 +529,46 @@ return function(M: any)
     end
 
     -- runs inside V.UI.tick (registered once); nothing on loading screens / fades
+    V.hud_counts = {} :: { [string]: number }
+    V.hud_count_frames = 0
     function V.kit_hud(_dt: number)
         if V.UI == nil or V.hud_failed or V.UI.busy() or V.screen_shown == false then
             return -- loading screen or stop page
         end
         local ok, err = pcall(function()
-            V.draw_markers()
-            V.draw_doc()
-            if V.draw_radar ~= nil then
-                V.draw_radar()
+            -- the message comes first: the game draws at most ~360 sprites a frame (ui_kit max_per_frame), the rest of
+            -- the frame is dropped, and a cut-off "DISPATC" chip with no text was what the player saw
+            local Draw = V.UI.draw
+            local counts = V.hud_counts
+            -- max_before: a part that would only be drawn half (the game drops what is over ~360 sprites a frame,
+            -- 2026-12-12: a grey shade with no text on it) is skipped whole when this many sprites are already used
+            local function part(name: string, fn: any?, max_before: number?)
+                if fn == nil then
+                    return
+                end
+                local before = Draw.count()
+                if max_before ~= nil and before > max_before then
+                    return
+                end
+                fn()
+                counts[name] = (counts[name] or 0) + (Draw.count() - before)
             end
-            V.draw_hud_a()
-            if V.draw_showroom_kit ~= nil then
-                V.draw_showroom_kit()
+            part("toast", V.draw_toast)
+            part("markers", V.draw_markers)
+            part("doc", V.draw_doc)
+            part("report", V.draw_report_card, 160)
+            part("unit", V.draw_unit, if V.card ~= nil then 300 else 200)
+            part("intro", V.draw_intro, 220)
+            part("showroom", V.draw_showroom_kit)
+            V.hud_count_frames += 1
+            if V.hud_count_frames >= 1200 then -- about every 30 s: where do the ~500 sprites a frame come from?
+                local parts = {}
+                for name, n in counts do
+                    table.insert(parts, string.format("%s=%d", name, math.floor(n / V.hud_count_frames + 0.5)))
+                end
+                table.sort(parts)
+                log("hud sprites per frame (avg): " .. table.concat(parts, " ") .. " (limit 360)")
+                V.hud_counts, V.hud_count_frames = {}, 0
             end
         end)
         if not ok then

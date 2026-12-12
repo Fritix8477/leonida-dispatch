@@ -4,7 +4,8 @@
 --   * get out and come at the officer with their fists (TASK_COMBAT_PED, research signature, the same
 --     experiment as the partner combat test; error switches group "combat" off), or
 --   * get out and run on foot (TASK_FLEE_PED, group "footflee").
--- Luau cannot give weapons, so nobody shoots: the gun stays in the story (the officer finds it).
+-- With our own plugin (plugins/leonida_native.asi, see lib/leonida_patrol_native.luau) the suspect really gets a
+-- pistol before the fight and shoots (C.ARMED_SHOOT). Without the plugin the fight is the old fist fight.
 -- A subdued suspect (health under 55 % of the start, or after 60 s) gives up and the stop goes on
 -- as a normal stop with the driver out. Stages: "armed_fight", "armed_run".
 
@@ -20,6 +21,8 @@ return function(M: any)
     C.ARMED_CATCH_M = 3.0
     C.ARMED_ESCAPE_M = 150
     C.ARMED_FIGHT_MAX_S = 60
+    C.ARMED_SHOOT = true -- fighters get a real pistol from the native plugin (set false for fists only)
+    C.ARMED_GUN_WAIT_S = 4 -- how long the fight waits for the plugin's give
     C.ARMED_GIVE_UP = 0.55 -- gives up at this share of the starting health
 
     C.STAGE_NEXT.armed_exit = "The driver is getting out"
@@ -80,12 +83,30 @@ return function(M: any)
             s.stage, s.timer = "armed_exit", 0
             return
         end
+        if a.fight and C.ARMED_SHOOT and V.native_give ~= nil and not a.gave then
+            -- hand the suspect a pistol first; the fight starts when it is in hand (or after the wait)
+            a.gave = true
+            a.gave_at = s.timer
+            V.native_give(s.driver, "pistol", { on_done = function() a.gun_ready = true end })
+            log("armed: " .. s.record.name .. " is getting a pistol")
+            return
+        end
+        if a.fight and a.gave and not a.gun_ready and s.timer - a.gave_at < C.ARMED_GUN_WAIT_S then
+            return
+        end
         if a.fight then
             if combat(s, me) then
                 s.stage, s.timer, s.ai_timer = "armed_fight", 0, 0
                 a.hp0 = math.max(health(s.driver), 1)
                 log(string.format("armed: %s attacks, health %d", s.record.name, a.hp0))
                 hint("ARMED SUSPECT", s.record.name .. " gets out and attacks you!", 6)
+                -- the patrol partner (an armed officer) engages the attacker too
+                -- (his own pistol may have no ammo: the plugin gives one and arm() fills it, then the fight starts)
+                local pt = V.partner
+                if pt ~= nil and valid((pt :: any).ped) and not is_dead((pt :: any).ped) and V.native_give ~= nil then
+                    V.native_give((pt :: any).ped, "pistol", { fight = true, target = s.driver, seconds = 12 })
+                    log("armed: partner gets a loaded pistol and engages")
+                end
                 return
             end
             a.fight = false -- the combat task is not available: run instead
@@ -126,7 +147,9 @@ return function(M: any)
                     combat(s, me)
                 end
                 local hp = health(s.driver)
-                if hp <= s.armed.hp0 * C.ARMED_GIVE_UP and hp > 0 then
+                -- a suspect with a real pistol never "gives up" from damage alone (he can still shoot; shooting him is
+                -- justified): only the fight timeout ends it. Fist fights still end at C.ARMED_GIVE_UP.
+                if hp <= s.armed.hp0 * C.ARMED_GIVE_UP and hp > 0 and not s.armed.gave then
                     give_up(s, string.format("subdued at health %d of %d", hp, s.armed.hp0))
                 elseif s.timer > C.ARMED_FIGHT_MAX_S then
                     give_up(s, "fight timed out")
@@ -160,8 +183,9 @@ return function(M: any)
         local a = s.armed
         if a == nil then
             -- 60 % of armed drivers do something at all; the rest sit still and give up the gun later
-            if V.force_armed or rand() < 0.6 then
-                a = { wait = 4 + rand() * 6, fight = rand() < fight_chance(s.record), warned = false, t = 0 }
+            local shoots = s.record.shoots == true -- the "Gunman" call: always acts, always shoots
+            if V.force_armed or shoots or rand() < 0.6 then
+                a = { wait = if shoots then 2 + rand() * 2 else 4 + rand() * 6, fight = shoots or rand() < fight_chance(s.record), warned = false, t = 0 }
                 s.armed = a
                 log(string.format("armed: %s will act in %.0f s (fight %s)", s.record.name, a.wait, tostring(a.fight)))
             else

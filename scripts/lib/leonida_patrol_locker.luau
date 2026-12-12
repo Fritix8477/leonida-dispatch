@@ -1,8 +1,8 @@
 -- Leonida Patrol: the locker room at the station (2026-12-11). On duty the
 -- station prompt reads LOCKER ROOM and opens the game's list menu: buy gear
 -- with duty pay (earned with every XP the mod hands out, see add_xp), or go
--- off duty. A script cannot hand out weapons (VISE has no Luau way): that row
--- is greyed and points to vise-menu's loadouts.
+-- off duty. Weapons come from the weapon store (rank loadouts, 2026-12-12): the
+-- native plugin (lib/leonida_patrol_native.luau) gives them, Luau cannot.
 -- Part of leonida_patrol.luau; the main script calls the returned function once
 -- with the helpers it needs.
 
@@ -89,8 +89,8 @@ return function(M: any)
         end
         local id = GameUI.blip({ coords = { x = x, y = y, z = z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE })
         V.car_mark = { blip = id, veh = veh, t = 0 }
-        hint("LOCKER ROOM", string.format("Your patrol car is parked %d m away, marked in white.",
-            math.floor(dist_between(me, veh))), 6)
+        hint("LOCKER ROOM", string.format("Your patrol car is parked %s away, marked in white.",
+            string.lower(V.fmt_dist(dist_between(me, veh)))), 6)
     end
 
     V.mark_car = mark_car
@@ -107,12 +107,17 @@ return function(M: any)
             break
         end
         if not owned then
-            hint("GARAGE", "You own no patrol car yet. Buy one in the showroom first.", 6)
+            hint("GARAGE", "You own no patrol car yet. Buy one at the patrol car shop first.", 6)
             return
         end
         local car: string? = V.my_car
         if car ~= nil and (not valid(car) or driver_of(car) ~= nil) then
             car = nil
+        end
+        if car == nil and V.shop_ready() then
+            V.shop_route()
+            hint("GARAGE", "Your car is not around. Pick one up at the patrol car shop, cars you own are free there.", 7)
+            return
         end
         if car == nil then
             local best_d = math.huge
@@ -145,6 +150,7 @@ return function(M: any)
         call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, false)
         call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
         V.my_car = car
+        V.shop_apply(car) -- the look you paid for in the shop
         log("garage: brought the patrol car")
         mark_car(me, car)
     end
@@ -316,6 +322,17 @@ return function(M: any)
     end
 
     function V.update_locker(me: string, dt: number)
+        if V.store_busy ~= nil then
+            V.store_busy -= dt
+            if V.store_busy <= 0 then
+                V.store_busy = nil
+            end
+        end
+        if V.store_pick ~= nil then
+            local i = V.store_pick
+            V.store_pick = nil
+            V.store_buy(me, i)
+        end
         update_fuel(me, dt)
         local mk = V.car_mark
         if mk ~= nil then
@@ -373,19 +390,136 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     C.LOCKER_CAR_PRICE = 300
     C.LOCKER = {
-        { id = "armour", text = "Body armour", price = 150 },
-        { id = "heal", text = "First aid kit", price = 75 },
-        { id = "ammo", text = "Ammo for your weapon", price = 50 },
-        { id = "full", text = "Full restock (all three)", price = 225 },
-        { id = "showroom", text = "Patrol car showroom" },
-        { id = "garage", text = "Patrol car garage: bring my car" },
-        { id = "repair", text = "Repair patrol car", price = 100 },
-        { id = "weapons", text = "Weapons: use vise-menu loadouts", disabled = true },
-        { id = "off", text = "Go off duty" },
+        { id = "armour", text = "Body armour", price = 150, info = "Fills all six armour zones." },
+        { id = "heal", text = "First aid kit", price = 75, info = "Back to full health." },
+        { id = "ammo", text = "Ammo for your weapon", price = 50, info = "Reloads the weapon in your hand." },
+        { id = "full", text = "Full restock", price = 225, info = "Body armour, first aid and ammo in one go." },
+        { id = "weapons", text = "Weapon store", closes = true, info = "Duty kits for your rank." },
+        { id = "repair", text = "Repair patrol car", price = 100, info = "Fixes and washes your patrol car outside." },
+        { id = "garage", text = "Bring my car", closes = true, info = "Puts the patrol car you own behind you." },
+        { id = "showroom", text = "Patrol car shop", closes = true, info = "Sets a route to the shop." },
+        { id = "controls", text = "Controls", closes = true, info = "All buttons at a glance." },
+        { id = "off", text = "Go off duty", closes = true, info = "Ends your shift and shows the shift report." },
     }
+
+
+    -- ---------------------------------------------------------------------
+    -- Weapon store: duty loadouts by rank (untested in game). Rows stay greyed until the rank is reached.
+    -- The plugin hands the weapons out one after the other, the pistol ends up in hand. No taser: the game refuses the
+    -- Coil Shocker for the player on every route (log 2026-12-12), see zwischenstand.md.
+    -- ---------------------------------------------------------------------
+    C.LOADOUTS = {
+        { id = "sidearm", text = "Sidearm kit", info = "Duty pistol.", rank = 1, price = 100, guns = { "pistol" } },
+        { id = "patrol", text = "Patrol kit", info = "Pistol and knife.", rank = 2, price = 200, guns = { "knife", "pistol" } },
+        { id = "shotgun", text = "Traffic kit", info = "Pistol and shotgun.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
+        { id = "smg", text = "Response kit", info = "Pistol and SMG.", rank = 4, price = 600, guns = { "smg", "pistol" } },
+        { id = "full", text = "Full kit", info = "Pistol, shotgun and SMG.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
+    }
+
+    -- Going off duty: the duty weapons are taken away. _REMOVE_ALL_PED_WEAPONS_OF_CATEGORY (verified h,i32,u32->)
+    -- with the carry classes 1 to 3 (1.0.2.1 has no REMOVE_ALL_PED_WEAPONS). Switch: C.CONFISCATE ~= false.
+    function V.confiscate_weapons(me: string)
+        if C.CONFISCATE == false then
+            return
+        end
+        local results = {}
+        for cat = 1, 3 do
+            local ok = call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", me, cat, 0)
+            table.insert(results, tostring(ok))
+        end
+        log("off duty: weapons taken away (classes 1-3: " .. table.concat(results, ", ") .. ")")
+    end
+
+    local function rank_index(): number
+        local points = M.get_xp()
+        local idx = 1
+        for i, r in C.RANKS do
+            if points >= r.xp then
+                idx = i
+            end
+        end
+        return idx
+    end
+
+    function V.open_store(me: string)
+        if V.talk_open or GameUI.is_menu_open() then
+            return
+        end
+        local have = rank_index()
+        if V.open_panel ~= nil and V.open_panel("store", have) then
+            return
+        end
+        local rows: { any } = {}
+        for _, l in C.LOADOUTS do
+            local label = string.format("%s: %s  ($%d)", l.text, string.lower(string.sub(l.info, 1, -2)), l.price)
+            if have >= l.rank then
+                table.insert(rows, label)
+            else
+                table.insert(rows, { text = label .. "  [" .. C.RANKS[l.rank].name .. "]", enabled = false })
+            end
+        end
+        local ok, err = GameUI.menu(rows, {
+            on_select = function(index: number)
+                V.talk_open = false
+                V.store_pick = index
+            end,
+            on_cancel = function()
+                V.talk_open = false
+            end,
+        })
+        if ok then
+            V.talk_open = true
+            hint("WEAPON STORE", string.format("Duty pay: $%d. Rank: %s", V.pay, C.RANKS[have].name), 4)
+        else
+            log("weapon store menu: " .. tostring(err))
+        end
+    end
+
+    function V.store_buy(me: string, index: number)
+        local l = C.LOADOUTS[index]
+        if l == nil or V.native_give == nil then
+            return
+        end
+        if rank_index() < l.rank then
+            hint("WEAPON STORE", "You need the rank " .. C.RANKS[l.rank].name .. " for this kit.", 5)
+            return
+        end
+        if V.store_busy ~= nil then
+            hint("WEAPON STORE", "Your last kit is still being handed out.", 4)
+            return
+        end
+        if not charge(l.price, l.text) then
+            return
+        end
+        V.store_busy = 30.0 -- seconds; cleared when the last weapon is out
+        log("weapon store: loadout " .. l.id)
+        local function step(i: number)
+            if i > #l.guns then
+                V.store_busy = nil
+                local got: { string } = {}
+                for _, id in l.guns do
+                    table.insert(got, id .. "=" .. tostring(V.native_has(me, id)))
+                end
+                log("weapon store: on the player now: " .. table.concat(got, " "))
+                V.native_arm(me, "pistol")
+                hint("WEAPON STORE", string.format("%s handed out. $%d left.", l.text, V.pay), 5)
+                return
+            end
+            local function next_gun()
+                step(i + 1)
+            end
+            if not V.native_give(me, l.guns[i], { on_done = next_gun }) then
+                next_gun()
+            end
+        end
+        step(1)
+    end
 
     function V.open_locker(me: string)
         if V.talk_open or GameUI.is_menu_open() then
+            return
+        end
+        if V.open_panel ~= nil and V.open_panel("locker", 0) then
             return
         end
         local rows: { any } = {}
@@ -420,8 +554,16 @@ return function(M: any)
             M.go_off_duty()
             return
         end
+        if item.id == "weapons" then
+            V.open_store(me)
+            return
+        end
+        if item.id == "controls" then
+            V.controls_want = true
+            return
+        end
         if item.id == "showroom" then
-            V.want_showroom = true
+            V.shop_route()
             return
         end
         if item.id == "garage" then
@@ -449,7 +591,7 @@ return function(M: any)
         if item.id == "repair" then
             local veh = find_repair_car(me)
             if veh == nil then
-                hint("LOCKER ROOM", string.format("No patrol car within %d m. Park it by the station first.", C.REPAIR_M), 5)
+                hint("LOCKER ROOM", "No patrol car near here. Park it by the station first.", 5)
                 return
             end
             if charge(item.price, item.text) then

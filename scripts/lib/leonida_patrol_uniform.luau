@@ -26,7 +26,7 @@ return function(M: any)
     V.uniform_enabled = vise.storage.get("uniform_on_duty") ~= false
     V.uniform_off = false -- an outfit native failed: off until the game restarts
     V.own_coll = vise.storage.get("uniform_own_coll") -- number?: the player's own clothes
-    V.cop_coll = vise.storage.get("uniform_cop_coll") -- number?: an officer's outfit
+    V.cop_coll = vise.storage.get("uniform_head_coll") -- number?: an officer's outfit with the player's own head
     V.uniform_worn = vise.storage.get("uniform_worn") == true
     -- the player's own saved uniform look (F4 "Save my current look as uniform"):
     -- a copy of what he wears with the vest on, so his own head stays
@@ -40,7 +40,7 @@ return function(M: any)
         V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
         vise.storage.remove("uniform_custom_coll")
         vise.storage.remove("uniform_own_coll")
-        vise.storage.remove("uniform_cop_coll")
+        vise.storage.remove("uniform_head_coll")
         vise.storage.set("uniform_worn", false)
     end
     -- the two are exclusive; when both are on (older save) the uniform wins
@@ -64,9 +64,9 @@ return function(M: any)
             vise.storage.remove("uniform_own_coll")
         end
         if V.cop_coll ~= nil then
-            vise.storage.set("uniform_cop_coll", V.cop_coll)
+            vise.storage.set("uniform_head_coll", V.cop_coll)
         else
-            vise.storage.remove("uniform_cop_coll")
+            vise.storage.remove("uniform_head_coll")
         end
         if V.custom_coll ~= nil then
             vise.storage.set("uniform_custom_coll", V.custom_coll)
@@ -116,10 +116,8 @@ return function(M: any)
         return false
     end
 
-    -- Keeping the player's own head (hair, beard) was tried on 2026-12-11 with
-    -- MISC::_GET_ELEMENTS_OF_OUTFIT: the item hashes did not match the wardrobe
-    -- catalog and vise-luau faulted right after. Do not call it; the officer's
-    -- head comes with the uniform.
+    -- Keeping the player's own head: never with MISC::_GET_ELEMENTS_OF_OUTFIT (vise-luau faulted right after it on
+    -- 2026-12-11). Our plugin does it (V.make_look below, confirmed in game 2026-12-12).
 
     function V.same_sex(a: string, b: string): boolean
         local ok_a, ma = call("PED::IS_PED_MALE", "h->b", a)
@@ -130,28 +128,7 @@ return function(M: any)
         return same
     end
 
-    function V.wear_uniform(me: string)
-        if not V.uniform_enabled or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil then
-            return
-        end
-        if V.own_coll == nil then
-            V.own_coll = V.outfit_copy(me)
-            V.store_outfit_state()
-        end
-        if V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
-            V.dress.custom = true
-            V.uniform_retry = -1
-            return
-        end
-        if V.cop_coll ~= nil and V.outfit_put_on(V.cop_coll :: number, "uniform") then
-            V.uniform_retry = -1
-            return
-        end
-        V.cop_coll = nil
-        V.store_outfit_state()
-        if V.uniform_off or V.morph_broken then
-            return
-        end
+    local function find_cop(me: string): string?
         -- the nearest officer on foot of the player's sex: first from the game's
         -- list of people nearby, else from the circle scan the morph uses
         local cop: string? = nil
@@ -176,13 +153,80 @@ return function(M: any)
             cop = find_officer(me)
             V.officer_filter = nil
         end
-        if cop ~= nil then
-            V.cop_coll = V.outfit_copy(cop)
+        return cop
+    end
+
+    -- The officer's clothes with the player's own head. Our plugin (LeonidaNative, op "uniform") works on `dst`:
+    --   with an officer nearby: dst = copy of the officer; his body parts go out, the player's go in, his clothes are
+    --   written to a file. Without the plugin dst simply stays the plain officer look.
+    --   without one: dst = copy of the player; his clothes go out, the saved uniform goes in (untested in game).
+    -- After C.HEAD_WAIT_S the look is put on.
+    C.HEAD_WAIT_S = 1.2 -- the plugin looks at its command file every 0.1 s
+    V.head_job = nil :: any -- { t, sex, saved }
+    local function make_look(me: string, cop: string?): boolean
+        local ok, male = call("PED::IS_PED_MALE", "h->b", me)
+        local sex = if ok and male == false then "f" else "m"
+        if cop == nil and (V.own_coll == nil or vise.storage.get("uniform_saved_" .. sex) ~= true) then
+            return false
+        end
+        V.cop_coll = V.outfit_copy(cop or me)
+        V.store_outfit_state()
+        if V.cop_coll == nil then
+            return false
+        end
+        if V.own_coll ~= nil and V.native_uniform ~= nil then
+            V.native_uniform(V.own_coll, V.cop_coll, sex, cop == nil)
+        end
+        V.head_job = { t = 0.0, sex = sex, saved = cop == nil }
+        return true
+    end
+    local function update_head(dt: number)
+        local j = V.head_job
+        if j == nil then
+            return
+        end
+        j.t += dt
+        if j.t < C.HEAD_WAIT_S then
+            return
+        end
+        V.head_job = nil
+        if V.cop_coll == nil or not M.on_duty() or V.dress ~= nil or V.uniform_worn then
+            return
+        end
+        if V.outfit_put_on(V.cop_coll, "uniform") then
+            V.dress.look = j
+            return
+        end
+        V.cop_coll = nil
+        V.store_outfit_state()
+        V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
+    end
+
+    function V.wear_uniform(me: string)
+        if not V.uniform_enabled or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil then
+            return
+        end
+        if V.own_coll == nil then
+            V.own_coll = V.outfit_copy(me)
             V.store_outfit_state()
-            if V.cop_coll ~= nil and V.outfit_put_on(V.cop_coll :: number, "uniform") then
-                V.uniform_retry = -1
-                return
-            end
+        end
+        if V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
+            V.dress.custom = true
+            V.uniform_retry = -1
+            return
+        end
+        if V.cop_coll ~= nil and V.outfit_put_on(V.cop_coll :: number, "uniform") then
+            V.uniform_retry = -1
+            return
+        end
+        V.cop_coll = nil
+        V.store_outfit_state()
+        if V.uniform_off or V.morph_broken then
+            return
+        end
+        if make_look(me, find_cop(me)) then
+            V.uniform_retry = -1
+            return
         end
         V.uniform_tries += 1
         if not V.uniform_off then -- keeps looking every 15 s while on duty (no try cap since 2026-12-11)
@@ -200,6 +244,11 @@ return function(M: any)
         V.uniform_tries = 0
         if V.dress ~= nil and V.dress.what == "uniform" then
             V.dress = nil -- still loading: never mind
+        end
+        if V.head_job ~= nil then -- stopped while the plugin was at work: the look may be half done
+            V.head_job = nil
+            V.outfit_release(V.cop_coll)
+            V.cop_coll = nil
         end
         if not V.uniform_worn then
             V.outfit_release(V.own_coll) -- never needed
@@ -226,6 +275,7 @@ return function(M: any)
                 end
             end
         end
+        update_head(dt)
         if V.forget_look_want then
             V.forget_look_want = false
             V.outfit_release(V.custom_coll)
@@ -267,6 +317,12 @@ return function(M: any)
             log(string.format("uniform: %s outfit on after %.1f s", d.what, d.waited))
             if d.what == "uniform" then
                 V.uniform_worn = true
+                if d.look ~= nil then
+                    log("uniform: own head, " .. (if d.look.saved then "clothes from the saved file" else "clothes from an officer"))
+                    if not d.look.saved then
+                        vise.storage.set("uniform_saved_" .. d.look.sex, true)
+                    end
+                end
                 hint("UNIFORM", "Uniform on.", 3)
             else
                 V.uniform_worn = false
@@ -310,6 +366,15 @@ return function(M: any)
     -- keeps the officers calm instead. Always switched off here, so a session
     -- that had it on gets it back to normal.
     function V.join_police(me: string, on: boolean)
+        -- On duty the police ignore the player (2026-12-12): PLAYER::SET_POLICE_IGNORE_PLAYER "h,b->" (verified, toggles a
+        -- bit in the player's wanted data, only police react to it). Unlike SET_EVERYONE_IGNORE_PLAYER it leaves
+        -- suspects and civilians alone, so no "can't target" reticle. Switched off again when off duty / on unload.
+        if C.USE_POLICE_IGNORE ~= false and (V.police_ignore_on ~= on or V.police_ignore_ped ~= me) then
+            if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, on) then
+                V.police_ignore_on, V.police_ignore_ped = on, me
+                log("police ignore player: " .. tostring(on))
+            end
+        end
         local ignore = on and C.USE_IGNORE_ALL == true
         if V.ignore_on ~= ignore or V.ignore_ped ~= me then
             if call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, ignore) then

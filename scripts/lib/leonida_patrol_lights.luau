@@ -13,7 +13,6 @@ return function(M: any)
     local is_dead = M.is_dead
     local hint = M.hint
     local pos = M.pos
-    local handle_buf = M.handle_buf
 
     -- ---------------------------------------------------------------------------
     -- Emergency lights and siren (separately)
@@ -66,6 +65,16 @@ return function(M: any)
         log("lights: engine on")
     end
 
+    -- a car from the shop was never started: engine on before its lights (GET_IS_VEHICLE_ENGINE_RUNNING "h->b")
+    function V.engine_start(veh: string)
+        local ok, runs = call("VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING", "h->b", veh)
+        log("lights: engine runs: " .. (if ok then tostring(runs) else "?"))
+        if not ok or runs ~= true then
+            V.engine_on(veh)
+        end
+        V.shop_light_log(veh)
+    end
+
     function V.restart_lights(veh: string, why: string)
         call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, false) -- toggle: off
         local _, now = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
@@ -76,7 +85,7 @@ return function(M: any)
     -- the partner leaves the wheel for a free passenger seat
     function V.partner_off_wheel(p: any, veh: string)
         for _, seat in { 0, 1, 2 } do
-            local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", veh, seat)
+            local ok, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", veh, seat)
             if ok and free == true then
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, veh, seat)
                 p.at_wheel = false
@@ -107,7 +116,7 @@ return function(M: any)
         V.ghost = nil
         if g.ped ~= nil and valid(g.ped) then
             V.keep_driver(g.ped, false)
-            local ok, err = pcall(vise.native.call, "ENTITY::DELETE_ENTITY", "buf->", handle_buf(g.ped))
+            local ok, err = V.delete_entity(g.ped)
             log("lights: hidden driver removed (" .. why .. ")" .. (if ok then "" else ": " .. tostring(err)))
         end
     end
@@ -118,7 +127,7 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
         call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
         V.keep_driver(ped, true)
-        local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", g.veh, -1)
+        local ok, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", g.veh, -1)
         if ok and free == true then
             call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, g.veh, -1)
             V.wheel_pending = true -- restart at the next check, the seat change shows a frame later
@@ -136,7 +145,7 @@ return function(M: any)
             g = nil
         end
         if g == nil then
-            if V.ghost_broken or V.ghost_tries >= C.GHOST_TRIES or V.lights_out_s < 1.0 or d < C.GHOST_SPAWN_M then
+            if V.show ~= nil or V.ghost_broken or V.ghost_tries >= C.GHOST_TRIES or V.lights_out_s < 1.0 or d < C.GHOST_SPAWN_M then
                 return
             end
             local x, y, z = pos(veh)
@@ -255,8 +264,8 @@ return function(M: any)
             end
             return
         end
-        if V.lights_out_s >= 1.0 and d > C.WHEEL_BACK_M + 1 then
-            local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", veh, -1)
+        if V.show == nil and V.lights_out_s >= 1.0 and d > C.WHEEL_BACK_M + 1 then
+            local ok, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", veh, -1)
             if ok and free == true then
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, veh, -1)
                 p.at_wheel = true
@@ -316,6 +325,9 @@ return function(M: any)
             local ok_l, now_l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
             local ok_a, now_a = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", veh)
             return string.format("lights=%s sound=%s", if ok_l then tostring(now_l) else "?", if ok_a then tostring(now_a) else "?")
+        end
+        if lights_on then
+            V.engine_start(veh)
         end
         -- mute first when only the lights are wanted (and again after the switch)
         call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, lights_on and not V.siren_sound)
@@ -393,6 +405,9 @@ return function(M: any)
             V.em_stage = derive_stage(veh) or 0
         end
         V.em_stage = (V.em_stage + 1) % 3
+        if V.em_stage > 0 then
+            V.engine_start(veh)
+        end
         V.em_target = V.em_stage
         V.em_last_press = V.em_t
         V.em_flips = 0

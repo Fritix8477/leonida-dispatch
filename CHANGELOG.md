@@ -1,10 +1,75 @@
 # Changelog
 
-All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`;
-until 1.0.0 every new feature step raises the middle number.
+All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
+
+## 1.0.0 – 2026-12-12
+
+The first full release: a new interface from top to bottom, a weapon store, a patrol car
+shop, your own face in uniform, a short introduction and many fixes.
+
+### Added
+- **Introduction for new players:** five small tasks above the map walk you through
+  your first shift and tick off while you play. You can start or stop it in the F4
+  menu *(not tested yet)*.
+- **Controls overview:** every button on one screen, in the locker room and in the F4
+  menu. It shows controller or keyboard, whichever you use *(not tested yet)*.
+- **Patrol car shop** *(experimental)*: buy a patrol car and change its light
+  bar, livery, push bar, cage and paint. Park your own patrol car near the shop
+  to change that one.
+- **Your own head in uniform** *(experimental)*: on duty you wear the full police
+  uniform and keep your own face, hair and beard. The first time an officer has to
+  be nearby; after that the uniform is remembered.
+- The installer now also installs the small plugin `leonida_native.asi`, which the
+  uniform and the weapon store need. Restart the game after installing.
+- **Save my position** (F4, Places): writes down where you stand and which way
+  you look.
+- **Weapon store** *(experimental)* in the locker room: five duty kits by rank, from the
+  sidearm kit ($100) to the full kit with shotgun and SMG ($900). Rows stay grey until
+  you have the rank. Your weapons are taken away again when you go off duty. The small
+  plugin `leonida_native.asi` hands them out.
+- **Teleport to station** (F4): jump to any of your stations from anywhere.
+- **New call "Gunman: shots fired":** the driver stops, pulls a pistol and shoots. Shooting
+  an armed suspect in that fight is justified and does not get you suspended.
+- **Armed drivers fire for real** *(experimental)* when the plugin is installed; without
+  it they fight with fists.
+
+### Changed
+- **New look:** the duty display, the call and the radar are now one patrol
+  computer at the top right. Messages are cards at the bottom, short notices sit
+  above the map *(not tested yet)*.
+- **Locker room, weapon store and shift report** have their own screens instead of
+  a plain list and a line of text *(not tested yet)*.
+- Distances are shown in feet and miles.
+- **F4 menu tidied up:** four pages (duty, settings, places, XP and money) with
+  short names. Test entries are hidden until you turn on **Show test menus** in
+  the settings.
+
+### Fixed
+- Alt+K switched the siren and also saved your look as the uniform. It only does the
+  siren now; saving the look is in the F4 settings.
+- The F4 menu showed "On duty: OFF" while you were on duty.
+- Cars from the patrol car shop: the engine is started for you, which the light
+  bar needs, and the shop no longer leaves out or mixes up the roof bar
+  *(not tested yet)*.
+- Menu clicks were lost after a cold start ("works on the third try"). The first
+  click counts now.
+- Teleport and the F4 pages worked only while on duty. They work any time now.
+- Your partner could pull you out of your own car and then stood around. He rides along
+  as a proper group member now *(not tested yet)*.
+- Officers no longer attack you when you get into a patrol car, and the police ignore
+  you while you are on duty *(not tested yet)*.
+- The dispatch message showed only a cut-off red "DISPATC" chip, and the radar covered
+  the top of the document card. Both fixed.
+- A crash on the loading screen that could happen after an update is gone.
+- Animals are no longer picked as suspects on foot.
+
+### Known limits
+- **No taser.** The game refuses to hand the Coil Shocker to the player on every route we
+  could find (the same happens in vise-menu), so the kits have a pistol, knife, shotgun and
+  SMG only. A script taser is planned for a later version.
 
 ## 0.9.1 – 2026-12-11
 

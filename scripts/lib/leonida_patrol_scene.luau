@@ -39,7 +39,7 @@ return function(M: any)
     local function delete(h: string?)
         if h ~= nil and valid(h) then
             V.keep_driver(h, false)
-            pcall(vise.native.call, "ENTITY::DELETE_ENTITY", "buf->", handle_buf(h))
+            V.delete_entity(h)
         end
     end
 
@@ -635,7 +635,8 @@ return function(M: any)
         unit_text("tow", "TOW", sc.towed)
         local px, py = pos(me)
         local dm = if px ~= nil then math.sqrt(((px :: number) - sc.x) ^ 2 + ((py :: number) - sc.y) ^ 2) else 0
-        h.sub = if #parts > 0 then table.concat(parts, "  ·  ") else string.format("%.0f M", dm)
+        h.sub = if #parts > 0 then table.concat(parts, "  ·  ") else nil
+        h.dist = V.fmt_dist(dm)
         if V.scene_near ~= nil then
             local near: any = V.scene_near
             h.status = "Talk to " .. near.rec.name
