@@ -2,7 +2,7 @@
   "schema": "vise.mod_package.v1",
   "id": "leonida-patrol",
   "name": "Leonida Patrol",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Leonida Patrol contributors",
   "description": "Play as a police officer: go on duty at your station, take dispatch calls read out over the radio, pull drivers over, check papers, chase suspects and arrest them.",
   "type": "luau",

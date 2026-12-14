@@ -573,7 +573,7 @@ class MainForm : Form
     static readonly string[] TickNames = { "144 Hz", "165 Hz", "240 Hz" };
     static readonly int[] TickVals = { 144, 165, 240 };
     SettingRow[] setRows = new SettingRow[BoolDefs.Length];
-    SettingRow rowScreen = new SettingRow(), rowTick = new SettingRow();
+    SettingRow rowScreen = new SettingRow(), rowTick = new SettingRow(), rowSeriesS = new SettingRow();
     Label setNote = new Label(), keyNote = new Label();
     PBtn btnSetSave = new PBtn(), btnSetDef = new PBtn(), btnKeySave = new PBtn(), btnKeyDef = new PBtn();
 
@@ -701,6 +701,10 @@ class MainForm : Form
         btnInstall.Click += (s, e) => Install();
         btnRemove.Click += (s, e) => Remove();
         btnStart.Click += (s, e) => StartGame();
+        rowSeriesS.Title = "Start as Series S"; rowSeriesS.Desc = "LarpCity only. Off = Series X (heavy: slow on weaker PCs).";
+        rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(32, 322, 470, 42);
+        rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
+        p.Controls.Add(rowSeriesS);
         btnLog.Click += (s, e) => ShowLog();
         folders.TextChanged += (s, e) => UpdateState();
     }
@@ -1045,6 +1049,7 @@ class MainForm : Form
         bool installed = vise && File.Exists(Path.Combine(Target, "scripts", "leonida_patrol.luau"));
         btnInstall.Enabled = btnRemove.Enabled = ok;
         btnLog.Enabled = vise;
+        rowSeriesS.Enabled = ok && File.Exists(Path.Combine(Target, "launch.ps1")); rowSeriesS.Invalidate();
         btnStart.Enabled = ok && (File.Exists(Path.Combine(Target, "launch.ps1")) || File.Exists(Path.Combine(Target, "vodka-launcher.exe")));
         if (Target.Length == 0) SetChip("PICK YOUR GAME FOLDER", Theme.Muted);
         else if (!ok) SetChip("NO GAME RUNNER HERE", Theme.Red);
@@ -1430,6 +1435,36 @@ class MainForm : Form
         catch (Exception ex) { SetNote(keyNote, "Could not save: " + ex.Message, Theme.Red); }
     }
 
+    // config.txt (in %APPDATA%\LeonidaPatrolLauncher) holds one key=value per line; writing one key keeps the others
+    static string CfgDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher"); } }
+    static string CfgGet(string key, string def)
+    {
+        try
+        {
+            string f = Path.Combine(CfgDir, "config.txt");
+            if (!File.Exists(f)) return def;
+            foreach (var l in File.ReadAllLines(f))
+                if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
+        }
+        catch { }
+        return def;
+    }
+    static void CfgSet(string key, string val)
+    {
+        try
+        {
+            Directory.CreateDirectory(CfgDir);
+            string f = Path.Combine(CfgDir, "config.txt");
+            var lines = new List<string>();
+            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
+            lines.Add(key + "=" + val);
+            File.WriteAllLines(f, lines.ToArray());
+        }
+        catch { }
+    }
+    // LarpCity starts as a Series X unless launch.ps1 gets -SeriesS (what series-s.cmd does)
+    static bool StartAsSeriesS { get { return CfgGet("series_s", "0") == "1"; } }
+
     void StartGame()
     {
         try
@@ -1443,9 +1478,9 @@ class MainForm : Form
                 return;
             }
             Process.Start(new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -File \"" + launch + "\"")
+                "-NoProfile -ExecutionPolicy Bypass -File \"" + launch + "\"" + (StartAsSeriesS ? " -SeriesS" : ""))
                 { WorkingDirectory = Path.GetDirectoryName(launch), UseShellExecute = true });
-            Say("Game runner started.");
+            Say("Game runner started as " + (StartAsSeriesS ? "Series S." : "Series X."));
         }
         catch (Exception ex) { Say("Could not start the game: " + ex.Message); }
     }

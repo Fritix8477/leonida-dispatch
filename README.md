@@ -11,8 +11,8 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.5.0 or newer (the launcher adds it if it is missing) |
-| **Version** | 1.1.0, see the [changelog](CHANGELOG.md) |
-| **State** | 1.1.0. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
+| **Version** | 1.1.1, see the [changelog](CHANGELOG.md) |
+| **State** | 1.1.1. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 | **Fluxer**  | https://fluxer.gg/EOMffVjq |
 

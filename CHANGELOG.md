@@ -5,6 +5,12 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 1.1.1 – 2026-12-14
+
+- **Launcher: new "Start as Series S" switch on the Play page (LarpCity).** Until now the launcher always started the game
+  as a Series X, which is very slow on weaker PCs. Switch it on and START GAME starts it as a Series S (same as
+  `series-s.cmd`). The choice is remembered.
+
 ## 1.1.0 – 2026-12-14
 
 - The launcher is now a full window with pages: Play, Settings, Controls, Help & log.
