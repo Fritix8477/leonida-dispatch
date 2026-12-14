@@ -14,6 +14,7 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | **Version** | 1.0.0, see the [changelog](CHANGELOG.md) |
 | **State** | 1.0.0. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
+| **Fluxer**  | https://fluxer.gg/EOMffVjq |
 
 ## A shift in Leonida
 
