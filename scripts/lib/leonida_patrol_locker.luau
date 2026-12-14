@@ -251,6 +251,7 @@ return function(M: any)
     V.fuel_reset = nil :: string?
 
     local function near_gas(me: string): boolean
+        -- at the station refuelling is a locker item, not a prompt on the car (user 2026-12-13)
         local x, y = pos(me)
         if x == nil or V.places == nil then
             return false
@@ -396,6 +397,7 @@ return function(M: any)
         { id = "full", text = "Full restock", price = 225, info = "Body armour, first aid and ammo in one go." },
         { id = "weapons", text = "Weapon store", closes = true, info = "Duty kits for your rank." },
         { id = "repair", text = "Repair patrol car", price = 100, info = "Fixes and washes your patrol car outside." },
+        { id = "refuel", text = "Refuel patrol car", price = C.FUEL_PRICE, info = "Fills the tank of your patrol car outside." },
         { id = "garage", text = "Bring my car", closes = true, info = "Puts the patrol car you own behind you." },
         { id = "showroom", text = "Patrol car shop", closes = true, info = "Sets a route to the shop." },
         { id = "controls", text = "Controls", closes = true, info = "All buttons at a glance." },
@@ -422,12 +424,20 @@ return function(M: any)
         if C.CONFISCATE == false then
             return
         end
+        V.clear_weapons(me, "off duty")
+    end
+
+    -- Start of a shift: Jason's own weapons are cleared (user wish 2026-12-13), then the duty kit is issued.
+    -- Carry classes 1 to 5 (1 to 3 verified; 4 and 5 for throwables / gadgets are a try, an unknown class just
+    -- answers false), then _REMOVE_ALL_PED_AMMO (verified h->). Switch: C.CLEAR_ON_DUTY ~= false.
+    function V.clear_weapons(me: string, why: string)
         local results = {}
-        for cat = 1, 3 do
+        for cat = 1, 5 do
             local ok = call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", me, cat, 0)
             table.insert(results, tostring(ok))
         end
-        log("off duty: weapons taken away (classes 1-3: " .. table.concat(results, ", ") .. ")")
+        local ok_ammo = call("WEAPON::_REMOVE_ALL_PED_AMMO", "h->", me)
+        log(why .. ": weapons cleared (classes 1-5: " .. table.concat(results, ", ") .. "; ammo " .. tostring(ok_ammo) .. ")")
     end
 
     local function rank_index(): number
@@ -585,6 +595,20 @@ return function(M: any)
             if charge(item.price, item.text) and not order_car(me) then
                 V.pay += item.price -- nothing could be ordered: money back
                 vise.storage.set("duty_pay", V.pay)
+            end
+            return
+        end
+        if item.id == "refuel" then
+            local veh = find_repair_car(me)
+            if veh == nil then
+                hint("LOCKER ROOM", "No patrol car near here. Park it by the station first.", 5)
+                return
+            end
+            if charge(item.price, item.text) then
+                call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 1.0)
+                V.fuel_reset = veh
+                log("fuel: patrol car filled up at the locker")
+                hint("LOCKER ROOM", string.format("Patrol car filled up. $%d left.", V.pay), 5)
             end
             return
         end

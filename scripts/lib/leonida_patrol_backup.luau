@@ -91,26 +91,41 @@ return function(M: any)
             hint("RADIO", "Dispatch: no unit available (drive near a police car once).", 5)
             return
         end
-        local src = vehicle_of(me) or me
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
-        if not ok or type(fx) ~= "number" or type(fy) ~= "number" then
-            fx, fy = 0, 1
+        -- 2026-12-14: 70 m behind the player was out of reach of the game's nearby list ("backup: car not found"); the car
+        -- now appears on a road close to the player (V.unit_spot, lib/leonida_patrol_suspect.luau), 70 m behind only as a fallback
+        local bx, by, bz, bh, how = V.unit_spot(me)
+        if bx == nil then
+            local src = vehicle_of(me) or me
+            local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
+            if not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+                fx, fy = 0, 1
+            end
+            bx = (x :: number) - (fx :: number) * C.BACKUP_SPAWN_M
+            by = (y :: number) - (fy :: number) * C.BACKUP_SPAWN_M
+            bz = (z :: number) + 0.5
+            bh = math.atan2(-(fx :: number), fy :: number)
+            how = "fallback, " .. tostring(how)
         end
-        local bx = (x :: number) - (fx :: number) * C.BACKUP_SPAWN_M
-        local by = (y :: number) - (fy :: number) * C.BACKUP_SPAWN_M
         call("STREAMING::REQUEST_MODEL", "u64->", model)
-        V.backup = { phase = "load", model = model, x = bx, y = by, z = (z :: number) + 0.5,
-            h = math.atan2(-(fx :: number), fy :: number), t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99 }
+        local known: { [string]: boolean } = {}
+        for _, v in M.nearby_vehicles(me) do
+            known[v] = true
+        end
+        for _, p in V.nearby_peds(me) do
+            known[p] = true
+        end
+        V.backup = { phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
+            h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known }
         V.backup_ready_at = now + C.BACKUP_COOLDOWN_S
-        log(string.format("backup: requested, model %s at (%.0f, %.0f)", model, bx, by))
+        log(string.format("backup: requested, model %s at (%.0f, %.0f), %s", model, bx :: number, by :: number, tostring(how)))
         hint("RADIO", "You: requesting backup at my location.", 4)
         V.say({ "j_enroute" })
     end
 
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean): string?
+    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
         for _, h in list do
             local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() then
+            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
                 local hx, hy = pos(h)
                 if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
                     if not want_empty or driver_of(h) == nil then
@@ -140,6 +155,10 @@ return function(M: any)
     function V.update_backup(me: string, dt: number)
         if V.want_backup then
             V.want_backup = false
+            V.open_backup_menu(me) -- police backup, ambulance or tow truck (lib/leonida_patrol_scene.luau)
+        end
+        if V.want_police_backup then
+            V.want_police_backup = false
             V.request_backup(me)
         end
         local b = V.backup
@@ -167,7 +186,7 @@ return function(M: any)
             return
         end
         if b.phase == "find_car" then
-            local car = find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 10, true)
+            local car = find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 30, true, b.known)
             if car ~= nil then
                 b.car = car
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
@@ -180,14 +199,14 @@ return function(M: any)
                     hint("RADIO", "Dispatch: no unit available right now.", 4)
                 end
             elseif b.t > 6 then
-                log("backup: car not found")
+                log(string.format("backup: car not found within 30 m of (%.0f, %.0f) after %.0f s", b.x, b.y, b.t))
                 V.release_backup(nil, true)
                 hint("RADIO", "Dispatch: no unit available right now.", 4)
             end
             return
         end
         if b.phase == "find_ped" then
-            local ped = find_near(V.nearby_peds(me), C.GHOST_MODEL, b.x, b.y, 8, false)
+            local ped = find_near(V.nearby_peds(me), C.GHOST_MODEL, b.x, b.y, 40, false, b.known)
             if ped ~= nil and vehicle_of(ped) == nil then
                 b.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)

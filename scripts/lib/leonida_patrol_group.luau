@@ -17,6 +17,13 @@ return function(M: any)
     C.GROUP_LOST_M = 150
     C.GROUP_CHECK_S = 0.25
     C.GROUP_REPORT_S = 5
+    -- Boarding help: the group AI only gets in when it sees the leader climb in. 2026-12-14: with a car from the patrol shop (the
+    -- player is put into the seat) and after "end patrol" + a new partner the officer stood beside the car for good.
+    C.GROUP_BOARD_WAIT_S = 3 -- player at the wheel, car slow, officer still on foot this long: TASK_ENTER_VEHICLE
+    C.GROUP_BOARD_AGAIN_S = 6 -- the order is repeated this often (3 times at most)
+    C.GROUP_BOARD_WARP_S = 18 -- still outside: seated directly (SET_PED_INTO_VEHICLE)
+    C.GROUP_BOARD_MAX_M = 45
+    C.GROUP_SEATS = { 0, 1, 2 } -- front passenger first
     -- Fixed passenger seat. Its native (SET_PED_GROUP_MEMBER_PASSENGER_INDEX h,i32->, 0x139430C3F4224726) is only
     -- "corroborated" and used in no shipped code. User-approved 2026-12-12 for this case only: it switches itself on
     -- (for the session) once an officer took the player's wheel. Own V.ai group: an error only loses the fixed seat.
@@ -275,6 +282,49 @@ return function(M: any)
         if where ~= g.where then
             log(string.format("group: officer %s (%.1f m, %.0f s after the join)", where, d, g.age))
             g.where = where
+        end
+
+        -- boarding help (see C.GROUP_BOARD_WAIT_S): only the player at the wheel of a slow car, the officer on foot nearby
+        local board = false
+        if my_car ~= nil and driver_of(my_car) == me and car == nil and not g.held and dist_between(ped, my_car) <= C.GROUP_BOARD_MAX_M then
+            local ok_v, mps = call("ENTITY::GET_ENTITY_SPEED", "h->f32", my_car)
+            board = ok_v and type(mps) == "number" and mps < 4
+        end
+        if not board then
+            if (g.board_t or 0) >= C.GROUP_BOARD_WAIT_S and car == my_car and my_car ~= nil then
+                log(string.format("group: boarding help worked after %.0f s (%d orders)", g.board_t, g.board_orders or 0))
+            end
+            g.board_t, g.board_orders, g.board_last, g.board_seat, g.board_noseat, g.board_warped = 0.0, 0, 0.0, nil, false, false
+        else
+            g.board_t = (g.board_t or 0) + C.GROUP_CHECK_S
+            g.board_last = (g.board_last or 0) + C.GROUP_CHECK_S
+            if g.board_t >= C.GROUP_BOARD_WAIT_S and ((g.board_orders or 0) == 0
+                or ((g.board_orders or 0) < 3 and g.board_last >= C.GROUP_BOARD_AGAIN_S)) then
+                local seat = nil
+                for _, st in C.GROUP_SEATS do
+                    local ok_f, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", my_car, st)
+                    if ok_f and free == true then
+                        seat = st
+                        break
+                    end
+                end
+                if seat == nil then
+                    if not g.board_noseat then
+                        g.board_noseat = true
+                        log("group: boarding help: no free passenger seat in the player's car")
+                    end
+                else
+                    g.board_seat, g.board_last, g.board_orders = seat, 0.0, (g.board_orders or 0) + 1
+                    local ok_t = V.ai("board", "TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, my_car, 10000, seat, 2.0, 1)
+                    log(string.format("group: boarding help: officer %.1f m from the car still on foot after %.0f s, enter order %d for seat %d (%s)",
+                        dist_between(ped, my_car), g.board_t, g.board_orders, seat, tostring(ok_t)))
+                end
+            end
+            if g.board_t >= C.GROUP_BOARD_WARP_S and g.board_seat ~= nil and not g.board_warped then
+                g.board_warped = true
+                local ok_w = call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, my_car, g.board_seat)
+                log(string.format("group: boarding help: no entry after %.0f s, officer seated directly in seat %d (%s)", g.board_t, g.board_seat, tostring(ok_w)))
+            end
         end
 
         -- fights: against us = stop, against the people we know are fighting = what we hope for

@@ -76,6 +76,13 @@ return function(M: any)
     end
 
     function V.restart_lights(veh: string, why: string)
+        local st = V.bar
+        if st ~= nil and st.veh == veh and st.pattern > 0 then
+            -- new light bar path (state native): just set the pattern again
+            pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", veh, st.pattern, 0, 0)
+            log("lights: restart (" .. why .. "), pattern " .. st.pattern)
+            return
+        end
         call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, false) -- toggle: off
         local _, now = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
         V.lights_restart_veh = veh
@@ -232,8 +239,10 @@ return function(M: any)
                 V.ghost_tries = 0
                 local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
                 if ok and on == true then
-                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, not V.siren_sound)
-                    V.mute_veh = if V.siren_sound then nil else veh
+                    if V.bar == nil or V.bar.veh ~= veh then
+                        call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, not V.siren_sound)
+                        V.mute_veh = if V.siren_sound then nil else veh
+                    end
                     V.restart_lights(veh, "back in") -- the bar went dark when the driver left
                 else
                     V.lights_veh = nil -- the player switched them off on the way in
@@ -246,7 +255,9 @@ return function(M: any)
             log("lights: player out of the lit car")
         end
         V.lights_out_s += 0.5
-        call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, true)
+        if V.bar == nil or V.bar.veh ~= veh then
+            call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, true)
+        end
         local p = V.partner_in(veh)
         local d = dist_between(me, veh)
         if p == nil then
@@ -394,7 +405,8 @@ return function(M: any)
         return 1
     end
 
-    function V.press_stage(me: string)
+    -- `mode`: nil = cycle, "lights" = lights on/off, "siren" = siren on/off (siren brings the lights along)
+    function V.press_stage(me: string, mode: string?)
         local veh = vehicle_of(me)
         if veh == nil then
             hint("PATROL", "Get in a police car first.", 3)
@@ -404,7 +416,13 @@ return function(M: any)
             V.em_veh = veh
             V.em_stage = derive_stage(veh) or 0
         end
-        V.em_stage = (V.em_stage + 1) % 3
+        if mode == "lights" then
+            V.em_stage = if V.em_stage == 0 then 1 else 0
+        elseif mode == "siren" then
+            V.em_stage = if V.em_stage == 2 then 1 else 2
+        else
+            V.em_stage = (V.em_stage + 1) % 3
+        end
         if V.em_stage > 0 then
             V.engine_start(veh)
         end

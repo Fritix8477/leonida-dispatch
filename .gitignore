@@ -13,4 +13,7 @@ CLAUDE.md
 zwischenstand.md
 
 # built launcher: attached to the GitHub release, not stored in the repo
-LeonidaPatrolInstaller.exe
+LeonidaPatrolLauncher.exe
+
+# VISE bundle embedded in the launcher (built locally)
+installer/vise-bundle.zip

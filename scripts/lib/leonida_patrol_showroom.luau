@@ -333,7 +333,7 @@ return function(M: any)
     -- starts loading the model at s.idx; the car appears a moment later (see load_step)
     local function bring_model(s: any)
         drop_car(s)
-        s.phase, s.wait, s.note = "load", 0.0, nil
+        s.phase, s.wait, s.note, s.total_s = "load", 0.0, nil, 0
         local own = s.own
         if own ~= nil and valid(own.car) then
             hide(own.car, true)
@@ -363,6 +363,7 @@ return function(M: any)
 
     local function load_step(me: string, dt: number, s: any)
         s.wait += dt
+        s.total_s = (s.total_s or 0) + dt
         local model = s.models[s.idx]
         if s.phase == "own" then
             local own = s.own
@@ -446,7 +447,7 @@ return function(M: any)
         elseif not valid(s.car) then
             fail(s, "The car is gone. Try the next one.", "car vanished in phase " .. s.phase)
         elseif s.phase == "settle" then
-            if s.wait < 1.0 then
+            if s.wait < 0.7 then
                 return -- its parts need a moment, and it drops onto its wheels
             end
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
@@ -463,7 +464,7 @@ return function(M: any)
             V.shop_pool[short(model)] = { car = s.car, look = V.shop_looks[short(model)] }
             save_pool()
             s.phase = "ready"
-            log("showroom: car ready, model " .. model)
+            log(string.format("showroom: car ready, model %s, %.1f s after the pick", model, s.total_s or 0))
         end
     end
 
@@ -644,6 +645,11 @@ return function(M: any)
         V.show = s
         drop_prompt()
         bring_model(s)
+        for _, m in models do -- the other cars stream in while the first is built (2026-12-14: faster switching)
+            if m ~= s.asked then
+                call("STREAMING::REQUEST_MODEL", "u64->", m)
+            end
+        end
         log(string.format("showroom: open, %d model(s), camera %d", #models, s.cam))
     end
 

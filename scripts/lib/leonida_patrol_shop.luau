@@ -45,7 +45,15 @@ return function(M: any)
         return if type(t) == "table" then t else {}
     end
     V.shop_items, V.shop_looks, V.shop_paints = saved_table("shop_items"), saved_table("shop_looks"), saved_table("shop_paints")
+    V.shop_default_kits = require("leonida_patrol_kits")
     V.shop_kits = saved_table("shop_kits") -- full part list of a real patrol car: short model -> { "SLOT:ITEM", ... }
+
+    -- a model learned in game wins; a fresh install gets the built-in lists of the two shop cars
+    for m, kit in V.shop_default_kits do
+        if type(V.shop_kits[m]) ~= "table" then
+            V.shop_kits[m] = kit
+        end
+    end
 
     local function hex(n: number): string
         return string.format("%08X", n)
@@ -112,8 +120,20 @@ return function(M: any)
     end
 
     -- what is fitted on this car: slot -> item
+    function V.game_s(): number
+        local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
+        return if ok and type(ms) == "number" then ms / 1000 else 0
+    end
+    V.shop_list_cache = nil :: any -- { car, list, t }: the last full read of a car, kept for a moment (the next read needs no scan)
     local function read_car(car: string): { [number]: number }?
-        local list = V.installed_mods(car, "shop")
+        local cache = V.shop_list_cache
+        local list
+        if cache ~= nil and cache.car == car and V.game_s() - cache.t < 3.0 then
+            list = cache.list
+            V.shop_list_cache = nil
+        else
+            list = V.installed_mods(car, "shop")
+        end
         if list == nil then
             return nil
         end
@@ -276,7 +296,7 @@ return function(M: any)
         vise.storage.set("shop_looks", V.shop_looks)
     end
     V.shop_touched = {} :: { [string]: boolean } -- cars we spawned or changed: never learned from
-    C.SHOP_DRESS_PER_TICK = 2 -- every change rebuilds a piece of the car: spread them out (6 made a hitch, 2026-12-12)
+    C.SHOP_DRESS_PER_TICK = 3 -- (2026-12-14: 5 and shorter waits tried, lights of the shop SUV dead afterwards, back to 3; was 2, 2026-12-13: loading took too long) every change rebuilds a piece of the car: spread them out (6 made a hitch, 2026-12-12)
     -- Ordinary parts that are swapped for the patrol car's. All other filled slots stay as they are (about 50 trim pieces
     -- that nobody sees): the police parts go into slots that are empty on an ordinary car.
     C.SHOP_SWAP = { [0x5FBD8E4D] = true, [0x85BE39BE] = true, [0x1324C9DA] = true, [0x03BC4FB4] = true, [0x76694229] = true } -- rims, tyres, engine, transmission, armour
@@ -400,7 +420,7 @@ return function(M: any)
 
     -- A few parts per tick, then a look at the car. Only paint layers are put on a second time (they need each other);
     -- for other parts "not listed" is normal, see V.shop_state. True when done.
-    C.SHOP_DRESS_REST = 20 -- ticks before the parts are counted
+    C.SHOP_DRESS_REST = 12 -- (6 tried 2026-12-14, back; was 20) ticks before the parts are counted
     C.SHOP_PAINT_LAYERS = { [0xFDB508CB] = true, [0xC22B0BD3] = true, [0x1FD596CB] = true, [0xDD9E4400] = true, [0xACE68306] = true,
         [0x96853611] = true, [0x7F520968] = true, [0x5A3D8325] = true, [0x05271C29] = true }
     function V.shop_dress_step(job: any): boolean
@@ -431,6 +451,7 @@ return function(M: any)
         if list == nil then
             return true
         end
+        V.shop_list_cache = { car = job.car, list = list, t = V.game_s() }
         local has: { [number]: boolean } = {}
         local slot_now: { [number]: number } = {}
         for _, e in list do

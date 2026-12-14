@@ -217,6 +217,8 @@ return function(M: any)
     C.MODCMP_KEEP = { 0xD418625E, 0x75939B79, 0x5F826643, 0x18824E6B, 0x32A87BF6 } -- chassis, wear (2), dirt, paint 4 (random)
     V.modcmp = nil :: any -- { car, model, items, x, y, z, known, phase, t }
 
+    V.item_slot_cache = {} :: { [number]: number }
+
     local function installed(veh: string, label: string): { any }?
         local items = read_hashes(label, "VEHICLE::_GET_MOD_ITEMS_ON_VEHICLE", "h,buf->", veh)
         if items == nil then
@@ -224,7 +226,16 @@ return function(M: any)
         end
         local list: { any } = {}
         for _, item in items do
-            local ok, slot = pcall(vise.native.call, "VEHICLE::_GET_VEHICLE_MOD_ITEM_SLOT", "u32->u32", item)
+            -- the slot of an item never changes: ask the game once (halves the natives of every later read, 2026-12-14: the
+            -- shop lagged with ~300 native calls in one tick)
+            local slot = V.item_slot_cache[item]
+            local ok = true
+            if slot == nil then
+                ok, slot = pcall(vise.native.call, "VEHICLE::_GET_VEHICLE_MOD_ITEM_SLOT", "u32->u32", item)
+                if ok and type(slot) == "number" then
+                    V.item_slot_cache[item] = slot
+                end
+            end
             local oki, inst = pcall(vise.native.call, "VEHICLE::_IS_MOD_INSTALLED_ON_VEHICLE", "h,u32->b", veh, item)
             if ok and type(slot) == "number" and oki and inst == true then
                 table.insert(list, { slot, item })

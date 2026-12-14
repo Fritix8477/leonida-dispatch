@@ -19,9 +19,9 @@ return function(M: any)
     C.RADAR_RANGE_M = 70
     C.RADAR_LANE_M = 2.8
     C.RADAR_FAST_KMH = 60 -- mph
-    C.EVENT_MIN_S = 50
-    C.EVENT_MAX_S = 120
-    C.EVENT_LIFE_S = 100
+    C.EVENT_MIN_S = 180 -- (was 50-120 s, 2026-12-14: events came too often)
+    C.EVENT_MAX_S = 360
+    C.EVENT_LIFE_S = 70
     C.EVENT_GONE_M = 180
 
     V.radar = { own = 0.0, tgt = nil :: any, t = 0.0, show = false, blink = 0.0, fast = 0.0, fast_t = 0.0, fast_h = nil :: any }
@@ -119,9 +119,9 @@ return function(M: any)
     -- random events
     -- ---------------------------------------------------------------------------
     C.EVENTS = {
-        { id = "redlight", text = "A car is running red lights ahead.", speed = 17.0, xp = 30 },
-        { id = "speed", text = "A car is doing way over the limit.", speed = 34.0, xp = 35 },
-        { id = "reckless", text = "A car is weaving through traffic.", speed = 26.0, xp = 40 },
+        { id = "redlight", text = "A car is running red lights ahead.", speed = 14.0, xp = 30 },
+        { id = "speed", text = "A car is speeding.", speed = 24.0, xp = 35 },
+        { id = "reckless", text = "A car is driving carelessly.", speed = 18.0, xp = 40 },
     }
     V.event = nil :: any
     V.ev_timer = 30.0
@@ -148,9 +148,13 @@ return function(M: any)
 
     local function start_event(me: string)
         local mine = vehicle_of(me)
+        if mine == nil then
+            V.ev_timer = 20 -- events only while the officer is in a car
+            return
+        end
         local cands: { any } = {}
         for _, h in M.nearby_vehicles(me) do
-            if h ~= mine and valid(h) then
+            if h ~= mine and valid(h) and not V.is_cycle(h) then
                 local drv = driver_of(h)
                 if drv ~= nil and drv ~= me and not M.is_cop_quiet(drv) and not is_dead(drv) then
                     local d = dist_between(me, h)
@@ -169,7 +173,8 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", c.h, true, true)
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", c.drv, true, true)
         V.keep_driver(c.drv, true)
-        local ok = V.ai("event", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", c.drv, c.h, def.speed, C.STYLE_FLEE, false)
+        -- rushed style (stops for the car ahead, no ramming), not the flee style (2026-12-14: too hard and odd)
+        local ok = V.ai("event", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", c.drv, c.h, def.speed, C.STYLE_RUSHED, false)
         if not ok then
             M.free(c.h, c.drv)
             V.ev_timer = 120
@@ -220,10 +225,20 @@ return function(M: any)
             end
             return
         end
+        -- the officer's light bar is on and close behind: the driver calms down (slow, normal style) so a stop is easy
+        local mine = vehicle_of(me)
+        if not e.calm and mine ~= nil and V.lights_veh == mine and dist_between(me, e.car) < 60 then
+            e.calm, e.re = true, 0.0
+            log("event: the driver sees the lights and slows down")
+        end
         e.re -= dt
         if e.re <= 0 then -- keep it driving the same way
             e.re = 6.0
-            V.ai("event", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", e.drv, e.car, e.def.speed, C.STYLE_FLEE, false)
+            if e.calm then
+                V.ai("event", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", e.drv, e.car, 9.0, C.STYLE_NORMAL, false)
+            else
+                V.ai("event", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", e.drv, e.car, e.def.speed, C.STYLE_RUSHED, false)
+            end
         end
         move_blip(e.blip, e.car)
         if dist_between(me, e.car) > C.EVENT_GONE_M then

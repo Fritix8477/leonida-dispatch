@@ -176,8 +176,9 @@ return function(M: any)
             UI.text("!", fx + 11, fy, { size = small, face = "bold", capline = true, align = "center" })
             fx += 30
         end
-        UI.text(c.foot_l, fx, fy, { size = small, capline = true,
-            color = if c.foot_l_bad then { 168, 30, 30, 1 } else ink, face = if c.foot_l_bad then "bold" else "plain" })
+        local foot_color = if c.foot_l_bad then { 168, 30, 30, 1 } else ink
+        local foot_face = if c.foot_l_bad then "bold" else "plain"
+        UI.text(c.foot_l, fx, fy, { size = small, capline = true, color = foot_color, face = foot_face })
         if c.foot_r ~= "" then
             UI.text(c.foot_r, x + W - 18, fy, { size = small, capline = true, color = ink, align = "right" })
         end
@@ -240,6 +241,34 @@ return function(M: any)
         r.breath_tested = true
         local verdict = if r.bac >= C.LEGAL_BAC then "OVER the legal limit" else "under the legal limit"
         V.result("BREATHALYZER", string.format("%.2f %% BAC: %s (%.2f).", r.bac, verdict, C.LEGAL_BAC))
+    end
+
+    -- Saliva drug test. Whether the person is on something is rolled the first time it is needed (more likely with drugs
+    -- on them or a drug call); a positive result is a reason to arrest (arrest_justified) and to cite, proven by this test.
+    function V.drug_test(r: Record)
+        if r.drugs == nil then
+            local chance = 0.07
+            if r.carry ~= nil and r.carry.arrest then
+                chance += 0.4
+            end
+            if r.contraband ~= nil and r.contraband.arrest then
+                chance += 0.3
+            end
+            if r.crime == "dealing" or r.crime == "drunk" then
+                chance += 0.25
+            end
+            if r.bac >= C.LEGAL_BAC then
+                chance += 0.1
+            end
+            r.drugs = rand_int(1, 100) <= math.floor(chance * 100)
+            r.drug_kind = pick({ "cannabis", "cocaine", "opioids", "amphetamine" })
+        end
+        r.drug_tested = true
+        if r.drugs then
+            V.result("DRUG TEST", "POSITIVE for " .. r.drug_kind .. ".")
+        else
+            V.result("DRUG TEST", "Negative.")
+        end
     end
 
     function V.frisk(r: Record)

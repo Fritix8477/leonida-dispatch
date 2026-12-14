@@ -1,15 +1,15 @@
 <#
-Leonida Patrol installer.
+Leonida Patrol Launcher (script mode).
 
 Finds a VISE install (any game runner, any folder: the folder that holds
 vise_core.dll and vise.ini), copies the mod's scripts into its scripts
 folder and sets the vise.ini values the mod needs. Your saved mod data
 (scripts\.data\leonida_patrol.json) is never touched.
 
-  LeonidaPatrolInstaller.exe                       find VISE, ask which one, install
-  LeonidaPatrolInstaller.exe -Target "D:\Game"     install into that folder
-  LeonidaPatrolInstaller.exe -Uninstall            remove the mod (keeps your saved data)
-  LeonidaPatrolInstaller.exe -Yes                  no questions (first install found)
+  LeonidaPatrolLauncher.exe                       find VISE, ask which one, install
+  LeonidaPatrolLauncher.exe -Target "D:\Game"     install into that folder
+  LeonidaPatrolLauncher.exe -Uninstall            remove the mod (keeps your saved data)
+  LeonidaPatrolLauncher.exe -Yes                  no questions (first install found)
 #>
 param(
     [string]$Target = "",
@@ -23,7 +23,7 @@ $Source = Join-Path $RepoRoot "scripts"
 $ModFiles = @("leonida_patrol.luau")
 $ModDirs = @("leonida_patrol")
 $LibPattern = "leonida_patrol_*.luau" # the mod's require() modules in scripts\lib
-$IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144" }
+$IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144"; "tick_hz" = "144" }
 
 function Say([string]$text, [string]$color = "Gray") { Write-Host $text -ForegroundColor $color }
 
@@ -87,7 +87,7 @@ function Set-ViseIni([string]$ini, $values) {
         if ($i -ge 0) {
             $have = ($lines[$i] -split "=", 2)[1].Trim()
             $keep = $false
-            if ($key -eq "max_source_bytes") { $num = 0; if ([int]::TryParse($have, [ref]$num) -and $num -ge [int]$want) { $keep = $true } }
+            if ($key -eq "max_source_bytes" -or $key -eq "tick_hz") { $num = 0; if ([int]::TryParse($have, [ref]$num) -and $num -ge [int]$want) { $keep = $true } }
             elseif ($have -eq $want) { $keep = $true }
             if (-not $keep) { $lines[$i] = "$key = $want"; $changed += "$key = $want" }
         } else {

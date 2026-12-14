@@ -31,7 +31,7 @@ return function(M: any)
     C.EMS_MODEL = "0x3B0670BEA7102573" -- vise-validate: model-hash
     C.TOW_MODEL = "0x3F0D910B190DB6FC" -- vise-validate: model-hash
     C.MEDIC_PED = "0x7462BBDCEB2B8C3B" -- vise-validate: model-hash; s_m_x_aa_medicalstaff_00
-    C.TOW_PED = "0x2BEBCC7A03E6177A" -- vise-validate: model-hash; cs_construction_boss
+    C.TOW_PED = "0x4A2710A23AF0756A" -- vise-validate: model-hash; s_m_x_aa_towtruckdriver_00 (vise-menu ped catalog)
 
     V.scene = nil :: any
     V.scene_near = nil :: any -- the driver the player stands next to (talk key)
@@ -53,10 +53,10 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     -- Service units (ambulance, tow truck)
     -- ---------------------------------------------------------------------
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean): string?
+    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
         for _, h in list do
             local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() then
+            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
                 local hx, hy = pos(h)
                 if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
                     if not want_empty or driver_of(h) == nil then
@@ -111,17 +111,18 @@ return function(M: any)
         return u
     end
 
-    local function fail_unit(_sc: any, u: any, text: string)
-        log("scene: " .. u.role .. " unit failed: " .. text)
+    -- A unit that cannot be sent is a failure, said out loud (2026-12-14: the old "fake" finish removed the cars after a delay as if
+    -- a truck had come, which hid that nothing was ever spawned). Nothing is towed / treated, the request can be made again.
+    local function fail_unit(sc: any, u: any, text: string)
+        log(string.format("scene: %s unit FAILED in phase '%s' after %.1f s: %s", u.role, tostring(u.phase), u.t, text))
         end_unit(u, true)
         u.car, u.ped = nil, nil
-        -- no vehicle: the job is done anyway, a little later
-        u.phase, u.t = "fake", 0
-        if u.role == "tow" then
-            hint("DISPATCH", "The tow truck is delayed. The cars will be removed shortly.", 5)
-        else
-            hint("DISPATCH", "No ambulance available. Paramedics are walking over.", 5)
+        u.phase = "failed"
+        if sc.units[u.role] == u then
+            sc.units[u.role] = nil -- the menu offers it again
         end
+        hint("DISPATCH", string.format("No %s could be sent (%s). Try again in a moment.",
+            if u.role == "tow" then "tow truck" else "ambulance", text), 6)
     end
 
     local function tow_away(sc: any)
@@ -133,10 +134,14 @@ return function(M: any)
             end
         end
         sc.towed = true
-        hint("DISPATCH", "Both cars were towed away.", 4)
+        hint("DISPATCH", if sc.service then "The car was towed away." else "Both cars were towed away.", 4)
     end
 
     local function treat(sc: any)
+        if sc.service then
+            sc.heal()
+            return
+        end
         for _, a in sc.actors do
             if a.injured then
                 a.treated = true
@@ -152,25 +157,26 @@ return function(M: any)
             if u.t < u.delay then
                 return
             end
-            u.x = sc.x - sc.fx * C.SCENE_UNIT_BEHIND_M
-            u.y = sc.y - sc.fy * C.SCENE_UNIT_BEHIND_M
-            u.z = sc.z + 0.5
-            u.h = sc.heading
+            -- on a road close to the PLAYER: the game's nearby lists (where the new vehicle is picked up) only reach 50-66 m
+            local sx, sy, sz, sh, how = V.unit_spot(me)
+            if sx == nil then
+                fail_unit(sc, u, tostring(how))
+                return
+            end
+            u.x, u.y, u.z, u.h = sx :: number, sy :: number, sz :: number, sh :: number
+            u.known = {}
+            for _, v in M.nearby_vehicles(me) do
+                u.known[v] = true
+            end
+            for _, p in V.nearby_peds(me) do
+                u.known[p] = true
+            end
             call("STREAMING::REQUEST_MODEL", "u64->", u.model)
             call("STREAMING::REQUEST_MODEL", "u64->", u.ped_model)
             u.phase, u.t = "load", 0
-            return
-        end
-        if u.phase == "fake" then
-            local work = if u.role == "tow" then C.SCENE_TOW_DELAY_S * 0.5 else 15
-            if u.t >= work then
-                if u.role == "tow" then
-                    tow_away(sc)
-                else
-                    treat(sc)
-                end
-                u.phase = "done"
-            end
+            local mx, my = pos(me)
+            log(string.format("scene: %s unit: spawn spot %s, %.0f m from you, models requested (%s / %s)", u.role, tostring(how),
+                if mx ~= nil then math.sqrt((u.x - (mx :: number)) ^ 2 + (u.y - (my :: number)) ^ 2) else -1, u.model, u.ped_model))
             return
         end
         if u.phase == "load" then
@@ -183,32 +189,41 @@ return function(M: any)
                 end
                 if ok and taken == 1 then
                     u.phase, u.t = "find_car", 0
+                    log(string.format("scene: %s unit: models loaded, vehicle request taken by the game", u.role))
                     return
                 end
-                fail_unit(sc, u, "vehicle refused: " .. tostring(taken))
+                fail_unit(sc, u, "the game refused the vehicle (" .. tostring(if ok then taken else "error") .. ")")
             elseif u.t > 8 then
-                fail_unit(sc, u, "model did not load")
+                fail_unit(sc, u, string.format("model did not load (vehicle %s, driver %s)", tostring(ok_l and loaded), tostring(ok_p and ped_loaded)))
             end
             return
         end
         if u.phase == "find_car" then
-            local car = find_near(M.nearby_vehicles(me), u.model, u.x, u.y, 12, true)
+            local cars = M.nearby_vehicles(me)
+            local car = find_near(cars, u.model, u.x, u.y, 30, true, u.known)
             if car ~= nil then
                 u.car = car
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", u.ped_model, u.x + 2.5, u.y, u.z, 0.0)
+                local cx, cy, cz = pos(car)
+                if cx ~= nil then
+                    u.x, u.y, u.z = cx :: number, cy :: number, cz :: number -- it may have snapped to a lane
+                end
+                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", u.ped_model, u.x + 2.5, u.y, u.z + 0.3, 0.0)
                 if ok and taken == 1 then
                     u.phase, u.t = "find_ped", 0
+                    log(string.format("scene: %s unit: vehicle found after the request, driver requested", u.role))
                 else
-                    fail_unit(sc, u, "driver refused: " .. tostring(taken))
+                    fail_unit(sc, u, "the game refused the driver (" .. tostring(if ok then taken else "error") .. ")")
                 end
-            elseif u.t > 8 then
-                fail_unit(sc, u, "vehicle not found")
+            elseif u.t > 10 then
+                fail_unit(sc, u, string.format("vehicle not found within 30 m of the spawn spot (list: %d cars, model anywhere in it: %s)",
+                    #cars, tostring(find_near(cars, u.model, 0, 0, 1e9, false, u.known) ~= nil)))
             end
             return
         end
         if u.phase == "find_ped" then
-            local ped = find_near(V.nearby_peds(me), u.ped_model, u.x, u.y, 10, false)
+            local peds = V.nearby_peds(me)
+            local ped = find_near(peds, u.ped_model, u.x, u.y, 40, false, u.known)
             if ped ~= nil and vehicle_of(ped) == nil then
                 u.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
@@ -219,8 +234,8 @@ return function(M: any)
                 u.blip = follow_blip(u.car, C.COLOR_WHITE)
                 u.phase, u.t, u.task_t = "lights", 0, 99
                 log("scene: " .. u.role .. " unit at the wheel")
-            elseif u.t > 8 then
-                fail_unit(sc, u, "driver not found")
+            elseif u.t > 10 then
+                fail_unit(sc, u, string.format("driver not found within 40 m of the vehicle (list: %d people)", #peds))
             end
             return
         end
@@ -235,7 +250,8 @@ return function(M: any)
             if u.role == "ems" then
                 lights_on(u.car)
             end
-            u.phase = "drive"
+            u.phase, u.t, u.log_t = "drive", 0, 0
+            log(string.format("scene: %s unit: driving to the scene (%s)", u.role, tostring(u.car)))
             return
         end
         local tx, ty, tz = sc.x - sc.fx * 12, sc.y - sc.fy * 12, sc.z
@@ -249,11 +265,17 @@ return function(M: any)
                 call("VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", u.car, 8.0, 5, false, false)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, true)
                 u.phase, u.t = "work", 0
+                log(string.format("scene: %s unit: arrived, %.0f m from the target", u.role, d))
                 hint("RADIO", if u.role == "ems" then "Paramedics are on scene." else "The tow truck is on scene.", 4)
                 return
             end
+            u.log_t = (u.log_t or 0) + dt
+            if u.log_t >= 10 then
+                u.log_t = 0
+                log(string.format("scene: %s unit: %.0f m to go, %.0f s on the way, speed %.1f m/s", u.role, d, u.t, M.speed(u.car)))
+            end
             if u.t > 120 then
-                fail_unit(sc, u, "could not reach the scene")
+                fail_unit(sc, u, string.format("could not reach the scene in 120 s, %.0f m short", d))
                 return
             end
             u.task_t += dt
@@ -272,6 +294,7 @@ return function(M: any)
                 else
                     treat(sc)
                 end
+                log("scene: " .. u.role .. " unit: job done, leaving")
                 end_unit(u, false)
                 u.phase = "done"
                 u.car, u.ped = nil, nil
@@ -349,10 +372,12 @@ return function(M: any)
         local by = (ay :: number) - f_y * 6.2 - f_x * 0.4
         call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", B.h, bx, by, (az :: number) + 0.3, false, false, false, 0.0)
         call("ENTITY::SET_ENTITY_HEADING", "h,f32->", B.h, heading + 7)
+        -- not frozen yet (2026-12-13: a car frozen at the old height hung in the air): both cars drop onto their wheels
+        -- first, settle() freezes them 0.6 s later
         for _, c in { A, B } do
             call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", c.h, false, true, true)
             call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", c.h, true)
-            call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", c.h, true)
+            call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", c.h, false, 0, false)
         end
         call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h,f32->", A.h, 250.0)
         call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h,f32->", B.h, 400.0)
@@ -386,6 +411,10 @@ return function(M: any)
     -- (TASK_LEAVE_ANY_VEHICLE, group "leave"); anyone still inside after 5 s is warped out
     local function settle(sc: any)
         for _, a in sc.actors do
+            if a.car ~= nil and valid(a.car) then
+                call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", a.car, false, 0, false)
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", a.car, true)
+            end
             if valid(a.ped) and not is_dead(a.ped) then
                 V.keep_driver(a.ped, true)
                 if not V.ai("leave", "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", a.ped, 0, 0) then
@@ -526,6 +555,7 @@ return function(M: any)
             "What happened?",
             "Ask for license and ID",
             "Breathalyzer test",
+            "Drug test",
             "Check for injuries",
             "Examine the scene",
             { text = "Send an ambulance", enabled = sc.units.ems == nil and not sc.ems_done },
@@ -552,12 +582,14 @@ return function(M: any)
                 elseif index == 3 then
                     V.breath_test(a.rec)
                 elseif index == 4 then
+                    V.drug_test(a.rec)
+                elseif index == 5 then
                     if a.injured then
                         hint("INJURIES", a.rec.name .. " has neck pain and a cut on the head. Needs an ambulance.", 7)
                     else
                         hint("INJURIES", a.rec.name .. " says they are not hurt.", 5)
                     end
-                elseif index == 5 then
+                elseif index == 6 then
                     for _, x in sc.actors do
                         x.examined = true
                     end
@@ -569,13 +601,13 @@ return function(M: any)
                         hint("THE SCENE", string.format("%s's rear is crushed against %s's front and there are no skid marks. %s backed into %s.",
                             n1, n2, n1, n2), 10)
                     end
-                elseif index == 6 then
-                    new_unit(sc, "ems")
                 elseif index == 7 then
-                    new_unit(sc, "tow")
+                    new_unit(sc, "ems")
                 elseif index == 8 then
-                    cite(sc, i)
+                    new_unit(sc, "tow")
                 elseif index == 9 then
+                    cite(sc, i)
+                elseif index == 10 then
                     a.arrested = true
                     V.note("arrest", a.rec.breath_tested == true)
                     add_xp(if a.rec.breath_tested then 80 else 20, "DUI arrest at an accident")
@@ -584,7 +616,7 @@ return function(M: any)
                     delete(a.ped)
                     a.ped = nil
                     V.scene_near = nil
-                elseif index == 10 then
+                elseif index == 11 then
                     finish(sc)
                 end
             end,
@@ -596,6 +628,137 @@ return function(M: any)
             V.talk_open = true
         else
             log("scene menu: " .. tostring(err))
+        end
+    end
+
+    -- ---------------------------------------------------------------------
+    -- Services on request (menu "Request backup"): an ambulance comes to the officer, a tow truck takes the car of the
+    -- current stop or of the last arrest. They reuse the scene units (same spawn, drive, work and leave steps) with a
+    -- small scene of their own (V.services); one of each at a time.
+    -- ---------------------------------------------------------------------
+    V.services = {} :: { any }
+    V.last_arrest_car = nil :: string?
+
+    local function service_active(role: string): boolean
+        for _, sv in V.services do
+            if sv.units[role] ~= nil then
+                return true
+            end
+        end
+        return false
+    end
+
+    function V.request_service(me: string, role: string)
+        if V.scene ~= nil then
+            hint("DISPATCH", "Use the scene menu at the accident: talk to a driver.", 5)
+            return
+        end
+        if service_active(role) then
+            hint("DISPATCH", if role == "ems" then "An ambulance is already on its way." else "A tow truck is already on its way.", 4)
+            return
+        end
+        local x, y, z = pos(me)
+        if x == nil then
+            return
+        end
+        local target = nil :: string?
+        if role == "tow" then
+            local st = M.stop()
+            if st ~= nil and not st.foot and st.vehicle ~= nil and valid(st.vehicle) then
+                target = st.vehicle
+            elseif V.last_arrest_car ~= nil and valid(V.last_arrest_car) and driver_of(V.last_arrest_car) == nil
+                and dist_between(me, V.last_arrest_car) < 150 then
+                target = V.last_arrest_car
+            end
+            if target == nil then
+                hint("DISPATCH", "No car to tow: pull a driver over, or arrest one first.", 5)
+                return
+            end
+            x, y, z = pos(target)
+            if x == nil then
+                return
+            end
+        end
+        local src = if target ~= nil then target else (vehicle_of(me) or me)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
+        if not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            fx, fy = 0, 1
+        end
+        local sv: any = {
+            service = true, t = 0, units = {}, towed = false, ems_done = false,
+            x = x :: number, y = y :: number, z = z :: number, fx = fx :: number, fy = fy :: number,
+            heading = math.atan2(-(fx :: number), fy :: number),
+            actors = if target ~= nil then { { car = target } } else {},
+            heal = function()
+                local ok_max, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
+                if ok_max and type(max_hp) == "number" and max_hp > 0 then
+                    call("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", me, max_hp,
+                        "0x0000000000000000", "0x0000000000000000", false, false)
+                end
+                hint("PARAMEDICS", "You were patched up at the scene.", 5)
+            end,
+        }
+        table.insert(V.services, sv)
+        new_unit(sv, role)
+        log("service: " .. role .. " requested")
+    end
+
+    function V.update_services(me: string, dt: number)
+        local keep = {}
+        for _, sv in V.services do
+            local live = false
+            for _, u in sv.units do
+                update_unit(sv, u, me, dt)
+                if u.phase ~= "done" and u.phase ~= "failed" then
+                    live = true
+                end
+            end
+            if live then
+                table.insert(keep, sv)
+            end
+        end
+        V.services = keep
+    end
+
+    function V.clear_services(gone: boolean)
+        for _, sv in V.services do
+            for _, u in sv.units do
+                if u.phase ~= "done" and u.phase ~= "failed" and u.phase ~= "fake" and u.phase ~= "wait" then
+                    end_unit(u, gone)
+                end
+            end
+        end
+        V.services = {}
+    end
+
+    -- Alt+B / F4 "Request backup": what do you need?
+    function V.open_backup_menu(me: string)
+        if V.talk_open or GameUI.is_menu_open() then
+            return
+        end
+        local ok, err = GameUI.menu({
+            "Police backup",
+            "Ambulance",
+            "Tow truck",
+        }, {
+            on_select = function(index: number)
+                V.talk_open = false
+                if index == 1 then
+                    V.want_police_backup = true
+                elseif index == 2 then
+                    V.want_service = "ems"
+                elseif index == 3 then
+                    V.want_service = "tow"
+                end
+            end,
+            on_cancel = function()
+                V.talk_open = false
+            end,
+        })
+        if ok then
+            V.talk_open = true
+        else
+            log("backup menu: " .. tostring(err))
         end
     end
 
@@ -648,6 +811,12 @@ return function(M: any)
     end
 
     function V.update_scene(me: string, dt: number)
+        if V.want_service ~= nil then
+            local role = V.want_service
+            V.want_service = nil
+            V.request_service(me, role)
+        end
+        V.update_services(me, dt)
         local sc = V.scene
         if sc == nil then
             return

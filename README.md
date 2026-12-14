@@ -10,9 +10,9 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 |  |  |
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
-| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.4.0 or newer |
-| **Version** | 1.0.0, see the [changelog](CHANGELOG.md) |
-| **State** | 1.0.0. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
+| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.5.0 or newer (the launcher adds it if it is missing) |
+| **Version** | 1.1.0, see the [changelog](CHANGELOG.md) |
+| **State** | 1.1.0. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 | **Fluxer**  | https://fluxer.gg/EOMffVjq |
 
@@ -38,23 +38,27 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 
 ## Getting started
 
-**Install.** Set up VISE first (`Install-VISE.cmd` from the VISE Runner Bundle).
-Then download **`LeonidaPatrolInstaller.exe`** from the
-[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest) and run it. It finds your VISE folder (the one holding `vise_core.dll`),
-copies the mod into its `scripts` folder and sets two values in `vise.ini`:
-`enable_overlay = true` and `max_source_bytes = 262144`. Your old `vise.ini` is
-kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
+**Install.** Download **`LeonidaPatrolLauncher.exe`** from the
+[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest) and run it. It does everything:
+it looks for your game runner (LarpCity, VODKA) and VISE, **installs VISE 0.5.2 for you if it is missing or older than 0.5.0**
+(the VISE bundle is inside the launcher), copies the mod into the `scripts` folder, installs the small plugin
+`leonida_native.asi` (uniform and weapon store; restart the game once) and sets three values in `vise.ini`:
+`enable_overlay = true`, `max_source_bytes = 262144` and `tick_hz = 144` (VISE's default of 60 made the on-screen
+display flicker on some runners). Your old `vise.ini` is kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
+If something does not work, press **SHOW vise.log** in the launcher and send that file with your report.
+
+The launcher also has a **Settings** page (switch features on or off) and a **Controls** page where you pick your own keyboard keys. Close the game first, save, and the changes apply at the next game start. Controller buttons are fixed.
 
 ```
-LeonidaPatrolInstaller.exe                      find VISE and install
-LeonidaPatrolInstaller.exe -Target "D:\Game"    install into that folder
-LeonidaPatrolInstaller.exe -Uninstall           remove the mod, keep your saved data
+LeonidaPatrolLauncher.exe                      find VISE and install
+LeonidaPatrolLauncher.exe -Target "D:\Game"    install into that folder
+LeonidaPatrolLauncher.exe -Uninstall           remove the mod, keep your saved data
 ```
 
 <details>
 <summary>Installing by hand</summary>
 
-Set the two `vise.ini` values above, then copy this repo's `scripts` folder next
+Install VISE 0.5.x yourself (`Install-VISE.cmd` from the VISE Runner Bundle), set the three `vise.ini` values above, then copy this repo's `scripts` folder next
 to your runner `.exe`:
 
 ```
@@ -107,17 +111,19 @@ it a moment near parked ones.
 
 ## Buttons
 
+Keyboard keys shown are the defaults; change them in the launcher (Controls page).
+
 | Controller | Keyboard | Does |
 | :--- | :--- | :--- |
 | LB + D-pad Down | Alt+P | Go on or off duty (at a station) |
 | D-pad Right | Alt+Y | Take the call dispatch is offering |
-| D-pad Left | Alt+E | Pull over the call's car, or the car in front of you |
+| D-pad Left | Alt+R | Pull over the call's car, or the car in front of you |
 | – | Alt+B | Request backup |
 | LB + D-pad Left | Alt+X | End the current call |
 | RB + D-pad Right | Alt+T | Call prisoner transport |
-| RB + D-pad Down (press again for each stage) | Alt+K | Emergency stages in a police car: lights only, then siren, then off |
+| RB + D-pad Down | G (game key) | Siren: the game's own siren key |
 | L3 in a police car (once / twice quickly) | – | The game's light bar button: lights only or off / lights and siren |
-| RB + D-pad Up | Alt+L | Light bar on / off |
+| RB + D-pad Up | Q | Light bar on / off; Shift+Q (tap) = next light pattern |
 | X (while aiming a gun at someone) | Alt+G | Shout a command: hands up, step out, don't move |
 | RB + D-pad Left, then F4 menu | Alt+H | Show or hide the HUD |
 

@@ -66,6 +66,10 @@ return function(M: any)
     end
 
     local function give_up(s: Stop, why: string)
+        if s.flee_rate then -- the run was sped up by V.foot_flee_tick
+            s.flee_rate = false
+            call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", s.driver, 1.0)
+        end
         call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", s.driver, false, false)
         V.keep_driver(s.driver, true)
         s.stage, s.timer = "stopped", 99
@@ -111,7 +115,7 @@ return function(M: any)
             end
             a.fight = false -- the combat task is not available: run instead
         end
-        if V.ai("footflee", "TASK::TASK_FLEE_PED", "h,h,i32,u64->", s.driver, me, 0, 0) then
+        if V.foot_flee_start(s, me) then -- lib/leonida_patrol_foot.luau: tries flee styles until the person really runs
             s.stage, s.timer, s.ai_timer = "armed_run", 0, 0
             s.record.evaded = true
             log("armed: " .. s.record.name .. " runs on foot")
@@ -155,14 +159,12 @@ return function(M: any)
                     give_up(s, "fight timed out")
                 end
             else
-                if s.ai_timer >= 3 then
-                    s.ai_timer = 0
-                    V.ai("footflee", "TASK::TASK_FLEE_PED", "h,h,i32,u64->", s.driver, me, 0, 0)
-                end
+                V.foot_flee_tick(s, me, dt)
                 if dist_between(me, s.driver) <= C.ARMED_CATCH_M and vehicle_of(me) == nil then
                     hint("FOOT PURSUIT", "You caught " .. s.record.name .. ".", 4)
                     give_up(s, "caught after the run")
-                elseif dist_between(me, s.driver) > C.ARMED_ESCAPE_M or s.timer > 80 then
+                elseif dist_between(me, s.driver) > C.ARMED_ESCAPE_M
+                    or (s.timer > 80 and dist_between(me, s.driver) > C.FOOT_NEAR_KEEP_M) or s.timer > C.FOOT_CHASE_MAX_S then
                     hint("DISPATCH", s.record.name .. " got away. Call closed.", 5)
                     M.add_xp(-15, "the suspect got away")
                     M.clear_stop(true)

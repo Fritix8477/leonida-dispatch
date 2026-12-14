@@ -1,4 +1,4 @@
-﻿# Builds LeonidaPatrolInstaller.exe (one self-contained window, mod files + logo embedded).
+﻿# Builds LeonidaPatrolLauncher.exe (one self-contained window, mod files + logo embedded).
 # Needs only the .NET Framework compiler that ships with Windows.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -45,9 +45,11 @@ $cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw).Replace("@VERS
 $csPath = Join-Path $tmp "Installer.cs"
 [IO.File]::WriteAllText($csPath, $cs, (New-Object Text.UTF8Encoding($true)))
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$out = Join-Path $root "LeonidaPatrolInstaller.exe"
+$out = Join-Path $root "LeonidaPatrolLauncher.exe"
 $refs = @("/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll")
-$res = @("/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi")
+$viseZip = Join-Path $PSScriptRoot "vise-bundle.zip"
+if (-not (Test-Path $viseZip)) { throw "installer\vise-bundle.zip is missing (the VISE Runner Bundle zip, see zwischenstand)" }
+$res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi")
 
 # pass 1: plain build, only used to draw the icon (same drawing code as the program)
 $probe = Join-Path $tmp "probe.exe"

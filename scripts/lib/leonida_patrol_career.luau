@@ -115,6 +115,9 @@ return function(M: any)
         if r.dui then
             add("Driving under the influence", "breath_tested", "breath test")
         end
+        if r.drugs == true then
+            add("Under the influence of drugs", "drug_tested", "drug test")
+        end
         if r.evaded then
             add("Fleeing a police officer", nil, nil) -- the officer saw it
         end

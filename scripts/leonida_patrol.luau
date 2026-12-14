@@ -11,11 +11,11 @@
 -- Keyboard (hold Alt)          Controller (hold LB)
 --   Alt+P  go on / off duty      LB + D-pad Down
 --   Alt+Y  accept a callout      LB + D-pad Right
---   Alt+E  pull over / stop      LB + D-pad Up
+--   Alt+R  pull over / stop      LB + D-pad Up
 --   Alt+X  end current callout   LB + D-pad Left
 --   Alt+T  call prisoner transport   RB + D-pad Right
---   Alt+L  emergency lights          L3 once in a car (or RB + D-pad Up)
---   Alt+K  siren sound               L3 twice in a car: lights + siren (or RB + D-pad Down)
+--   Q      emergency lights          L3 once in a car (or RB + D-pad Up)
+--   Shift+Q next light pattern       G = the game's own siren key
 --   Alt+H  show / hide the HUD       (F4 menu; RB + D-pad Left opens it)
 -- At a stopped car or a suspect, walk up and use the game's interact button on
 -- the "TALK" prompt. Everything is also in F4 -> Extensions & Custom Menus.
@@ -320,11 +320,11 @@ C.CONTROLS = {
     ui_back = { "Backspace", "B" },
     duty = { "Alt+P", "LB + D-pad Down" },
     accept = { "Alt+Y", "D-pad Right" },
-    stop = { "Alt+E", "D-pad Left" },
+    stop = { "Alt+R", "D-pad Left" },
     finish = { "Alt+X", "LB + D-pad Left" },
     transport = { "Alt+T", "RB + D-pad Right" },
-    lights = { "Alt+L", "L3" },
-    siren = { "Alt+K", "L3 twice" },
+    lights = { "Q", "L3" },
+    siren = { "G", "L3 twice" },
     command = { "Alt+G", "X" },
     backup = { "Alt+B", "F4 menu" },
     hud = { "Alt+H", "F4 menu" },
@@ -582,6 +582,9 @@ type Stop = {
     news_y: number?,
     foot: boolean?, -- a call on foot: vehicle = driver = the person (lib/leonida_patrol_foot.luau)
     twist_done: boolean?, -- the call's twist (kind.twists) was told
+    cited: { [string]: boolean }?, -- offences already cited in this stop (several tickets are possible)
+    ticketed: boolean?,
+    cuffed: boolean?, -- "Arrest" was chosen: cuffed on the spot, the stop stays open until "Take into custody"
     twist_timer: number?,
 }
 
@@ -706,6 +709,7 @@ local want_end = false
 local want_transport = false
 V.want_lights = false
 V.want_siren = false
+V.want_pattern = false
 local want_add_station: string? = nil -- "police" | "sheriff"
 local want_remove_station = false
 V.want_restock = false
@@ -975,6 +979,26 @@ V.nearby_out = buffer.create(8)
 V.nearby_broken = false
 V.nearby_dumped = false -- the "none found" dump is logged once
 
+-- Bicycles are no suspects, no event cars, no anchors (user wish 2026-12-14). VEHICLE::GET_VEHICLE_CLASS h->i32 is NOT in the
+-- verified list (user approved 2026-12-14): class 13 = cycles. An error switches the filter off for the session.
+V.cycle_filter_broken = false
+function V.is_cycle(veh: string): boolean
+    if V.cycle_filter_broken then
+        return false
+    end
+    local ok, cls = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
+    if not ok then
+        V.cycle_filter_broken = true
+        log("cycle filter off for this session: " .. tostring(cls))
+        return false
+    end
+    if cls == 13 and not V.cycle_logged then
+        V.cycle_logged = true
+        log("cycle filter: a bicycle was left out of the suspect search")
+    end
+    return cls == 13
+end
+
 local function nearby_vehicles(me: string): { string }
     local list: { string } = {}
     if V.nearby_broken then
@@ -1095,7 +1119,7 @@ end
 -- how good a candidate is (lower is better), or nil when it does not qualify
 local function score_candidate(s: Search, veh: string): number?
     local vx, vy = pos(veh)
-    if vx == nil then
+    if vx == nil or V.is_cycle(veh) then
         return nil
     end
     local dx, dy = (vx :: number) - s.px, (vy :: number) - s.py
@@ -1115,9 +1139,15 @@ local function score_candidate(s: Search, veh: string): number?
     if d < 12 or d > 250 then
         return nil
     end
-    local moving = speed(veh) > 2
-    return math.abs(d - 60) + rand() * 30 + (if moving then 0 else 80)
+    -- a parked or standing car is no suspect for a callout (2026-12-14); a car that waits at a light for a moment is passed over too
+    local v = speed(veh)
+    if v < C.SUSPECT_MIN_MPS then
+        return nil
+    end
+    return math.abs(d - 60) + rand() * 30 + (if v > 2 then 0 else 80)
 end
+
+C.SUSPECT_MIN_MPS = 0.6 -- a callout suspect car moves at least this fast
 
 local function start_search(me: string, mode: string, kind: any): boolean
     if V.traffic_search_broken then
@@ -1314,7 +1344,7 @@ local function make_record(kind: any): Record
 end
 
 local function arrest_justified(r: Record): boolean
-    return r.warrant or r.stolen or r.dui or r.evaded
+    return r.warrant or r.stolen or r.dui or r.evaded or r.drugs == true
         or (r.contraband ~= nil and r.contraband.arrest)
         or (r.carry ~= nil and r.carry.arrest)
         or (V.foot_arrest_ok ~= nil and V.foot_arrest_ok(r))
@@ -1349,6 +1379,8 @@ C.OFFENSES = {
         end },
     { text = "Driving under the influence", fine = 1000, proof = "breath_tested",
         applies = function(r: Record, kind: any): boolean return r.dui end },
+    { text = "Driving under the influence of drugs", fine = 1000, proof = "drug_tested",
+        applies = function(r: Record, kind: any): boolean return r.drugs == true end },
 }
 
 local function citation_justified(r: Record, kind: any): boolean
@@ -1660,6 +1692,20 @@ end
 -- Talking to the driver
 -- ---------------------------------------------------------------------------
 
+-- "Arrest": the person is cuffed where they stand and the stop stays open (user wish 2026-12-13): the car can still be
+-- searched, the person frisked and questioned. "Take into custody" (finish_with_arrest) then judges the arrest.
+function V.cuff(s: Stop)
+    if s.cuffed then
+        return
+    end
+    s.cuffed = true
+    if not s.foot and not s.driver_out then
+        V.order_out(s)
+    end
+    V.say({ "j_custody", "custody" })
+    hint("ARREST", s.record.name .. " is cuffed. Search the car, frisk and question them, then take them into custody.", 7)
+end
+
 local function finish_with_arrest(s: Stop)
     local r = s.record
     local case = nil
@@ -1673,6 +1719,9 @@ local function finish_with_arrest(s: Stop)
         V.note("arrest", false)
     end
     take_into_custody(s.driver, r.name, case)
+    if not s.foot then
+        V.last_arrest_car = s.vehicle -- a tow truck can still be called for it
+    end
     V.say({ "j_custody", "custody" })
     hint("ARREST", r.name .. " is cuffed and follows you. Get in your car: they get in too. Then drive to the station. Or call transport (" .. ctl("transport") .. ").", 9)
     clear_stop(false)
@@ -1682,8 +1731,17 @@ local function finish_with_arrest(s: Stop)
     end
 end
 
+-- A citation no longer ends the stop (user wish 2026-12-13): several can be written, each offence once. The stop ends
+-- with "Let them go" / "Take into custody".
 local function finish_with_citation(s: Stop, o: any)
     local r = s.record
+    s.cited = s.cited or {}
+    if s.cited[o.text] then
+        hint("CITATION", "Already cited for: " .. string.lower(o.text) .. ".", 4)
+        return
+    end
+    s.cited[o.text] = true
+    s.ticketed = true
     if o.applies(r, s.kind) then
         citations += 1
         vise.storage.set("citations", citations)
@@ -1697,8 +1755,7 @@ local function finish_with_citation(s: Stop, o: any)
     if arrest_justified(r) then
         hint("DISPATCH", "Heads up: " .. r.name .. " should have been arrested.", 6)
     end
-    V.radio_clear()
-    clear_stop(true)
+    hint("CITATION", string.format("$%d ticket written: %s. Write more, or let them go.", o.fine, string.lower(o.text)), 5)
 end
 
 -- Jason clears the stop (10-98)
@@ -1711,6 +1768,8 @@ local function finish_with_release(s: Stop)
     if arrest_justified(r) then
         add_xp(-25, "you let " .. r.name .. " go with a reason to arrest them")
         V.note("release", "bad")
+    elseif s.ticketed then
+        log("stop ended after the tickets (paid out when written)")
     elseif citation_justified(r, s.kind) then
         add_xp(5, "verbal warning for " .. r.name)
         V.note("release", "warn")
@@ -1783,12 +1842,13 @@ local function open_talk_menu()
         "Run the plate",
         "Ask questions",
         "Breathalyzer test",
+        "Drug test",
         { text = "Frisk the driver", enabled = s.driver_out },
         "Search the vehicle",
         { text = "Order out of the vehicle", enabled = not s.driver_out },
         "Issue a citation",
-        "Arrest",
-        "Let them go",
+        if s.cuffed then "Take into custody" else "Arrest",
+        if s.ticketed then "Done, let them go" else "Let them go",
     }
     local ok, err = GameUI.menu(rows, {
         on_select = function(index: number)
@@ -1811,8 +1871,10 @@ local function open_talk_menu()
             elseif index == 4 then
                 V.breath_test(r)
             elseif index == 5 then
-                V.frisk(r)
+                V.drug_test(r)
             elseif index == 6 then
+                V.frisk(r)
+            elseif index == 7 then
                 r.searched = true
                 local c = r.contraband
                 if c ~= nil then
@@ -1820,16 +1882,21 @@ local function open_talk_menu()
                 else
                     hint("SEARCH", "Nothing illegal in the car.", 6)
                 end
-            elseif index == 7 then
+            elseif index == 8 then
                 V.order_out(s)
                 hint("TRAFFIC STOP", r.name .. " steps out of the car.", 5)
-            elseif index == 8 then
+            elseif index == 9 then
                 V.menu_next = function()
                     V.citation_menu(s)
                 end
-            elseif index == 9 then
-                finish_with_arrest(s)
             elseif index == 10 then
+                if s.cuffed then
+                    finish_with_arrest(s)
+                else
+                    V.cuff(s)
+                    V.menu_next = open_talk_menu
+                end
+            elseif index == 11 then
                 finish_with_release(s)
             end
         end,
@@ -1890,6 +1957,9 @@ function V.card_lines(r: Record): { { any } }
         table.insert(lines, { "BAC", string.format("%.2f %%", r.bac), if r.dui then C.CARD_RED else C.CARD_GREEN })
     else
         table.insert(lines, { "BAC", "not tested", grey })
+    end
+    if r.drug_tested then -- a line only once tested (the kit draws about 360 pieces a frame)
+        table.insert(lines, { "Drug test", if r.drugs then "POSITIVE" else "negative", if r.drugs then C.CARD_RED else C.CARD_GREEN })
     end
     if r.frisked then
         table.insert(lines, { "Frisk", if r.carry ~= nil then "FOUND ITEM" else "nothing", if r.carry ~= nil then C.CARD_RED else nil })
@@ -1990,7 +2060,7 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
     local function done(flag: boolean): { [string]: any }?
         return if flag then { badge = "Done" } else nil
     end
-    return {
+    local rows: { any } = {
         act("Ask for license and ID", function()
             r.checked = true
             V.result("DRIVER CHECK", V.id_text(r))
@@ -2004,6 +2074,9 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
         act("Breathalyzer test", function()
             V.breath_test(r)
         end, done(r.breath_tested)),
+        act("Drug test", function()
+            V.drug_test(r)
+        end, done(r.drug_tested)),
         act("Frisk the driver", function()
             V.frisk(r)
         end, { disabled = not s.driver_out, badge = if r.frisked then "Done" elseif not s.driver_out then "Order out first" else nil }),
@@ -2016,20 +2089,30 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
             V.order_out(s)
             V.result("TRAFFIC STOP", r.name .. " steps out of the car.")
         end, { disabled = s.driver_out, badge = if s.driver_out then "Done" else nil }),
-        UI.submenu("Issue a citation", tickets),
-        UI.action("Arrest", function()
-            V.close_stop_page()
-            if stop == s then
-                finish_with_arrest(s)
-            end
-        end),
-        UI.action("Let them go", function()
+        UI.action(if s.ticketed then "Done, let them go" else "Let them go", function()
             V.close_stop_page()
             if stop == s then
                 finish_with_release(s)
             end
         end),
     }
+    -- before the arrest: citation and arrest; after it (cuffed): take into custody, no citation
+    local let_go = table.remove(rows)
+    if s.cuffed then
+        table.insert(rows, UI.action("Take into custody", function()
+            V.close_stop_page()
+            if stop == s then
+                finish_with_arrest(s)
+            end
+        end))
+    else
+        table.insert(rows, UI.submenu("Issue a citation", tickets))
+        table.insert(rows, act("Arrest", function()
+            V.cuff(s)
+        end))
+    end
+    table.insert(rows, let_go)
+    return rows
 end
 
 -- opens the stop page (kit); false when the kit is missing or failed
@@ -2050,15 +2133,18 @@ function V.open_stop_page(s: Stop): boolean
         end
         local questions = V.with_card(UI.menu("Questions", qrows), s)
         local trows = {}
+        local tickets: any = nil
         for _, o in C.OFFENSES do
             table.insert(trows, UI.action(o.text, function()
-                V.close_stop_page()
                 if stop == s then
                     finish_with_citation(s, o)
+                    if V.stop_page ~= nil and tickets ~= nil then
+                        V.stop_page:set_rows(V.stop_rows(s, questions, tickets))
+                    end
                 end
             end, { badge = string.format("$%d", o.fine) }))
         end
-        local tickets = V.with_card(UI.menu("Citation", trows), s)
+        tickets = V.with_card(UI.menu("Citation", trows), s)
         local area = V.voice_place_name()
         local page = UI.menu("Traffic stop", {}, {
             footer = string.upper(area) .. "  ·  TAG " .. r.plate,
@@ -2148,9 +2234,8 @@ function V.citation_menu(s: Stop)
             local o = C.OFFENSES[index]
             if o ~= nil then
                 finish_with_citation(s, o)
-            else
-                V.back_to_talk()
             end
+            V.back_to_talk()
         end,
         on_cancel = function()
             V.talk_open = false
@@ -2397,7 +2482,7 @@ local function self_initiated_stop(me: string)
         try_pull_over(me)
         return
     end
-    if search ~= nil then
+    if (search ~= nil or V.sp ~= nil) then
         return -- a search is already running
     end
     if not start_search(me, "ahead", C.SELF_STOP) then
@@ -2407,7 +2492,7 @@ end
 
 local function accept_offer(me: string)
     local kind = offer
-    if kind == nil or search ~= nil then
+    if kind == nil or (search ~= nil or V.sp ~= nil) then
         return
     end
     offer = nil
@@ -2426,14 +2511,14 @@ local function accept_offer(me: string)
         return
     end
     if kind.on_foot then
-        if not V.find_foot_suspect(me, kind) then
+        if not V.hunt(me, kind, nil) then
             hint("DISPATCH", "Nobody matching the description around here. Call closed.", 5)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         V.say({ "j_enroute" })
         return
     end
-    if not start_search(me, "callout", kind) then
+    if not V.hunt(me, kind, nil) then
         hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
@@ -2449,7 +2534,7 @@ end
 -- driver in the traffic starts. Without a place in range the call is local.
 C.CALL_MIN_M = 300
 C.CALL_MAX_M = 1500
-C.CALL_ARRIVE_M = 110
+C.CALL_ARRIVE_M = 50
 C.CALL_ARRIVE_FOOT_M = 45 -- calls on foot: the suspect is picked near the place itself
 C.CALL_RESPOND_S = 300
 C.BLIP_YELLOW = 0x96085F9C
@@ -2557,6 +2642,9 @@ function V.cancel_respond(why: string?)
     V.respond = nil
     V.clear_route()
     if why ~= nil then
+        if V.drop_pre_suspect ~= nil then
+            V.drop_pre_suspect() -- the call is gone: so is the suspect that waited at the place
+        end
         hint("DISPATCH", why, 5)
     end
 end
@@ -2572,7 +2660,16 @@ function V.update_respond(me: string, dt: number)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
     end
-    if search ~= nil or V.place_dist(me, r.place) > (if r.kind.on_foot then C.CALL_ARRIVE_FOOT_M else C.CALL_ARRIVE_M) then
+    -- a call on the map: the suspect is made at the place while the officer is still on the way, and waits there
+    if not r.kind.scene and not r.pre and V.sp == nil and search == nil and V.spawn_suspect ~= nil
+        and V.place_dist(me, r.place) <= C.SPAWN_PREP_M then
+        r.pre = true
+        V.spawn_suspect(me, r.kind, r.place, true)
+    end
+    if V.snap_pre ~= nil then
+        V.snap_pre(me)
+    end
+    if (search ~= nil or V.sp ~= nil) or V.place_dist(me, r.place) > (if r.kind.on_foot then C.CALL_ARRIVE_FOOT_M else C.CALL_ARRIVE_M) then
         return
     end
     V.cancel_respond(nil)
@@ -2583,14 +2680,17 @@ function V.update_respond(me: string, dt: number)
         end
         return
     end
+    if V.use_pre_suspect ~= nil and V.use_pre_suspect(me, r.kind) then
+        return -- the suspect was waiting at the place
+    end
     if r.kind.on_foot then
-        if not V.find_foot_suspect(me, r.kind, r.place) and not V.find_foot_suspect(me, r.kind) then
+        if not V.hunt(me, r.kind, r.place) then
             hint("DISPATCH", "On scene at " .. r.place.name .. ", but nobody matches the description. Call closed.", 6)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         return
     end
-    if not start_search(me, "callout", r.kind) then
+    if not V.hunt(me, r.kind, r.place) then
         hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
@@ -2635,6 +2735,11 @@ local function update_search(me: string)
         next_callout = rand_int(20, 40)
         return
     end
+    V.suspect_found(me, kind, veh, drv)
+end
+
+-- a suspect car with its driver exists (found in the traffic or made by lib/leonida_patrol_suspect.luau)
+function V.suspect_found(me: string, kind: any, veh: string, drv: string)
     begin_stop(kind, veh, drv, "locate")
     V.say({ V.voice_pick("accept") }, true) -- "suspect is marked on your map": only now it is
     local st = stop :: Stop
@@ -2645,16 +2750,44 @@ local function update_search(me: string)
     end
 end
 
+-- Where the suspect of a call comes from: dispatch makes its own (lib/leonida_patrol_suspect.luau); the old search of
+-- the traffic / the people around is the fallback. true: a suspect or a search is under way.
+function V.hunt(me: string, kind: any, place: any?): boolean
+    if V.spawn_suspect ~= nil and V.spawn_suspect(me, kind, place) then
+        return true
+    end
+    return V.hunt_old(me, kind, place)
+end
+function V.hunt_old(me: string, kind: any, place: any?): boolean
+    if kind.on_foot then
+        return V.find_foot_suspect(me, kind, place) or (place ~= nil and V.find_foot_suspect(me, kind))
+    end
+    return start_search(me, "callout", kind)
+end
+
 -- Calls on foot: lib/leonida_patrol_foot.luau
 require("leonida_patrol_foot")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, pick = pick, rand = rand,
     call = call, valid = valid, is_dead = is_dead, vehicle_of = vehicle_of, dist_between = dist_between, pos = pos,
     is_cop_quiet = is_cop_quiet, ctl = ctl, begin_stop = begin_stop, clear_stop = clear_stop,
     handle_buf = handle_buf, finish_with_arrest = finish_with_arrest, finish_with_citation = finish_with_citation,
-    finish_with_release = finish_with_release, add_xp = add_xp,
+    finish_with_release = finish_with_release, add_xp = add_xp, speed = speed,
     stop = function() return stop end, prisoners = function() return prisoners end })
+
+-- Own suspects: lib/leonida_patrol_suspect.luau
+require("leonida_patrol_suspect")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, vehicle_of = vehicle_of,
+    driver_of = driver_of, dist_between = dist_between, is_dead = is_dead, rand = rand, pick = pick,
+    nearby_vehicles = nearby_vehicles, speed = speed,
+    found = function(me: string, kind: any, veh: string, drv: string) V.suspect_found(me, kind, veh, drv) end,
+    fallback = function(me: string, kind: any, place: any?): boolean return V.hunt_old(me, kind, place) end,
+    fail_call = function()
+        hint("DISPATCH", "Dispatch lost track of the suspect. Stand by for the next call.", 6)
+        next_callout = rand_int(20, 40)
+    end })
 
 -- Personalities, bigger answer pools, more questions, running people on foot: lib/leonida_patrol_talk.luau
 require("leonida_patrol_talk")({ C = C, V = V, log = log, pick = pick, rand = rand })
+-- Animal filter (spawn interception, VISE 0.5.0): lib/leonida_patrol_spawn.luau
+require("leonida_patrol_spawn")({ C = C, V = V, log = log })
 -- Stress and warning signs before a person on foot runs: lib/leonida_patrol_mind.luau
 require("leonida_patrol_mind")({ C = C, V = V, log = log, hint = hint, pick = pick, rand = rand, call = call, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of })
@@ -2966,6 +3099,9 @@ require("leonida_patrol_uniform")({ C = C, V = V, log = log, call = call, dist_b
 
 
 local function set_duty(me: string, on: boolean)
+    if not on and V.yield_release_all ~= nil then
+        V.yield_release_all("off duty")
+    end
     if on == on_duty then
         return
     end
@@ -2984,6 +3120,10 @@ local function set_duty(me: string, on: boolean)
         V.drop_fuel_prompt()
         V.release_backup(nil, false)
         V.clear_scene(false, nil)
+        V.clear_services(true)
+        if V.cancel_spawn_suspect ~= nil then
+            V.cancel_spawn_suspect()
+        end
         V.close_showroom(false)
         V.release_partner(if V.partner ~= nil then (V.partner :: any).name .. " goes back to their beat." else nil)
         V.forget_cop_near()
@@ -3007,6 +3147,11 @@ local function set_duty(me: string, on: boolean)
     end
     if on then
         call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
+        if C.CLEAR_ON_DUTY ~= false and not V.resuming then
+            -- the officer body may be a new ped: take the current one
+            local cur = player_ped()
+            pcall(V.clear_weapons, if cur ~= nil then cur else me, "on duty")
+        end
         issue_duty_kit(me)
         V.uniform_tries = 0
         V.wear_uniform(me)
@@ -3051,6 +3196,14 @@ end
 local function near_station(me: string): boolean
     if #stations == 0 then
         return true -- no station chosen yet: duty works anywhere
+    end
+    local _, d = nearest_station(me)
+    return d <= C.STATION_RADIUS_M
+end
+-- the locker module: refuelling at a station too (false when no station is marked: near_station says true then)
+function V.at_station(me: string): boolean
+    if #stations == 0 then
+        return false
     end
     local _, d = nearest_station(me)
     return d <= C.STATION_RADIUS_M
@@ -3169,16 +3322,82 @@ require("leonida_patrol_menu")({ C = C, V = V, log = log, MenuBridge = MenuBridg
         end
     end })
 
-local key_duty = MenuBridge.bind_key("P", { alt = true })
-local key_accept = MenuBridge.bind_key("Y", { alt = true })
-local key_stop = MenuBridge.bind_key("E", { alt = true })
-local key_end = MenuBridge.bind_key("X", { alt = true })
-local key_transport = MenuBridge.bind_key("T", { alt = true })
-local key_hud = MenuBridge.bind_key("H", { alt = true })
-local key_lights = MenuBridge.bind_key("L", { alt = true })
-local key_siren = MenuBridge.bind_key("K", { alt = true })
-V.key_backup = MenuBridge.bind_key("B", { alt = true })
-local key_command = MenuBridge.bind_key("G", { alt = true })
+-- Keyboard bindings: defaults below, overridden by the "keybinds" table in storage (the launcher writes it while
+-- the game is closed). A binding is text like "Alt+P", "Shift+Q" or "F6"; changes apply at the next game start.
+C.KEYBIND_DEFAULTS = { duty = "Alt+P", accept = "Alt+Y", stop = "Alt+R", finish = "Alt+X", transport = "Alt+T",
+    hud = "Alt+H", backup = "Alt+B", command = "Alt+G", lights = "Q", pattern = "Shift+Q" }
+function V.parse_bind(text: any): ({ key: string, alt: boolean, ctrl: boolean, shift: boolean })?
+    if type(text) ~= "string" then return nil end
+    local b = { key = "", alt = false, ctrl = false, shift = false }
+    for part in string.gmatch(text, "[^+]+") do
+        local u = string.upper(part)
+        if u == "ALT" then b.alt = true
+        elseif u == "CTRL" then b.ctrl = true
+        elseif u == "SHIFT" then b.shift = true
+        else b.key = u end
+    end
+    if b.key == "" then return nil end
+    return b
+end
+do
+    local saved = vise.storage.get("keybinds")
+    V.binds = {}
+    for name, def in C.KEYBIND_DEFAULTS do
+        local text = if type(saved) == "table" and type(saved[name]) == "string" then saved[name] else def
+        local b = V.parse_bind(text)
+        if b == nil then text, b = def, V.parse_bind(def) end
+        V.binds[name] = b
+        if C.CONTROLS[name] ~= nil then
+            C.CONTROLS[name][1] = text
+        end
+    end
+end
+local function now_s(): number
+    local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
+    return if ok and type(ms) == "number" then ms / 1000 else 0
+end
+-- rising-edge check with exact modifiers; Shift counts for 0.3 s after release (it may be let go before the key is seen)
+function V.bind_hit(name: string): boolean
+    local b = V.binds[name]
+    if b == nil or not vise.input.just_pressed(b.key) then return false end
+    if b.alt ~= vise.input.is_down("ALT") or b.ctrl ~= vise.input.is_down("CTRL") then return false end
+    local shift = vise.input.is_down("SHIFT") or now_s() - (V.shift_t or -10) < 0.3
+    return b.shift == shift
+end
+local function key_duty(): boolean return V.bind_hit("duty") end
+local function key_accept(): boolean return V.bind_hit("accept") end
+local function key_stop(): boolean return V.bind_hit("stop") end
+local function key_end(): boolean return V.bind_hit("finish") end
+local function key_transport(): boolean return V.bind_hit("transport") end
+local function key_hud(): boolean return V.bind_hit("hud") end
+-- Alt alone (tap and release without another key) = siren; see the tick below
+C.ALT_SIREN = true
+C.CHORD_KEYS = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U",
+    "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F1", "F2", "F3", "F4", "F5", "F6", "F7",
+    "F8", "F9", "F10", "F11", "F12" }
+V.alt_held, V.alt_used, V.alt_time = false, false, 0.0
+local function alt_tapped(): boolean
+    local down = vise.input.is_down("ALT")
+    if down then
+        if not V.alt_held then
+            V.alt_held, V.alt_used, V.alt_time = true, false, now_s()
+        end
+        for _, k in C.CHORD_KEYS do
+            if vise.input.just_pressed(k) then
+                V.alt_used = true
+                break
+            end
+        end
+        return false
+    end
+    if V.alt_held then
+        V.alt_held = false
+        return not V.alt_used and now_s() - V.alt_time < 0.6
+    end
+    return false
+end
+function V.key_backup(): boolean return V.bind_hit("backup") end
+local function key_command(): boolean return V.bind_hit("command") end
 
 local function pad_chord(button: string): boolean
     return vise.input.pad_is_down("LB") and vise.input.pad_just_pressed(button)
@@ -3231,18 +3450,30 @@ C.ICON_MIN_M = 6 -- and hide when you stand at the station (the prompt is there)
 local ICON_NEAR_PX, ICON_FAR_PX = 56, 26
 local proj_x, proj_y = buffer.create(8), buffer.create(8)
 
+V.screen_check_t = 0.0
+V.screen_from = ""
+-- Auto: the size of the overlay window (vise.ui.viewport_size) is what icons are drawn in. The game's own number is a
+-- render target (3840x2160 on LarpCity and VODKA) and put icons 1.5x too far right/down on a 2560x1440 screen (2026-12-14).
 local function read_screen_size()
     local bw, bh = buffer.create(8), buffer.create(8)
     local ok, err = pcall(vise.native.call, "GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION", "buf,buf->", bw, bh)
     local w, h = buffer.readi32(bw, 0), buffer.readi32(bh, 0)
     local preset = C.SCREEN_PRESETS[V.screen_preset]
+    local old_w, old_h, old_from, from = screen_w, screen_h, V.screen_from, V.screen_from
+    local okv, vw, vh = pcall(vise.ui.viewport_size)
     if preset.w > 0 then
-        screen_w, screen_h = preset.w, preset.h
+        screen_w, screen_h, from = preset.w, preset.h, "preset"
+    elseif okv and type(vw) == "number" and type(vh) == "number" and vw >= 320 and vh >= 200 and vw <= 16384 and vh <= 16384 then
+        screen_w, screen_h, from = vw, vh, "overlay window"
     elseif ok and w >= 320 and h >= 200 and w <= 16384 and h <= 16384 then
-        screen_w, screen_h = w, h
+        screen_w, screen_h, from = w, h, "game"
     end
-    log(string.format("screen size: game says %s, icons use %dx%d",
-        if ok then string.format("%dx%d", w, h) else "error " .. tostring(err), screen_w, screen_h))
+    V.screen_from = from
+    if old_w ~= screen_w or old_h ~= screen_h or from ~= old_from then
+        log(string.format("screen size: game says %s, overlay says %s, icons use %dx%d (%s)",
+            if ok then string.format("%dx%d", w, h) else "error " .. tostring(err),
+            if okv then string.format("%sx%s", tostring(vw), tostring(vh)) else "error", screen_w, screen_h, from))
+    end
 end
 
 V.icon_log_accum = 0.0
@@ -3256,6 +3487,9 @@ V.icon_log_accum = 0.0
 -- "police_models"), and empty cars parked at one of your stations count too.
 V.saved_models = vise.storage.get("police_models")
 V.police_models = {}
+-- the two patrol cars of the car shop are known from the start (a fresh install has seen no patrol car yet, 2026-12-14)
+V.police_models["0xAB8A9425D879B1C4"] = true -- vise-validate: model-hash
+V.police_models["0xE72C86983FEF4C16"] = true -- vise-validate: model-hash
 if type(V.saved_models) == "table" then
     for _, m in V.saved_models do
         if type(m) == "string" then
@@ -3626,7 +3860,7 @@ local function update_stop(me: string, dt: number)
             s.stage = "stopped"
             s.timer = 0
         end
-    elseif s.stage == "stopped" and s.mood == "flee_late" and not s.mood_done and not s.driver_out and not s.foot
+    elseif s.stage == "stopped" and s.mood == "flee_late" and not s.mood_done and not s.driver_out and not s.foot and not s.cuffed
         and not V.talk_open and vehicle_of(me) == nil and d <= C.FLOOR_IT_M then
         s.mood_done = true
         remove_prompt(s.prompt)
@@ -3836,7 +4070,14 @@ require("leonida_patrol_backup")({ C = C, V = V, log = log, hint = hint, call = 
 require("leonida_patrol_scene")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf,
     follow_blip = follow_blip, remove_blip = remove_blip, driver_of = driver_of, rand = rand, pick = pick,
-    add_xp = add_xp, make_record = make_record, is_cop_quiet = is_cop_quiet, nearby_vehicles = nearby_vehicles })
+    add_xp = add_xp, make_record = make_record, is_cop_quiet = is_cop_quiet, nearby_vehicles = nearby_vehicles, speed = speed,
+    stop = function() return stop end })
+
+-- Traffic makes room for the light bar and at a stop: lib/leonida_patrol_yield.luau
+require("leonida_patrol_yield")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, dist_between = dist_between,
+    vehicle_of = vehicle_of, driver_of = driver_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet,
+    nearby_vehicles = nearby_vehicles, speed = speed, clock = function() return clock_s end,
+    stop = function() return stop end, prisoners = function() return prisoners end })
 
 -- Patrol car showroom (camera, browse, buy by rank): lib/leonida_patrol_showroom.luau
 require("leonida_patrol_showroom")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
@@ -3864,7 +4105,7 @@ local function update_dispatch(dt: number)
         end
         return
     end
-    if stop ~= nil or search ~= nil or V.respond ~= nil or V.scene ~= nil or not callouts_enabled then
+    if stop ~= nil or (search ~= nil or V.sp ~= nil) or V.respond ~= nil or V.scene ~= nil or not callouts_enabled then
         return
     end
     next_callout -= dt
@@ -4051,7 +4292,7 @@ end
 function V.run_test(me: string)
     local t = V.test
     V.test = nil
-    if stop ~= nil or search ~= nil or V.respond ~= nil or V.scene ~= nil then
+    if stop ~= nil or (search ~= nil or V.sp ~= nil) or V.respond ~= nil or V.scene ~= nil then
         hint("TEST", "Finish the current call first (" .. ctl("finish") .. ").", 4)
         return
     end
@@ -4139,7 +4380,7 @@ function V.save_work()
             kind = s.kind.id, stage = s.stage, veh = V.hex(s.vehicle), drv = V.hex(s.driver),
             record = s.record, doc = V.doc_extra and V.doc_extra[s.record], mood = s.mood,
             mood_done = s.mood_done, stall_tries = s.stall_tries, driver_out = s.driver_out, max_v = s.max_v,
-            foot = s.foot, twist_done = s.twist_done,
+            foot = s.foot, twist_done = s.twist_done, cuffed = s.cuffed,
         }
     end
     if #prisoners > 0 then
@@ -4196,6 +4437,7 @@ function V.load_work(me: string)
             st.max_v = sd.max_v or 0
             st.foot = sd.foot == true
             st.twist_done = sd.twist_done == true
+            st.cuffed = sd.cuffed == true
             if st.driver_out then
                 move_blip(st.blip, drv)
             end
@@ -4335,11 +4577,20 @@ V.tick_body = function(dt: number)
             and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("X"))) then
         V.want_command = true
     end
-    if key_lights() or pad_chord_rb("DPAD_UP") then V.want_lights = true end
-    if key_siren() or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
+    -- Q = lights only, Alt tapped alone = siren (both only inside a vehicle, so on foot they do nothing)
+    local siren_tap = alt_tapped()
+    if vise.input.is_down("SHIFT") then V.shift_t = now_s() end
+    local in_car = V.tick_me ~= nil and vehicle_of(V.tick_me) ~= nil
+    if in_car then
+        if V.bind_hit("pattern") then V.want_pattern = true
+        elseif V.bind_hit("lights") then V.want_lights = true end
+    end
+    if pad_chord_rb("DPAD_UP") then V.want_lights = true end
+    -- Alt tap = siren (see V.siren_job below: flag toggle + light pattern in sequence, to start the game's siren audio)
+    if (C.ALT_SIREN and siren_tap and (V.tick_me ~= nil and vehicle_of(V.tick_me) ~= nil)) or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
     if V.panel ~= nil then -- a full panel is open (locker, store, shift report): its buttons are not ours
         want_accept, want_stop, want_end, want_transport = false, false, false, false
-        V.want_backup, V.want_lights, V.want_siren, V.want_command = false, false, false, false
+        V.want_backup, V.want_lights, V.want_siren, V.want_command, V.want_pattern = false, false, false, false, false
     elseif vise.input.pad_just_pressed("L3") then
         V.l3_taps += 1
         V.l3_timer = C.DOUBLE_TAP_S
@@ -4360,6 +4611,7 @@ V.tick_body = function(dt: number)
     GameUI.update()
 
     local me = player_ped()
+    V.tick_me = me -- the key block above reads it one tick late (fine for a key press)
     if me == nil then
         return
     end
@@ -4450,6 +4702,12 @@ V.tick_body = function(dt: number)
 
     if V.want_screen_read then
         V.want_screen_read = false
+        V.screen_from = ""
+        read_screen_size()
+    end
+    V.screen_check_t += step
+    if V.screen_check_t >= 3.0 then -- the window may be resized, and the overlay may not be up at the first tick
+        V.screen_check_t = 0.0
         read_screen_size()
     end
     update_return()
@@ -4518,13 +4776,166 @@ V.tick_body = function(dt: number)
         end
     end
     V.update_emergency(me, step)
-    if V.want_lights or V.want_siren then
-        local lights, siren = V.want_lights, V.want_siren
-        V.want_lights, V.want_siren = false, false
-        if siren then
-            V.press_stage(me)
+    if V.pattern_later ~= nil then
+        local pl = V.pattern_later
+        pl.t -= step
+        if pl.t <= 0 then
+            V.pattern_later = nil
+            if valid(pl.car) then
+                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", pl.car, pl.pattern, 0, 0)
+            end
+        end
+    end
+    if V.bar_read ~= nil then
+        V.bar_read -= step
+        if V.bar_read <= 0 then
+            V.bar_read = nil
+            local rc = vehicle_of(me)
+            if rc ~= nil then
+                local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", rc)
+                local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", rc)
+                log("bar: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
+            end
+        end
+    end
+    -- Q = lights (on/off), Shift+Q = next light pattern, Alt tap = siren sound.
+    -- Light bar: _SET_EMERGENCY_VEHICLE_SIREN_STATE(veh, 0..5, 0, 0) (0 = off, 1..5 = patterns; confirmed in game
+    -- 2026-12-14; SET_VEHICLE_SIREN only flipped a flag with no visible light). Sound: SET_VEHICLE_HAS_MUTED_SIRENS.
+    if V.want_siren then
+        V.want_siren = false
+        local car = vehicle_of(me)
+        if car == nil then
+            hint("PATROL", "Get in a police car first.", 3)
+        elseif V.siren_job == nil then
+            local st = V.bar
+            if st == nil or st.veh ~= car then
+                st = { veh = car, pattern = 0, sound = false }
+                V.bar = st
+            end
+            if st.sound then
+                V.siren_job = { car = car, t = 0.0, i = 1, steps = {
+                    { 0.0, "state0" }, { 0.3, "flag_off_if_on" }, { 0.35, "done_off" } } }
+            else
+                V.siren_job = { car = car, t = 0.0, i = 1, steps = {
+                    { 0.0, "state0" }, { 0.3, "flag_off_if_on" }, { 0.6, "flag_on" }, { 0.9, "pattern" }, { 1.5, "read" },
+                    { 1.55, "done_on" } } }
+                V.engine_start(car)
+            end
+        end
+    end
+    if V.siren_job ~= nil then
+        local jb = V.siren_job
+        jb.t += step
+        local sj = jb.steps[jb.i]
+        if sj ~= nil and jb.t >= sj[1] then
+            jb.i += 1
+            local act, car = sj[2], jb.car
+            local st = V.bar
+            if not valid(car) then
+                V.siren_job = nil
+            elseif act == "state0" then
+                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, 0, 0, 0)
+            elseif act == "flag_off_if_on" then
+                local _, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                log("siren job: flag reads " .. tostring(on) .. " before the clean-up")
+                if on == true then
+                    call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", car, false) -- toggle
+                end
+            elseif act == "flag_on" then
+                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, false)
+                call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", car, true) -- toggle: from off to on starts the siren audio
+            elseif act == "pattern" then
+                local pat = V.pattern_pref or 1
+                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, pat, 0, 0)
+                st.pattern, st.sound = pat, true
+                V.lights_veh, V.mute_veh, V.siren_sound = car, nil, true
+                V.lights_left, V.lights_tries = false, 0
+                hint("PATROL", "Lights and siren on.", 2)
+            elseif act == "read" then
+                local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", car)
+                log("siren job: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
+            elseif act == "done_off" then
+                st.pattern, st.sound = 0, false
+                V.lights_veh, V.siren_sound = nil, false
+                hint("PATROL", "Lights and siren off.", 2)
+                V.siren_job = nil
+            elseif act == "done_on" then
+                V.siren_job = nil
+            end
+        end
+    end
+    if V.want_lights or V.want_pattern then
+        local want_siren, want_pattern = false, V.want_pattern
+        V.want_lights, V.want_pattern = false, false
+        local car = vehicle_of(me)
+        if car == nil then
+            hint("PATROL", "Get in a police car first.", 3)
         else
-            toggle_emergency(me, lights, false)
+            local st = V.bar
+            if st == nil or st.veh ~= car then
+                local ok_l, l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                st = { veh = car, pattern = if ok_l and l == true then (V.pattern_pref or 1) else 0, sound = false }
+                V.bar = st
+            end
+            local pattern, sound = st.pattern, st.sound
+            local via_job = sound and pattern > 0 and not want_pattern
+            if via_job then
+                V.want_siren = true -- siren is on: the Alt job switches lights, flag and siren off together
+            end
+            if not via_job then
+                if want_siren then
+                    if pattern == 0 then
+                        pattern, sound = V.pattern_pref or 1, true
+                    else
+                        sound = not sound
+                    end
+                elseif want_pattern then
+                    pattern = if pattern == 0 then (V.pattern_pref or 1) else (pattern % 5) + 1
+                else
+                    if pattern == 0 then
+                        pattern = V.pattern_pref or 1
+                    else
+                        pattern, sound = 0, false
+                    end
+                end
+                if pattern > 0 then
+                    V.pattern_pref = pattern
+                    V.engine_start(car)
+                end
+                local sub, p3 = 0, 0
+                local want_pattern_now = pattern
+                if want_pattern and st.pattern > 0 and pattern > 0 then
+                    -- changing the pattern of a running bar made it go dark: switch it off first, set the new one a moment later
+                    V.pattern_later = { car = car, pattern = pattern, t = 0.25 }
+                    want_pattern_now = 0
+                end
+                local ok_e, err_e = pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car,
+                    want_pattern_now, sub, p3)
+                if not ok_e then
+                    log("bar: siren state native failed: " .. tostring(err_e))
+                    hint("PATROL", "Light bar failed (see log).", 3)
+                else
+                    st.pattern, st.sound = pattern, sound
+                    V.siren_sound = sound
+                    V.mute_veh = nil
+                    V.lights_veh = if pattern > 0 then car else nil
+                    V.lights_left, V.lights_tries = false, 0
+                    V.em_target = nil
+                    V.siren_check_timer = -1
+                    if pattern > 0 then
+                        V.learn_car(car)
+                    end
+                    V.bar_read = 0.8
+                    log(string.format("bar: pattern=%d sound=%s", pattern, tostring(sound)))
+                    hint("PATROL", if pattern == 0 then "Lights off." elseif sound then string.format("Lights (pattern %d) and siren on.", pattern)
+                        else string.format("Lights on (pattern %d), siren off.", pattern), 2)
+                    if want_siren then
+                        hint("PATROL", "TEST sound try " .. (V.snd_try + 1) .. "/5: " .. what, 3)
+                        log("bar: sound try " .. (V.snd_try + 1) .. ": " .. what)
+                    end
+                end
+            end
         end
     end
     if V.l3_taps > 0 then
@@ -4668,6 +5079,7 @@ V.tick_body = function(dt: number)
         V.update_locker(me, step)
         V.update_backup(me, step)
         V.update_scene(me, step)
+        V.update_yield(me, step)
         V.update_command(me, step)
         V.update_native(me, step)
         V.update_radar(me, step)
@@ -4681,6 +5093,9 @@ V.tick_body = function(dt: number)
             V.save_work()
         end
         update_search(me)
+        if V.update_spawn_suspect ~= nil then
+            V.update_spawn_suspect(me, step)
+        end
         update_dispatch(step)
         update_stop(me, step)
         update_prisoners(me, step)
@@ -4716,6 +5131,7 @@ V.tick_body = function(dt: number)
     end
     -- every tick, so the icons stay pinned to the stations while the camera turns
     update_station_icons(me, step)
+    V.update_animal_filter(on_duty)
     update_targets(me, step)
     update_police_cars(me, step)
 end
@@ -4740,12 +5156,13 @@ vise.on_tick(function(_dt: number)
     end
 end)
 
--- Own cost per tick (os.clock, when the sandbox has it): one log line every 30 s,
--- "perf: ... ms" (roadmap 0.C: the log shows 36-44 Hz instead of 144 Hz, is it us?)
+-- Own cost per tick (vise.time.clock, VISE 0.5.0; the sandbox has no `os`, so the first version of this block never measured
+-- anything): one log line every 30 s, "perf: ... ms" (roadmap 0.C: the log shows 36-44 Hz instead of 144 Hz, is it us?)
 do
     local clk: (() -> number)? = nil
-    if os ~= nil and (os :: any).clock ~= nil then
-        clk = (os :: any).clock
+    local vt: any = (vise :: any).time
+    if vt ~= nil and vt.clock ~= nil then
+        clk = vt.clock
     end
     local sum, worst, count, since = 0.0, 0.0, 0, 0.0
     vise.on_tick(function(dt: number)
@@ -4765,7 +5182,7 @@ do
                 log(string.format("perf: own tick %.2f ms average, %.1f ms worst, %d ticks in %.0f s (%.0f Hz)",
                     sum / math.max(count, 1), worst, count, since, count / since))
             else
-                log(string.format("perf: no os.clock in this sandbox; %d ticks in %.0f s (%.0f Hz)", count, since, count / since))
+                log(string.format("perf: no vise.time.clock in this VISE; %d ticks in %.0f s (%.0f Hz)", count, since, count / since))
             end
             sum, worst, count, since = 0.0, 0.0, 0, 0.0
         end
@@ -4789,7 +5206,7 @@ end)
 vise.ui.on_hud(function()
     -- nothing on a loading screen: the tick stops there, or the screen is faded
     V.hud_frames = (V.hud_frames or 0) + 1
-    if V.screen_shown == false or V.hud_frames > 20 then
+    if V.screen_shown == false or V.hud_frames > 90 then -- 0.5.0 ticks come in bursts (33-45 Hz, stalls): 20 frames hid the HUD between ticks
         return
     end
     if V.ui_busy then
@@ -4906,8 +5323,14 @@ local function cleanup(reason: string?)
     end
     V.release_backup(nil, true)
     V.clear_scene(true, nil)
+    if V.yield_release_all ~= nil then
+        V.yield_release_all("unload")
+    end
     V.drop_fuel_prompt()
     V.cancel_respond(nil)
+    if V.drop_pre_suspect ~= nil then
+        V.drop_pre_suspect()
+    end
     V.forget_cop_near()
     clear_station_markers()
     clear_station_labels()

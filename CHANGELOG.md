@@ -5,6 +5,23 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 1.1.0 – 2026-12-14
+
+- The launcher is now a full window with pages: Play, Settings, Controls, Help & log.
+- Settings page: switch the HUD, calls, voices, radio chatter and more on or off without opening the game.
+- Controls page: pick your own keyboard keys for every action (controller buttons stay as they are).
+
+- **The launcher (now called Leonida Patrol Launcher, `LeonidaPatrolLauncher.exe`) sets up everything:** it also finds LarpCity and VODKA folders, installs VISE 0.5.2 for you when it is
+  missing or too old, and sets `tick_hz = 144` so the on-screen display no longer flickers on VODKA.
+- **SHOW vise.log** button in the launcher: opens the log file for bug reports.
+- **VODKA:** icons and markers now follow the real window size (they sat in the wrong place), and the car shop offers
+  both patrol cars on a fresh install.
+- **Bicycles are no longer suspects**, and random traffic events are milder and rarer (a driver slows down when you switch
+  on your lights).
+- **Pull over moved from Alt+E to Alt+R**, because E also gets you out of the car.
+- **Emergency lights on the keyboard:** **Q** switches the light bar on and off, **Shift+Q** (a short tap) steps through
+  five light patterns. The siren sound is the game's own **G** key. Alt+L and Alt+K are gone. *(experimental)*
+
 ## 1.0.0 – 2026-12-12
 
 The first full release: a new interface from top to bottom, a weapon store, a patrol car
