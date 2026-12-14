@@ -682,7 +682,7 @@ class MainForm : Form
         btnRemove.Text = "REMOVE"; btnRemove.Font = fBtn; btnRemove.SetBounds(354, 316, 150, 54);
         btnStart.Kind = PBtn.K.Accent; btnStart.Text = "START GAME"; btnStart.Font = fBtnBig; btnStart.SetBounds(516, 316, 204, 54);
 
-        var logBox = new Panel { Left = 32, Top = 388, Width = 688, Height = 260, BackColor = Color.FromArgb(9, 10, 20) };
+        var logBox = new Panel { Left = 32, Top = 432, Width = 688, Height = 216, BackColor = Color.FromArgb(9, 10, 20) };
         logBox.Paint += (s, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -690,7 +690,7 @@ class MainForm : Form
         };
         log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
         log.BackColor = Color.FromArgb(9, 10, 20); log.ForeColor = Color.FromArgb(178, 184, 214); log.Font = new Font("Consolas", 9f);
-        log.SetBounds(10, 8, 668, 244);
+        log.SetBounds(10, 8, 668, 200);
         log.HandleCreated += (s, e) => { try { SetWindowTheme(log.Handle, "DarkMode_Explorer", null); } catch { } };
         logBox.Controls.Add(log);
 
@@ -701,8 +701,8 @@ class MainForm : Form
         btnInstall.Click += (s, e) => Install();
         btnRemove.Click += (s, e) => Remove();
         btnStart.Click += (s, e) => StartGame();
-        rowSeriesS.Title = "Start as Series S"; rowSeriesS.Desc = "LarpCity only. Off = Series X (heavy: slow on weaker PCs).";
-        rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(32, 322, 470, 42);
+        rowSeriesS.Title = "Start as Series S"; rowSeriesS.Desc = "LarpCity only (VODKA has its own launcher). Off = Series X, slow on weaker PCs.";
+        rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(32, 380, 688, 42);
         rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
         p.Controls.Add(rowSeriesS);
         btnLog.Click += (s, e) => ShowLog();
