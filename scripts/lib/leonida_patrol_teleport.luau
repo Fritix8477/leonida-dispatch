@@ -30,17 +30,17 @@ return function(M: any)
         local last = list[#list]
         if want == "drop" then
             if last == nil then
-                hint("POSITION", "No position is saved.", 4)
+                hint("POSTE", "Aucune position n'est enregistree.", 4)
                 return
             end
             table.remove(list, #list)
             vise.storage.set("saved_places", list)
             log("position: " .. tostring(last.n) .. " deleted")
-            hint("POSITION", string.format("Position %d deleted.", last.n), 4)
+            hint("POSTE", string.format("Position %d supprimee.", last.n), 4)
             return
         end
         if #list >= C.PLACES_MAX then
-            hint("POSITION", "The list is full. Delete the last position first.", 5)
+            hint("POSTE", "La liste est complete. Supprimez d'abord la derniere position.", 5)
             return
         end
         local car = vehicle_of(me)
@@ -48,7 +48,7 @@ return function(M: any)
         local x, y, z = pos(ent)
         local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", ent)
         if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
-            hint("POSITION", "Your position could not be read. Try again.", 4)
+            hint("POSTE", "Votre position n'a pas pu etre lue. Essayer a nouveau.", 4)
             return
         end
         local h = math.atan2(-fx, fy) -- radians, as the spawn natives want it
@@ -58,7 +58,7 @@ return function(M: any)
         vise.storage.set("saved_places", list)
         log(string.format("position: %d = { x = %.2f, y = %.2f, z = %.2f, h = %.3f } %s%s", n, x :: number, y :: number, z :: number, h,
             area, if car ~= nil then ", in a car" else ", on foot"))
-        hint("POSITION", string.format("Position %d saved: %.1f, %.1f, %.1f (%s)", n, x :: number, y :: number, z :: number, area), 8)
+        hint("POSTE", string.format("Position %d enregistree : %.1f, %.1f, %.1f (%s)", n, x :: number, y :: number, z :: number, area), 8)
     end
 
     V.tp_want = nil :: number?

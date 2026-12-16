@@ -17,47 +17,47 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     C.PERSONAS = {
         polite = {
-            pre = { "", "", "Of course, officer. ", "Yes sir. ", "Sure thing. " },
+            pre = { "", "", "Bien sur, officier. ", "Oui monsieur. ", "Bien sur. " },
             tell = { "" },
-            open = { "Yes, officer? Can I help you?", "Evening, officer.", "Good evening. Is something wrong?" },
+            open = { "Oui, officier ? Puis-je vous aider?", "Bonsoir, officier.", "Bonsoir. Quelque chose ne va pas ?" },
             flee = 0.6,
         },
         annoyed = {
-            pre = { "Seriously? ", "Ugh. ", "Come on... ", "Are we really doing this? ", "" },
-            tell = { " (rolls their eyes)", " (crosses their arms)", "" },
-            open = { "What now?", "Is there a problem?", "I've got places to be, officer." },
+            pre = { "Serieusement ? ", "Pouah. ", "Allez... ", "Est-ce qu'on fait vraiment ca ? ", "" },
+            tell = { " (roule les yeux)", " (croise les bras)", "" },
+            open = { "Et maintenant ?", "Y a-t-il un probleme ?", "J'ai des endroits ou aller, officier." },
             flee = 0.9,
         },
         panicked = {
-            pre = { "I-I... ", "Oh god, ", "Please, ", "Um, uh, ", "" },
-            tell = { " (hands are shaking)", " (voice cracks)", " (keeps looking around)", " (sweating)" },
-            open = { "I didn't do anything! ...I swear.", "Oh no. Oh no, no, no.", "Is this about... no, it can't be." },
+            pre = { "Je-je... ", "Oh mon Dieu, ", "S'il vous plait, ", "Euh, euh, ", "" },
+            tell = { " (les mains tremblent)", " (la voix craque)", " (continue de regarder autour de lui)", " (transpiration)" },
+            open = { "Je n'ai rien fait ! ...Je jure.", "Ah non. Ah non, non, non.", "Est-ce a propos de... non, ce n'est pas possible." },
             flee = 1.6,
         },
         cocky = {
-            pre = { "Heh. ", "Look, pal, ", "Relax, officer. ", "You know who I am? No? ", "" },
-            tell = { " (smirks)", " (leans back)", " (shrugs)" },
-            open = { "Something I can do for you?", "You got a problem with me?", "Make it quick." },
+            pre = { "He. ", "Ecoute, mon pote, ", "Detendez-vous, officier. ", "Tu sais qui je suis ? Non? ", "" },
+            tell = { " (sourit)", " (se recule)", " (hausse les epaules)" },
+            open = { "Quelque chose que je peux faire pour toi ?", "Tu as un probleme avec moi ?", "Faites vite." },
             flee = 0.8,
         },
         tired = {
-            pre = { "*sighs* ", "Long day... ", "Honestly? ", "Mm. ", "" },
-            tell = { " (rubs their eyes)", " (yawns)", "" },
-            open = { "What is it?", "Make it quick, please.", "Yeah? What's going on?" },
+            pre = { "*soupire* ", "Longue journee... ", "Honnetement ? ", "Mm. ", "" },
+            tell = { " (se frotte les yeux)", " (baille)", "" },
+            open = { "Qu'est-ce que c'est ?", "Faites vite, s'il vous plait.", "Ouais ? Que se passe-t-il?" },
             flee = 0.3,
         },
         chatty = {
-            pre = { "Oh, ", "So, funny story, ", "Well, ", "You see, ", "" },
+            pre = { "Oh, ", "Alors, histoire drole, ", "Eh bien, ", "Tu vois, ", "" },
             tell = { "", "" },
-            tail = { " Anyway, how's your night, officer?", " Nice weather tonight, huh?", " I talk a lot when I'm nervous, sorry.",
+            tail = { " Quoi qu'il en soit, comment se passe votre nuit, officier ?", " Il fait beau ce soir, hein ?", " Je parle beaucoup quand je suis nerveux, desole.",
                 "", "" },
-            open = { "Hey officer! Great evening, isn't it?", "Oh hi! I was just thinking about you guys. Not like that!" },
+            open = { "He, officier ! Super soiree, n'est-ce pas ?", "Ah salut ! Je pensais juste a vous les gars. Pas comme ca!" },
             flee = 0.5,
         },
         drunk = {
-            pre = { "Hic- ", "Heey officer... ", "Shhh, ", "Ahh, ", "" },
-            tell = { " (sways, slurs)", " (leans on something)", " (laughs at nothing)" },
-            open = { "Heeey... officer...", "Whoa. Hi there.", "Is it... is it that late already?" },
+            pre = { "Hic- ", "He, officier... ", "Chut, ", "Ahh, ", "" },
+            tell = { " (balancements, insultes)", " (s'appuie sur quelque chose)", " (rires de rien)" },
+            open = { "Heeey... officier...", "Waouh. Salut.", "Est-ce... est-ce deja si tard ?" },
             flee = 0.5,
         },
     }
@@ -133,14 +133,14 @@ return function(M: any)
     -- Car stops
     -- ---------------------------------------------------------------------
     C.QUESTIONS = {
-        "Do you know why I stopped you?",
-        "Where are you headed?",
-        "Have you been drinking tonight?",
-        "Anything illegal in the car?",
-        "Is this your car?",
-        "Where are you coming from?",
-        "Who were you with tonight?",
-        "Are you sure about that?",
+        "Sais-tu pourquoi je t'ai arrete ?",
+        "Ou vas-tu ?",
+        "As-tu bu ce soir ?",
+        "Y a-t-il quelque chose d'illegal dans la voiture ?",
+        "Est-ce votre voiture ?",
+        "D'ou viens-tu ?",
+        "Avec qui etais-tu ce soir ?",
+        "En etes-vous sur ?",
     }
 
     local DEST = { "Just heading home.", "Going to work.", "Picking up a friend.", "Grabbing some food.", "To the gym.",
@@ -180,7 +180,7 @@ return function(M: any)
             text, slip = memo(r, "dest", DEST)
         elseif q == 3 then
             if r.bac >= 0.05 then
-                text = pick(if r.honest then DRINK_YES else DRINK_NO) .. " (slurred speech, smells of alcohol)"
+                text = pick(if r.honest then DRINK_YES else DRINK_NO) .. " (probleme d'elocution, odeur d'alcool)"
             elseif r.bac > 0 then
                 text = pick(DRINK_LITE)
             else
@@ -189,14 +189,14 @@ return function(M: any)
         elseif q == 4 then
             local item = r.contraband or r.carry
             if item ~= nil and r.honest then
-                text = pick({ "...there's %s.", "Okay, okay. %s. It's not mine.", "I should tell you: %s in there." })
+                text = pick({ "...there's %s.", "D'accord, d'accord. %s. Ce n'est pas le mien.", "Je devrais vous dire : %s la-dedans." })
                 text = string.format(text, item.text)
             else
                 text = pick(NOTHING)
             end
         elseif q == 5 then
             if r.stolen then
-                text = pick(if r.honest then OWN_STOLEN_HONEST else OWN_STOLEN_LIE) .. " (cannot name the owner)"
+                text = pick(if r.honest then OWN_STOLEN_HONEST else OWN_STOLEN_LIE) .. " (je ne peux pas nommer le proprietaire)"
             else
                 text = pick(OWN_YES)
             end
@@ -208,19 +208,19 @@ return function(M: any)
             -- "Are you sure about that?" asks the last question again
             local last = r.last_q
             if last == nil or last == 8 then
-                text = "Sure about what?"
+                text = "Sur de quoi ?"
             elseif r.honest or rand() < 0.5 then
-                text = pick({ "Yes, I'm sure.", "Yes. Why do you keep asking?", "I told you already." })
+                text = pick({ "Oui, j'en suis sur.", "Oui. Pourquoi continuez-vous a demander ?", "Je te l'ai deja dit." })
             else
                 -- a liar wavers: the memo draws a new story for destination / origin / company
                 local key = if last == 2 then "dest" elseif last == 6 then "from" elseif last == 7 then "with" else nil
                 if key ~= nil then
                     r.said[key] = nil
                     local pool = if key == "dest" then DEST elseif key == "from" then FROM else WITH
-                    text = "...Actually, " .. pick(pool)
+                    text = "... En fait, " .. pick(pool)
                     slip = true
                 else
-                    text = pick({ "Yes, I'm sure.", "Yeah. Yeah, I think so." }) .. " (looks away)"
+                    text = pick({ "Oui, j'en suis sur.", "Ouais. Ouais, je pense que oui." }) .. " (regarde ailleurs)"
                 end
             end
         end
@@ -234,31 +234,31 @@ return function(M: any)
     -- People on foot
     -- ---------------------------------------------------------------------
     C.FOOT_QUESTIONS = {
-        "What are you doing here?",
-        "Have you been drinking?",
-        "Did you take anything from a store?",
-        "Anything illegal on you?",
-        "Where do you live?",
-        "Did you see what happened here?",
-        "Are you sure about that?",
+        "Que fais-tu ici ?",
+        "As-tu bu ?",
+        "Avez-vous pris quelque chose dans un magasin ?",
+        "Y a-t-il quelque chose d'illegal sur vous ?",
+        "Ou habites-tu ?",
+        "Avez-vous vu ce qui s'est passe ici ?",
+        "En etes-vous sur ?",
     }
 
     local DOING = {
-        default = { "Nothing, officer.", "Just walking.", "Minding my own business.", "Going to meet a friend.",
-            "Waiting for the bus.", "Getting some air." },
-        suspicious = { "Just waiting for a friend.", "Looking for my car.", "Taking a walk.", "I lost my keys around here.",
-            "Is it a crime to stand here?" },
-        disturbance_honest = { "That guy started it, I'm just standing up for myself.", "They were asking for it.",
-            "Okay, I raised my voice. I'm sorry." },
-        disturbance = { "I wasn't shouting. That's just how I talk.", "Nothing happened here.", "Ask them, not me." },
-        drunk = { "Just enjoying the night.", "I'm going home. Eventually.", "Having a good time, that's all." },
-        theft = { "Shopping. Like everyone else.", "I just came out of the store.", "I was looking for something." },
+        default = { "Rien, monsieur l'agent.", "Je me promene.", "Je vaque a mes occupations.", "Je vais retrouver un ami.",
+            "J'attends le bus.", "Je prends l'air." },
+        suspicious = { "J'attends un ami.", "Je cherche ma voiture.", "Je fais un tour.", "J'ai perdu mes cles par ici.",
+            "C'est interdit de rester ici ?" },
+        disturbance_honest = { "C'est lui qui a commence. Je me defendais.", "Il l'a bien cherche.",
+            "D'accord, j'ai hausse le ton. Pardon." },
+        disturbance = { "Je ne criais pas. Je parle comme ca.", "Il ne s'est rien passe.", "Demandez-leur." },
+        drunk = { "Je profite de la soiree.", "Je vais rentrer... plus tard.", "Je m'amuse, c'est tout." },
+        theft = { "Je fais mes courses, comme tout le monde.", "Je sors du magasin.", "Je cherchais quelque chose." },
     }
-    local STORE_NO = { "No, I didn't take anything.", "Check the cameras, I paid.", "Of course not.", "I only looked around." }
-    local STORE_YES = { "...I was going to pay for it.", "It slipped into my bag, I swear.", "Okay. I didn't have the money." }
-    local SAW = { "I saw nothing.", "There was shouting, then it went quiet.", "Somebody ran off that way.",
-        "I only just got here.", "I don't get involved." }
-    local FOOT_LIE_LIVE = { "Around here.", "Not far from here.", "A few blocks over.", "Uh, with a friend at the moment." }
+    local STORE_NO = { "Non, je n'ai rien pris.", "Verifiez les cameras, j'ai paye.", "Bien sur que non.", "J'ai juste regarde." }
+    local STORE_YES = { "J'allais payer...", "C'est tombe dans mon sac, je vous jure.", "D'accord. Je n'avais pas l'argent." }
+    local SAW = { "Je n'ai rien vu.", "Ca criait, puis plus rien.", "Quelqu'un est parti en courant par la.",
+        "Je viens d'arriver.", "Je ne veux pas d'ennuis." }
+    local FOOT_LIE_LIVE = { "Dans le coin.", "Pas loin.", "A quelques rues d'ici.", "Euh, chez un ami en ce moment." }
 
     function V.foot_answer(r: Record, q: number): string
         r.said = r.said or {}
@@ -279,10 +279,10 @@ return function(M: any)
             end
         elseif q == 2 then
             if r.bac >= 0.05 then
-                text = pick(if r.honest then { "Few drinks at the bar, so what?", "A couple. It's a free country.",
-                    "Maybe one too many." } else { "Not a drop.", "Just a soda.", "No." }) .. " (slurred speech, smells of alcohol)"
+                text = pick(if r.honest then { "Quelques verres au bar, et alors ?", "Un couple. C'est un pays libre.",
+                    "Peut-etre un de trop." } else { "Pas une goutte.", "Juste un soda.", "Non." }) .. " (probleme d'elocution, odeur d'alcool)"
             else
-                text = pick({ "No, officer.", "Only coffee.", "Not tonight.", "No. Why, do I look drunk?" })
+                text = pick({ "Non, officier.", "Seulement du cafe.", "Pas ce soir.", "Non. Pourquoi, j'ai l'air ivre ?" })
             end
         elseif q == 3 then
             if r.carry ~= nil and r.carry.theft then
@@ -292,14 +292,14 @@ return function(M: any)
             end
         elseif q == 4 then
             if r.carry ~= nil and r.honest then
-                text = pick({ "...I've got %s.", "Okay. %s. Don't make it a big deal.", "In my pocket: %s." })
+                text = pick({ "... J'ai %s.", "D'accord. %s. N'en faites pas une grosse affaire.", "Dans ma poche : %s." })
                 text = string.format(text, r.carry.text)
             else
-                text = pick({ "No, nothing.", "Search me if you want.", "I'm clean.", "What are you implying?" })
+                text = pick({ "Non, rien.", "Cherchez-moi si vous voulez.", "Je suis propre.", "Qu'est-ce que tu insinues ?" })
             end
         elseif q == 5 then
             if r.honest ~= false and (r.honest or r.warrant ~= true) then
-                text = "I live at " .. tostring(r.address) .. "."
+                text = "j'habite a " .. tostring(r.address) .. "."
             else
                 text, slip = memo(r, "live", FOOT_LIE_LIVE)
             end
@@ -308,18 +308,18 @@ return function(M: any)
         else
             local last = r.last_q
             if last == nil or last == 7 then
-                text = "Sure about what?"
+                text = "Sur de quoi ?"
             elseif r.honest or rand() < 0.5 then
-                text = pick({ "Yes, I'm sure.", "Yes. Why do you keep asking?", "I told you already." })
+                text = pick({ "Oui, j'en suis sur.", "Oui. Pourquoi continuez-vous a demander ?", "Je te l'ai deja dit." })
             else
                 local key = if last == 5 then "live" elseif last == 6 then "saw" else nil
                 if key ~= nil then
                     r.said[key] = nil
                     local pool = if key == "live" then FOOT_LIE_LIVE else SAW
-                    text = "...Actually, " .. pick(pool)
+                    text = "... En fait, " .. pick(pool)
                     slip = true
                 else
-                    text = pick({ "Yes, I'm sure.", "Yeah. Yeah, I think so." }) .. " (looks away)"
+                    text = pick({ "Oui, j'en suis sur.", "Ouais. Ouais, je pense que oui." }) .. " (regarde ailleurs)"
                 end
             end
         end

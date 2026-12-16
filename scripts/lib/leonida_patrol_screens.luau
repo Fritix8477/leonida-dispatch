@@ -174,19 +174,19 @@ return function(M: any)
         if text == nil then
             text = item.info
             if locked then
-                text = item.info .. " You need the rank " .. C.RANKS[item.rank].name .. "."
+                text = item.info .. " Il te faut le rang " .. C.RANKS[item.rank].name .. "."
             elseif V.store_busy ~= nil and p.id == "store" then
-                text = "Your last kit is still being handed out."
+                text = "Votre dernier kit est toujours en cours de distribution."
             end
         end
         Draw.text(text, ix, y, { size = V.cap(15, "plain"), capline = true, wrap = 448, line_gap = 4,
             color = if p.said ~= nil then WHITE else C.UI_SOFT })
         Draw.rect(ix, 866, 448, 2, C.UI_LINE)
-        V.put("DUTY PAY", ix, 892, 14, "condensed", C.UI_DIM)
+        V.put("PAIEMENT DES DROITS", ix, 892, 14, "condensed", C.UI_DIM)
         local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
         V.put(V.money(V.pay), ix, 920, 32, "condensed", if short then C.UI_HOT else WHITE)
-        local pw = V.draw_prompt({ key = "ui_ok", label = if item.price ~= nil then "Buy" else "Select" }, ix, 992, 30)
-        V.draw_prompt({ key = "ui_back", label = if p.id == "store" then "Back" else "Leave" }, ix + pw + 34, 992, 30)
+        local pw = V.draw_prompt({ key = "ui_ok", label = if item.price ~= nil then "Acheter" else "Selectionner" }, ix, 992, 30)
+        V.draw_prompt({ key = "ui_back", label = if p.id == "store" then "Retour" else "Quitter" }, ix + pw + 34, 992, 30)
         Draw.set_alpha(1)
     end
 
@@ -207,8 +207,8 @@ return function(M: any)
         end
         return open({
             id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = list_paint,
-            title = if which == "store" then "WEAPON STORE" else "LOCKER ROOM",
-            sub = if which == "store" then "Your rank: " .. C.RANKS[rank].name else "Gear up before you head out.",
+            title = if which == "store" then "ARMURERIE" else "VESTIAIRE",
+            sub = if which == "store" then "Votre grade : " .. C.RANKS[rank].name else "Equipez-vous avant de partir.",
         })
     end
 
@@ -216,14 +216,14 @@ return function(M: any)
     -- Controls: every button of the mod, for the device in use
     -- ---------------------------------------------------------------------
     C.CONTROL_ROWS = {
-        { "ON DUTY" },
-        { "Go on / off duty", "duty" }, { "Accept a call", "accept" }, { "Pull over, talk", "stop" },
-        { "End the call or stop", "finish" }, { "Hands up (aim first)", "command" },
-        { "Prisoner transport", "transport" }, { "Call backup", "backup" },
-        { "IN THE CAR" },
-        { "Lights", "lights" }, { "Lights and siren", "siren" },
-        { "DISPLAY" },
-        { "Show or hide the HUD", "hud" },
+        { "EN SERVICE" },
+        { "Entrer en/hors service", "duty" }, { "Accepter un appel", "accept" }, { "Arretez-vous, parlez", "stop" },
+        { "Terminer l'intervention ou le controle", "finish" }, { "Levez les mains (visez d'abord)", "command" },
+        { "Transport de prisonniers", "transport" }, { "Appel de secours", "backup" },
+        { "DANS LA VOITURE" },
+        { "Lumieres", "lights" }, { "Lumieres et sirene", "siren" },
+        { "AFFICHAGE" },
+        { "Afficher ou masquer le HUD", "hud" },
     }
 
     function V.open_controls(): boolean
@@ -255,7 +255,7 @@ return function(M: any)
                 Draw.rect(x, 0, 560, Draw.height(), C.UI_PANEL)
                 Draw.rect(x, 0, 560, 8, C.UI_BLUE)
                 local ix = x + 56
-                V.put("CONTROLS", ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
+                V.put("COMMANDES", ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
                 local y = 136
                 for _, row in C.CONTROL_ROWS do
                     if row[2] == nil then
@@ -270,7 +270,7 @@ return function(M: any)
                         y += 55
                     end
                 end
-                V.draw_prompt({ key = "ui_back", label = "Back" }, ix, 992, 30)
+                V.draw_prompt({ key = "ui_back", label = "Retour" }, ix, 992, 30)
                 Draw.set_alpha(1)
             end,
         })
@@ -296,14 +296,14 @@ return function(M: any)
         local nxt = C.RANKS[idx + 1]
         local mins = math.floor((sh.secs or 0) / 60)
         local rows: { any } = {}
-        table.insert(rows, { "Duty pay", (if sh.pay >= 0 then "+" else "") .. V.money(sh.pay), sh.pay < 0 })
+        table.insert(rows, { "Indemnite de droits", (if sh.pay >= 0 then "+" else "") .. V.money(sh.pay), sh.pay < 0 })
         local rep0 = sh.rep0 or V.rep
-        table.insert(rows, { "Reputation", if rep0 == V.rep then tostring(V.rep) else string.format("%d, was %d", V.rep, rep0), V.rep < rep0 })
+        table.insert(rows, { "Reputation", if rep0 == V.rep then tostring(V.rep) else string.format("%d, etait %d", V.rep, rep0), V.rep < rep0 })
         if sh.cases_ok + sh.cases_lost > 0 then
-            table.insert(rows, { "Court cases", string.format("%d won, %d lost", sh.cases_ok, sh.cases_lost), sh.cases_lost > 0 })
+            table.insert(rows, { "Affaires judiciaires", string.format("%d gagne, %d perdu", sh.cases_ok, sh.cases_lost), sh.cases_lost > 0 })
         end
         if sh.mistakes > 0 then
-            table.insert(rows, { "Mistakes", tostring(sh.mistakes), true })
+            table.insert(rows, { "Erreurs", tostring(sh.mistakes), true })
         end
         V.report = {
             state = "new", t = 0.0, rows = rows,
@@ -334,7 +334,7 @@ return function(M: any)
         end
         V.card_box(x, y, W, H, 84, C.UI_BLUE, C.UI_PANEL)
         local ix, rx = x + 32, x + W - 32
-        V.put("SHIFT REPORT", ix + V.put_star(ix, y + 24, 36), y + 29, 27, "condensed")
+        V.put("RAPPORT DE SERVICE", ix + V.put_star(ix, y + 24, 36), y + 29, 27, "condensed")
         V.put(r.time, rx, y + 32, 20, "condensed", nil, "right")
         local cy = y + 84 + 36
         for i, b in r.big do
@@ -368,7 +368,7 @@ return function(M: any)
         end
         V.put(r.line, ix, cy + 14 + 18, 15, "plain", C.UI_SOFT)
         if with_button then
-            V.draw_prompt({ key = "ui_ok", label = "Close" }, ix, y + H - 54, 30)
+            V.draw_prompt({ key = "ui_ok", label = "Fermer" }, ix, y + H - 54, 30)
         end
         Draw.set_alpha(1)
     end

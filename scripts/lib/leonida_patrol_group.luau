@@ -225,19 +225,19 @@ return function(M: any)
     local function start_test(me: string)
         local cop = nearest_officer(me)
         if cop == nil then
-            hint("EXPERIMENT", "No officer on foot within 25 m.", 4)
+            hint("EXPERIENCE", "Aucun agent a pied a moins de 25 m.", 4)
             log("group: no officer on foot within " .. tostring(C.GROUP_PICK_M) .. " m")
         elseif V.group_start(me, cop, nil) then
-            hint("EXPERIMENT", "Officer added to your group. Walk, drive, get into a fight. Press the button again to release.", 7)
+            hint("EXPERIENCE", "Officier ajoute a votre groupe. Marchez, conduisez, combattez. Appuyez a nouveau sur le bouton pour relacher.", 7)
         else
-            hint("EXPERIMENT", "That did not work. See vise.log.", 6)
+            hint("EXPERIENCE", "Cela n'a pas fonctionne. Voir etau.log.", 6)
         end
     end
 
     -- the test tells what happened itself; the partner does it in on_end
     local function test_hint(g: any, text: string)
         if g.on_end == nil then
-            hint("EXPERIMENT", text, 6)
+            hint("EXPERIENCE", text, 6)
         end
     end
 
@@ -365,10 +365,10 @@ return function(M: any)
         if V.group_want then
             V.group_want = false
             if V.partner ~= nil then
-                hint("EXPERIMENT", "You have a partner already. Dismiss them first.", 4)
+                hint("EXPERIENCE", "Vous avez deja un collegue. Renvoyez-les d'abord.", 4)
             elseif V.group_test ~= nil then
                 V.group_release("button")
-                hint("EXPERIMENT", "Officer released from your group.", 4)
+                hint("EXPERIENCE", "Officier libere de votre groupe.", 4)
             else
                 start_test(me)
             end

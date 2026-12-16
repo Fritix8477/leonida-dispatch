@@ -61,12 +61,12 @@ return function(M: any)
         attack = "%s turned on you and is off the patrol.",
     }
     C.COP_SMALL_TALK = {
-        "Quiet so far. Too quiet, if you ask me.",
-        "Some guy tried to pay a parking ticket with a coupon. Long day.",
-        "Watch the causeway, people drive like it's a racetrack.",
-        "Coffee's terrible at the station again.",
-        "Saw a gator in a pool this morning. Vice City, man.",
-        "Stay safe out there, partner.",
+        "Calme jusqu'a present. Trop calme, a mon avis.",
+        "Un type a essaye de payer une contravention de stationnement avec un coupon. Longue journee.",
+        "Regardez la chaussee, les gens conduisent comme si c'etait une piste de course.",
+        "Le cafe est encore une fois horrible au commissariat.",
+        "J'ai vu un alligator dans une piscine ce matin. Vice City, mec.",
+        "Restez en securite la-bas, collegue.",
     }
 
     function V.release_partner(why: string?)
@@ -83,13 +83,13 @@ return function(M: any)
         end
         log("partner: " .. p.name .. " released")
         if why ~= nil then
-            hint("PARTNER", why, 5)
+            hint("PARTENAIRE", why, 5)
         end
     end
 
     function V.take_partner(cop: string)
         if C.PARTNER_ON ~= true then
-            hint("PARTNER", "Patrol partners are switched off for now.", 4)
+            hint("PARTENAIRE", "Les partenaires de patrouille sont desactives pour le moment.", 4)
             return
         end
         if V.partner ~= nil then
@@ -101,7 +101,7 @@ return function(M: any)
             ped = cop, name = name, stage = "follow", timer = 0, task_timer = 99, seat_try = 1,
             blip = follow_blip(cop, C.COLOR_WHITE), waiting = false,
         }
-        hint("PARTNER", name .. " rides with you. Get in a car and they get in too.", 6)
+        hint("PARTENAIRE", name .. " roule avec vous. Montez dans une voiture et ils montent aussi.", 6)
         log("partner: " .. name .. " joined")
     end
 
@@ -113,27 +113,27 @@ return function(M: any)
         local rows: { any } = {}
         local acts: { () -> () } = {}
         if p ~= nil and p.ped == cop then
-            table.insert(rows, if p.waiting then "Come with me" else "Wait here")
+            table.insert(rows, if p.waiting then "Viens avec moi" else "Attends ici")
             table.insert(acts, function()
                 p.waiting = not p.waiting
                 p.task_timer = 99
-                hint("PARTNER", if p.waiting then p.name .. " waits here." else p.name .. " is with you again.", 4)
+                hint("PARTENAIRE", if p.waiting then p.name .. " attend ici." else p.name .. " est a nouveau avec toi.", 4)
             end)
-            table.insert(rows, "End our patrol")
+            table.insert(rows, "Terminons notre patrouille")
             table.insert(acts, function()
                 V.release_partner(p.name .. " goes back to their beat.")
             end)
         else
-            table.insert(rows, if p ~= nil then "Ride with me instead" else "Ride with me on patrol")
+            table.insert(rows, if p ~= nil then "Roule avec moi a la place" else "Montez avec moi en patrouille")
             table.insert(acts, function()
                 V.take_partner(cop)
             end)
-            table.insert(rows, "How's it going out here?")
+            table.insert(rows, "Comment ca se passe ici ?")
             table.insert(acts, function()
-                hint("OFFICER", pick(C.COP_SMALL_TALK), 5)
+                hint("OFFICIER", pick(C.COP_SMALL_TALK), 5)
             end)
         end
-        table.insert(rows, "Never mind")
+        table.insert(rows, "Peu importe")
         local ok, err = GameUI.menu(rows, {
             on_select = function(index: number)
                 V.cop_menu_open = false
@@ -216,7 +216,7 @@ return function(M: any)
         for _, h in cops do
             if V.cop_prompts[h] == nil then
                 local cop = h
-                local pr = GameUI.prompt_on(cop, "TALK", { x = 0, y = 0, z = 1 }, function()
+                local pr = GameUI.prompt_on(cop, "PARLER", { x = 0, y = 0, z = 1 }, function()
                     V.open_cop_menu(cop)
                 end)
                 if pr ~= nil then
@@ -298,11 +298,11 @@ return function(M: any)
     C.PARTNER_PLATE_S = 3
     C.PARTNER_TALK_S = 22
     C.PARTNER_CHASE_LINES = {
-        "Stay on him, I've got eyes on the plate!",
-        "He's not stopping. Watch the intersection!",
-        "Dispatch, we're still in pursuit, speeds are climbing.",
-        "Careful, he's cutting through traffic!",
-        "He's slowing down, get ready!",
+        "Restez sur lui, j'ai les yeux rives sur l'assiette !",
+        "Il ne s'arrete pas. Attention au carrefour !",
+        "Le central, nous sommes toujours a notre poursuite, les vitesses augmentent.",
+        "Attention, il coupe la circulation !",
+        "Il ralentit, preparez-vous !",
     }
     function V.partner_works(p: any, dt: number)
         local s = M.stop()
@@ -318,7 +318,7 @@ return function(M: any)
             p.talk_t += dt
             if p.talk_t >= C.PARTNER_TALK_S and vehicle_of(p.ped) ~= nil then
                 p.talk_t = 0
-                hint("PARTNER", p.name .. ": " .. pick(C.PARTNER_CHASE_LINES), 4)
+                hint("PARTENAIRE", p.name .. ": " .. pick(C.PARTNER_CHASE_LINES), 4)
             end
             return
         end
@@ -327,7 +327,7 @@ return function(M: any)
         end
         p.plate_done = true
         if not s.record.plate_run then
-            hint("PARTNER", p.name .. ": I'll run the plate.", 3)
+            hint("PARTENAIRE", p.name .. ": je vais executer la plaque.", 3)
             V.run_plate(s.record)
             log("partner: ran the plate")
         end
@@ -348,7 +348,7 @@ return function(M: any)
             end
             V.partner = nil
             remove_blip(p.blip)
-            hint("PARTNER", string.format(C.PARTNER_END[why] or "%s goes back to their beat.", p.name), 5)
+            hint("PARTENAIRE", string.format(C.PARTNER_END[why] or "%s revient sur leur rythme.", p.name), 5)
             log("partner: " .. p.name .. " out (" .. why .. ")")
         end)
         if not ok then
@@ -368,7 +368,7 @@ return function(M: any)
             if V.partner ~= nil then
                 V.release_partner((V.partner :: Partner).name .. " goes back to their beat.")
             else
-                hint("PARTNER", "You have no partner right now.", 3)
+                hint("PARTENAIRE", "Vous n'avez pas de collegue pour le moment.", 3)
             end
         end
         -- EXPERIMENT (user-approved 2026-12-11, F4 action only, never automatic): the partner
@@ -379,14 +379,14 @@ return function(M: any)
             V.want_combat_test = false
             local cp, cs = V.partner, M.stop()
             if cp == nil then
-                hint("EXPERIMENT", "You need a patrol partner first (talk to an officer on foot).", 5)
+                hint("EXPERIENCE", "Vous avez d'abord besoin d'un collegue de patrouille (parlez a un officier a pied).", 5)
             elseif cs == nil or not valid(cs.driver) or cs.driver == cp.ped then
-                hint("EXPERIMENT", "Start a call first: the partner engages the suspect.", 5)
+                hint("EXPERIENCE", "Commencez par lancer un appel : le collegue engage le suspect.", 5)
             else
                 local ok = V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", cp.ped, cs.driver, 0, 16, 5000, 0)
                 log("experiment: partner combat task: " .. tostring(ok))
                 V.combat_test = { ped = cp.ped, t = 0.0 }
-                hint("EXPERIMENT", if ok then cp.name .. " engages the suspect for 5 seconds." else "The combat task is not available.", 5)
+                hint("EXPERIENCE", if ok then cp.name .. " engage le suspect pendant 5 secondes." else "La tache de combat n'est pas disponible.", 5)
             end
         end
         local ct = V.combat_test

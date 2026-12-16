@@ -59,7 +59,7 @@ return function(M: any)
         end
     end
 
-    function V.change_rep(delta: number, why: string)
+    function V.change_rep(delta: number, why: string, keep_duty: boolean?)
         if delta == 0 then
             return
         end
@@ -67,15 +67,15 @@ return function(M: any)
         V.rep = math.clamp(V.rep + delta, 0, 100)
         vise.storage.set("reputation", V.rep)
         log(string.format("reputation %d -> %d (%s)", before, V.rep, why))
-        if V.rep < C.REP_SUSPEND and before >= C.REP_SUSPEND then
-            hint("INTERNAL AFFAIRS", "Too many complaints against you. You are suspended. Your record starts over when you return.", 10)
+        if not keep_duty and delta < 0 and V.rep < C.REP_SUSPEND then
+            hint("AFFAIRES INTERNES", "Trop de plaintes contre vous. Vous etes suspendu. Votre dossier recommence a votre retour.", 10)
             V.rep = C.REP_WARN
             vise.storage.set("reputation", V.rep)
             V.want_suspend = true
         elseif V.rep < C.REP_WARN and before >= C.REP_WARN then
-            hint("INTERNAL AFFAIRS", "Complaints are piling up. Dispatch will keep you on minor calls until your record improves.", 9)
+            hint("AFFAIRES INTERNES", "Les plaintes s'accumulent. le central vous gardera sur des appels mineurs jusqu'a ce que votre dossier s'ameliore.", 9)
         elseif V.rep >= C.REP_GOOD and before < C.REP_GOOD then
-            hint("COMMENDATION", "Your clean work was noticed. Dispatch trusts you with serious calls now.", 8)
+            hint("FELICITATION", "Votre travail propre a ete remarque. le central vous confie desormais des appels serieux.", 8)
         end
     end
 
@@ -160,22 +160,22 @@ return function(M: any)
         if #filed == 0 then
             sh.cases_lost += 1
             sh.mistakes += 1
-            add_xp(-40, "case against " .. case.name .. " dismissed")
-            hint("COURT", string.format("Case against %s dismissed: no evidence. You never did a %s.",
+            add_xp(-40, "plainte contre " .. case.name .. " dismissed")
+            hint("COUR", string.format("Affaire contre %s rejetee : aucune preuve. Vous n'avez jamais fait de %s.",
                 case.name, table.concat(missing, " or ")), 9)
-            V.change_rep(C.REP.case_dismissed, "case dismissed")
+            V.change_rep(C.REP.case_dismissed, "affaire rejetee")
         elseif #dropped > 0 then
             sh.cases_ok += 1
-            hint("COURT", string.format("%s charged with %s. Dropped for lack of evidence: %s (no %s).",
+            hint("COUR", string.format("%s charge de %s. Abandonne faute de preuves : %s (pas de %s).",
                 case.name, string.lower(table.concat(filed, ", ")), string.lower(table.concat(dropped, ", ")),
                 table.concat(missing, ", ")), 9)
-            V.change_rep(C.REP.case_part, "case partly proven")
+            V.change_rep(C.REP.case_part, "cas en partie prouve")
         else
             sh.cases_ok += 1
-            add_xp(20, "solid case against " .. case.name)
-            hint("COURT", string.format("%s charged with %s. Every charge is backed by evidence.",
+            add_xp(20, "des arguments solides contre " .. case.name)
+            hint("COUR", string.format("%s charge de %s. Chaque accusation est etayee par des preuves.",
                 case.name, string.lower(table.concat(filed, ", "))), 8)
-            V.change_rep(C.REP.case_solid, "solid case")
+            V.change_rep(C.REP.case_solid, "boitier solide")
         end
         log(string.format("court: %s filed %d, dropped %d", case.name, #filed, #dropped))
     end
@@ -194,7 +194,7 @@ return function(M: any)
             V.rep, if rep_d >= 0 then "+" else "", rep_d)
         log("shift report: " .. text)
         if V.want_report == nil or not V.want_report(sh) then
-            hint("SHIFT REPORT", text, 14)
+            hint("RAPPORT DE SERVICE", text, 14)
         end
     end
 
@@ -213,10 +213,10 @@ return function(M: any)
             end
         elseif event == "arrest" then
             if a then
-                V.change_rep(C.REP.arrest_ok, "lawful arrest")
+                V.change_rep(C.REP.arrest_ok, "arrestation legale")
             else
                 sh.mistakes += 1
-                V.change_rep(C.REP.arrest_bad, "wrongful arrest")
+                V.change_rep(C.REP.arrest_bad, "arrestation injustifiee")
             end
         elseif event == "booked" then
             sh.arrests += 1
@@ -230,26 +230,26 @@ return function(M: any)
                 V.change_rep(if b then C.REP.ticket_ok else C.REP.ticket_weak, "ticket")
             else
                 sh.mistakes += 1
-                V.change_rep(C.REP.ticket_bad, "contested ticket")
+                V.change_rep(C.REP.ticket_bad, "billet conteste")
             end
         elseif event == "release" then
             sh.releases += 1
             if a == "bad" then
                 sh.mistakes += 1
-                V.change_rep(C.REP.release_bad, "let an arrestable suspect go")
+                V.change_rep(C.REP.release_bad, "laisser partir un suspect pouvant etre arrete")
             elseif a == "warn" then
                 sh.warnings += 1
-                V.change_rep(C.REP.release_warn, "verbal warning")
+                V.change_rep(C.REP.release_warn, "avertissement verbal")
             else
-                V.change_rep(C.REP.release_clean, "polite stop")
+                V.change_rep(C.REP.release_clean, "arret poli")
             end
         elseif event == "pursuit" then
             sh.pursuits += 1
-            V.change_rep(C.REP.pursuit, "pursuit ended")
+            V.change_rep(C.REP.pursuit, "poursuite terminee")
         elseif event == "force" then
             sh.force += 1
             sh.mistakes += 1
-            V.change_rep(if a == "review" then C.REP.force_review else C.REP.force_bad, "use of force")
+            V.change_rep(if a == "review" then C.REP.force_review else C.REP.force_bad, "recours a la force", true)
         end
         save_shift()
     end

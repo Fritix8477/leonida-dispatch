@@ -1,218 +1,79 @@
+# Leonida Patrol FR
+
 <p align="center">
-  <img src=".github/banner-skyline.jpg" alt="Leonida Patrol" width="100%">
+  <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-**Leonida Patrol** makes you a patrol officer in GTA VI. You pick your own
-stations, the radio crackles with calls, your officer answers in real Florida
-Highway Patrol 10-codes, and every stop ends with a call you have to get right:
-ticket, arrest or let them go. Get it wrong and it costs you.
+Leonida Patrol FR est un mod de patrouille policière pour GTA VI sur PC. Prenez votre service, répondez aux appels du central, contrôlez les conducteurs et poursuivez les suspects. Les contrôles et les interventions font progresser votre carrière et donnent accès à de nouveaux véhicules.
 
-|  |  |
-| :--- | :--- |
-| **Game** | GTA VI 1.0.2.1, PC |
-| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.5.0 or newer (the launcher adds it if it is missing) |
-| **Version** | 1.1.2, see the [changelog](CHANGELOG.md) |
-| **State** | 1.1.2. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
-| **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
-| **Fluxer**  | https://fluxer.gg/EOMffVjq |
+Cette version communautaire est basée sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2). Elle ajoute une interface et des voix radio en français, de nouvelles interventions et des véhicules de patrouille.
 
-## A shift in Leonida
+## Installer le mod
 
-1. **Clock in.** Drive to one of your stations and use the **GO ON DUTY** prompt.
-   You get the uniform of the nearest officer, full health, armour and a fresh
-   magazine. Police cars around you unlock, and the cops leave you alone.
-2. **Wait for the radio.** Every 45 to 110 seconds dispatch puts out a call:
-   a traffic violation, a stolen car, a drunk driver, a wanted fugitive or a
-   pursuit already running. Take it and your officer answers *"10-51, en route"*.
-3. **Light them up.** Find the red marker and pull the car over, or stop any car
-   in front of you on your own. Your officer reads the tag over the radio in
-   NATO phonetics and dispatch comes back with what it found.
-4. **Work the stop.** Walk up to the window and talk. Check the papers, ask
-   questions, run a breath test, search the car. The license and the
-   registration show up as cards on screen.
-5. **Decide.** A ticket backed by something you actually checked pays well.
-   Ticketing or cuffing someone who did nothing costs XP.
-6. **Bring them in.** Some drivers floor it. Ram them or box them in. A cuffed
-   suspect climbs into your back seat. At the station they get out and you walk
-   them to the door to book them. Or call prisoner transport for less XP.
+**Configuration de référence** — GTA VI PC, build `1.0.2.1`, avec VODKA et [VISE `0.6.2`](https://github.com/letilav0/VISE/releases/tag/v0.6.2).
 
-## Getting started
+1. Fermez le jeu.
+2. Téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.4.exe` depuis la [release v1.1.2-fr.3.4](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.4).
+3. Lancez l’installateur. Si le jeu n’est pas détecté, choisissez le dossier qui contient `vodka.exe`.
+4. Cliquez sur **INSTALL** ou **UPDATE**, puis lancez GTA VI via VODKA.
+5. Rejoignez le commissariat de **Key Lento** et prenez votre service. Revenez au même point en service pour ouvrir le vestiaire, qui donne aussi accès au garage.
 
-**Install.** Download **`LeonidaPatrolLauncher.exe`** from the
-[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest) and run it. It does everything:
-it looks for your game runner (LarpCity, VODKA) and VISE, **installs VISE 0.5.2 for you if it is missing or older than 0.5.0**
-(the VISE bundle is inside the launcher), copies the mod into the `scripts` folder, installs the small plugin
-`leonida_native.asi` (uniform and weapon store; restart the game once) and sets three values in `vise.ini`:
-`enable_overlay = true`, `max_source_bytes = 262144` and `tick_hz = 144` (VISE's default of 60 made the on-screen
-display flicker on some runners). Your old `vise.ini` is kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
-If something does not work, press **SHOW vise.log** in the launcher and send that file with your report.
+## Les ajouts de la version FR
 
-The launcher also has a **Settings** page (switch features on or off) and a **Controls** page where you pick your own keyboard keys. Close the game first, save, and the changes apply at the next game start. Controller buttons are fixed.
+- **Textes et voix.** Menus du mod, appels, objectifs, contrôles d’identité et notifications en français. Le central, votre agent et les autres unités utilisent des voix radio synthétisées en français. Les codes radio et les noms de lieux sont conservés.
+- **Nouvelles interventions.** Véhicule de fuite, carambolage au carrefour, vol à l’arraché, fusillade entre bandes, embuscade au parking et règlement de comptes.
+- **Poursuites et vols à l’étalage.** Le mod cherche un point sur la route pour les véhicules suspects et peut utiliser un conducteur déjà dans la circulation. Le vol à l’étalage se déroule près d’un commerce.
+- **Garage.** Variantes de police de la Bravado Buffalo, de la Buffalo Classic et de la Gauntlet. Les véhicules se débloquent selon le grade et le budget.
+- **Discipline.** Une sanction pour usage de la force peut entraîner un avertissement et une pénalité sans mettre automatiquement fin au service.
 
-```
-LeonidaPatrolLauncher.exe                      find VISE and install
-LeonidaPatrolLauncher.exe -Target "D:\Game"    install into that folder
-LeonidaPatrolLauncher.exe -Uninstall           remove the mod, keep your saved data
-```
+## Commandes Xbox
 
-<details>
-<summary>Installing by hand</summary>
+Les raccourcis et les icônes de manette du mod d’origine sont conservés. Suivez les boutons affichés à l’écran pour les interactions avec les conducteurs et les autres agents.
 
-Install VISE 0.5.x yourself (`Install-VISE.cmd` from the VISE Runner Bundle), set the three `vise.ini` values above, then copy this repo's `scripts` folder next
-to your runner `.exe`:
+| Action | Bouton |
+| --- | --- |
+| Prendre ou quitter le service à un commissariat | `LB` + croix bas |
+| Accepter un appel proposé par le central | Croix droite ou `LB` + croix droite |
+| Faire ranger un véhicule ou ouvrir le dialogue près du conducteur arrêté | Croix gauche ou `LB` + croix haut |
+| Quitter une intervention en cours | `LB` + croix gauche |
+| Demander un transport de détenu | `RB` + croix droite |
+| Activer ou couper les gyrophares | `RB` + croix haut |
+| Activer ou couper la sirène | `RB` + croix bas |
+| Donner un ordre en visant | `X` |
+| Naviguer dans le vestiaire, valider, revenir | Croix directionnelle, `A`, `B` |
+| Changer de modèle au garage, acheter ou ouvrir l’équipement, prendre le véhicule, revenir | `LB` / `RB`, `A`, `X`, `B` |
 
-```
-scripts\
-├── leonida_patrol.luau      the script VISE loads
-├── lib\
-│   └── leonida_patrol_*.luau  parts of the mod (HUD, lights, partner, ...)
-└── leonida_patrol\
-    ├── police_station.png   station icons
-    ├── sheriff_station.png
-    └── voice\               radio clips (.opus)
+Les raccourcis clavier sont réglables dans l’onglet **Controls** de l’installateur.
+
+## Tester une mission ou patrouiller à Vice City
+
+- **Rejouer une intervention à la demande.** Prenez votre service et terminez l’intervention en cours. Ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Tester une mission**, choisissez un appel, puis fermez le menu F4.
+- **Ajouter un commissariat.** Placez-vous devant l’entrée du commissariat voulu à Vice City. Ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Lieux → Ajouter un commissariat de police ici** et sélectionnez l’action deux fois pour confirmer. Pour le garage, utilisez **Placer le garage ici** depuis un espace dégagé, en regardant dans la direction où les véhicules doivent apparaître.
+
+## Compatibilité et problèmes connus
+
+- Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés utilisent donc des caractères sans accent. L’installateur et certains libellés secondaires restent en anglais.
+- La version française a été jouée avec VODKA et VISE `0.6.2`. Les ajouts de la révision `1.1.2-fr.3.4` ont aussi été vérifiés avec le banc de test VISE. Les trois fusillades restent à confirmer en jeu avec une manette physique.
+- Si le mod ne se charge pas, ouvrez **SHOW vise.log** dans l’installateur et cherchez `leonida_patrol: loaded`. Pour signaler un problème dans **Issues**, indiquez votre version de VISE, le nom de la mission ou du menu concerné, votre type de manette et les lignes pertinentes du journal.
+
+## Code source
+
+| Emplacement | Contenu |
+| --- | --- |
+| [`scripts/leonida_patrol.luau`](scripts/leonida_patrol.luau) | Entrée chargée par VISE |
+| [`scripts/lib/`](scripts/lib) | Appels, interactions, menus, garage, progression et autres modules Luau |
+| [`scripts/leonida_patrol/voice/`](scripts/leonida_patrol/voice) | Voix radio au format Opus |
+| [`plugin-src/`](plugin-src) | Sources du plugin natif |
+| [`installer/`](installer) | Lanceur Windows et script de compilation |
+
+Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bundle** dans `installer/vise-bundle.zip`, puis exécutez cette commande depuis la racine du dépôt avec Windows PowerShell. Le script utilise le compilateur .NET Framework et produit `LeonidaPatrolLauncher.exe` à la racine.
+
+```powershell
+.\installer\build-installer.ps1
 ```
 
-Start the game and look for `leonida_patrol: loaded` in `vise.log`.
-</details>
+## Crédits et licences
 
-**Your first station.** Key Lento Police Department is already built in. For more,
-drive to a police station or sheriff's office, open **F4** → **Extensions &
-Custom Menus** → **Leonida Patrol: Places** and pick **Add police station here** or
-**Add sheriff's department here**. Up to 32 stations are kept.
-
-## First steps
-
-Do this once, in this order:
-
-1. **Go on duty.** Drive to the Key Lento Police Department (or a station you
-   added) and use the **GO ON DUTY** prompt. You get the uniform, health, armour
-   and ammo, and $500 duty pay to start with.
-2. **Open the locker room.** On duty, the same prompt at the station now reads
-   **LOCKER ROOM**. It sells armour, a first aid kit and ammo, and holds the
-   car options below.
-3. **Buy a patrol car.** Police cars stay locked; yours comes from the patrol
-   car shop next to the station (locker room → **Patrol car
-   shop**). **LB / RB** switch the model, **A** buys it and opens its equipment:
-   light bar, livery, push bar, cage and paint. **X** takes the car, **B** leaves.
-   The first model costs $300; better models cost more and need a higher rank.
-   To change the car you drive, park it near the shop and open the shop again.
-4. **Bring the car to you.** Lost it or parked far away? Locker room →
-   **Bring my car**. **Repair patrol car** costs $100.
-5. **Get in and take a call.** Dispatch offers a call every minute or so:
-   **D-pad Right** takes it. No call yet? Pull over any car in front of you
-   with **D-pad Left**.
-6. **Earn money.** Duty pay grows with your XP (about $1.50 per XP). Good
-   stops, backed tickets and arrests pay; wrongful ones cost you. At a gas
-   station your patrol car can be refilled for $25.
-
-If the locker room or the shop is empty, make sure you are on duty. The mod
-learns police models and their equipment from patrol cars it has seen, so give
-it a moment near parked ones.
-
-## Buttons
-
-Keyboard keys shown are the defaults; change them in the launcher (Controls page).
-
-| Controller | Keyboard | Does |
-| :--- | :--- | :--- |
-| LB + D-pad Down | Alt+P | Go on or off duty (at a station) |
-| D-pad Right | Alt+Y | Take the call dispatch is offering |
-| D-pad Left | Alt+R | Pull over the call's car, or the car in front of you |
-| – | Alt+B | Request backup |
-| LB + D-pad Left | Alt+X | End the current call |
-| RB + D-pad Right | Alt+T | Call prisoner transport |
-| RB + D-pad Down | G (game key) | Siren: the game's own siren key |
-| L3 in a police car (once / twice quickly) | – | The game's light bar button: lights only or off / lights and siren |
-| RB + D-pad Up | Q | Light bar on / off; Shift+Q (tap) = next light pattern |
-| X (while aiming a gun at someone) | Alt+G | Shout a command: hands up, step out, don't move |
-| RB + D-pad Left, then F4 menu | Alt+H | Show or hide the HUD |
-
-The HUD always shows the next step and the button for it, so you don't have to
-learn this table.
-
-## On the radio
-
-Dispatch and your officer have their own voices, made with
-[Piper](https://github.com/rhasspy/piper) and run through a radio filter.
-
-| When | Your officer says | Dispatch says |
-| :--- | :--- | :--- |
-| You clock in / out | 10-8 / 10-7 | Copy |
-| You take a call | 10-51, en route | |
-| You light someone up | 10-50, area, tag in NATO phonetics | Result of the tag check |
-| They run | 10-31 | All units |
-| You make an arrest | 10-15, one in custody | Copy |
-| The stop is over | 10-98 | Copy |
-
-Calls use the state's signal codes: signal 1 for a drunk driver, 10 for a stolen
-car, 99 for a hit. Turn the voices off in the F4 menu: **Leonida Patrol: Settings** →
-**Dispatch voice**.
-
-## At the driver's window
-
-- **License and ID:** the license card: name, address, date of birth, status,
-  warrants and priors.
-- **Run the plate:** the registration card: owner, registration, insurance,
-  reported stolen.
-- **Questions:** five of them. Nervous and drunk drivers give themselves away.
-- **Breath test:** blood alcohol against the 0.08 % limit.
-- **Order out, frisk, search the car:** for what they carry and what's in the car.
-- **Citation:** ten offences, from a red light ($150) to DUI ($1,000).
-- **Arrest** or **let them go**.
-
-## Your career
-
-You start as a Cadet and work up to Captain. Arrests, citations and won pursuits
-count, and so does being right. Stations, XP and stats are saved in
-`scripts\.data\leonida_patrol.json`.
-
-Stations show a blue shield (police) or a gold star (sheriff) above the building
-from 6 m to 100 m away, and a marker on the map named after the nearest police
-impound, for example "Key Lento Police Department".
-
-## Not played through yet
-
-These parts are built but haven't been tested in the game. Expect bugs:
-
-- the driving AI: drivers pulling over to the kerb, or fleeing
-- "Order out of the vehicle"
-- the light bar staying on after you get out
-- the license and registration cards (the HUD itself works)
-- prisoners getting out at the station and being walked to the door
-- the patrol partner, and officers ignoring your drawn gun
-- suspect behaviour (running at the lights, flooring it at the stop, ignoring you
-  until the siren) and the use-of-force penalty
-- calls across the map, and a running stop surviving a mod update
-- calls on foot (shoplifting, drunk person, disturbance, suspicious person)
-- the locker room and its patrol car
-- the weapon store, the patrol car shop and the uniform with your own face
-- the new patrol computer (top right), the message cards and the introduction
-
-## Limits
-
-- Suspects are real drivers from the traffic around you. With no traffic nearby,
-  dispatch reports the suspect lost.
-- The driving AI uses commands that aren't verified for game build 1.0.2.1.
-  Each group switches itself off after its first error (`driving ai '...' off`
-  in `vise.log`).
-- Weapons come from the weapon store (the small plugin `leonida_native.asi` hands them out). There is no taser: the game refuses the Coil Shocker for the player.
-- The game gives no plate text or zone names, so tags are made up per stop and
-  areas come from a list of named places.
-
-## The plugin
-
-The small plugin `plugins/leonida_native.asi` gives out weapons and builds the uniform with your own face. Its source is in [`plugin-src`](plugin-src). Build it with CMake against the VISE SDK (`-DCMAKE_PREFIX_PATH=<sdk folder>`). The mod also runs without it, then weapons, armed suspects and the own-head uniform are missing.
-
-## Credits
-
-- Code: [GPL-3.0](LICENSE).
-- Dispatch voice (`voice\*.opus` except `j_*`): Piper voice
-  [en_US-lessac-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/high),
-  trained on the Blizzard 2013 Lessac data
-  ([license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html)).
-- Officer voice (`voice\j_*.opus`): Piper voice
-  [en_US-ryan-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan/high),
-  trained on RyanSpeech, **CC BY-NC-SA 4.0**: no commercial use.
-- 10-codes: the Florida Highway Patrol list on RadioReference.
-- Built on [VISE](https://github.com/letilav0/VISE) and its UI kit.
-- `plugins/leonida_native.asi` (source in [`plugin-src`](plugin-src), built with the VISE C++ SDK): the weapon hand-out and outfit code are ported from vise-menu (MIT) by the VISE authors.
+- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. Le code distribué sous GPL est couvert par la [licence GPL-3.0](LICENSE). Voir les [crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits) pour les sources et licences de ses ressources.
+- **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
+- **Voix françaises** générées avec [Piper](https://github.com/rhasspy/piper), d’après les modèles [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium) pour le central et [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium) pour le terrain.

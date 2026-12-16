@@ -48,22 +48,22 @@ return function(M: any)
         if n == 1 then
             local st, d = M.station(me)
             if st == nil or d <= C.STATION_RADIUS_M then
-                return { head = "GO ON DUTY", text = "You are at a police station. Start your shift here.",
-                    prompt = { key = "duty", label = "Go on duty" } }
+                return { head = "PRENDRE SON SERVICE", text = "Vous etes dans un commissariat. Commencez votre service ici.",
+                    prompt = { key = "duty", label = "Prendre son service" } }
             end
-            return { head = "GO TO A POLICE STATION", dist = V.fmt_dist(d),
-                text = "Look for the station on the map. A blue shield or a gold star hangs over the building." }
+            return { head = "ALLEZ DANS UN COMMISSARIAT DE POLICE", dist = V.fmt_dist(d),
+                text = "Reperez le poste sur la carte. Un ecusson bleu ou une etoile doree signale le batiment." }
         elseif not M.on_duty() then
             return nil -- off duty in the middle of it: goes on with the next shift
         elseif n == 2 then
-            return { head = "GEAR UP", text = "Use the locker room at the station. It has armour, weapons and your patrol car." }
+            return { head = "PREPAREZ-VOUS", text = "Au vestiaire du poste, recuperez votre protection, vos armes et votre vehicule de patrouille." }
         elseif n == 3 then
-            return { head = "GET IN A PATROL CAR", text = "In the locker room, pick Patrol car shop. It shows you the way, the first car costs $300." }
+            return { head = "MONTEZ DANS UNE VOITURE DE PATROUILLE", text = "Au vestiaire, choisissez Garage de police. Suivez le repere. Le premier vehicule coute $300." }
         elseif n == 4 then
-            return { head = "TAKE A CALL", text = "Dispatch calls you every minute or so. Or pull over the car in front of you.",
-                prompt = { key = "stop", label = "Pull over" } }
+            return { head = "ACCEPTEZ UN APPEL", text = "Le central vous appelle environ une fois par minute. Vous pouvez aussi faire ranger le vehicule devant vous.",
+                prompt = { key = "stop", label = "Faire ranger" } }
         end
-        return { head = "CLOSE THE CASE", text = "Walk up and talk. Check the ID first, then write a ticket, make an arrest or let them go." }
+        return { head = "CLOTUREZ LE CONTROLE", text = "Approchez-vous et parlez a la personne. Verifiez son identite, puis verbalisez-la, arretez-la ou laissez-la repartir." }
     end
 
     function V.update_intro(me: string, dt: number)
@@ -100,7 +100,7 @@ return function(M: any)
         if last == 5 then
             set_step(0)
             V.intro_card = nil
-            hint("FIRST SHIFT DONE", "You know the job now. All buttons are listed in the locker room under Controls.", 8)
+            hint("PREMIER SERVICE TERMINE", "Vous connaissez les bases. Retrouvez les touches dans Commandes, au vestiaire.", 8)
             return
         elseif last > 0 then
             set_step(last + 1)
@@ -128,7 +128,7 @@ return function(M: any)
         local H = 18 + 12 + 16 + 18 + 14 + (#lines - 1) * 24 + 13 + (if c.prompt ~= nil then 16 + 26 else 0) + 18
         local x, y = 33, 812 - H
         Draw.round_rect(x, y, W, H, 8, C.UI_CARD)
-        V.put("FIRST SHIFT", x + 18, y + 18, 12, "condensed", C.UI_DIM)
+        V.put("PREMIER SERVICE", x + 18, y + 18, 12, "condensed", C.UI_DIM)
         V.put(string.format("%d / 5", c.n), x + W - 18, y + 18, 12, "condensed", C.UI_DIM, "right")
         local ly = y + 18 + 12 + 16
         V.put(c.head, x + 18, ly, 18, "condensed")

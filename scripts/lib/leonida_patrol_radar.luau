@@ -183,7 +183,7 @@ return function(M: any)
         V.event = { def = def, car = c.h, drv = c.drv, t = 0.0, blip = follow_blip(c.h, C.COLOR_YELLOW), re = 6.0 }
         V.plate_of(c.h)
         log(string.format("event: %s started, car %.0f m away", def.id, c.d))
-        hint("TRAFFIC EVENT", def.text .. " Pull it over.", 7)
+        hint("EVENEMENT DE CIRCULATION", def.text .. " Arretez-le.", 7)
     end
 
     function V.update_events(me: string, dt: number)
@@ -214,8 +214,8 @@ return function(M: any)
             if st.vehicle == e.car then
                 -- the officer pulled it over: the stop is justified, the offence is on the record
                 st.record.event_kind = e.def.id
-                M.add_xp(e.def.xp, "witnessed " .. e.def.id .. ", car stopped")
-                hint("JUSTIFIED STOP", "You saw it yourself. +" .. tostring(e.def.xp) .. " XP", 5)
+                M.add_xp(e.def.xp, "witnessed " .. e.def.id .. ", la voiture s'est arretee")
+                hint("ARRET JUSTIFIE", "Vous l'avez vu vous-meme. +" .. tostring(e.def.xp) .. " XP", 5)
                 remove_blip(e.blip)
                 log("event: " .. e.def.id .. " car stopped by the player")
                 V.event = nil

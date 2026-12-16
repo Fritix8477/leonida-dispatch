@@ -13,7 +13,7 @@ return function(M: any)
     local rand, pick, nearby_vehicles, speed = M.rand, M.pick, M.nearby_vehicles, M.speed
 
     C.SUSPECT_OWN = vise.storage.get("own_suspects") ~= false -- F4 switch, on by default
-    C.SPAWN_AHEAD_M = 60 -- a car spawns this far behind an anchor car / the player
+    C.SPAWN_AHEAD_M = 60 -- centre of a local road search, ahead of the player
     C.SPAWN_ANCHOR_MIN_M, C.SPAWN_ANCHOR_MAX_M = 35, 110
     C.SPAWN_FOOT_AHEAD_M = 45 -- a person without a place spawns this far ahead of the officer
     C.SPAWN_PREP_M = 130 -- a call on the map: the suspect is made at the place when the officer gets this close and waits there
@@ -172,43 +172,102 @@ return function(M: any)
         return nil
     end
 
-    -- where a car appears: behind a moving car of the traffic (same lane, same direction, so it is on a road), the one
-    -- nearest to the place; else behind the officer's own car
+    -- Use the value-only road query documented for 1.0.2.1. The node query
+    -- takes aligned out-pointers and is not needed here.
+    function V.is_on_road(x: number, y: number, z: number): boolean
+        local ok, road = call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z)
+        return ok and road == true
+    end
+
     local function car_spot(me: string, place: any?): (number?, number?, number?, number?)
         local px, py, pz = pos(me)
-        if px == nil then
+        if px == nil or py == nil or pz == nil then
             return nil
         end
-        local best, best_score = nil, math.huge
-        for _, veh in nearby_vehicles(me) do
-            local d = dist_between(me, veh)
-            if veh ~= vehicle_of(me) and not V.is_cycle(veh) and d >= C.SPAWN_ANCHOR_MIN_M and d <= C.SPAWN_ANCHOR_MAX_M and speed(veh) > 3 and driver_of(veh) ~= nil then
-                local vx, vy = pos(veh)
-                if vx ~= nil then
-                    local sc = if place ~= nil then math.sqrt(((vx :: number) - place.x) ^ 2 + ((vy :: number) - place.y) ^ 2) else math.abs(d - 70)
-                    if sc < best_score then
-                        best, best_score = veh, sc
+        local tx, ty, tz = px, py, pz
+        local player_car = vehicle_of(me)
+        local _, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", player_car or me)
+        if type(fx) ~= "number" or type(fy) ~= "number" then
+            fx, fy = 0, 1
+        end
+        if place ~= nil then
+            tx, ty, tz = place.x, place.y, place.z
+        else
+            tx, ty = px + fx * C.SPAWN_AHEAD_M, py + fy * C.SPAWN_AHEAD_M
+        end
+
+        local traffic = nearby_vehicles(me)
+        local occupied = {}
+        local anchor, best = nil, math.huge
+        for _, v in traffic do
+            local x, y, z = pos(v)
+            if x ~= nil and y ~= nil and z ~= nil then
+                table.insert(occupied, { x, y, z })
+                local d2 = (x - px) ^ 2 + (y - py) ^ 2
+                if v ~= player_car and d2 >= C.SPAWN_ANCHOR_MIN_M ^ 2 and d2 <= C.SPAWN_ANCHOR_MAX_M ^ 2
+                    and speed(v) > 3 and driver_of(v) ~= nil and not V.is_cycle(v) then
+                    local score = (x - tx) ^ 2 + (y - ty) ^ 2
+                    if score < best and score <= 60 ^ 2 and math.abs(z - tz) <= C.SPAWN_GROUND_MAX_M
+                        and V.is_on_road(x, y, z) then
+                        anchor, best = v, score
                     end
                 end
             end
         end
-        local src = best
-        local back = 22
-        if src == nil then
-            src = vehicle_of(me)
-            back = C.SPAWN_AHEAD_M
+
+        local function road_height(x: number, y: number, zref: number): number?
+            if (x - px) ^ 2 + (y - py) ^ 2 < 18 ^ 2 or not V.is_on_road(x, y, zref) then
+                return nil
+            end
+            local z = V.ground_z(x, y, zref)
+            if z == nil or math.abs(z - zref) > C.SPAWN_GROUND_MAX_M or not V.is_on_road(x, y, z) then
+                return nil
+            end
+            for _, p in occupied do
+                if math.abs(p[3] - z) < 3 and (p[1] - x) ^ 2 + (p[2] - y) ^ 2 < 9 ^ 2 then
+                    return nil
+                end
+            end
+            return z
         end
-        if src == nil then
+        local function road_heading(x: number, y: number, z: number, heading: number): number?
+            for i = 0, 3 do
+                local h = heading + i * math.pi / 4
+                local dx, dy = -math.sin(h) * 7, math.cos(h) * 7
+                if V.is_on_road(x + dx, y + dy, z) and V.is_on_road(x - dx, y - dy, z) then
+                    return h
+                end
+            end
             return nil
         end
-        local x, y, z = pos(src)
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
-        if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
-            return nil
+
+        local preferred = math.atan2(-fx, fy)
+        if anchor ~= nil then
+            local x, y, z = pos(anchor)
+            local ok, ax, ay = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", anchor)
+            if x ~= nil and y ~= nil and z ~= nil and ok and type(ax) == "number" and type(ay) == "number" then
+                preferred = math.atan2(-ax, ay)
+                local rx, ry = x - ax * 22, y - ay * 22
+                local rz = road_height(rx, ry, z)
+                if rz ~= nil then
+                    local h = road_heading(rx, ry, rz, preferred)
+                    if h ~= nil then return rx, ry, rz + 0.6, h end
+                end
+            end
         end
-        log(string.format("suspect: car spot %s, %.0f m behind it", if best ~= nil then "behind a traffic car" else "behind the officer", back))
-        return (x :: number) - (fx :: number) * back, (y :: number) - (fy :: number) * back, (z :: number) + 0.5,
-            math.atan2(-(fx :: number), fy :: number)
+        for _, radius in { 0, 12, 24, 42 } do
+            for i = 0, (if radius == 0 then 0 else 7) do
+                local angle = i * math.pi / 4
+                local x, y = tx + math.cos(angle) * radius, ty + math.sin(angle) * radius
+                local z = road_height(x, y, tz)
+                if z ~= nil then
+                    local h = road_heading(x, y, z, preferred)
+                    if h ~= nil then return x, y, z + 0.6, h end
+                end
+            end
+        end
+        log("suspect: no clear road with loaded ground; using traffic instead")
+        return nil
     end
 
     local function foot_spot(me: string, place: any?): (number?, number?, number?, number?)
@@ -303,10 +362,6 @@ return function(M: any)
         local x, y, z, h
         if foot then
             x, y, z, h = foot_spot(me, place)
-        elseif wait and place ~= nil then
-            x, y, h = place.x + (rand() - 0.5) * 4, place.y + (rand() - 0.5) * 4, rand() * 6.28
-            local gz = V.ground_z(x :: number, y :: number, place.z)
-            z = if gz ~= nil and math.abs(gz - place.z) <= C.SPAWN_GROUND_MAX_M then gz + 0.8 else place.z + 0.8
         else
             x, y, z, h = car_spot(me, place)
         end
@@ -378,9 +433,12 @@ return function(M: any)
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
                 -- the car may have snapped to a lane: the driver appears beside where it really is
                 local cx, cy, cz = pos(car)
-                if cx ~= nil then
-                    j.x, j.y, j.z = cx :: number, cy :: number, cz :: number
+                if cx == nil or cy == nil or cz == nil or math.abs(cz - j.z) > C.SPAWN_GROUND_MAX_M
+                    or not V.is_on_road(cx, cy, cz) then
+                    fail(me, j, "spawned car did not settle on the road")
+                    return
                 end
+                j.x, j.y, j.z = cx, cy, cz
                 local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
                 if ok and taken == 1 then
                     j.phase, j.t = "find_ped", 0.0
@@ -445,7 +503,7 @@ return function(M: any)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", j.car, true)
                 release_models(j)
                 V.sp = nil
-                V.pre = { kind = j.kind, foot = false, car = j.car, ped = j.ped, zref = if j.place ~= nil then j.place.z else j.z }
+                V.pre = { kind = j.kind, foot = false, car = j.car, ped = j.ped, zref = j.z }
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.car, true)
                 log(string.format("suspect: car waits at the place, model %s", tostring(j.model)))
                 return
@@ -516,6 +574,13 @@ return function(M: any)
             return false
         end
         V.snap_pre(me, true)
+        if p.car ~= nil and valid(p.car) then
+            local x, y, z = pos(p.car)
+            if x == nil or y == nil or z == nil or not V.is_on_road(x, y, z) then
+                V.drop_pre_suspect()
+                return false
+            end
+        end
         V.pre = nil
         if p.ped == nil or not valid(p.ped) or is_dead(p.ped) then
             return false

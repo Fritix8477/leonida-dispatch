@@ -32,7 +32,7 @@ return function(M: any)
 
     local function charge(price: number, what: string): boolean
         if V.pay < price then
-            hint("LOCKER ROOM", string.format("%s costs $%d, you have $%d. Earn more on patrol.", what, price, V.pay), 5)
+            hint("LOCKER ROOM", string.format("%s coute $%d, vous avez $%d. Gagnez plus en patrouille.", what, price, V.pay), 5)
             return false
         end
         V.pay -= price
@@ -89,7 +89,7 @@ return function(M: any)
         end
         local id = GameUI.blip({ coords = { x = x, y = y, z = z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE })
         V.car_mark = { blip = id, veh = veh, t = 0 }
-        hint("LOCKER ROOM", string.format("Your patrol car is parked %s away, marked in white.",
+        hint("LOCKER ROOM", string.format("Votre vehicule de patrouille est garee a %s, marquee en blanc.",
             string.lower(V.fmt_dist(dist_between(me, veh)))), 6)
     end
 
@@ -107,7 +107,7 @@ return function(M: any)
             break
         end
         if not owned then
-            hint("GARAGE", "You own no patrol car yet. Buy one at the patrol car shop first.", 6)
+            hint("GARAGE", "Vous ne possedez pas encore de vehicule de patrouille. Achetez-en un au magasin de vehicules de patrouille d'abord.", 6)
             return
         end
         local car: string? = V.my_car
@@ -116,14 +116,14 @@ return function(M: any)
         end
         if car == nil and V.shop_ready() then
             V.shop_route()
-            hint("GARAGE", "Your car is not around. Pick one up at the patrol car shop, cars you own are free there.", 7)
+            hint("GARAGE", "Votre voiture n'est pas la. Recuperez-en une au magasin de vehicules de patrouille, les voitures que vous possedez y sont gratuites.", 7)
             return
         end
         if car == nil then
             local best_d = math.huge
             for _, veh in M.nearby_vehicles(me) do
                 local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
-                if ok and type(m) == "string" and V.owned_models[m] and driver_of(veh) == nil then
+                if ok and type(m) == "string" and V.owned_models[m] and V.is_police_car(veh) and driver_of(veh) == nil then
                     local d = dist_between(me, veh)
                     if d < best_d then
                         car, best_d = veh, d
@@ -132,7 +132,7 @@ return function(M: any)
             end
         end
         if car == nil then
-            hint("GARAGE", "None of your patrol cars is nearby. Go to the station parking lot.", 6)
+            hint("GARAGE", "Aucune de vos vehicules de patrouille n'est a proximite. Rendez-vous au parking du commissariat.", 6)
             return
         end
         local x, y, z = pos(me)
@@ -215,7 +215,7 @@ return function(M: any)
         local model = police_model()
         local x, y, z = pos(me)
         if model == nil or x == nil then
-            hint("LOCKER ROOM", "No patrol car model known yet: drive near a police car once.", 5)
+            hint("LOCKER ROOM", "Aucun modele connu. Approchez-vous d'un vehicule de police.", 5)
             return false
         end
         local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
@@ -289,7 +289,7 @@ return function(M: any)
                 call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 1.0)
                 V.fuel_reset = veh
                 log("fuel: patrol car filled up")
-                hint("GAS STATION", string.format("Patrol car filled up. $%d left.", V.pay), 4)
+                hint("STATION-ESSENCE", string.format("Voiture de patrouille remplie. Il reste $%d.", V.pay), 4)
             end
         end
         V.fuel_timer -= dt
@@ -313,7 +313,7 @@ return function(M: any)
             return
         end
         local target: string = car
-        local pr, err = GameUI.prompt_on(target, string.format("REFUEL  $%d", C.FUEL_PRICE), { x = 0, y = 0, z = 1 }, function()
+        local pr, err = GameUI.prompt_on(target, string.format("RAVITAILLER $%d", C.FUEL_PRICE), { x = 0, y = 0, z = 1 }, function()
             V.want_refuel = target
         end)
         if pr == nil then
@@ -359,7 +359,7 @@ return function(M: any)
         if not ok_l or loaded ~= true then
             if o.waited > 5 then
                 log("locker: patrol car model did not load")
-                hint("LOCKER ROOM", "The motor pool has no car right now. Your money was refunded.", 5)
+                hint("LOCKER ROOM", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
                 V.pay += C.LOCKER_CAR_PRICE
                 vise.storage.set("duty_pay", V.pay)
                 call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
@@ -375,11 +375,11 @@ return function(M: any)
         if ok and taken == 1 then
             o.phase, o.waited = "made", 0
             log("locker: patrol car created")
-            hint("LOCKER ROOM", "A patrol car was brought around behind you.", 5)
+            hint("LOCKER ROOM", "Une vehicule de patrouille a ete amenee derriere vous.", 5)
             return
         end
         log("locker: no patrol car: " .. (if ok then "the game refused the request" else tostring(taken)))
-        hint("LOCKER ROOM", "The motor pool has no car right now. Your money was refunded.", 5)
+        hint("LOCKER ROOM", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
         V.pay += C.LOCKER_CAR_PRICE
         vise.storage.set("duty_pay", V.pay)
         call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
@@ -391,17 +391,17 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     C.LOCKER_CAR_PRICE = 300
     C.LOCKER = {
-        { id = "armour", text = "Body armour", price = 150, info = "Fills all six armour zones." },
-        { id = "heal", text = "First aid kit", price = 75, info = "Back to full health." },
-        { id = "ammo", text = "Ammo for your weapon", price = 50, info = "Reloads the weapon in your hand." },
-        { id = "full", text = "Full restock", price = 225, info = "Body armour, first aid and ammo in one go." },
-        { id = "weapons", text = "Weapon store", closes = true, info = "Duty kits for your rank." },
-        { id = "repair", text = "Repair patrol car", price = 100, info = "Fixes and washes your patrol car outside." },
-        { id = "refuel", text = "Refuel patrol car", price = C.FUEL_PRICE, info = "Fills the tank of your patrol car outside." },
-        { id = "garage", text = "Bring my car", closes = true, info = "Puts the patrol car you own behind you." },
-        { id = "showroom", text = "Patrol car shop", closes = true, info = "Sets a route to the shop." },
-        { id = "controls", text = "Controls", closes = true, info = "All buttons at a glance." },
-        { id = "off", text = "Go off duty", closes = true, info = "Ends your shift and shows the shift report." },
+        { id = "armour", text = "Gilet pare-balles", price = 150, info = "Retablit la protection des six zones." },
+        { id = "heal", text = "Trousse de premiers secours", price = 75, info = "Retablit toute la sante." },
+        { id = "ammo", text = "Munitions pour votre arme", price = 50, info = "Recharge l'arme dans votre main." },
+        { id = "full", text = "Reapprovisionnement complet", price = 225, info = "Protection, soins et munitions." },
+        { id = "weapons", text = "Armurerie", closes = true, info = "Des kits de service pour votre rang." },
+        { id = "repair", text = "Reparer le vehicule", price = 100, info = "Repare et lave votre vehicule de patrouille a l'exterieur." },
+        { id = "refuel", text = "Faire le plein", price = C.FUEL_PRICE, info = "Remplit le reservoir de votre vehicule de patrouille a l'exterieur." },
+        { id = "garage", text = "Rappeler mon vehicule", closes = true, info = "Place votre vehicule de patrouille derriere vous." },
+        { id = "showroom", text = "Garage de police", closes = true, info = "Affiche l'itineraire vers le garage." },
+        { id = "controls", text = "Commandes", closes = true, info = "Liste des touches." },
+        { id = "off", text = "Terminer le service", closes = true, info = "Termine votre service et affiche le rapport de service." },
     }
 
 
@@ -411,11 +411,11 @@ return function(M: any)
     -- Coil Shocker for the player on every route (log 2026-12-12), see zwischenstand.md.
     -- ---------------------------------------------------------------------
     C.LOADOUTS = {
-        { id = "sidearm", text = "Sidearm kit", info = "Duty pistol.", rank = 1, price = 100, guns = { "pistol" } },
-        { id = "patrol", text = "Patrol kit", info = "Pistol and knife.", rank = 2, price = 200, guns = { "knife", "pistol" } },
-        { id = "shotgun", text = "Traffic kit", info = "Pistol and shotgun.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
-        { id = "smg", text = "Response kit", info = "Pistol and SMG.", rank = 4, price = 600, guns = { "smg", "pistol" } },
-        { id = "full", text = "Full kit", info = "Pistol, shotgun and SMG.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
+        { id = "sidearm", text = "Kit de base", info = "Pistolet de service.", rank = 1, price = 100, guns = { "pistol" } },
+        { id = "patrol", text = "Kit de patrouille", info = "Pistolet et couteau.", rank = 2, price = 200, guns = { "knife", "pistol" } },
+        { id = "shotgun", text = "Kit de controle routier", info = "Pistolet et fusil a pompe.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
+        { id = "smg", text = "Kit d'intervention", info = "Pistolet et mitraillette.", rank = 4, price = 600, guns = { "smg", "pistol" } },
+        { id = "full", text = "Kit complet", info = "Pistolet, fusil a pompe et mitraillette.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
     }
 
     -- Going off duty: the duty weapons are taken away. _REMOVE_ALL_PED_WEAPONS_OF_CATEGORY (verified h,i32,u32->)
@@ -479,7 +479,7 @@ return function(M: any)
         })
         if ok then
             V.talk_open = true
-            hint("WEAPON STORE", string.format("Duty pay: $%d. Rank: %s", V.pay, C.RANKS[have].name), 4)
+            hint("WEAPON STORE", string.format("Indemnite de droits : $%d. Rang : %s", V.pay, C.RANKS[have].name), 4)
         else
             log("weapon store menu: " .. tostring(err))
         end
@@ -491,11 +491,11 @@ return function(M: any)
             return
         end
         if rank_index() < l.rank then
-            hint("WEAPON STORE", "You need the rank " .. C.RANKS[l.rank].name .. " for this kit.", 5)
+            hint("WEAPON STORE", "Il te faut le rang " .. C.RANKS[l.rank].name .. " pour ce kit.", 5)
             return
         end
         if V.store_busy ~= nil then
-            hint("WEAPON STORE", "Your last kit is still being handed out.", 4)
+            hint("WEAPON STORE", "Votre dernier kit est toujours en cours de distribution.", 4)
             return
         end
         if not charge(l.price, l.text) then
@@ -512,7 +512,7 @@ return function(M: any)
                 end
                 log("weapon store: on the player now: " .. table.concat(got, " "))
                 V.native_arm(me, "pistol")
-                hint("WEAPON STORE", string.format("%s handed out. $%d left.", l.text, V.pay), 5)
+                hint("WEAPON STORE", string.format("%s distribue. $%d restant.", l.text, V.pay), 5)
                 return
             end
             local function next_gun()
@@ -548,7 +548,7 @@ return function(M: any)
         })
         if ok then
             V.talk_open = true
-            hint("LOCKER ROOM", string.format("Duty pay: $%d", V.pay), 4)
+            hint("LOCKER ROOM", string.format("Paiement des droits : $%d", V.pay), 4)
         else
             log("locker menu: " .. tostring(err))
         end
@@ -582,7 +582,7 @@ return function(M: any)
         end
         if item.id == "car" then
             if V.car_order ~= nil then
-                hint("LOCKER ROOM", "Your car is on its way.", 4)
+                hint("LOCKER ROOM", "Votre voiture est en route.", 4)
                 return
             end
             local parked = find_parked_car(me)
@@ -601,21 +601,21 @@ return function(M: any)
         if item.id == "refuel" then
             local veh = find_repair_car(me)
             if veh == nil then
-                hint("LOCKER ROOM", "No patrol car near here. Park it by the station first.", 5)
+                hint("LOCKER ROOM", "Pas de vehicule de patrouille pres d'ici. Garez-le d'abord pres du commissariat.", 5)
                 return
             end
             if charge(item.price, item.text) then
                 call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 1.0)
                 V.fuel_reset = veh
                 log("fuel: patrol car filled up at the locker")
-                hint("LOCKER ROOM", string.format("Patrol car filled up. $%d left.", V.pay), 5)
+                hint("LOCKER ROOM", string.format("Voiture de patrouille remplie. Il reste $%d.", V.pay), 5)
             end
             return
         end
         if item.id == "repair" then
             local veh = find_repair_car(me)
             if veh == nil then
-                hint("LOCKER ROOM", "No patrol car near here. Park it by the station first.", 5)
+                hint("LOCKER ROOM", "Pas de vehicule de patrouille pres d'ici. Garez-le d'abord pres du commissariat.", 5)
                 return
             end
             if charge(item.price, item.text) then
@@ -623,7 +623,7 @@ return function(M: any)
                 call("VEHICLE::SET_VEHICLE_FIXED", "h->", veh)
                 call("VEHICLE::SET_VEHICLE_DIRT_LEVEL", "h,f32->", veh, 0.0)
                 log_health(veh, "after")
-                hint("LOCKER ROOM", string.format("The motor pool fixed your patrol car. $%d left.", V.pay), 5)
+                hint("LOCKER ROOM", string.format("Le parc automobile a repare votre vehicule de patrouille. Il reste $%d.", V.pay), 5)
             end
             return
         end
@@ -639,6 +639,6 @@ return function(M: any)
         if item.id == "ammo" or item.id == "full" then
             ammo(me)
         end
-        hint("LOCKER ROOM", string.format("%s. $%d left.", item.text, V.pay), 4)
+        hint("LOCKER ROOM", string.format("%s. $%d restant.", item.text, V.pay), 4)
     end
 end

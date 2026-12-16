@@ -33,10 +33,10 @@ return function(M: any)
     C.STAGE_TEXT.armed_run = "Suspect on the run"
 
     C.ARMED_SIGNS = {
-        "the driver's hand drops below the seat",
-        "the driver is reaching for something in the console",
-        "the driver keeps looking at you in the mirror",
-        "the driver's shoulders tense up",
+        "la main du conducteur tombe sous le siege",
+        "le conducteur cherche quelque chose dans la console",
+        "le conducteur continue de te regarder dans le miroir",
+        "les epaules du conducteur se tendent",
     }
 
     local function text_has_gun(item: any): boolean
@@ -76,7 +76,7 @@ return function(M: any)
         s.armed = nil
         s.armed_done = true
         log("armed: " .. why)
-        hint("TRAFFIC STOP", s.record.name .. " gives up. Cuff them or search the car.", 6)
+        hint("ARRET DE CIRCULATION", s.record.name .. " abandonne. Menottez-les ou fouillez la voiture.", 6)
     end
 
     local function act(s: Stop, me: string)
@@ -103,7 +103,7 @@ return function(M: any)
                 s.stage, s.timer, s.ai_timer = "armed_fight", 0, 0
                 a.hp0 = math.max(health(s.driver), 1)
                 log(string.format("armed: %s attacks, health %d", s.record.name, a.hp0))
-                hint("ARMED SUSPECT", s.record.name .. " gets out and attacks you!", 6)
+                hint("SUSPECT ARME", s.record.name .. " sort et vous attaque !", 6)
                 -- the patrol partner (an armed officer) engages the attacker too
                 -- (his own pistol may have no ammo: the plugin gives one and arm() fills it, then the fight starts)
                 local pt = V.partner
@@ -119,7 +119,7 @@ return function(M: any)
             s.stage, s.timer, s.ai_timer = "armed_run", 0, 0
             s.record.evaded = true
             log("armed: " .. s.record.name .. " runs on foot")
-            hint("ARMED SUSPECT", s.record.name .. " bails out and runs! Chase them on foot.", 6)
+            hint("SUSPECT ARME", s.record.name .. " renfloue et court ! Poursuivez-les a pied.", 6)
         else
             s.armed_done = true
             log("armed: no combat and no flee task, the driver just stands there")
@@ -161,12 +161,12 @@ return function(M: any)
             else
                 V.foot_flee_tick(s, me, dt)
                 if dist_between(me, s.driver) <= C.ARMED_CATCH_M and vehicle_of(me) == nil then
-                    hint("FOOT PURSUIT", "You caught " .. s.record.name .. ".", 4)
+                    hint("POURSUITE A PIED", "Tu as attrape " .. s.record.name .. ".", 4)
                     give_up(s, "caught after the run")
                 elseif dist_between(me, s.driver) > C.ARMED_ESCAPE_M
                     or (s.timer > 80 and dist_between(me, s.driver) > C.FOOT_NEAR_KEEP_M) or s.timer > C.FOOT_CHASE_MAX_S then
-                    hint("DISPATCH", s.record.name .. " got away. Call closed.", 5)
-                    M.add_xp(-15, "the suspect got away")
+                    hint("DISPATCH", s.record.name .. " s'est enfui. Appel ferme.", 5)
+                    M.add_xp(-15, "le suspect s'est enfui")
                     M.clear_stop(true)
                 end
             end
@@ -200,7 +200,7 @@ return function(M: any)
             a.warned = true
             a.t = 0
             a.wait = 2.5
-            hint("TRAFFIC STOP", "(" .. pick(C.ARMED_SIGNS) .. ")", 4)
+            hint("ARRET DE CIRCULATION", "(" .. pick(C.ARMED_SIGNS) .. ")", 4)
         elseif a.warned and a.t >= a.wait then
             act(s, me)
         end

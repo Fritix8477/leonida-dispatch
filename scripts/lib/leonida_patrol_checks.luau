@@ -15,19 +15,30 @@ return function(M: any)
     -- Checks at a stop: plate, ID, questions, breath test, frisk
     -- ---------------------------------------------------------------------------
 
+    local status_fr = {
+        Valid = "VALIDE",
+        Expired = "EXPIRE",
+        Suspended = "SUSPENDU",
+        None = "NON RENSEIGNE",
+    }
+
+    function V.document_status(value: string): string
+        return status_fr[value] or string.upper(value)
+    end
+
     function V.plate_text(r: Record): string
-        local t = string.format("Tag %s registered to %s. Registration: %s. Insurance: %s.", r.plate, r.owner,
-            if r.registration == "Valid" then "valid" else "EXPIRED",
-            if r.insurance == "Valid" then "valid" else "NONE ON FILE")
+        local t = string.format("Plaque %s au nom de %s. Immatriculation : %s. Assurance : %s.", r.plate, r.owner,
+            if r.registration == "Valid" then "valide" else "expiree",
+            if r.insurance == "Valid" then "valide" else "non renseignee")
         if r.stolen then
-            t ..= " VEHICLE REPORTED STOLEN."
+            t ..= " Vehicule signale vole."
         end
         return t
     end
 
     function V.run_plate(r: Record)
         r.plate_run = true
-        hint("PLATE CHECK", V.plate_text(r), 9)
+        hint("VERIFICATION DES PLAQUES", V.plate_text(r), 9)
         V.show_registration(r)
     end
 
@@ -65,54 +76,54 @@ return function(M: any)
         local d = V.doc_data(r)
         local first, last = string.match(r.name, "^(%S+)%s+(.+)$")
         local none = r.license == "None"
-        local stamp, bad = "VALID", false
+        local stamp, bad = "VALIDE", false
         if none then
-            stamp, bad = "NO LICENSE", true
+            stamp, bad = "SANS PERMIS", true
         elseif r.license ~= "Valid" then
-            stamp, bad = string.upper(r.license), true
+            stamp, bad = V.document_status(r.license), true
         end
         V.card = {
             rec = r,
             photo = true,
-            band = if none then "IDENTIFICATION CARD" else "DRIVER LICENSE",
+            band = if none then "CARTE D'IDENTITE" else "PERMIS DE CONDUIRE",
             name = string.upper((last or r.name) .. ", " .. (first or "")),
             lines = {
                 r.address,
-                "DOB " .. d.dob .. "   Age " .. tostring(r.age),
-                (if none then "ID " else "DL ") .. d.dl,
-                "EXP " .. d.exp,
+                "NE LE " .. d.dob .. "   AGE " .. tostring(r.age),
+                (if none then "ID " else "PERMIS ") .. d.dl,
+                "EXPIRE LE " .. d.exp,
             },
             stamp = stamp,
             stamp_bad = bad,
             foot_l = "Leonida DMV",
             foot_l_bad = false,
-            foot_r = "Priors: " .. tostring(#r.priors),
+            foot_r = "Antecedents : " .. tostring(#r.priors),
         }
     end
 
     function V.show_registration(r: Record)
         local d = V.doc_data(r)
-        local stamp, bad = "VALID", false
+        local stamp, bad = "VALIDE", false
         if r.stolen then
-            stamp, bad = "STOLEN", true
+            stamp, bad = "VOLE", true
         elseif r.registration ~= "Valid" then
-            stamp, bad = "EXPIRED", true
+            stamp, bad = "EXPIREE", true
         elseif r.insurance ~= "Valid" then
-            stamp, bad = "NO INSURANCE", true
+            stamp, bad = "SANS ASSURANCE", true
         end
         V.card = {
             rec = r,
             photo = false,
-            band = "VEHICLE REGISTRATION",
-            name = "TAG " .. r.plate,
+            band = "CARTE GRISE",
+            name = "PLAQUE " .. r.plate,
             lines = {
-                "Owner: " .. r.owner,
-                "Registration: " .. (if r.registration == "Valid" then "valid until " else "EXPIRED ") .. d.reg_exp,
-                "Insurance: " .. (if r.insurance == "Valid" then "valid" else "NONE ON FILE"),
+                "Titulaire : " .. r.owner,
+                "Immatriculation : " .. (if r.registration == "Valid" then "valide jusqu'au " else "expiree le ") .. d.reg_exp,
+                "Assurance : " .. (if r.insurance == "Valid" then "valide" else "non renseignee"),
             },
             stamp = stamp,
             stamp_bad = bad,
-            foot_l = if r.stolen then "REPORTED STOLEN" else "Leonida DMV",
+            foot_l = if r.stolen then "SIGNALE VOLE" else "Leonida DMV",
             foot_l_bad = r.stolen,
             foot_r = "",
         }
@@ -185,25 +196,24 @@ return function(M: any)
     end
 
     function V.id_text(r: Record): string
-        local lic = if r.license == "None" then "NO LICENSE ON FILE" elseif r.license == "Valid" then "valid"
-            else string.upper(r.license)
+        local lic = if r.license == "None" then "AUCUN PERMIS" else V.document_status(r.license)
         -- short on purpose: the card shows age and address, and the kit draws only ~360 pieces a
         -- frame (a long text lost its letters during a stop, 2026-12-11)
-        local t = string.format("%s. License: %s.", r.name, lic)
+        local t = string.format("%s. Permis : %s.", r.name, lic)
         if #r.priors > 0 then
-            t ..= " Priors: " .. tostring(#r.priors) .. "."
+            t ..= " Antecedents : " .. tostring(#r.priors) .. "."
         else
-            t ..= " No priors."
+            t ..= " Aucun antecedent."
         end
         return t -- a warrant is not on the card: dispatch tells it (V.radio_id)
     end
 
     C.QUESTIONS = {
-        "Do you know why I stopped you?",
-        "Where are you headed?",
-        "Have you been drinking tonight?",
-        "Anything illegal in the car?",
-        "Is this your car?",
+        "Sais-tu pourquoi je t'ai arrete ?",
+        "Ou vas-tu ?",
+        "As-tu bu ce soir ?",
+        "Y a-t-il quelque chose d'illegal dans la voiture ?",
+        "Est-ce votre voiture ?",
     }
 
     -- the driver's answer to question `q`
@@ -211,36 +221,36 @@ return function(M: any)
         local tell = if r.nervous then " (avoids eye contact)" else ""
         if q == 1 then
             if kind.violation and r.honest then
-                return "Yeah... the light was already red, sorry officer."
+                return "Ouais... le feu etait deja rouge, desole officier."
             end
-            return pick({ "No idea, officer.", "Was I speeding?", "I didn't do anything wrong." }) .. tell
+            return pick({ "Aucune idee, officier.", "Etais-je en exces de vitesse ?", "Je n'ai rien fait de mal." }) .. tell
         elseif q == 2 then
-            return pick({ "Just heading home.", "Going to work.", "Picking up a friend.", "Grabbing some food." }) .. tell
+            return pick({ "Je rentre juste a la maison.", "Je vais travailler.", "Aller chercher un ami.", "Prendre de la nourriture." }) .. tell
         elseif q == 3 then
             if r.bac >= 0.05 then
                 local slur = " (slurred speech, smells of alcohol)"
-                return (if r.honest then "Just a couple of beers." else "No, nothing, I swear.") .. slur
+                return (if r.honest then "Juste quelques bieres." else "Non, rien, je le jure.") .. slur
             elseif r.bac > 0 then
-                return "One beer with dinner, hours ago."
+                return "Une biere avec le diner, il y a des heures."
             end
-            return "No, officer."
+            return "Non, officier."
         elseif q == 4 then
             local item = r.contraband or r.carry
             if item ~= nil and r.honest then
                 return "...there's " .. item.text .. "."
             end
-            return "No, nothing." .. tell
+            return "Non, rien." .. tell
         end
         if r.stolen then
-            return (if r.honest then "It's... a friend's car." else "Yeah, it's mine.") .. " (cannot name the owner)"
+            return (if r.honest then "C'est... la voiture d'un ami." else "Ouais, c'est le mien.") .. " (je ne peux pas nommer le proprietaire)"
         end
-        return "Yes, it's mine."
+        return "Oui, c'est le mien."
     end
 
     function V.breath_test(r: Record)
         r.breath_tested = true
         local verdict = if r.bac >= C.LEGAL_BAC then "OVER the legal limit" else "under the legal limit"
-        V.result("BREATHALYZER", string.format("%.2f %% BAC: %s (%.2f).", r.bac, verdict, C.LEGAL_BAC))
+        V.result("ALCOCOLYSEUR", string.format("%.2f %% BAC : %s (%.2f).", r.bac, verdict, C.LEGAL_BAC))
     end
 
     -- Saliva drug test. Whether the person is on something is rolled the first time it is needed (more likely with drugs
@@ -265,18 +275,18 @@ return function(M: any)
         end
         r.drug_tested = true
         if r.drugs then
-            V.result("DRUG TEST", "POSITIVE for " .. r.drug_kind .. ".")
+            V.result("TEST DE DROGUES", "POSITIF pour " .. r.drug_kind .. ".")
         else
-            V.result("DRUG TEST", "Negative.")
+            V.result("TEST DE DROGUES", "Negatif.")
         end
     end
 
     function V.frisk(r: Record)
         r.frisked = true
         if r.carry ~= nil then
-            V.result("FRISK", "You found " .. r.carry.text .. ".")
+            V.result("Fouille", "Vous avez trouve " .. r.carry.text .. ".")
         else
-            V.result("FRISK", "Nothing on them.")
+            V.result("Fouille", "Rien sur eux.")
         end
     end
 end

@@ -67,18 +67,18 @@ return function(M: any)
         end
         log("backup: released (" .. tostring(why) .. ")")
         if why ~= nil and not gone then
-            hint("RADIO", b.unit .. ": Code 4, clearing the scene.", 5)
+            hint("RADIO", b.unit .. ": Code 4, effacement de la scene.", 5)
         end
     end
 
     function V.request_backup(me: string)
         if V.backup ~= nil then
-            hint("RADIO", "Backup is already on the way.", 3)
+            hint("RADIO", "Les renforts sont deja en route.", 3)
             return
         end
         local now = M.clock()
         if now < V.backup_ready_at then
-            hint("RADIO", string.format("Dispatch: all units are busy. Try again in %d s.", math.ceil(V.backup_ready_at - now)), 4)
+            hint("RADIO", string.format("Le central : toutes les unites sont occupees. Reessayez dans %d s.", math.ceil(V.backup_ready_at - now)), 4)
             return
         end
         local model: string? = nil
@@ -88,7 +88,7 @@ return function(M: any)
         end
         local x, y, z = pos(me)
         if model == nil or x == nil then
-            hint("RADIO", "Dispatch: no unit available (drive near a police car once).", 5)
+            hint("RADIO", "Le central : aucune unite disponible (passer une fois a proximite d'une voiture de police).", 5)
             return
         end
         -- 2026-12-14: 70 m behind the player was out of reach of the game's nearby list ("backup: car not found"); the car
@@ -118,7 +118,7 @@ return function(M: any)
             h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known }
         V.backup_ready_at = now + C.BACKUP_COOLDOWN_S
         log(string.format("backup: requested, model %s at (%.0f, %.0f), %s", model, bx :: number, by :: number, tostring(how)))
-        hint("RADIO", "You: requesting backup at my location.", 4)
+        hint("RADIO", "Vous : demande de renforts sur ma position.", 4)
         V.say({ "j_enroute" })
     end
 
@@ -182,7 +182,7 @@ return function(M: any)
                 return
             end
             V.release_backup(nil, true)
-            hint("RADIO", "Dispatch: no unit available right now.", 4)
+            hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
             return
         end
         if b.phase == "find_car" then
@@ -196,12 +196,12 @@ return function(M: any)
                 else
                     log("backup: officer refused: " .. tostring(taken))
                     V.release_backup(nil, true)
-                    hint("RADIO", "Dispatch: no unit available right now.", 4)
+                    hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
                 end
             elseif b.t > 6 then
                 log(string.format("backup: car not found within 30 m of (%.0f, %.0f) after %.0f s", b.x, b.y, b.t))
                 V.release_backup(nil, true)
-                hint("RADIO", "Dispatch: no unit available right now.", 4)
+                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
             end
             return
         end
@@ -217,11 +217,11 @@ return function(M: any)
                 b.blip = follow_blip(b.car, C.COLOR_WHITE)
                 b.phase, b.t, b.task_t = "lights", 0, 99
                 log("backup: officer at the wheel")
-                hint("RADIO", b.unit .. ": 10-4, en route to your location.", 5)
+                hint("RADIO", b.unit .. ": 10-4, en route vers votre emplacement.", 5)
             elseif b.t > 6 then
                 log("backup: officer not found")
                 V.release_backup(nil, true)
-                hint("RADIO", "Dispatch: no unit available right now.", 4)
+                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
             end
             return
         end
@@ -253,7 +253,7 @@ return function(M: any)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, true)
                 b.phase, b.t = "scene", 0
                 log(string.format("backup: on scene after %.0f m drive", td))
-                hint("RADIO", b.unit .. ": on scene.", 4)
+                hint("RADIO", b.unit .. ": sur scene.", 4)
                 return
             end
             if b.t > C.BACKUP_GIVE_UP_S then
@@ -275,7 +275,7 @@ return function(M: any)
             if s ~= nil and s.stage == "pursuit" and not s.foot then
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, false)
                 b.phase, b.t, b.task_t = "drive", 0, 99
-                hint("RADIO", b.unit .. ": joining the pursuit.", 4)
+                hint("RADIO", b.unit .. ": rejoindre la poursuite.", 4)
                 return
             end
             if b.t > C.BACKUP_STAY_S or (s == nil and b.t > 20 and vehicle_of(me) ~= nil) then
@@ -288,20 +288,20 @@ return function(M: any)
     -- Radio traffic
     -- ---------------------------------------------------------------------
     C.CHATTER = {
-        "%s: 10-8, back in service.",
-        "%s: show me 10-97 at the gas station on the highway.",
-        "%s: running a plate, stand by.",
-        "%s: traffic stop, white sedan, two occupants.",
-        "%s: Code 4, one in custody.",
-        "%s: 10-7 for meal break.",
-        "%s: disregard, wrong vehicle.",
-        "Dispatch: any unit near the marina, report of a loud party.",
-        "Dispatch: be on the lookout for a red pickup, last seen southbound.",
-        "%s: 10-15, en route to the station.",
-        "Dispatch: %s, copy your last?",
-        "%s: 10-4, clearing the scene.",
-        "Dispatch: attention all units, the bridge is closed for repairs.",
-        "%s: requesting a tow truck, two-car collision, no injuries.",
+        "%s : 10-8, remise en service.",
+        "%s : montrez-moi 10-97 a la station-service sur l'autoroute.",
+        "%s : execution d'une assiette, en attente.",
+        "%s : controle routier, berline blanche, deux occupants.",
+        "%s : Code 4, un en garde a vue.",
+        "%s : 10-7 pour la pause repas.",
+        "%s : ignorance, mauvais vehicule.",
+        "Le central : toute unite proche de la marina, signalement d'une fete bruyante.",
+        "Le central : soyez a l'affut d'un pick-up rouge, vu pour la derniere fois en direction sud.",
+        "%s : 10-15, en route vers le commissariat.",
+        "Expedition : %s, copiez votre dernier ?",
+        "%s : 10-4, effacement de la scene.",
+        "Le central : attention a toutes les unites, le pont est ferme pour reparations.",
+        "%s : demande de depanneuse, collision entre deux voitures, aucun blesse.",
     }
     -- the voice clip of each line above: { "u", line number of the unit clips }, { "d", clip id } or { "dcopy" }
     C.CHATTER_CLIP = {
@@ -339,10 +339,10 @@ return function(M: any)
 
     -- the player's codes from the F4 menu
     C.CODES = {
-        copy = { text = "You: 10-4, copy.", voice = { "j_clear" } },
-        code4 = { text = "You: Code 4, scene is safe. No further units needed.", voice = { "j_clear" } },
-        inservice = { text = "You: 10-8, back in service.", voice = { "j_on_duty" } },
-        status = { text = "You: dispatch, show me status?", voice = nil },
+        copy = { text = "Vous : 10-4, copie.", voice = { "j_clear" } },
+        code4 = { text = "Vous : Code 4, la scene est securisee. Aucune autre unite n'est necessaire.", voice = { "j_clear" } },
+        inservice = { text = "Vous : 10-8, remise en service.", voice = { "j_on_duty" } },
+        status = { text = "Vous : le central, montrez-moi le statut ?", voice = nil },
     }
     function V.radio_code(id: string)
         local c = C.CODES[id]
@@ -360,7 +360,7 @@ return function(M: any)
             local what = if s ~= nil then "on a call, " .. string.lower(s.kind.title or "call")
                 elseif V.respond ~= nil then "en route to " .. V.respond.place.name
                 else "available"
-            hint("RADIO", "Dispatch: copy, you show " .. what .. ".", 5)
+            hint("RADIO", "Expedition : copie, vous montrez " .. what .. ".", 5)
         end
     end
 end

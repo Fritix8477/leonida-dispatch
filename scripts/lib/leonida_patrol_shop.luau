@@ -16,13 +16,13 @@ return function(M: any)
     C.SHOP_SCAN_S = 1.5 -- one passing car is asked for its paint this often
     -- view: camera place relative to the car (forward, right, up, metres)
     C.SHOP_ROWS = {
-        { id = "full", name = "FULL POLICE LOOK", slots = {}, view = { 5.5, 5.0, 2.2 }, info = "Puts every police part on, in the original paint." },
-        { id = "bar", name = "ROOF LIGHT BAR", slots = { 0x3B15E7E2 }, view = { 5.5, 4.5, 2.8 }, info = "The blue lights on the roof." },
-        { id = "inside", name = "INSIDE LIGHTS", slots = { 0x216993EA }, view = { -6.5, 3.5, 1.7 }, info = "The blue lights behind the windows." },
-        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Lettering and stripes." },
-        { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "The steel bar at the front." },
-        { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "The grid behind the seats." },
-        { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Drive around to find more colours." },
+        { id = "full", name = "FULL POLICE LOOK", slots = {}, view = { 5.5, 5.0, 2.2 }, info = "Met toutes les pieces de police, dans la peinture d'origine." },
+        { id = "bar", name = "ROOF LIGHT BAR", slots = { 0x3B15E7E2 }, view = { 5.5, 4.5, 2.8 }, info = "Les lumieres bleues sur le toit." },
+        { id = "inside", name = "INSIDE LIGHTS", slots = { 0x216993EA }, view = { -6.5, 3.5, 1.7 }, info = "Les lumieres bleues derriere les fenetres." },
+        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Lettrage et rayures." },
+        { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "La barre d'acier a l'avant." },
+        { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "La grille derriere les sieges." },
+        { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Conduisez pour trouver plus de couleurs." },
     }
     -- what the Montagne patrol car carries: lets a part come back that was taken off before the shop knew it
     C.SHOP_PAINT_ORDER = {}
@@ -214,17 +214,17 @@ return function(M: any)
         local h = if hi == r then ((g - b) / d) % 6 elseif hi == g then (b - r) / d + 2 else (r - g) / d + 4
         h *= 60
         if h < 14 or h >= 345 then
-            return if hi < 120 then "DARK RED" else "RED"
+            return if hi < 120 then "ROUGE FONCE" else "RED"
         elseif h < 45 then
             return if hi < 150 then "BROWN" elseif d / hi < 0.4 then "BEIGE" else "ORANGE"
         elseif h < 70 then
             return if d / hi < 0.4 then "BEIGE" else "YELLOW"
         elseif h < 160 then
-            return if hi < 110 then "DARK GREEN" else "GREEN"
+            return if hi < 110 then "VERT FONCE" else "GREEN"
         elseif h < 195 then
             return "TEAL"
         elseif h < 255 then
-            return if hi < 110 then "DARK BLUE" else "BLUE"
+            return if hi < 110 then "BLEU FONCE" else "BLUE"
         elseif h < 290 then
             return "PURPLE"
         end
@@ -632,7 +632,7 @@ return function(M: any)
     function V.shop_start(s: any, car: string, model: string): boolean
         local has = read_car(car)
         if has == nil then
-            hint("PATROL CAR SHOP", "This car cannot be changed.", 4)
+            hint("PATROL CAR SHOP", "Cette voiture ne peut pas etre modifiee.", 4)
             return false
         end
         local known = items_of(model, has)
@@ -738,10 +738,10 @@ return function(M: any)
             return
         end
         if V.pay < sum then
-            shop.msg, shop.msg_t = string.format("Not enough duty pay: $%d missing.", sum - V.pay), 4.0
+            shop.msg, shop.msg_t = string.format("Il vous manque $%d.", sum - V.pay), 4.0
             return
         end
-        if not V.charge(sum, "Patrol car shop") then
+        if not V.charge(sum, "Garage de police") then
             return
         end
         local off: { string } = {}
@@ -819,7 +819,7 @@ return function(M: any)
         end
         if not valid(shop.car) or M.driver_of(shop.car) ~= nil then
             V.close_showroom(false)
-            hint("PATROL CAR SHOP", "The car was driven away.", 4)
+            hint("PATROL CAR SHOP", "La voiture a ete chassee.", 4)
             return
         end
         check_slots(shop, dt)
@@ -841,7 +841,7 @@ return function(M: any)
             shop.msg = nil
             if row.id == "full" then
                 if is_full(shop) then
-                    shop.msg, shop.msg_t = "Everything is on already.", 3.0
+                    shop.msg, shop.msg_t = "Tout est deja installe.", 3.0
                 else
                     make_full(shop)
                 end
@@ -877,7 +877,7 @@ return function(M: any)
         end
         Draw.rect(0, 0, x + w + 20, H, { 12, 16, 24, 0.9 })
         Draw.shape("fade_right", x + w + 20, 0, 120, H, { 12, 16, 24, 0.9 })
-        V.draw_chip("PATROL CAR SHOP", x, 110, 14, C.HUD_CHIP_BLUE, false)
+        V.draw_chip("GARAGE DE POLICE", x, 110, 14, C.HUD_CHIP_BLUE, false)
         text(shop.name, x, 168, 34, white)
         local y = 250
         for i, row in shop.rows do
@@ -901,7 +901,7 @@ return function(M: any)
         end
         text(shop.msg or shop.rows[shop.at].info, x, y + 26, 14, if shop.msg ~= nil then { 255, 190, 120, 1 } else C.HUD_SOFT, "left", true)
         text(string.format("TOTAL $%d", total(shop)), x, H - 220, 24, white)
-        text(string.format("YOU HAVE $%d", V.pay), x + w, H - 217, 18, { 139, 224, 166, 1 }, "right")
+        text(string.format("IL VOUS RESTE $%d", V.pay), x + w, H - 217, 18, { 139, 224, 166, 1 }, "right")
         local px = x
         for _, p in { { key = "shop_change", label = "Change" }, { key = "shop_pay", label = if total(shop) == 0 then "Take the car" else "Pay and take" }, { key = "shop_back", label = "Back" } } do
             px += V.draw_prompt(p, px, H - 160, 30) + 34
@@ -911,10 +911,10 @@ return function(M: any)
     -- plain overlay version, only when the game-font HUD is off
     function V.draw_shop_plain(shop: any)
         vise.ui.draw_rect(40, 120, 460, 90 + #shop.rows * 26, 0.03, 0.04, 0.055, 0.88, 8)
-        vise.ui.draw_text(60, 132, "PATROL CAR SHOP   " .. shop.name, 1, 1, 1, 1)
+        vise.ui.draw_text(60, 132, "GARAGE DE POLICE   " .. shop.name, 1, 1, 1, 1)
         for i, row in shop.rows do
             vise.ui.draw_text(60, 136 + i * 26, (if i == shop.at then "> " else "   ") .. row.name .. ": " .. value_of(shop, row), 1, 1, 1, 1)
         end
-        vise.ui.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d of $%d   A change   X pay / take   B back", total(shop), V.pay), 1, 1, 1, 1)
+        vise.ui.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d / $%d   A modifier   X payer / recuperer   B retour", total(shop), V.pay), 1, 1, 1, 1)
     end
 end

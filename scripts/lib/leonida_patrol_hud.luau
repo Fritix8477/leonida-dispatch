@@ -307,7 +307,7 @@ return function(M: any)
             y += 20
             -- the distance stands beside the headline; a long headline gets the whole line, the distance goes below it
             local room, line_room = W - 36, W - 36
-            local head = h.head or "ON PATROL"
+            local head = h.head or "EN PATROUILLE"
             local dw = if h.dist ~= nil then Draw.measure(h.dist, V.cap(20, "condensed"), "condensed", 0.5) + 16 else 0
             local hw = Draw.measure(head, V.cap(25, "condensed"), "condensed", 0.5)
             local n = if hw <= room - dw then 25 elseif hw * 0.84 <= room - dw then 21 else 20
@@ -365,8 +365,8 @@ return function(M: any)
             if foot_r > 0 then
                 Draw.round_rect(x, y + 14, W, 24, 8, C.UI_STRIP)
             end
-            V.put(if tg ~= nil then "TAG " .. tg.plate else "NO CAR AHEAD", ix, y + 12, 14, "condensed", if tg ~= nil then nil else C.UI_DIM)
-            V.put(if tg ~= nil then V.fmt_dist(tg.d) .. "  ·  MPH" else "MPH", rx, y + 12, 14, "condensed", C.UI_SOFT, "right")
+            V.put(if tg ~= nil then "TAG " .. tg.plate else "PAS DE VOITURE A L'AVANT", ix, y + 12, 14, "condensed", if tg ~= nil then nil else C.UI_DIM)
+            V.put(if tg ~= nil then V.fmt_dist(tg.d) .. "  · MPH" else "MPH", rx, y + 12, 14, "condensed", C.UI_SOFT, "right")
             y += 38
         end
 
@@ -374,9 +374,9 @@ return function(M: any)
             local frac = if h.next_xp ~= nil and h.next_xp > 0 then math.clamp(h.xp / h.next_xp, 0, 1) else 1
             Draw.rect(x, y, W, 3, C.UI_LINE)
             Draw.rect(x, y, W * frac, 3, { 255, 255, 255, 1 })
-            V.put(if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%d XP", h.xp),
+            V.put(if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%dXP", h.xp),
                 ix, y + 14, 14, "condensed")
-            V.put(V.money(h.pay or 0) .. "  ·  REP " .. tostring(h.rep or 50), rx, y + 14, 14, "condensed", C.UI_SOFT, "right")
+            V.put(V.money(h.pay or 0) .. "  · REPRESENTANT " .. tostring(h.rep or 50), rx, y + 14, 14, "condensed", C.UI_SOFT, "right")
         end
     end
 
@@ -385,7 +385,7 @@ return function(M: any)
     function V.wrap_lines(t: any, text: string, size: number, room: number): { string }
         local Draw = V.UI.draw
         local font = Draw.font_source()
-        if t.lines_out == nil or t.lines_font ~= font then
+        if t.lines_out == nil or t.lines_font ~= font or t.lines_size ~= size or t.lines_room ~= room then
             local out: { string } = {}
             local line, width = "", 0
             local space = Draw.measure(" ", size, "plain")
@@ -403,12 +403,15 @@ return function(M: any)
             if line ~= "" then
                 table.insert(out, line)
             end
-            t.lines_out, t.lines_font = out, font
+            t.lines_out, t.lines_font, t.lines_size, t.lines_room = out, font, size, room
         end
         return t.lines_out
     end
     local function toast_lines(t: any, size: number, room: number): { string }
-        return V.wrap_lines(t, table.concat(t.lines, " "), size, room)
+        if t.lines_text == nil then
+            t.lines_text = table.concat(t.lines, " ")
+        end
+        return V.wrap_lines(t, t.lines_text, size, room)
     end
 
     -- Two kinds of messages: short notices sit small above the map, everything with weight (dispatch, pursuit, a
@@ -433,7 +436,7 @@ return function(M: any)
         local x, y = 33, 812 - H -- ends above the game's turn hint and the map
         Draw.set_alpha(toast_alpha(t))
         Draw.round_rect(x, y, W, H, 8, C.UI_CARD)
-        V.put(t.title, x + 18, y + 18, 13, "condensed", nil, nil, W - 36)
+        V.put(V.display_toast_title(t.title), x + 18, y + 18, 13, "condensed", nil, nil, W - 36)
         for i, ln in lines do
             V.put(ln, x + 18, y + 18 + 13 + 12 + (i - 1) * 24, 13, "plain", C.UI_SOFT)
         end
@@ -461,7 +464,7 @@ return function(M: any)
         local y = Draw.height() - 62 - H + (1 - a) * 8
         Draw.set_alpha(a)
         V.card_box(x, y, W, H, 34, if red then C.UI_RED else C.UI_BLUE, C.UI_CARD)
-        V.put(kicker, x + 20, y + 10, 14, "condensed")
+        V.put(V.display_toast_title(kicker), x + 20, y + 10, 14, "condensed")
         if t.prompt ~= nil then
             V.draw_prompt(t.prompt, x + W - 20 - pw, y + 34 + 16, 28)
         end
@@ -480,7 +483,9 @@ return function(M: any)
         if V.show ~= nil then
             return -- the showroom owns the lower screen
         end
-        local note, msg = nil, nil
+        local pending = V.offer_toast
+        local note = nil
+        local msg = if pending ~= nil and pending.expires > M.clock_s() then pending else nil
         for _, c in toasts do -- newest first
             if c.expires > M.clock_s() then
                 if is_note(c) then

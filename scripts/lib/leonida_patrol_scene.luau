@@ -105,7 +105,7 @@ return function(M: any)
             task_t = 99,
         }
         sc.units[role] = u
-        hint("DISPATCH", string.format("%s is on the way, about %d seconds.",
+        hint("DISPATCH", string.format("%s est en route, environ %d secondes.",
             if ems then "An ambulance" else "A tow truck", u.delay), 6)
         V.say({ "j_enroute" })
         return u
@@ -121,7 +121,7 @@ return function(M: any)
         if sc.units[u.role] == u then
             sc.units[u.role] = nil -- the menu offers it again
         end
-        hint("DISPATCH", string.format("No %s could be sent (%s). Try again in a moment.",
+        hint("DISPATCH", string.format("Aucun %s n'a pu etre envoye (%s). Reessayez dans un instant.",
             if u.role == "tow" then "tow truck" else "ambulance", text), 6)
     end
 
@@ -134,7 +134,7 @@ return function(M: any)
             end
         end
         sc.towed = true
-        hint("DISPATCH", if sc.service then "The car was towed away." else "Both cars were towed away.", 4)
+        hint("DISPATCH", if sc.service then "La voiture a ete remorquee." else "Les deux voitures ont ete remorquees.", 4)
     end
 
     local function treat(sc: any)
@@ -148,7 +148,7 @@ return function(M: any)
             end
         end
         sc.ems_done = true
-        hint("PARAMEDICS", "The injured driver was treated at the scene.", 5)
+        hint("PARAMEDICAUX", "Le conducteur blesse a ete soigne sur place.", 5)
     end
 
     local function update_unit(sc: any, u: any, me: string, dt: number)
@@ -266,7 +266,7 @@ return function(M: any)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, true)
                 u.phase, u.t = "work", 0
                 log(string.format("scene: %s unit: arrived, %.0f m from the target", u.role, d))
-                hint("RADIO", if u.role == "ems" then "Paramedics are on scene." else "The tow truck is on scene.", 4)
+                hint("RADIO", if u.role == "ems" then "Les ambulanciers sont sur place." else "La depanneuse est sur place.", 4)
                 return
             end
             u.log_t = (u.log_t or 0) + dt
@@ -399,7 +399,7 @@ return function(M: any)
             units = {}, towed = false, ems_done = false, blip = follow_blip(A.h, C.COLOR_RED), mistakes = 0,
         }
         log(string.format("scene: accident staged, %s, fault %d, hurt %d", if rear then "rear-end" else "reversed", fault_i, hurt))
-        hint("TRAFFIC ACCIDENT", "Two cars collided. Talk to both drivers.", 7)
+        hint("ACCIDENT DE LA CIRCULATION", "Deux voitures sont entrees en collision. Parlez aux deux conducteurs.", 7)
         return true
     end
 
@@ -488,14 +488,14 @@ return function(M: any)
                 xpv -= 60
                 table.insert(notes, "wrong driver cited")
             else
-                V.change_rep(-2, "no citation at an accident")
+                V.change_rep(-2, "pas de citation lors d'un accident")
                 table.insert(notes, "nobody cited")
             end
         end
         for _, a in sc.actors do
             if a.injured and not a.treated then
                 xpv -= 50
-                V.change_rep(-6, "left an injured person without an ambulance")
+                V.change_rep(-6, "laisse une personne blessee sans ambulance")
                 table.insert(notes, "injured driver not treated")
                 break
             elseif a.injured then
@@ -506,21 +506,21 @@ return function(M: any)
             xpv += 20
         end
         log("scene: finished, " .. table.concat(notes, ", ") .. string.format(", %d XP", xpv))
-        add_xp(xpv, "accident scene cleared")
-        V.clear_scene(false, "Scene cleared. Dispatch thanks you, officer.")
+        add_xp(xpv, "scene d'accident degagee")
+        V.clear_scene(false, "Scene degagee. La depeche vous remercie, officier.")
         V.say({ "j_clear" })
     end
 
     local function cite(sc: any, i: number)
         local a = sc.actors[i]
         if a.cited then
-            hint("CITATION", a.rec.name .. " already has a citation.", 4)
+            hint("CONTRAVENTION", a.rec.name .. " a deja une citation.", 4)
             return
         end
         a.cited = true
         local right = i == sc.fault_i
         V.note("ticket", right, right and a.examined)
-        hint("CITATION", string.format("%s: failure to control vehicle ($%d).%s", a.rec.name, C.SCENE_FINE,
+        hint("CONTRAVENTION", string.format("%s : non-controle du vehicule ($%d).%s", a.rec.name, C.SCENE_FINE,
             if right then "" else " (the other driver was at fault)"), 6)
     end
 
@@ -529,12 +529,12 @@ return function(M: any)
         local other = sc.actors[3 - i]
         local text: string
         if a.at_fault then
-            text = if a.rec.honest then "I looked down at my phone for a second. It's my fault."
+            text = if a.rec.honest then "J'ai regarde mon telephone pendant une seconde. C'est ma faute."
                 else pick(C.SCENE_BLAME)
         elseif sc.rear then
-            text = "I was stopped for the light and " .. other.rec.name .. " drove right into the back of me."
+            text = "J'ai ete arrete pour la lumiere et " .. other.rec.name .. " est entre directement dans mon dos."
         else
-            text = other.rec.name .. " suddenly backed up into my car. I couldn't get out of the way."
+            text = other.rec.name .. " soudainement recule dans ma voiture. Je ne pouvais pas m'ecarter."
         end
         if a.injured then
             text ..= " (holds their neck)"
@@ -552,17 +552,17 @@ return function(M: any)
         end
         local a = sc.actors[i]
         local rows = {
-            "What happened?",
-            "Ask for license and ID",
-            "Breathalyzer test",
-            "Drug test",
-            "Check for injuries",
-            "Examine the scene",
-            { text = "Send an ambulance", enabled = sc.units.ems == nil and not sc.ems_done },
-            { text = "Request a tow truck", enabled = sc.units.tow == nil and not sc.towed },
-            { text = string.format("Cite this driver ($%d)", C.SCENE_FINE), enabled = not a.cited },
-            { text = "Arrest (DUI)", enabled = a.rec.bac >= C.LEGAL_BAC and not a.arrested },
-            "Clear the scene",
+            "Que s'est-il passe ?",
+            "Demander le permis et les papiers",
+            "Test d'alcoolemie",
+            "Test de depistage",
+            "Verifiez les blessures",
+            "Examinez la scene",
+            { text = "Envoyez une ambulance", enabled = sc.units.ems == nil and not sc.ems_done },
+            { text = "Demander une depanneuse", enabled = sc.units.tow == nil and not sc.towed },
+            { text = string.format("Verbaliser le conducteur ($%d)", C.SCENE_FINE), enabled = not a.cited },
+            { text = "Arreter pour conduite en etat d'ivresse", enabled = a.rec.bac >= C.LEGAL_BAC and not a.arrested },
+            "Cloturer l'intervention",
         }
         local ok, err = GameUI.menu(rows, {
             on_select = function(index: number)
@@ -576,7 +576,7 @@ return function(M: any)
                     hint(string.upper(a.rec.name), story(sc, i), 9)
                 elseif index == 2 then
                     a.rec.checked = true
-                    hint("ID CHECK", V.id_text(a.rec), 12)
+                    hint("VERIFICATION D'IDENTITE", V.id_text(a.rec), 12)
                     V.show_license(a.rec)
                     V.radio_id(a.rec)
                 elseif index == 3 then
@@ -585,9 +585,9 @@ return function(M: any)
                     V.drug_test(a.rec)
                 elseif index == 5 then
                     if a.injured then
-                        hint("INJURIES", a.rec.name .. " has neck pain and a cut on the head. Needs an ambulance.", 7)
+                        hint("BLESSURES", a.rec.name .. " a des douleurs au cou et une coupure a la tete. Il faut une ambulance.", 7)
                     else
-                        hint("INJURIES", a.rec.name .. " says they are not hurt.", 5)
+                        hint("BLESSURES", a.rec.name .. " dit qu'ils ne sont pas blesses.", 5)
                     end
                 elseif index == 6 then
                     for _, x in sc.actors do
@@ -595,10 +595,10 @@ return function(M: any)
                     end
                     local n1, n2 = actor_label(sc, 1), actor_label(sc, 2)
                     if sc.rear then
-                        hint("THE SCENE", string.format("%s's front is crushed and the skid marks end behind %s's car. %s hit %s from behind.",
+                        hint("LA SCENE", string.format("L'avant du %s est ecrase et les traces de derapage se terminent derriere la voiture du %s. %s a frappe %s par derriere.",
                             n2, n1, n2, n1), 10)
                     else
-                        hint("THE SCENE", string.format("%s's rear is crushed against %s's front and there are no skid marks. %s backed into %s.",
+                        hint("LA SCENE", string.format("L'arriere du %s est ecrase contre l'avant du %s et il n'y a aucune trace de derapage. %s sauvegarde dans %s.",
                             n1, n2, n1, n2), 10)
                     end
                 elseif index == 7 then
@@ -610,8 +610,8 @@ return function(M: any)
                 elseif index == 10 then
                     a.arrested = true
                     V.note("arrest", a.rec.breath_tested == true)
-                    add_xp(if a.rec.breath_tested then 80 else 20, "DUI arrest at an accident")
-                    hint("ARREST", a.rec.name .. " is taken away by transport.", 5)
+                    add_xp(if a.rec.breath_tested then 80 else 20, "Arrestation pour conduite en etat d'ebriete lors d'un accident")
+                    hint("ARRESTATION", a.rec.name .. " est emporte par transport.", 5)
                     release_ped(a.ped)
                     delete(a.ped)
                     a.ped = nil
@@ -650,11 +650,11 @@ return function(M: any)
 
     function V.request_service(me: string, role: string)
         if V.scene ~= nil then
-            hint("DISPATCH", "Use the scene menu at the accident: talk to a driver.", 5)
+            hint("DISPATCH", "Utilisez le menu scene lors de l'accident : parlez a un conducteur.", 5)
             return
         end
         if service_active(role) then
-            hint("DISPATCH", if role == "ems" then "An ambulance is already on its way." else "A tow truck is already on its way.", 4)
+            hint("DISPATCH", if role == "ems" then "Une ambulance est deja en route." else "Une depanneuse est deja en route.", 4)
             return
         end
         local x, y, z = pos(me)
@@ -671,7 +671,7 @@ return function(M: any)
                 target = V.last_arrest_car
             end
             if target == nil then
-                hint("DISPATCH", "No car to tow: pull a driver over, or arrest one first.", 5)
+                hint("DISPATCH", "Pas de voiture a remorquer : arretez un conducteur ou arretez-le d'abord.", 5)
                 return
             end
             x, y, z = pos(target)
@@ -695,7 +695,7 @@ return function(M: any)
                     call("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", me, max_hp,
                         "0x0000000000000000", "0x0000000000000000", false, false)
                 end
-                hint("PARAMEDICS", "You were patched up at the scene.", 5)
+                hint("PARAMEDICAUX", "Vous avez ete rafistole sur place.", 5)
             end,
         }
         table.insert(V.services, sv)
@@ -737,9 +737,9 @@ return function(M: any)
             return
         end
         local ok, err = GameUI.menu({
-            "Police backup",
+            "Renforts de police",
             "Ambulance",
-            "Tow truck",
+            "Depanneuse",
         }, {
             on_select = function(index: number)
                 V.talk_open = false
@@ -784,7 +784,7 @@ return function(M: any)
         if sc == nil then
             return
         end
-        h.head = "TRAFFIC ACCIDENT"
+        h.head = "ACCIDENT DE LA CIRCULATION"
         local parts = {}
         local function unit_text(role: string, name: string, done: boolean)
             local u = sc.units[role]
@@ -802,12 +802,12 @@ return function(M: any)
         h.dist = V.fmt_dist(dm)
         if V.scene_near ~= nil then
             local near: any = V.scene_near
-            h.status = "Talk to " .. near.rec.name
-            h.prompt = { key = "stop", label = "Talk to the driver" }
+            h.status = "Parlez a " .. near.rec.name
+            h.prompt = { key = "stop", label = "Parler au conducteur" }
         else
-            h.status = "Walk up to the drivers beside the cars"
+            h.status = "Approchez-vous des conducteurs a cote des voitures"
         end
-        h.prompt2 = { key = "finish", label = "Leave the call" }
+        h.prompt2 = { key = "finish", label = "Quitter l'appel" }
     end
 
     function V.update_scene(me: string, dt: number)
@@ -841,13 +841,13 @@ return function(M: any)
             return
         end
         if sc.t > C.SCENE_MAX_S then
-            V.clear_scene(false, "The accident was handled by another unit.")
+            V.clear_scene(false, "L'accident a ete gere par une autre unite.")
             return
         end
         local mx, my = pos(me)
         if mx ~= nil and math.sqrt(((mx :: number) - sc.x) ^ 2 + ((my :: number) - sc.y) ^ 2) > C.SCENE_ABANDON_M and sc.t > 30 then
-            V.clear_scene(false, "You left the accident. Another unit took over.")
-            V.change_rep(-3, "left an accident scene")
+            V.clear_scene(false, "Vous avez quitte l'accident. Une autre unite a pris le relais.")
+            V.change_rep(-3, "a quitte une scene d'accident")
             return
         end
         for _, u in sc.units do

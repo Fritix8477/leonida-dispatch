@@ -140,11 +140,11 @@ C.LAST_NAMES = {
 }
 -- contraband found in a search, and whether it alone justifies an arrest
 C.CONTRABAND = {
-    { text = "an open bottle of rum", arrest = false },
-    { text = "a bag of pills with no prescription", arrest = true },
-    { text = "an unregistered handgun", arrest = true },
-    { text = "a box of stolen electronics", arrest = true },
-    { text = "a stack of fake IDs", arrest = true },
+    { text = "une bouteille de rhum ouverte", arrest = false },
+    { text = "un sachet de pilules sans ordonnance", arrest = true },
+    { text = "une arme de poing non enregistree", arrest = true },
+    { text = "une boite d'appareils electroniques voles", arrest = true },
+    { text = "une pile de fausses pieces d'identite", arrest = true },
 }
 
 -- ---------------------------------------------------------------------------
@@ -348,6 +348,24 @@ local function banner(title: string, body: string, seconds: number)
     end
 end
 
+local toast_titles_fr = {
+    DISPATCH = "CENTRAL",
+    PURSUIT = "POURSUITE",
+    WARRANT = "MANDAT",
+    ["LOCKER ROOM"] = "VESTIAIRE",
+    ["WEAPON STORE"] = "ARMURERIE",
+    ["PATROL CAR SHOP"] = "GARAGE DE POLICE",
+}
+
+-- Keep the original toast title for grouping and menu routing.
+function V.display_toast_title(title: string): string
+    local prefix, rest = string.match(title, "^(%u[%u ]*):%s*(.+)$")
+    if prefix ~= nil and toast_titles_fr[prefix] ~= nil then
+        return toast_titles_fr[prefix] .. " : " .. rest
+    end
+    return toast_titles_fr[title] or title
+end
+
 -- A message for the HUD. Without `seconds` it stays as long as it takes to read
 -- (4-9 s by its length); `prompt` shows the button that answers it.
 local function hint(title: string, body: string, seconds: number?, prompt: any?): Toast
@@ -356,7 +374,9 @@ local function hint(title: string, body: string, seconds: number?, prompt: any?)
         expires = clock_s + (seconds or math.clamp(2.5 + words / 3.5, 4, 9)) }
     table.insert(toasts, 1, t)
     while #toasts > 3 do
-        table.remove(toasts)
+        local last = #toasts
+        -- A radio offer is actionable until dispatch closes it.
+        table.remove(toasts, if toasts[last] == V.offer_toast then last - 1 else last)
     end
     log(title .. ": " .. body)
     return t
@@ -510,15 +530,15 @@ local function add_xp(amount: number, why: string)
     local cash = if V.earn ~= nil then V.earn(amount) else 0
     local money = if cash > 0 then string.format("  ·  +$%d", cash)
         elseif cash < 0 then string.format("  ·  -$%d", -cash) else ""
-    hint("PATROL", string.format("%s%d XP%s: %s", sign, amount, money, why), 6)
+    hint("PATROUILLE", string.format("%s%d XP%s : %s", sign, amount, money, why), 6)
     if V.note ~= nil then
         V.note("xp", amount, cash)
     end
     if after ~= before then
         if amount >= 0 then
-            hint("PROMOTION", "You have been promoted to " .. after .. "!", 8)
+            hint("AVANCEMENT", "Vous avez ete promu a " .. after .. "!", 8)
         else
-            hint("DEMOTION", "You have been demoted to " .. after .. ".", 8)
+            hint("RETROMINATION", "Vous avez ete retrograde a " .. after .. ".", 8)
         end
     end
 end
@@ -1118,7 +1138,7 @@ end
 
 -- how good a candidate is (lower is better), or nil when it does not qualify
 local function score_candidate(s: Search, veh: string): number?
-    local vx, vy = pos(veh)
+    local vx, vy, vz = pos(veh)
     if vx == nil or V.is_cycle(veh) then
         return nil
     end
@@ -1141,7 +1161,7 @@ local function score_candidate(s: Search, veh: string): number?
     end
     -- a parked or standing car is no suspect for a callout (2026-12-14); a car that waits at a light for a moment is passed over too
     local v = speed(veh)
-    if v < C.SUSPECT_MIN_MPS then
+    if v < C.SUSPECT_MIN_MPS or (V.is_on_road ~= nil and not V.is_on_road(vx :: number, vy :: number, vz :: number)) then
         return nil
     end
     return math.abs(d - 60) + rand() * 30 + (if v > 2 then 0 else 80)
@@ -1248,21 +1268,21 @@ C.STREETS = {
     "Orange Grove Drive", "Seagrape Lane", "Heron Way", "Key Street", "Lighthouse Road",
 }
 C.PRIORS = {
-    "Petty theft", "Driving under the influence", "Possession of a controlled substance",
-    "Disorderly conduct", "Reckless driving", "Driving with a suspended license",
-    "Simple battery", "Trespassing", "Vandalism", "Resisting an officer",
+    "Petit vol", "Conduite sous influence", "Possession d'une substance controlee",
+    "Conduite desordonnee", "Conduite imprudente", "Conduire avec un permis suspendu",
+    "Batterie simple", "Intrusion", "Vandalisme", "Resister a un officier",
 }
 C.WARRANTS = {
-    "Failure to appear in court", "Probation violation", "Aggravated assault",
-    "Grand theft auto", "Unpaid child support", "Burglary",
+    "Defaut de comparaitre devant le tribunal", "Violation de la probation", "Agression aggravee",
+    "Grand vol de voiture", "Pension alimentaire pour enfants impayee", "Cambriolage",
 }
 -- found on the driver in a frisk
 C.CARRY = {
-    { text = "a folding knife", arrest = false },
-    { text = "a bag of cocaine", arrest = true },
-    { text = "a roll of cash and a scale", arrest = true },
-    { text = "a loaded handgun with no permit", arrest = true },
-    { text = "a few loose pills", arrest = true },
+    { text = "un couteau pliant", arrest = false },
+    { text = "un sac de cocaine", arrest = true },
+    { text = "un rouleau de billets et une balance", arrest = true },
+    { text = "une arme de poing chargee sans permis", arrest = true },
+    { text = "quelques pilules en vrac", arrest = true },
 }
 C.LEGAL_BAC = 0.08
 
@@ -1353,33 +1373,33 @@ end
 -- Fine catalog. `applies` says whether the offence really happened; `proof`
 -- names the check that shows it (a ticket backed by a check earns more).
 C.OFFENSES = {
-    { text = "Running a red light", fine = 150, proof = nil,
+    { text = "Passer un feu rouge", fine = 150, proof = nil,
         applies = function(r: Record, kind: any): boolean
             return kind.violation == true or (kind.id == "self" and (r.event_kind == nil or r.event_kind == "redlight"))
         end },
-    { text = "Speeding", fine = 180, proof = nil,
+    { text = "Exces de vitesse", fine = 180, proof = nil,
         applies = function(r: Record, kind: any): boolean
             return kind.id == "self" and (r.event_kind == nil or r.event_kind == "speed")
         end },
-    { text = "Reckless driving", fine = 350, proof = nil,
+    { text = "Conduite imprudente", fine = 350, proof = nil,
         applies = function(r: Record, kind: any): boolean return kind.id == "dui" or r.evaded or r.event_kind == "reckless" end },
-    { text = "Driving on a suspended license", fine = 500, proof = "checked",
+    { text = "Conduire avec un permis suspendu", fine = 500, proof = "checked",
         applies = function(r: Record, kind: any): boolean return r.license == "Suspended" end },
-    { text = "Expired driver's license", fine = 120, proof = "checked",
+    { text = "Permis de conduire expire", fine = 120, proof = "checked",
         applies = function(r: Record, kind: any): boolean return r.license == "Expired" end },
-    { text = "Driving without a license", fine = 300, proof = "checked",
+    { text = "Conduire sans permis", fine = 300, proof = "checked",
         applies = function(r: Record, kind: any): boolean return r.license == "None" end },
-    { text = "No proof of insurance", fine = 300, proof = "plate_run",
+    { text = "Aucune preuve d'assurance", fine = 300, proof = "plate_run",
         applies = function(r: Record, kind: any): boolean return r.insurance ~= "Valid" end },
-    { text = "Expired registration", fine = 100, proof = "plate_run",
+    { text = "Immatriculation expiree", fine = 100, proof = "plate_run",
         applies = function(r: Record, kind: any): boolean return r.registration ~= "Valid" end },
-    { text = "Open container", fine = 200, proof = "searched",
+    { text = "Conteneur ouvert", fine = 200, proof = "searched",
         applies = function(r: Record, kind: any): boolean
             return r.contraband ~= nil and not r.contraband.arrest
         end },
-    { text = "Driving under the influence", fine = 1000, proof = "breath_tested",
+    { text = "Conduite sous influence", fine = 1000, proof = "breath_tested",
         applies = function(r: Record, kind: any): boolean return r.dui end },
-    { text = "Driving under the influence of drugs", fine = 1000, proof = "drug_tested",
+    { text = "Conduite sous l'emprise de drogues", fine = 1000, proof = "drug_tested",
         applies = function(r: Record, kind: any): boolean return r.drugs == true end },
 }
 
@@ -1681,9 +1701,9 @@ local function book_prisoner(p: Prisoner, by_transport: boolean)
     arrests += 1
     vise.storage.set("arrests", arrests)
     if by_transport then
-        add_xp(40, p.name .. " picked up by prisoner transport")
+        add_xp(40, p.name .. " recupere par le transport des prisonniers")
     else
-        add_xp(80, p.name .. " booked at the station")
+        add_xp(80, p.name .. " enregistre au commissariat")
     end
     V.note("booked", p.case)
 end
@@ -1703,7 +1723,7 @@ function V.cuff(s: Stop)
         V.order_out(s)
     end
     V.say({ "j_custody", "custody" })
-    hint("ARREST", s.record.name .. " is cuffed. Search the car, frisk and question them, then take them into custody.", 7)
+    hint("ARRESTATION", s.record.name .. " est menotte. Fouillez la voiture, fouillez-les et interrogez-les, puis placez-les en garde a vue.", 7)
 end
 
 local function finish_with_arrest(s: Stop)
@@ -1711,11 +1731,11 @@ local function finish_with_arrest(s: Stop)
     local case = nil
     if arrest_justified(r) then
         local bonus = if r.evaded then 40 else 0
-        add_xp(100 + bonus, "lawful arrest of " .. r.name)
+        add_xp(100 + bonus, "arrestation legale de " .. r.name)
         V.note("arrest", true)
         case = V.make_case(r)
     else
-        add_xp(-50, "wrongful arrest, " .. r.name .. " had done nothing to justify it")
+        add_xp(-50, "arrestation injustifiee, " .. r.name .. " n'avait rien fait pour le justifier")
         V.note("arrest", false)
     end
     take_into_custody(s.driver, r.name, case)
@@ -1723,7 +1743,7 @@ local function finish_with_arrest(s: Stop)
         V.last_arrest_car = s.vehicle -- a tow truck can still be called for it
     end
     V.say({ "j_custody", "custody" })
-    hint("ARREST", r.name .. " is cuffed and follows you. Get in your car: they get in too. Then drive to the station. Or call transport (" .. ctl("transport") .. ").", 9)
+    hint("ARRESTATION", r.name .. " est menotte et vous suit. Montez dans votre voiture, puis rejoignez le commissariat ou demandez un transport (" .. ctl("transport") .. ").", 9)
     clear_stop(false)
     -- the car stays where it is; leave it to the game
     if not s.foot then
@@ -1737,7 +1757,7 @@ local function finish_with_citation(s: Stop, o: any)
     local r = s.record
     s.cited = s.cited or {}
     if s.cited[o.text] then
-        hint("CITATION", "Already cited for: " .. string.lower(o.text) .. ".", 4)
+        hint("CONTRAVENTION", "Deja cite pour : " .. string.lower(o.text) .. ".", 4)
         return
     end
     s.cited[o.text] = true
@@ -1746,16 +1766,16 @@ local function finish_with_citation(s: Stop, o: any)
         citations += 1
         vise.storage.set("citations", citations)
         local backed = o.proof == nil or (r :: any)[o.proof] == true
-        add_xp(if backed then 50 else 35, string.format("$%d ticket to %s: %s", o.fine, r.name, string.lower(o.text)))
+        add_xp(if backed then 50 else 35, string.format("Billet %d $ vers %s : %s", o.fine, r.name, string.lower(o.text)))
         V.note("ticket", true, backed)
     else
-        add_xp(-10, string.format("ticket for %s, %s will contest it", string.lower(o.text), r.name))
+        add_xp(-10, string.format("ticket pour %s, %s le contestera", string.lower(o.text), r.name))
         V.note("ticket", false)
     end
     if arrest_justified(r) then
-        hint("DISPATCH", "Heads up: " .. r.name .. " should have been arrested.", 6)
+        hint("DISPATCH", "Attention : " .. r.name .. " aurait du etre arrete.", 6)
     end
-    hint("CITATION", string.format("$%d ticket written: %s. Write more, or let them go.", o.fine, string.lower(o.text)), 5)
+    hint("CONTRAVENTION", string.format("Billet $%d ecrit : %s. Ecrivez davantage ou laissez-les partir.", o.fine, string.lower(o.text)), 5)
 end
 
 -- Jason clears the stop (10-98)
@@ -1766,15 +1786,15 @@ end
 local function finish_with_release(s: Stop)
     local r = s.record
     if arrest_justified(r) then
-        add_xp(-25, "you let " .. r.name .. " go with a reason to arrest them")
+        add_xp(-25, "tu laisses " .. r.name .. " aller avec une raison pour les arreter")
         V.note("release", "bad")
     elseif s.ticketed then
         log("stop ended after the tickets (paid out when written)")
     elseif citation_justified(r, s.kind) then
-        add_xp(5, "verbal warning for " .. r.name)
+        add_xp(5, "avertissement verbal pour " .. r.name)
         V.note("release", "warn")
     else
-        add_xp(15, "polite stop, " .. r.name .. " was clean")
+        add_xp(15, "arret poli, " .. r.name .. " etait propre")
         V.note("release", "clean")
     end
     V.radio_clear()
@@ -1838,17 +1858,17 @@ local function open_talk_menu()
     end
     local r = s.record
     local rows = {
-        "Ask for license and ID",
-        "Run the plate",
-        "Ask questions",
-        "Breathalyzer test",
-        "Drug test",
-        { text = "Frisk the driver", enabled = s.driver_out },
-        "Search the vehicle",
-        { text = "Order out of the vehicle", enabled = not s.driver_out },
-        "Issue a citation",
-        if s.cuffed then "Take into custody" else "Arrest",
-        if s.ticketed then "Done, let them go" else "Let them go",
+        "Demander le permis et les papiers",
+        "Verifier la plaque",
+        "Poser des questions",
+        "Test d'alcoolemie",
+        "Test de depistage",
+        { text = "Palper le conducteur", enabled = s.driver_out },
+        "Fouiller le vehicule",
+        { text = "Faire sortir du vehicule", enabled = not s.driver_out },
+        "Dresser une contravention",
+        if s.cuffed then "Placer en garde a vue" else "Arreter",
+        if s.ticketed then "Terminer et laisser repartir" else "Laisser repartir",
     }
     local ok, err = GameUI.menu(rows, {
         on_select = function(index: number)
@@ -1859,7 +1879,7 @@ local function open_talk_menu()
             end
             if index == 1 then
                 r.checked = true
-                hint("DRIVER CHECK", V.id_text(r), 12)
+                hint("VERIFICATION DU CONDUCTEUR", V.id_text(r), 12)
                 V.show_license(r)
                 V.radio_id(r)
             elseif index == 2 then
@@ -1878,13 +1898,13 @@ local function open_talk_menu()
                 r.searched = true
                 local c = r.contraband
                 if c ~= nil then
-                    hint("SEARCH", "You found " .. c.text .. " in the car.", 8)
+                    hint("RECHERCHE", "Vous avez trouve " .. c.text .. " dans la voiture.", 8)
                 else
-                    hint("SEARCH", "Nothing illegal in the car.", 6)
+                    hint("RECHERCHE", "Rien d'illegal dans la voiture.", 6)
                 end
             elseif index == 8 then
                 V.order_out(s)
-                hint("TRAFFIC STOP", r.name .. " steps out of the car.", 5)
+                hint("ARRET DE CIRCULATION", r.name .. " sort de la voiture.", 5)
             elseif index == 9 then
                 V.menu_next = function()
                     V.citation_menu(s)
@@ -1932,45 +1952,45 @@ end
 function V.card_lines(r: Record): { { any } }
     local grey = V.UI.look.colors.footer
     local function unknown(label: string): { any }
-        return { label, "not checked", grey }
+        return { label, "non verifie", grey }
     end
     local lines = {}
     if r.checked then
-        table.insert(lines, { "License", string.upper(r.license), if r.license == "Valid" then C.CARD_GREEN else C.CARD_RED })
-        table.insert(lines, { "Priors", if #r.priors > 0 then tostring(#r.priors) .. " on file" else "none",
+        table.insert(lines, { "Permis", V.document_status(r.license), if r.license == "Valid" then C.CARD_GREEN else C.CARD_RED })
+        table.insert(lines, { "Antecedents", if #r.priors > 0 then tostring(#r.priors) .. " au dossier" else "none",
             if #r.priors > 0 then C.CARD_AMBER else nil })
     else
-        table.insert(lines, unknown("License"))
-        table.insert(lines, unknown("Warrant"))
-        table.insert(lines, unknown("Priors"))
+        table.insert(lines, unknown("Permis"))
+        table.insert(lines, unknown("Mandat"))
+        table.insert(lines, unknown("Antecedents"))
     end
     if r.plate_run then
-        table.insert(lines, { "Registration", string.upper(r.registration), if r.registration == "Valid" then nil else C.CARD_AMBER })
-        table.insert(lines, { "Insurance", if r.insurance == "Valid" then "VALID" else "NONE", if r.insurance == "Valid" then nil else C.CARD_AMBER })
-        table.insert(lines, { "Vehicle", if r.stolen then "REPORTED STOLEN" else "not stolen", if r.stolen then C.CARD_RED else nil })
+        table.insert(lines, { "Immatriculation", V.document_status(r.registration), if r.registration == "Valid" then nil else C.CARD_AMBER })
+        table.insert(lines, { "Assurance", if r.insurance == "Valid" then "VALABLE" else "AUCUN", if r.insurance == "Valid" then nil else C.CARD_AMBER })
+        table.insert(lines, { "Vehicule", if r.stolen then "SIGNALE VOLE" else "pas vole", if r.stolen then C.CARD_RED else nil })
     else
-        table.insert(lines, unknown("Registration"))
-        table.insert(lines, unknown("Insurance"))
-        table.insert(lines, unknown("Vehicle"))
+        table.insert(lines, unknown("Immatriculation"))
+        table.insert(lines, unknown("Assurance"))
+        table.insert(lines, unknown("Vehicule"))
     end
     if r.breath_tested then
-        table.insert(lines, { "BAC", string.format("%.2f %%", r.bac), if r.dui then C.CARD_RED else C.CARD_GREEN })
+        table.insert(lines, { "Alcoolemie", string.format("%.2f %%", r.bac), if r.dui then C.CARD_RED else C.CARD_GREEN })
     else
-        table.insert(lines, { "BAC", "not tested", grey })
+        table.insert(lines, { "Alcoolemie", "non teste", grey })
     end
     if r.drug_tested then -- a line only once tested (the kit draws about 360 pieces a frame)
-        table.insert(lines, { "Drug test", if r.drugs then "POSITIVE" else "negative", if r.drugs then C.CARD_RED else C.CARD_GREEN })
+        table.insert(lines, { "Test de depistage", if r.drugs then "POSITIF" else "NEGATIF", if r.drugs then C.CARD_RED else C.CARD_GREEN })
     end
     if r.frisked then
-        table.insert(lines, { "Frisk", if r.carry ~= nil then "FOUND ITEM" else "nothing", if r.carry ~= nil then C.CARD_RED else nil })
+        table.insert(lines, { "Fouille", if r.carry ~= nil then "OBJET TROUVE" else "RIEN", if r.carry ~= nil then C.CARD_RED else nil })
     else
-        table.insert(lines, { "Frisk", "not done", grey })
+        table.insert(lines, { "Fouille", "pas fait", grey })
     end
     if r.searched then
-        table.insert(lines, { "Car search", if r.contraband ~= nil then "FOUND ITEM" else "nothing",
+        table.insert(lines, { "Recherche de voiture", if r.contraband ~= nil then "OBJET TROUVE" else "RIEN",
             if r.contraband ~= nil then C.CARD_RED else nil })
     else
-        table.insert(lines, { "Car search", "not done", grey })
+        table.insert(lines, { "Recherche de voiture", "pas fait", grey })
     end
     return lines
 end
@@ -1999,7 +2019,7 @@ function V.draw_card(s: Stop)
     Draw.rect(x, y, w, 4, Look.colors.pink)
     local cy = y + pad
     Parts.heading(r.name, x + pad, cy, P.text_cap * 1.3)
-    Draw.text(string.format("%d  ·  %s  ·  TAG %s", r.age, string.upper(r.address), r.plate), x + pad, cy + 40,
+    Draw.text(string.format("%d · %s · ETIQUETTE %s", r.age, string.upper(r.address), r.plate), x + pad, cy + 40,
         { size = body_size, color = Look.colors.footer, capline = true })
     cy += 74
     local row_size = Draw.cap_size(P.text_cap, "plain")
@@ -2058,38 +2078,38 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
         end, opts)
     end
     local function done(flag: boolean): { [string]: any }?
-        return if flag then { badge = "Done" } else nil
+        return if flag then { badge = "Fait" } else nil
     end
     local rows: { any } = {
-        act("Ask for license and ID", function()
+        act("Demander le permis et les papiers", function()
             r.checked = true
-            V.result("DRIVER CHECK", V.id_text(r))
+            V.result("VERIFICATION DU CONDUCTEUR", V.id_text(r))
             V.radio_id(r)
         end, done(r.checked)),
-        act("Run the plate", function()
+        act("Verifier la plaque", function()
             r.plate_run = true
-            V.result("PLATE CHECK", V.plate_text(r))
+            V.result("VERIFICATION DES PLAQUES", V.plate_text(r))
         end, done(r.plate_run)),
-        UI.submenu("Ask questions", questions),
-        act("Breathalyzer test", function()
+        UI.submenu("Poser des questions", questions),
+        act("Test d'alcoolemie", function()
             V.breath_test(r)
         end, done(r.breath_tested)),
-        act("Drug test", function()
+        act("Test de depistage", function()
             V.drug_test(r)
         end, done(r.drug_tested)),
-        act("Frisk the driver", function()
+        act("Palper le conducteur", function()
             V.frisk(r)
-        end, { disabled = not s.driver_out, badge = if r.frisked then "Done" elseif not s.driver_out then "Order out first" else nil }),
-        act("Search the vehicle", function()
+        end, { disabled = not s.driver_out, badge = if r.frisked then "Fait" elseif not s.driver_out then "Faire sortir d'abord" else nil }),
+        act("Fouiller le vehicule", function()
             r.searched = true
             local c = r.contraband
-            V.result("SEARCH", if c ~= nil then "You found " .. c.text .. " in the car." else "Nothing illegal in the car.")
+            V.result("RECHERCHE", if c ~= nil then "Vous avez trouve " .. c.text .. " dans la voiture." else "Rien d'illegal dans la voiture.")
         end, done(r.searched)),
-        act("Order out of the vehicle", function()
+        act("Faire sortir du vehicule", function()
             V.order_out(s)
-            V.result("TRAFFIC STOP", r.name .. " steps out of the car.")
-        end, { disabled = s.driver_out, badge = if s.driver_out then "Done" else nil }),
-        UI.action(if s.ticketed then "Done, let them go" else "Let them go", function()
+            V.result("ARRET DE CIRCULATION", r.name .. " sort de la voiture.")
+        end, { disabled = s.driver_out, badge = if s.driver_out then "Fait" else nil }),
+        UI.action(if s.ticketed then "Terminer et laisser repartir" else "Laisser repartir", function()
             V.close_stop_page()
             if stop == s then
                 finish_with_release(s)
@@ -2099,15 +2119,15 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
     -- before the arrest: citation and arrest; after it (cuffed): take into custody, no citation
     local let_go = table.remove(rows)
     if s.cuffed then
-        table.insert(rows, UI.action("Take into custody", function()
+        table.insert(rows, UI.action("Placer en garde a vue", function()
             V.close_stop_page()
             if stop == s then
                 finish_with_arrest(s)
             end
         end))
     else
-        table.insert(rows, UI.submenu("Issue a citation", tickets))
-        table.insert(rows, act("Arrest", function()
+        table.insert(rows, UI.submenu("Dresser une contravention", tickets))
+        table.insert(rows, act("Arreter", function()
             V.cuff(s)
         end))
     end
@@ -2144,9 +2164,9 @@ function V.open_stop_page(s: Stop): boolean
                 end
             end, { badge = string.format("$%d", o.fine) }))
         end
-        tickets = V.with_card(UI.menu("Citation", trows), s)
+        tickets = V.with_card(UI.menu("Contravention", trows), s)
         local area = V.voice_place_name()
-        local page = UI.menu("Traffic stop", {}, {
+        local page = UI.menu("Controle routier", {}, {
             footer = string.upper(area) .. "  ·  TAG " .. r.plate,
             on_close = function()
                 -- B on the main page: the whole page closes
@@ -2188,7 +2208,7 @@ function V.questions_menu(s: Stop)
         return
     end
     local rows: { any } = table.clone(C.QUESTIONS)
-    table.insert(rows, "Back")
+    table.insert(rows, "Retour")
     local ok, err = GameUI.menu(rows, {
         on_select = function(index: number)
             V.talk_open = false
@@ -2222,9 +2242,9 @@ function V.citation_menu(s: Stop)
     end
     local rows: { any } = {}
     for _, o in C.OFFENSES do
-        table.insert(rows, string.format("%s  ($%d)", o.text, o.fine))
+        table.insert(rows, string.format("%s ($%d)", o.text, o.fine))
     end
-    table.insert(rows, "Back")
+    table.insert(rows, "Retour")
     local ok, err = GameUI.menu(rows, {
         on_select = function(index: number)
             V.talk_open = false
@@ -2253,7 +2273,7 @@ end
 -- Starting stops and pursuits
 -- ---------------------------------------------------------------------------
 
-C.SELF_STOP = { id = "self", title = "Traffic stop", flee = 0.1, warrant = 0.08, contraband = 0.2 }
+C.SELF_STOP = { id = "self", title = "Controle routier", flee = 0.1, warrant = 0.08, contraband = 0.2 }
 
 -- How the suspect reacts (2026-12-11, "the NPCs do nothing"): rolled per stop
 -- from the call's flee chance.
@@ -2353,7 +2373,7 @@ end
 -- C.SHOT_WINDOW_S of the player firing (PED::IS_PED_SHOOTING, verified "h->b")
 -- and within C.SHOT_RANGE_M counts as shot by the player. Only a fleeing suspect
 -- with a warrant is a reviewable shooting; anything else (stopped, pulling over,
--- in custody, no warrant) is misconduct: big XP loss, suspension from duty.
+-- in custody, no warrant) is misconduct: an XP and reputation penalty.
 C.SHOT_WINDOW_S = 4
 C.SHOT_RANGE_M = 120
 C.SUSPEND_S = 300
@@ -2371,29 +2391,28 @@ function V.use_of_force(me: string, stage_in: string, r: any)
     if stage_in == "armed_fight" or stage_in == "armed_run" then
         -- an armed suspect who attacked or ran: the shooting is reviewed, but it is no misconduct
         log("use of force: armed suspect, reviewed")
-        add_xp(-100, "use of force under review")
+        add_xp(-100, "recours a la force a l'etude")
         V.note("force", "review")
-        hint("INTERNAL AFFAIRS", "An armed suspect was shot after attacking or fleeing. The shooting is under review.", 8)
+        hint("AFFAIRES INTERNES", "Un suspect arme a ete abattu apres avoir attaque ou pris la fuite. Le tournage est en cours de revision.", 8)
         return
     end
     local stage = if stage_in == "foot_chase" then "pursuit" else stage_in
     if stage == "pursuit" and r ~= nil and r.warrant then
         log("use of force: fleeing suspect with a warrant, reviewed")
-        add_xp(-100, "use of force under review")
+        add_xp(-100, "recours a la force a l'etude")
         V.note("force", "review")
-        hint("INTERNAL AFFAIRS", "A fleeing suspect with a warrant was shot. The shooting is under review.", 8)
+        hint("AFFAIRES INTERNES", "Un suspect en fuite muni d'un mandat d'arret a ete abattu. Le tournage est en cours de revision.", 8)
         return
     end
     V.misconduct += 1
     vise.storage.set("misconduct", V.misconduct)
     log(string.format("use of force: unjustified (stage %s), misconduct %d", stage, V.misconduct))
-    local why = if stage == "custody" then "You killed a prisoner in your custody."
-        elseif stage == "pursuit" then "You shot a fleeing suspect who posed no deadly threat."
-        else "You shot a suspect who posed no threat."
-    add_xp(-500, "unjustified use of deadly force")
+    local why = if stage == "custody" then "Un detenu est mort sous votre garde."
+        elseif stage == "pursuit" then "Vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."
+        else "Vous avez tire sur un suspect qui ne presentait pas de menace."
+    add_xp(-500, "recours injustifie a la force meurtriere")
     V.note("force", "bad")
-    hint("INTERNAL AFFAIRS", why .. string.format(" You are suspended for %d minutes.", C.SUSPEND_S // 60), 10)
-    V.want_suspend = true
+    hint("AFFAIRES INTERNES", why .. " Penalite d'XP et de reputation.", 10)
 end
 
 -- Reputation, evidence in court, shift report: lib/leonida_patrol_career.luau
@@ -2432,7 +2451,7 @@ local function start_pursuit(s: Stop, me: string)
     if not s.kind.start_pursuit then -- a stop that turned into a chase: Jason calls it
         V.say({ "j_pursuit", "j_place_" .. V.area_of(me), "j_end", "pursuit" })
     end
-    hint("PURSUIT", "The suspect is fleeing! Ram the car until it is disabled, or box it in.", 8)
+    hint("PURSUIT", "Le suspect s'enfuit ! Roulez la voiture jusqu'a ce qu'elle soit desactivee, ou placez-la dedans.", 8)
 end
 
 local function try_pull_over(me: string)
@@ -2442,26 +2461,26 @@ local function try_pull_over(me: string)
         return
     end
     if s.foot then
-        hint("STOP", "This one is on foot: walk up to the person marked in red.", 4)
+        hint("ARRETER", "Celui-ci se fait a pied : avancez jusqu'a la personne signalee en rouge.", 4)
         return
     end
     if s.stage == "pursuit" then
-        hint("PURSUIT", "The suspect is fleeing: ram or box in the car to stop it.", 4)
+        hint("PURSUIT", "Le suspect prend la fuite : belier ou caisse dans la voiture pour l'arreter.", 4)
         return
     end
     if s.stage ~= "locate" then
-        hint("TRAFFIC STOP", "This car is already stopped. Walk up to the driver.", 4)
+        hint("ARRET DE CIRCULATION", "Cette voiture est deja arretee. Approchez-vous du chauffeur.", 4)
         return
     end
     if dist_between(me, s.vehicle) > C.PULLOVER_RANGE_M then
-        hint("TRAFFIC STOP", string.format("Get within %d feet of the suspect car first.", math.floor(C.PULLOVER_RANGE_M * 0.328) * 10), 4)
+        hint("ARRET DE CIRCULATION", string.format("Placez-vous d'abord a moins de %d pieds de la voiture suspecte.", math.floor(C.PULLOVER_RANGE_M * 0.328) * 10), 4)
         return
     end
     if s.mood == "flee_early" then
         start_pursuit(s, me)
     elseif s.mood == "stall" and not V.siren_sound and s.stall_tries < 2 then
         s.stall_tries += 1
-        hint("TRAFFIC STOP", "The driver ignores you. Turn on the siren (L3 twice) and try again.", 5)
+        hint("ARRET DE CIRCULATION", "Le chauffeur vous ignore. Allumez la sirene (L3 deux fois) et reessayez.", 5)
     else
         s.stage = "halting"
         s.timer = 0
@@ -2471,7 +2490,7 @@ local function try_pull_over(me: string)
             hold_vehicle(s.vehicle)
             s.held = true
         end
-        hint("TRAFFIC STOP", "The driver is pulling over.", 4)
+        hint("ARRET DE CIRCULATION", "Le chauffeur s'arrete.", 4)
         V.run_plate(s.record)
         V.radio_stop(s.record)
     end
@@ -2486,7 +2505,7 @@ local function self_initiated_stop(me: string)
         return -- a search is already running
     end
     if not start_search(me, "ahead", C.SELF_STOP) then
-        hint("TRAFFIC STOP", "Traffic stops are unavailable right now.", 4)
+        hint("ARRET DE CIRCULATION", "Les controles routiers ne sont pas disponibles pour le moment.", 4)
     end
 end
 
@@ -2504,7 +2523,7 @@ local function accept_offer(me: string)
     end
     if kind.scene then
         if not V.begin_scene(me, kind, nil) then
-            hint("DISPATCH", "Nothing found at the scene. Call closed.", 5)
+            hint("DISPATCH", "Rien trouve sur place. Appel ferme.", 5)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         V.say({ "j_enroute" })
@@ -2512,18 +2531,18 @@ local function accept_offer(me: string)
     end
     if kind.on_foot then
         if not V.hunt(me, kind, nil) then
-            hint("DISPATCH", "Nobody matching the description around here. Call closed.", 5)
+            hint("DISPATCH", "Personne ne correspond a la description ici. Appel ferme.", 5)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         V.say({ "j_enroute" })
         return
     end
     if not V.hunt(me, kind, nil) then
-        hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
+        hint("DISPATCH", "Le central ne parvient pas a localiser les suspects pour le moment.", 5)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
     end
-    hint("DISPATCH", "Responding. Dispatch is locating the suspect...", 3)
+    hint("DISPATCH", "Repondre. La depeche localise le suspect...", 3)
     V.say({ "j_enroute" })
 end
 
@@ -2557,7 +2576,7 @@ function V.fmt_dist(m: number): string
     return string.format(if ft < 5280 then "%.2f MI" else "%.1f MI", ft / 5280)
 end
 
-function V.pick_call_place(me: string?, kinds: { string }?): any
+function V.pick_call_place(me: string?, kinds: { string }?, allow_nearby: boolean?): any
     if me == nil or #V.places == 0 then
         return nil
     end
@@ -2566,17 +2585,22 @@ function V.pick_call_place(me: string?, kinds: { string }?): any
         return nil
     end
     local fits = {}
+    local nearby, nearby_d = nil, math.huge
     for _, pl in V.places do
-        local dx, dy = pl[2] - (px :: number), pl[3] - (py :: number)
-        local d = math.sqrt(dx * dx + dy * dy)
-        if d >= C.CALL_MIN_M and d <= C.CALL_MAX_M and (kinds == nil or table.find(kinds, pl[5]) ~= nil) then
-            table.insert(fits, pl)
+        if kinds == nil or table.find(kinds, pl[5]) ~= nil then
+            local dx, dy = pl[2] - (px :: number), pl[3] - (py :: number)
+            local d = dx * dx + dy * dy
+            if d >= C.CALL_MIN_M ^ 2 and d <= C.CALL_MAX_M ^ 2 then
+                table.insert(fits, pl)
+            elseif allow_nearby and d >= 25 ^ 2 and d < C.CALL_MIN_M ^ 2 and d < nearby_d then
+                nearby, nearby_d = pl, d
+            end
         end
     end
-    if #fits == 0 then
+    local pl = if #fits > 0 then pick(fits) else nearby
+    if pl == nil then
         return nil
     end
-    local pl = pick(fits)
     return { name = pl[1], x = pl[2], y = pl[3], z = pl[4] }
 end
 
@@ -2628,7 +2652,7 @@ function V.begin_respond(me: string, kind: any, place: any)
     V.set_route(place.x, place.y, place.z)
     log(string.format("respond: %s at %s (%.0f, %.0f), %.0f m", kind.id, place.name, place.x, place.y,
         V.place_dist(me, place)))
-    hint("DISPATCH", string.format("Respond to %s, %s away. Marked in yellow on your map.", place.name,
+    hint("DISPATCH", string.format("Repondez a %s, %s loin. Marque en jaune sur votre carte.", place.name,
         string.lower(V.fmt_dist(V.place_dist(me, place)))), 7)
     V.say({ "j_enroute" })
 end
@@ -2661,7 +2685,7 @@ function V.update_respond(me: string, dt: number)
         return
     end
     -- a call on the map: the suspect is made at the place while the officer is still on the way, and waits there
-    if not r.kind.scene and not r.pre and V.sp == nil and search == nil and V.spawn_suspect ~= nil
+    if not r.kind.scene and not r.kind.shootout and not r.pre and V.sp == nil and search == nil and V.spawn_suspect ~= nil
         and V.place_dist(me, r.place) <= C.SPAWN_PREP_M then
         r.pre = true
         V.spawn_suspect(me, r.kind, r.place, true)
@@ -2673,9 +2697,16 @@ function V.update_respond(me: string, dt: number)
         return
     end
     V.cancel_respond(nil)
+    if r.kind.shootout then
+        if not V.begin_shootout(me, r.kind, r.place) then
+            hint("DISPATCH", "Le secteur n'est pas accessible. Intervention close.", 6)
+            next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+        end
+        return
+    end
     if r.kind.scene then
         if not V.begin_scene(me, r.kind, r.place) then
-            hint("DISPATCH", "On scene at " .. r.place.name .. ", but the accident has already been cleared. Call closed.", 6)
+            hint("DISPATCH", "Sur scene a " .. r.place.name .. ", mais l'accident a deja ete eclairci. Appel ferme.", 6)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         return
@@ -2685,17 +2716,17 @@ function V.update_respond(me: string, dt: number)
     end
     if r.kind.on_foot then
         if not V.hunt(me, r.kind, r.place) then
-            hint("DISPATCH", "On scene at " .. r.place.name .. ", but nobody matches the description. Call closed.", 6)
+            hint("DISPATCH", "Sur scene a " .. r.place.name .. ", mais personne ne correspond a la description. Appel ferme.", 6)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         return
     end
     if not V.hunt(me, r.kind, r.place) then
-        hint("DISPATCH", "Dispatch cannot locate suspects right now.", 5)
+        hint("DISPATCH", "Le central ne parvient pas a localiser les suspects pour le moment.", 5)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
     end
-    hint("DISPATCH", "On scene at " .. r.place.name .. ". Dispatch is locating the suspect...", 4)
+    hint("DISPATCH", "Sur scene a " .. r.place.name .. ". La depeche localise le suspect...", 4)
 end
 
 -- called every tick: finishes a running search and starts the stop
@@ -2722,7 +2753,7 @@ local function update_search(me: string)
     local veh, drv = s.best_veh, s.best_drv
     if s.mode == "ahead" then
         if veh == nil or drv == nil then
-            hint("TRAFFIC STOP", "No car with a driver right in front of you.", 4)
+            hint("ARRET DE CIRCULATION", "Pas de voiture avec chauffeur juste devant vous.", 4)
             return
         end
         begin_stop(C.SELF_STOP, veh, drv, "locate")
@@ -2731,7 +2762,7 @@ local function update_search(me: string)
     end
     local kind = s.kind
     if veh == nil or drv == nil then
-        hint("DISPATCH", "Dispatch lost track of the suspect. Stand by for the next call.", 6)
+        hint("DISPATCH", "La depeche a perdu la trace du suspect. Attendez le prochain appel.", 6)
         next_callout = rand_int(20, 40)
         return
     end
@@ -2746,7 +2777,7 @@ function V.suspect_found(me: string, kind: any, veh: string, drv: string)
     if kind.start_pursuit then
         start_pursuit(st, me)
     else
-        hint(string.upper(kind.title), "Suspect car marked in red on your map. Get close and press " .. ctl("stop") .. " to pull it over.", 9)
+        hint(string.upper(kind.title), "Voiture suspecte marquee en rouge sur votre carte. Rapprochez-vous et appuyez " .. ctl("stop") .. " pour l'arreter.", 9)
     end
 end
 
@@ -2780,9 +2811,14 @@ require("leonida_patrol_suspect")({ C = C, V = V, log = log, call = call, pos = 
     found = function(me: string, kind: any, veh: string, drv: string) V.suspect_found(me, kind, veh, drv) end,
     fallback = function(me: string, kind: any, place: any?): boolean return V.hunt_old(me, kind, place) end,
     fail_call = function()
-        hint("DISPATCH", "Dispatch lost track of the suspect. Stand by for the next call.", 6)
+        hint("DISPATCH", "La depeche a perdu la trace du suspect. Attendez le prochain appel.", 6)
         next_callout = rand_int(20, 40)
     end })
+
+-- Multi-suspect dispatch calls.
+require("leonida_patrol_shootout")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
+    is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist,
+    add_xp = add_xp, next_call = function() next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S) end })
 
 -- Personalities, bigger answer pools, more questions, running people on foot: lib/leonida_patrol_talk.luau
 require("leonida_patrol_talk")({ C = C, V = V, log = log, pick = pick, rand = rand })
@@ -2982,19 +3018,19 @@ local function become_officer(me: string): boolean
     end
     local cop = find_officer(me)
     if cop == nil then
-        hint("PATROL", "No officer on foot within 50 m to take over. You stay yourself.", 5)
+        hint("PATROUILLE", "Aucun officier a pied a moins de 50 m pour prendre le relais. Tu restes toi-meme.", 5)
         return false
     end
     -- keep both bodies: the game must not clean up Jason while we are the officer
     call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", me, true, true)
     call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", cop, true, true)
     if not switch_player_to(cop) then
-        hint("PATROL", "The game refused the switch. You stay yourself.", 5)
+        hint("PATROUILLE", "Le jeu a refuse le changement de personnage.", 5)
         return false
     end
     V.story_ped = me
     V.post_morph_timer = 0.5 -- do not touch the new body on the switch tick
-    hint("PATROL", "You are now the officer. Do not save the game until you go off duty.", 8)
+    hint("PATROUILLE", "Vous etes maintenant l'officier. Ne sauvegardez pas la partie avant d'avoir quitte votre service.", 8)
     return true
 end
 
@@ -3030,7 +3066,7 @@ local function become_story_character(now: boolean?)
     V.post_morph_timer = -1
     if not valid(back) then
         log("morph: the story character is gone; staying as the officer")
-        hint("PATROL", "Could not find your character to switch back to. Reload your last save.", 10)
+        hint("PATROUILLE", "Impossible de trouver votre personnage vers lequel revenir. Rechargez votre derniere sauvegarde.", 10)
         return
     end
     local me = player_ped()
@@ -3039,7 +3075,7 @@ local function become_story_character(now: boolean?)
     end
     if now then
         if not switch_player_to(back) then
-            hint("PATROL", "Switching back failed. Reload your last save before saving.", 10)
+            hint("PATROUILLE", "Le retour en arriere a echoue. Rechargez votre derniere sauvegarde avant de sauvegarder.", 10)
         end
         return
     end
@@ -3059,7 +3095,7 @@ local function update_return()
     local back = V.return_ped :: string
     V.return_ped = nil
     if not valid(back) or not switch_player_to(back) then
-        hint("PATROL", "Switching back failed. Reload your last save before saving.", 10)
+        hint("PATROUILLE", "Le retour en arriere a echoue. Rechargez votre derniere sauvegarde avant de sauvegarder.", 10)
         return
     end
     -- the story character was flagged on the way in; off duty he is a normal target again
@@ -3120,6 +3156,7 @@ local function set_duty(me: string, on: boolean)
         V.drop_fuel_prompt()
         V.release_backup(nil, false)
         V.clear_scene(false, nil)
+        V.clear_shootout(me, nil)
         V.clear_services(true)
         if V.cancel_spawn_suspect ~= nil then
             V.cancel_spawn_suspect()
@@ -3158,10 +3195,10 @@ local function set_duty(me: string, on: boolean)
         next_callout = rand_int(15, 35)
         local rank = rank_of(xp)
         if V.resuming then
-            hint("PATROL", "Mod updated: you are still on duty.", 4)
+            hint("PATROUILLE", "Mod mis a jour : vous etes toujours en service.", 4)
             return
         end
-        banner("ON DUTY", rank .. ", you are on patrol. Health, armour and ammo restocked.", 3)
+        banner("EN SERVICE", rank .. ", vous etes en patrouille. Sante, protection et munitions reapprovisionnees.", 3)
         V.say({ "j_on_duty", "on_duty" })
     else
         V.take_off_uniform()
@@ -3173,7 +3210,7 @@ local function set_duty(me: string, on: boolean)
         offer = nil
         search = nil
         V.say({ "j_off_duty", "off_duty" })
-        banner("OFF DUTY", "Shift over. Good work out there.", 2)
+        banner("HORS SERVICE", "Fin du service. Beau travail.", 2)
     end
 end
 
@@ -3211,12 +3248,12 @@ end
 
 local function toggle_duty(me: string)
     if not on_duty and clock_s < V.suspended_until then
-        hint("INTERNAL AFFAIRS", string.format("You are suspended for another %d s.",
+        hint("AFFAIRES INTERNES", string.format("Vous etes suspendu pour un autre %d s.",
             math.ceil(V.suspended_until - clock_s)), 5)
         return
     end
     if not on_duty and not near_station(me) then
-        hint("PATROL", "Go to a police station or sheriff's department (marked on your map) to start your shift.", 6)
+        hint("PATROUILLE", "Rendez-vous dans un commissariat ou au bureau du sherif pour prendre votre service. Ils sont indiques sur la carte.", 6)
         return
     end
     set_duty(me, not on_duty)
@@ -3229,11 +3266,11 @@ local function add_station(me: string, kind: string)
     end
     local i, d = nearest_station(me)
     if i ~= nil and d < C.SAME_SPOT_M then
-        hint("PATROL", "There is already a station marked here. Remove it first to change it.", 5)
+        hint("PATROUILLE", "Il y a deja une station marquee ici. Retirez-le d'abord pour le changer.", 5)
         return
     end
     if #stations >= C.MAX_STATIONS then
-        hint("PATROL", string.format("You can mark up to %d stations.", C.MAX_STATIONS), 5)
+        hint("PATROUILLE", string.format("Vous pouvez marquer jusqu'a des stations %d.", C.MAX_STATIONS), 5)
         return
     end
     local s = { x = x :: number, y = y :: number, z = z :: number, kind = kind }
@@ -3241,13 +3278,13 @@ local function add_station(me: string, kind: string)
     save_stations()
     set_station_labels()
     refresh_station_blips()
-    hint("PATROL", station_name(s) .. " added. Start shifts and book prisoners here.", 6)
+    hint("PATROUILLE", station_name(s) .. " ajoute. Commencez les quarts de travail et reservez les prisonniers ici.", 6)
 end
 
 local function remove_nearest_station(me: string)
     local i, d = nearest_station(me)
     if i == nil or d > 60 then
-        hint("PATROL", "No station within 60 m to remove.", 4)
+        hint("PATROUILLE", "Aucune station a moins de 60 m a supprimer.", 4)
         return
     end
     local s = table.remove(stations, i) :: Station
@@ -3257,7 +3294,7 @@ local function remove_nearest_station(me: string)
     save_stations()
     set_station_labels()
     refresh_station_blips()
-    hint("PATROL", station_name(s) .. " removed.", 4)
+    hint("PATROUILLE", station_name(s) .. " supprime.", 4)
 end
 
 -- ---------------------------------------------------------------------------
@@ -3271,16 +3308,16 @@ function V.cheat_xp(n: number)
     vise.storage.set("xp", xp)
     local after = rank_of(xp)
     log("cheat: " .. n .. " XP -> " .. xp)
-    hint("PATROL", string.format("%s%d XP (menu). Now %d XP, %s.", if n >= 0 then "+" else "", n, xp, after), 4)
+    hint("PATROUILLE", string.format("%s%d XP (menu). Maintenant %d XP, %s.", if n >= 0 then "+" else "", n, xp, after), 4)
     if after ~= before then
-        hint(if n >= 0 then "PROMOTION" else "DEMOTION", "You are now " .. after .. ".", 6)
+        hint(if n >= 0 then "AVANCEMENT" else "RETROMINATION", "Tu es maintenant " .. after .. ".", 6)
     end
 end
 function V.cheat_pay(n: number)
     V.pay = math.max(0, V.pay + n)
     vise.storage.set("duty_pay", V.pay)
     log("cheat: " .. n .. " $ -> " .. V.pay)
-    hint("PATROL", string.format("%s$%d duty pay (menu). Now $%d.", if n >= 0 then "+" else "-", math.abs(n), V.pay), 4)
+    hint("PATROUILLE", string.format("%s$%d paiement des droits (menu). Maintenant $%d.", if n >= 0 then "+" else "-", math.abs(n), V.pay), 4)
 end
 require("leonida_patrol_menu")({ C = C, V = V, log = log, MenuBridge = MenuBridge, screen_name = screen_preset_name,
     get = function(what: string): boolean
@@ -3419,7 +3456,7 @@ local function update_station_prompts(me: string)
         return
     end
     -- on duty the station door is the locker room: gear, and going off duty
-    local text = if on_duty then "LOCKER ROOM" else "GO ON DUTY"
+    local text = if on_duty then "VESTIAIRE" else "GO ON DUTY"
     for i, s in stations do
         local p = station_prompts[i]
         local d = dist(x :: number, y :: number, z :: number, s.x, s.y, s.z)
@@ -3539,6 +3576,9 @@ end
 
 -- police car? (a learned police model, or its light bar is on right now)
 function V.is_police_car(veh: string): boolean
+    if veh ~= nil and veh == V.my_car then
+        return true
+    end
     local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
     if ok_m and type(model) == "string" and V.police_models[model] then
         return true
@@ -3612,7 +3652,7 @@ local function update_targets(me: string, dt: number)
             if sx >= 0 and sx <= 1 and sy >= 0 and sy <= 1 then
                 local d = V.place_dist(me, pl)
                 V.suspect_draw = { x = sx * screen_w, y = sy * screen_h, fx = sx, fy = sy, call = true,
-                    label = "CALL  " .. V.fmt_dist(d), klabel = "CALL  ·  " .. V.fmt_dist(d) }
+                    label = "APPEL  " .. V.fmt_dist(d), klabel = "CALL  ·  " .. V.fmt_dist(d) }
                 return
             end
         end
@@ -3692,7 +3732,7 @@ end
 -- Dispatch talks during a chase: every C.NEWS_S the suspect's heading, area and
 -- speed (from its own movement since the last update).
 C.NEWS_S = 15
-C.COMPASS = { "east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast" }
+C.COMPASS = { "est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest", "sud", "sud-est" }
 function V.pursuit_news(s: Stop, dt: number)
     s.news_timer -= dt
     if s.news_timer > 0 then
@@ -3711,15 +3751,15 @@ function V.pursuit_news(s: Stop, dt: number)
     local dx, dy = (x :: number) - lx, (y :: number) - ly
     if dx * dx + dy * dy < 400 then
         if s.stage == "pursuit" then
-            hint("DISPATCH", "Suspect vehicle has stopped moving. Approach with caution.", 5)
+            hint("DISPATCH", "Le vehicule suspect a arrete de rouler. Abordez avec prudence.", 5)
         end
         return
     end
     local a = math.atan2(dy, dx) -- 0 = east (+x), counter-clockwise; +y is north on the map
     local i = (math.floor(a / (math.pi / 4) + 0.5) % 8) + 1
     local place = V.voice_place(x :: number, y :: number)
-    local area = C.PLACE_NAMES[place] or "the area"
-    hint("DISPATCH", string.format("Suspect heading %s through %s, about %d mph.", C.COMPASS[i], area,
+    local area = C.PLACE_NAMES[place] or "le secteur"
+    hint("DISPATCH", string.format("Le suspect se dirige vers %s via %s, a environ %d mph.", C.COMPASS[i], area,
         math.floor(speed(s.vehicle) * 2.23694 / 5 + 0.5) * 5), 5)
 end
 
@@ -3733,7 +3773,7 @@ local function update_stop(me: string, dt: number)
     if not valid(s.driver) or not valid(s.vehicle) then
         log(string.format("stop closed after %.1f s: driver valid %s, vehicle valid %s",
             s.timer, tostring(valid(s.driver)), tostring(valid(s.vehicle))))
-        hint("DISPATCH", "The suspect is gone. Callout closed.", 5)
+        hint("DISPATCH", "Le suspect est parti. Legende fermee.", 5)
         clear_stop(false)
         return
     end
@@ -3742,7 +3782,7 @@ local function update_stop(me: string, dt: number)
             -- an armed suspect who is still fighting (s.armed set) counts as armed_fight whatever the stage says
             V.use_of_force(me, if s.armed ~= nil then "armed_fight" else s.stage, s.record)
         else
-            add_xp(-25, "the suspect did not survive")
+            add_xp(-25, "le suspect n'a pas survecu")
         end
         clear_stop(false)
         return
@@ -3773,14 +3813,14 @@ local function update_stop(me: string, dt: number)
             if car ~= nil and d < C.SPOT_M then
                 local ok_l, lit = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
                 if ok_l and lit == true then
-                    hint("PURSUIT", "The suspect spotted your lights and is running!", 5)
+                    hint("PURSUIT", "Le suspect a repere vos lumieres et s'enfuit !", 5)
                     start_pursuit(s, me)
                     return
                 end
             end
         end
         if s.timer > 240 then
-            hint("DISPATCH", "Too slow, another unit took the call.", 5)
+            hint("DISPATCH", "Trop lent, une autre unite a pris l'appel.", 5)
             clear_stop(true)
         end
     elseif s.stage == "pursuit" then
@@ -3828,16 +3868,16 @@ local function update_stop(me: string, dt: number)
         if disabled or s.boxed_timer > 3 or not still_driving then
             pursuits_won += 1
             vise.storage.set("pursuits_won", pursuits_won)
-            add_xp(50, "pursuit ended")
+            add_xp(50, "poursuite terminee")
             V.note("pursuit")
             s.stage = "halting"
             s.timer = 0
             s.ai_ok = false
             s.held = true
             hold_vehicle(s.vehicle)
-            hint("PURSUIT", "Suspect stopped! Walk up and talk to the driver, then arrest them.", 7)
+            hint("PURSUIT", "Le suspect s'est arrete ! Approchez-vous et parlez au chauffeur, puis arretez-le.", 7)
         elseif s.lost_timer > C.PURSUIT_LOST_S then
-            hint("PURSUIT", "You lost the suspect. Callout failed.", 6)
+            hint("PURSUIT", "Vous avez perdu le suspect. L'appel a echoue.", 6)
             clear_stop(true)
         end
     elseif s.stage == "halting" then
@@ -3866,7 +3906,7 @@ local function update_stop(me: string, dt: number)
         remove_prompt(s.prompt)
         s.prompt = nil
         release_vehicle(s.vehicle)
-        hint("PURSUIT", "The driver floors it!", 5)
+        hint("PURSUIT", "Le conducteur le met au sol !", 5)
         start_pursuit(s, me)
     elseif s.stage == "stopped" then
         -- keep the engine off so the AI driver does not drive away
@@ -3883,7 +3923,7 @@ local function update_stop(me: string, dt: number)
             local p = s.prompt
             if type(p) ~= "table" or not p:exists() then
                 remove_prompt(p)
-                s.prompt = GameUI.prompt_on(s.driver, "TALK", { x = 0, y = 0, z = 1 }, function()
+                s.prompt = GameUI.prompt_on(s.driver, "PARLER", { x = 0, y = 0, z = 1 }, function()
                     open_talk_menu()
                 end) or false -- false: failed, try again on the next 1.5 s check
             end
@@ -3909,7 +3949,7 @@ function V.unload_prisoner(p: Prisoner)
     p.stage = "escort"
     p.timer = 0
     p.task_timer = 99
-    hint("PRISONER", p.name .. " is out of the car. Walk them to the station door to book them.", 6)
+    hint("PRISONNIER", p.name .. " est sorti du vehicule. Escortez le detenu jusqu'au poste pour l'enregistrer.", 6)
 end
 
 local function update_prisoners(me: string, dt: number)
@@ -3939,7 +3979,7 @@ local function update_prisoners(me: string, dt: number)
                             p.ped, my_car, 15000, C.SEATS[p.seat_try], 2.0, 1)
                         p.stage = "boarding"
                         p.timer = 0
-                        hint("PRISONER", p.name .. " is getting into your car.", 3)
+                        hint("PRISONNIER", p.name .. " monte dans votre voiture.", 3)
                     end
                 elseif (p.task_timer :: number) > 2.5 and d < 60 then
                     p.task_timer = 0
@@ -3979,9 +4019,9 @@ local function update_prisoners(me: string, dt: number)
                     if ok_in and inside then
                         p.stage = "in_car"
                         if #stations > 0 then
-                            hint("PRISONER", p.name .. " is in your car. Drive to any of your stations.", 6)
+                            hint("PRISONNIER", p.name .. " est dans votre vehicule. Rejoignez l'un de vos commissariats.", 6)
                         else
-                            hint("PRISONER", p.name .. " is in your car. No station set: call transport (" .. ctl("transport") .. ").", 6)
+                            hint("PRISONNIER", p.name .. " est dans votre voiture. Aucun poste defini : appeler le transport (" .. ctl("transport") .. ").", 6)
                         end
                     else
                         p.seat_try += 1 -- that seat did not work, try the next one
@@ -3991,7 +4031,7 @@ local function update_prisoners(me: string, dt: number)
                         p.stage = "cuffed"
                         if p.seat_try > #C.SEATS then
                             p.seat_try = 1
-                            hint("PRISONER", "Could not seat the prisoner. Call transport (" .. ctl("transport") .. ").", 5)
+                            hint("PRISONNIER", "Impossible d'asseoir le prisonnier. Appeler le transport (" .. ctl("transport") .. ").", 5)
                         end
                     end
                 end
@@ -4050,11 +4090,11 @@ local function call_transport()
         if p.stage == "cuffed" or p.stage == "in_car" or p.stage == "escort" then
             p.stage = "transport"
             p.timer = 0
-            hint("DISPATCH", "Prisoner transport is on the way for " .. p.name .. ".", 5)
+            hint("DISPATCH", "Le transport des prisonniers est en route pour " .. p.name .. ".", 5)
             return
         end
     end
-    hint("DISPATCH", "You have no prisoner waiting for transport.", 4)
+    hint("DISPATCH", "Vous n'avez aucun prisonnier en attente de transport.", 4)
 end
 
 -- Patrol partner: talk to officers, ride together: lib/leonida_patrol_partner.luau
@@ -4094,39 +4134,53 @@ require("leonida_patrol_voice")({ C = C, V = V, log = log, hint = hint, player_p
 
 
 local function update_dispatch(dt: number)
+    local covered = V.show ~= nil or V.want_showroom or V.ui_busy or V.panel ~= nil or V.screen_shown == false
+        or (V.talk_open and (GameUI.is_menu_open() or V.cop_menu_open))
     if offer ~= nil then
+        local toast = V.offer_toast
+        if covered then
+            if toast ~= nil then
+                toast.expires = clock_s + offer_timer
+            end
+            return
+        end
         offer_timer -= dt
         if offer_timer <= 0 then
             offer = nil
             V.offer_place = nil
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
-            hint("DISPATCH", "Call reassigned to another unit.", 4)
+            hint("DISPATCH", "Appel reaffecte a une autre unite.", 4)
             V.say({ V.voice_pick("gone") })
         end
         return
     end
-    if stop ~= nil or (search ~= nil or V.sp ~= nil) or V.respond ~= nil or V.scene ~= nil or not callouts_enabled then
+    if covered or stop ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil or not callouts_enabled then
         return
     end
     next_callout -= dt
     if next_callout <= 0 then
-        offer = V.pick_kind()
-        offer_timer = C.CALLOUT_ACCEPT_S
+        local kind = V.pick_kind()
         local me = player_ped()
-        local place = if offer.far == false then nil else V.pick_call_place(me, offer.places)
+        local place = if kind.far == false then nil else V.pick_call_place(me, kind.places, kind.require_place)
+        if kind.require_place and place == nil then
+            next_callout = 8
+            return
+        end
+        offer = kind
+        offer_timer = C.CALLOUT_ACCEPT_S
         V.offer_place = place
         local brief = offer.brief
         local where = V.area_of(me)
         if place ~= nil and me ~= nil then
             local b = (brief:gsub(" near you%.$", "."))
             b = (b:gsub(" in your area%.$", "."))
-            brief = string.format("%s Near %s, %s away.", b, place.name,
+            brief = string.format("%s Pres de %s, a %s.", b, place.name,
                 string.lower(V.fmt_dist(V.place_dist(me, place))))
             where = V.voice_place(place.x, place.y)
         end
         -- stays until the call is taken or runs out (update_hud closes it)
         V.offer_toast = hint("DISPATCH: " .. string.upper(offer.title), brief, C.CALLOUT_ACCEPT_S,
-            { key = "accept", label = "Accept call" })
+            { key = "accept", label = "Accepter l'appel" })
         V.say({ V.voice_pick("intro"), "kind_" .. offer.id, "place_" .. where, V.voice_pick("ask") })
     end
 end
@@ -4207,17 +4261,17 @@ local function update_hud(me: string)
         pursuits = pursuits_won, prisoners = #prisoners, status = "", alert = false,
     }
     V.hud = h
-    table.insert(lines, "LEONIDA PATROL  -  ON DUTY")
+    table.insert(lines, "PATROUILLE LEONIDA - EN SERVICE")
     if next_xp ~= nil then
-        table.insert(lines, string.format("%s   %d / %d XP", rank, xp, next_xp))
+        table.insert(lines, string.format("%s %d / %d XP", rank, xp, next_xp))
     else
-        table.insert(lines, string.format("%s   %d XP", rank, xp))
+        table.insert(lines, string.format("%s %d XP", rank, xp))
     end
-    table.insert(lines, string.format("Arrests %d   Citations %d   Pursuits %d", arrests, citations, pursuits_won))
+    table.insert(lines, string.format("Arrestations %d Citations %d Poursuites %d", arrests, citations, pursuits_won))
     if on_duty then
         local s = stop
         if s ~= nil then
-            table.insert(lines, string.format("%s  (%.0f m)", s.kind.title, dist_between(me, s.vehicle)))
+            table.insert(lines, string.format("%s (%.0fm)", s.kind.title, dist_between(me, s.vehicle)))
             table.insert(lines, C.STAGE_TEXT[s.stage] or s.stage)
             h.head = string.upper(s.kind.title)
             h.dist = V.fmt_dist(dist_between(me, s.vehicle))
@@ -4225,20 +4279,28 @@ local function update_hud(me: string)
                 h.sub = s.record.name
                 h.status = C.FOOT_STAGE_NEXT[s.stage] or s.stage
             else
-                h.sub = "Tag " .. s.record.plate
+                h.sub = "Plaque " .. s.record.plate
                 h.status = C.STAGE_NEXT[s.stage] or s.stage
             end
             h.alert = s.stage == "pursuit" or s.stage == "foot_chase"
             h.alert_text = if h.alert then "PURSUIT" else nil
             if s.stage == "stopped" then
                 -- the game's TALK prompt is out of reach on tall cars (trucks): the stop key talks too
-                h.prompt = { key = "stop", label = if s.foot then "Talk to the person" else "Talk to the driver" }
-                h.prompt2 = V.command_prompt() or { key = "finish", label = "End stop" }
+                h.prompt = { key = "stop", label = if s.foot then "Parler a la personne" else "Parler au conducteur" }
+                h.prompt2 = V.command_prompt() or { key = "finish", label = "Terminer le controle" }
             else
-                h.prompt = { key = "finish", label = "End stop" }
+                h.prompt = { key = "finish", label = "Terminer le controle" }
             end
+        elseif V.shootout ~= nil then
+            local fight = V.shootout
+            h.head = string.upper(fight.kind.title)
+            h.sub = fight.place.name
+            h.status = if fight.phase == "prepare" then "Restez dans le secteur" else string.format("Suspects actifs : %d", fight.left)
+            h.alert, h.alert_text = true, "COUPS DE FEU"
+            h.prompt = { key = "finish", label = "Quitter l'intervention" }
+            table.insert(lines, string.format("%s : %s", fight.kind.title, h.status))
         elseif V.scene ~= nil then
-            table.insert(lines, "Traffic accident: talk to the drivers")
+            table.insert(lines, "Accident de la route : parlez aux conducteurs")
             V.scene_hud(h, me)
             local cp = V.command_prompt()
             if cp ~= nil then
@@ -4247,39 +4309,39 @@ local function update_hud(me: string)
         elseif V.respond ~= nil then
             local r = V.respond
             local d = V.place_dist(me, r.place)
-            table.insert(lines, string.format("%s: drive to %s (%s)", r.kind.title, r.place.name, V.fmt_dist(d)))
+            table.insert(lines, string.format("%s : conduire vers %s (%s)", r.kind.title, r.place.name, V.fmt_dist(d)))
             h.head = string.upper(r.kind.title)
             h.sub, h.dist = r.place.name, V.fmt_dist(d)
-            h.status = "Drive to the yellow marker"
-            h.prompt = { key = "finish", label = "Cancel call" }
+            h.status = "Rejoignez le repere jaune"
+            h.prompt = { key = "finish", label = "Annuler l'intervention" }
         elseif offer ~= nil then
-            table.insert(lines, string.format("DISPATCH: %s  - %s to respond (%ds)", offer.title, ctl("accept"), math.ceil(offer_timer)))
+            table.insert(lines, string.format("CENTRAL : %s  - %s pour repondre (%d s)", offer.title, ctl("accept"), math.ceil(offer_timer)))
             h.head = string.upper(offer.title)
-            h.status = "Dispatch needs an answer"
+            h.status = "Le central attend votre reponse"
             local op = V.offer_place
             if op ~= nil then
                 h.sub, h.dist = op.name, V.fmt_dist(V.place_dist(me, op))
             end
             h.alert = true
-            h.alert_text = string.format("CALL WAITING  %dS", math.ceil(offer_timer))
-            h.prompt = { key = "accept", label = "Accept call" }
+            h.alert_text = string.format("APPEL EN ATTENTE  %d S", math.ceil(offer_timer))
+            h.prompt = { key = "accept", label = "Accepter l'appel" }
         else
-            table.insert(lines, "Patrolling. " .. ctl("stop") .. " stops the car in front of you.")
-            h.head = "ON PATROL"
+            table.insert(lines, "Patrouille. " .. ctl("stop") .. " arrete la voiture devant vous.")
+            h.head = "EN PATROUILLE"
             if V.cop_near ~= nil then
-                h.status = "An officer is right here"
-                h.prompt = { key = "stop", label = "Talk to the officer" }
+                h.status = "Un agent se trouve a proximite"
+                h.prompt = { key = "stop", label = "Parler a l'agent" }
             else
-                h.status = "Pull over any car in front of you"
-                h.prompt = { key = "stop", label = "Pull over" }
+                h.status = "Faites ranger le vehicule devant vous"
+                h.prompt = { key = "stop", label = "Faire ranger" }
             end
         end
         if #prisoners > 0 then
-            table.insert(lines, string.format("Prisoners in custody: %d", #prisoners))
+            table.insert(lines, string.format("Detenus en detention : %d", #prisoners))
         end
     end
     if #stations == 0 then
-        table.insert(lines, "No station set: F4 > Extensions > Leonida Patrol: Places")
+        table.insert(lines, "Aucune station definie : F4 > Extensions > Leonida Patrol : Lieux")
     end
     h.area = string.upper(V.voice_place_name())
     local pt = V.partner
@@ -4292,8 +4354,8 @@ end
 function V.run_test(me: string)
     local t = V.test
     V.test = nil
-    if stop ~= nil or (search ~= nil or V.sp ~= nil) or V.respond ~= nil or V.scene ~= nil then
-        hint("TEST", "Finish the current call first (" .. ctl("finish") .. ").", 4)
+    if stop ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil then
+        hint("ESSAYER", "Terminez d'abord l'appel en cours (" .. ctl("finish") .. ").", 4)
         return
     end
     offer = nil
@@ -4301,18 +4363,28 @@ function V.run_test(me: string)
     local kind = V.kind_by_id(t.kind)
     log("test call: " .. t.label)
     V.force_armed = t.armed == true
-    if t.mood == "far" then
-        local place = V.pick_call_place(me, kind.places)
-        if place == nil then
-            hint("TEST", "No place 300 m - 1.5 km from here.", 4)
+    if t.dispatch or t.mood == "far" or kind.require_place then
+        local place = V.pick_call_place(me, kind.places, kind.require_place)
+        if place ~= nil then
+            V.begin_respond(me, kind, place)
             return
         end
-        V.begin_respond(me, kind, place)
-        return
+        if t.mood == "far" or kind.require_place then
+            hint("ESSAYER", "Aucun lieu adapte a cette intervention a proximite.", 4)
+            return
+        end
+        if not kind.scene then
+            if V.hunt(me, kind, nil) then
+                hint("ESSAYER", t.label .. " : recherche du suspect en cours.", 4)
+            else
+                hint("ESSAYER", "Aucun suspect disponible dans le secteur.", 4)
+            end
+            return
+        end
     end
     if kind.scene then
         if not V.begin_scene(me, kind, nil) then
-            hint("TEST", "Fewer than two cars with drivers 8-95 m from you.", 4)
+            hint("ESSAYER", "Moins de deux voitures avec chauffeurs a 8-95 m de vous.", 4)
         end
         return
     end
@@ -4320,16 +4392,16 @@ function V.run_test(me: string)
     if kind.on_foot then
         if not V.find_foot_suspect(me, kind) then
             V.force_mood = nil
-            hint("TEST", "Nobody on foot 8-90 m from you.", 4)
+            hint("ESSAYER", "Personne a pied a 8-90 m de chez vous.", 4)
         end
         return
     end
     if not start_search(me, "callout", kind) then
         V.force_mood = nil
-        hint("TEST", "Dispatch cannot search right now.", 4)
+        hint("ESSAYER", "Le central ne peut pas effectuer de recherche pour le moment.", 4)
         return
     end
-    hint("TEST", t.label .. ": dispatch is looking for a driver near you.", 4)
+    hint("ESSAYER", t.label .. ": le central recherche un chauffeur.", 4)
 end
 
 -- ---------------------------------------------------------------------------
@@ -4491,7 +4563,7 @@ function V.load_work(me: string)
     end
     if #told > 0 then
         log("work resumed: " .. table.concat(told, ", "))
-        hint("PATROL", "Mod updated: you kept " .. table.concat(told, ", ") .. ".", 5)
+        hint("PATROUILLE", "Mod mis a jour : vous avez conserve " .. table.concat(told, ", ") .. ".", 5)
     end
 end
 
@@ -4805,7 +4877,7 @@ V.tick_body = function(dt: number)
         V.want_siren = false
         local car = vehicle_of(me)
         if car == nil then
-            hint("PATROL", "Get in a police car first.", 3)
+            hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
         elseif V.siren_job == nil then
             local st = V.bar
             if st == nil or st.veh ~= car then
@@ -4850,7 +4922,7 @@ V.tick_body = function(dt: number)
                 st.pattern, st.sound = pat, true
                 V.lights_veh, V.mute_veh, V.siren_sound = car, nil, true
                 V.lights_left, V.lights_tries = false, 0
-                hint("PATROL", "Lights and siren on.", 2)
+                hint("PATROUILLE", "Lumieres et sirene allumees.", 2)
             elseif act == "read" then
                 local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
                 local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", car)
@@ -4858,7 +4930,7 @@ V.tick_body = function(dt: number)
             elseif act == "done_off" then
                 st.pattern, st.sound = 0, false
                 V.lights_veh, V.siren_sound = nil, false
-                hint("PATROL", "Lights and siren off.", 2)
+                hint("PATROUILLE", "Lumieres et sirene eteintes.", 2)
                 V.siren_job = nil
             elseif act == "done_on" then
                 V.siren_job = nil
@@ -4870,7 +4942,7 @@ V.tick_body = function(dt: number)
         V.want_lights, V.want_pattern = false, false
         local car = vehicle_of(me)
         if car == nil then
-            hint("PATROL", "Get in a police car first.", 3)
+            hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
         else
             local st = V.bar
             if st == nil or st.veh ~= car then
@@ -4914,7 +4986,7 @@ V.tick_body = function(dt: number)
                     want_pattern_now, sub, p3)
                 if not ok_e then
                     log("bar: siren state native failed: " .. tostring(err_e))
-                    hint("PATROL", "Light bar failed (see log).", 3)
+                    hint("PATROUILLE", "La barre lumineuse est en panne (voir journal).", 3)
                 else
                     st.pattern, st.sound = pattern, sound
                     V.siren_sound = sound
@@ -4928,10 +5000,10 @@ V.tick_body = function(dt: number)
                     end
                     V.bar_read = 0.8
                     log(string.format("bar: pattern=%d sound=%s", pattern, tostring(sound)))
-                    hint("PATROL", if pattern == 0 then "Lights off." elseif sound then string.format("Lights (pattern %d) and siren on.", pattern)
-                        else string.format("Lights on (pattern %d), siren off.", pattern), 2)
+                    hint("PATROUILLE", if pattern == 0 then "Lumieres eteintes." elseif sound then string.format("Feux (modele %d) et sirene allumes.", pattern)
+                        else string.format("Feux allumes (modele %d), sirene eteinte.", pattern), 2)
                     if want_siren then
-                        hint("PATROL", "TEST sound try " .. (V.snd_try + 1) .. "/5: " .. what, 3)
+                        hint("PATROUILLE", "TESTEZ le son essayez " .. (V.snd_try + 1) .. "/5: " .. what, 3)
                         log("bar: sound try " .. (V.snd_try + 1) .. ": " .. what)
                     end
                 end
@@ -4959,7 +5031,7 @@ V.tick_body = function(dt: number)
         if confirm("add_" .. kind) then
             add_station(me, kind)
         else
-            hint("PATROL", "Select \"Add " .. (if kind == "sheriff" then "sheriff's department" else "police station") .. " here\" again within 5 s to confirm.", 5)
+            hint("PATROUILLE", "Selectionnez \"Ajouter " .. (if kind == "sheriff" then "departement du sherif" else "poste de police") .. " ici\" a nouveau dans les 5 s pour confirmer.", 5)
         end
     end
     if want_remove_station then
@@ -4967,15 +5039,15 @@ V.tick_body = function(dt: number)
         if confirm("remove") then
             remove_nearest_station(me)
         else
-            hint("PATROL", "Select \"Remove nearest station\" again within 5 s to confirm.", 5)
+            hint("PATROUILLE", "Selectionnez a nouveau \" Supprimer la station la plus proche \" dans les 5 s pour confirmer.", 5)
         end
     end
     if V.want_restock or V.want_locker then
         V.want_restock, V.want_locker = false, false
         if not on_duty then
-            hint("PATROL", "Go on duty first (" .. ctl("duty") .. ").", 4)
+            hint("PATROUILLE", "Prenez d'abord votre service (" .. ctl("duty") .. ").", 4)
         elseif not near_station(me) then
-            hint("PATROL", "The locker room is at your stations.", 4)
+            hint("PATROUILLE", "Les vestiaires sont a vos postes.", 4)
         else
             V.open_locker(me)
         end
@@ -5027,29 +5099,31 @@ V.tick_body = function(dt: number)
                 elseif math.min(d_drv, d_car) <= C.TALK_KEY_M then
                     open_talk_menu()
                 else
-                    hint("TRAFFIC STOP", "Walk up to the driver first.", 3)
+                    hint("ARRET DE CIRCULATION", "Approchez-vous d'abord du chauffeur.", 3)
                 end
             elseif V.scene ~= nil and V.scene_near ~= nil and V.open_scene_talk() then
                 -- on foot next to a driver of the accident scene: its talk menu opened
             elseif vehicle_of(me) == nil and V.cop_near ~= nil and valid(V.cop_near) then
                 V.open_cop_menu(V.cop_near :: string) -- on foot next to an officer: talk
-            else
+            elseif V.shootout == nil then
                 self_initiated_stop(me)
             end
         end
         if want_end and V.respond ~= nil then
             want_end = false
-            V.cancel_respond("Call cancelled.")
+            V.cancel_respond("Intervention annulee.")
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         if want_end then
             want_end = false
             if stop ~= nil then
                 clear_stop(true)
-                hint("DISPATCH", "Callout ended.", 4)
+                hint("DISPATCH", "L'appel est termine.", 4)
             elseif V.scene ~= nil then
-                V.clear_scene(false, "You left the call.")
+                V.clear_scene(false, "Vous avez quitte l'appel.")
                 next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+            elseif V.shootout ~= nil then
+                V.clear_shootout(me, "Vous avez quitte l'intervention.")
             end
         end
         if want_transport then
@@ -5085,7 +5159,7 @@ V.tick_body = function(dt: number)
         V.update_radar(me, step)
         V.update_events(me, step)
         V.shop_me, V.shop_dt = me, step -- done by the shop's own handler below
-        V.update_chatter(step)
+        if V.shootout == nil then V.update_chatter(step) end
         V.shift_tick(step)
         V.work_timer -= step
         if V.work_timer <= 0 then
@@ -5110,11 +5184,12 @@ V.tick_body = function(dt: number)
         end
         if want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
             V.test = nil
-            hint("PATROL", "You are off duty. Go on duty first (" .. ctl("duty") .. ").", 4)
+            hint("PATROUILLE", "Vous n'etes pas en service. Prenez d'abord votre service (" .. ctl("duty") .. ").", 4)
         end
         want_accept, want_stop, want_end, want_transport, want_callout_now = false, false, false, false, false
     end
 
+    V.update_shootout(me, step)
     V.update_voice(step)
     V.update_drive_on(step)
 
@@ -5241,11 +5316,11 @@ vise.ui.on_hud(function()
     -- messages, stacked under the patrol box (or where it would be)
     local ty = 260 + (if show_hud and #hud_lines > 0 then 24 + #hud_lines * 20 else 0)
     for _, t in toasts do
-        if t.expires > clock_s then
+        if t.expires > clock_s and (V.show == nil or t ~= V.offer_toast) then
             local th = 34 + #t.lines * 18 + (if t.prompt ~= nil then 18 else 0)
             vise.ui.draw_rect(24, ty, 420, th, 0.03, 0.06, 0.16, 0.85, 6.0)
             vise.ui.draw_rect(24, ty, 4, th, 0.95, 0.75, 0.25, 1.0, 2.0)
-            vise.ui.draw_text(38, ty + 7, t.title, 0.98, 0.8, 0.35, 1.0)
+            vise.ui.draw_text(38, ty + 7, V.display_toast_title(t.title), 0.98, 0.8, 0.35, 1.0)
             for i, line in t.lines do
                 vise.ui.draw_text(38, ty + 9 + i * 18, line, 0.92, 0.94, 1.0, 1.0)
             end
@@ -5323,6 +5398,7 @@ local function cleanup(reason: string?)
     end
     V.release_backup(nil, true)
     V.clear_scene(true, nil)
+    V.clear_shootout(player_ped(), nil, true)
     if V.yield_release_all ~= nil then
         V.yield_release_all("unload")
     end
