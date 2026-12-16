@@ -4,57 +4,77 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-Leonida Patrol FR est un mod de patrouille policière pour GTA VI sur PC. Prenez votre service, répondez aux appels du central, contrôlez les conducteurs et poursuivez les suspects. Les contrôles et les interventions font progresser votre carrière et donnent accès à de nouveaux véhicules.
+Leonida Patrol vous permet d’incarner un agent de patrouille dans GTA VI. Prenez votre service, répondez au central, vérifiez les papiers des conducteurs et décidez de la suite du contrôle. Cette édition communautaire est basée sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2).
 
-Cette version communautaire est basée sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2). Elle ajoute une interface et des voix radio en français, de nouvelles interventions et des véhicules de patrouille.
+| | |
+| --- | --- |
+| **Jeu** | GTA VI sur PC, build `1.0.2.1` |
+| **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.5.0` ou plus récent |
+| **Version FR** | [v1.1.2-fr.3.4](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.4) |
+| **Licence du code** | [GPL-3.0](LICENSE) |
 
-## Installer le mod
+## Installation
 
-**Configuration de référence** — GTA VI PC, build `1.0.2.1`, avec VODKA et [VISE `0.6.2`](https://github.com/letilav0/VISE/releases/tag/v0.6.2).
+1. Fermez le jeu et téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.4.exe` depuis la [dernière release](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest).
+2. Lancez l’installateur. Si votre dossier n’est pas proposé, sélectionnez celui qui contient l’exécutable de votre runner ou celui où VISE est déjà installé (`vise_core.dll`).
+3. Cliquez sur **INSTALL** ou **UPDATE**, puis lancez GTA VI avec votre runner habituel.
 
-1. Fermez le jeu.
-2. Téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.4.exe` depuis la [release v1.1.2-fr.3.4](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.4).
-3. Lancez l’installateur. Si le jeu n’est pas détecté, choisissez le dossier qui contient `vodka.exe`.
-4. Cliquez sur **INSTALL** ou **UPDATE**, puis lancez GTA VI via VODKA.
-5. Rejoignez le commissariat de **Key Lento** et prenez votre service. Revenez au même point en service pour ouvrir le vestiaire, qui donne aussi accès au garage.
+L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il installe le VISE `0.5.2` inclus si VISE est absent ou trop ancien et que le runner est reconnu. Le mod est copié dans `scripts/` et le plugin d’uniformes et d’armurerie `leonida_native.asi` dans `plugins/`.
 
-## Les ajouts de la version FR
+Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Settings** et **Controls** permettent de régler les options du mod et les raccourcis clavier.
 
-- **Textes et voix.** Menus du mod, appels, objectifs, contrôles d’identité et notifications en français. Le central, votre agent et les autres unités utilisent des voix radio synthétisées en français. Les codes radio et les noms de lieux sont conservés.
-- **Nouvelles interventions.** Véhicule de fuite, carambolage au carrefour, vol à l’arraché, fusillade entre bandes, embuscade au parking et règlement de comptes.
-- **Poursuites et vols à l’étalage.** Le mod cherche un point sur la route pour les véhicules suspects et peut utiliser un conducteur déjà dans la circulation. Le vol à l’étalage se déroule près d’un commerce.
-- **Garage.** Variantes de police de la Bravado Buffalo, de la Buffalo Classic et de la Gauntlet. Les véhicules se débloquent selon le grade et le budget.
+<details>
+<summary>Installation manuelle</summary>
+
+1. Installez VISE pour votre runner avec `Install-VISE.cmd` du [VISE Runner Bundle](https://github.com/letilav0/VISE/releases).
+2. Copiez le contenu du dossier [`scripts/`](scripts) dans le dossier `scripts/` de VISE. Copiez également [`leonida_native.asi`](plugins/leonida_native.asi) dans `plugins/` pour les fonctions liées à l’armurerie et aux uniformes.
+3. Dans la section `[vise]` de `vise.ini`, activez `enable_overlay = true` et utilisez au moins `max_source_bytes = 262144` et `tick_hz = 144`.
+4. Lancez le jeu. La ligne `leonida_patrol: loaded` dans `vise.log` confirme le chargement du mod.
+
+</details>
+
+## Premiers pas en patrouille
+
+1. **Prenez votre service.** Rejoignez le commissariat de **Key Lento** et utilisez l’invite de prise de service.
+2. **Passez au vestiaire et au garage.** Le vestiaire donne accès à l’équipement, aux soins et au **Garage de police**. Choisissez un véhicule de patrouille et équipez-le selon votre budget et votre grade.
+3. **Répondez au central.** Acceptez une intervention et suivez le repère sur la carte. Vous pouvez aussi faire ranger de votre propre initiative le véhicule devant vous.
+4. **Faites le contrôle.** À la fenêtre du conducteur, demandez son permis, vérifiez sa plaque ou faites un alcootest. Selon le résultat, vous pouvez le laisser repartir, le verbaliser ou l’arrêter.
+5. **Terminez l’intervention.** Emmenez un suspect arrêté au commissariat ou demandez un transport. Les interventions et les contrôles justifiés font progresser votre carrière.
+
+Pour ajouter un poste à Vice City ou ailleurs, placez-vous devant l’entrée et ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Lieux**. Sélectionnez **Ajouter un commissariat de police ici** ou **Ajouter le service du sherif ici** deux fois de suite pour confirmer. Pour le garage, utilisez **Placer le garage ici** depuis un espace dégagé, face à la direction dans laquelle les véhicules doivent apparaître.
+
+## Commandes
+
+Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifier dans l’onglet **Controls** de l’installateur.
+
+| Action | Manette | Clavier |
+| --- | --- | --- |
+| Prendre ou quitter le service à un commissariat | `LB` + croix bas | `Alt` + `P` |
+| Accepter un appel | Croix droite ou `LB` + croix droite | `Alt` + `Y` |
+| Faire ranger un véhicule ou parler au conducteur arrêté à proximité | Croix gauche ou `LB` + croix haut | `Alt` + `R` |
+| Demander des renforts | Menu `F4` | `Alt` + `B` |
+| Quitter une intervention en cours | `LB` + croix gauche | `Alt` + `X` |
+| Demander un transport de détenu | `RB` + croix droite | `Alt` + `T` |
+| Activer ou couper les gyrophares | `RB` + croix haut | `Q` |
+| Activer ou couper la sirène | `RB` + croix bas | `G` |
+| Donner un ordre en visant | `X` | `Alt` + `G` |
+
+Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider et `B` pour revenir. Au garage, `LB` et `RB` changent de modèle, `A` achète le véhicule ou ouvre son équipement, `X` permet de prendre le véhicule et `B` ferme le menu.
+
+## Nouveautés de l’édition FR
+
+- **Traduction et doublage radio.** Menus, objectifs, contrôles d’identité, notifications et échanges radio en français. Le central, votre agent et les autres unités ont des voix synthétisées en français. Vous entendrez toujours les codes radio et les noms de lieux du mod.
+- **Six interventions supplémentaires.** Véhicule de fuite, carambolage au carrefour, vol à l’arraché, fusillade entre bandes, embuscade au parking et règlement de comptes.
+- **Missions à la demande.** Une fois en service et libre de toute intervention, ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Tester une mission**. Choisissez un appel puis fermez le menu.
+- **Nouveaux véhicules de patrouille.** Versions police des Bravado Buffalo, Buffalo Classic et Gauntlet.
+- **Placement des suspects.** Le mod cherche un point sur la route pour les véhicules suspects et peut utiliser un conducteur déjà dans la circulation. Le vol à l’étalage commence près d’un commerce.
 - **Discipline.** Une sanction pour usage de la force peut entraîner un avertissement et une pénalité sans mettre automatiquement fin au service.
 
-## Commandes Xbox
+## Problèmes connus
 
-Les raccourcis et les icônes de manette du mod d’origine sont conservés. Suivez les boutons affichés à l’écran pour les interactions avec les conducteurs et les autres agents.
-
-| Action | Bouton |
-| --- | --- |
-| Prendre ou quitter le service à un commissariat | `LB` + croix bas |
-| Accepter un appel proposé par le central | Croix droite ou `LB` + croix droite |
-| Faire ranger un véhicule ou ouvrir le dialogue près du conducteur arrêté | Croix gauche ou `LB` + croix haut |
-| Quitter une intervention en cours | `LB` + croix gauche |
-| Demander un transport de détenu | `RB` + croix droite |
-| Activer ou couper les gyrophares | `RB` + croix haut |
-| Activer ou couper la sirène | `RB` + croix bas |
-| Donner un ordre en visant | `X` |
-| Naviguer dans le vestiaire, valider, revenir | Croix directionnelle, `A`, `B` |
-| Changer de modèle au garage, acheter ou ouvrir l’équipement, prendre le véhicule, revenir | `LB` / `RB`, `A`, `X`, `B` |
-
-Les raccourcis clavier sont réglables dans l’onglet **Controls** de l’installateur.
-
-## Tester une mission ou patrouiller à Vice City
-
-- **Rejouer une intervention à la demande.** Prenez votre service et terminez l’intervention en cours. Ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Tester une mission**, choisissez un appel, puis fermez le menu F4.
-- **Ajouter un commissariat.** Placez-vous devant l’entrée du commissariat voulu à Vice City. Ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Lieux → Ajouter un commissariat de police ici** et sélectionnez l’action deux fois pour confirmer. Pour le garage, utilisez **Placer le garage ici** depuis un espace dégagé, en regardant dans la direction où les véhicules doivent apparaître.
-
-## Compatibilité et problèmes connus
-
-- Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés utilisent donc des caractères sans accent. L’installateur et certains libellés secondaires restent en anglais.
-- La version française a été jouée avec VODKA et VISE `0.6.2`. Les ajouts de la révision `1.1.2-fr.3.4` ont aussi été vérifiés avec le banc de test VISE. Les trois fusillades restent à confirmer en jeu avec une manette physique.
-- Si le mod ne se charge pas, ouvrez **SHOW vise.log** dans l’installateur et cherchez `leonida_patrol: loaded`. Pour signaler un problème dans **Issues**, indiquez votre version de VISE, le nom de la mission ou du menu concerné, votre type de manette et les lignes pertinentes du journal.
+- Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. L’installateur et certains libellés secondaires restent en anglais.
+- Les trois nouvelles fusillades ont été vérifiées dans le banc de test VISE. Elles restent à confirmer en jeu avec une manette physique.
+- En cas de problème, ouvrez **SHOW vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source
 
@@ -74,6 +94,6 @@ Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bu
 
 ## Crédits et licences
 
-- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. Le code distribué sous GPL est couvert par la [licence GPL-3.0](LICENSE). Voir les [crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits) pour les sources et licences de ses ressources.
+- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits).
 - **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
-- **Voix françaises** générées avec [Piper](https://github.com/rhasspy/piper), d’après les modèles [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium) pour le central et [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium) pour le terrain.
+- **Voix françaises** générées avec Piper, d’après les modèles SIWIS pour le central et UPMC pour le terrain. [Piper](https://github.com/rhasspy/piper), [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium), [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium).
