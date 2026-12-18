@@ -40,9 +40,15 @@ return function(M: any)
         end
     end
 
+    -- "Alt+P or LB + D-pad Down", with the player's own key bindings
+    local function both(name: string): string
+        local controls = C.CONTROLS and C.CONTROLS[name]
+        return if controls ~= nil then controls[1] .. " ou " .. controls[2] else ""
+    end
+
     local function build_duty()
         duty = bridge:add_menu("leonida_patrol", "Leonida Patrol", "Votre service : service, appels, secours, radio.")
-        duty:add_action("duty", "Prendre son service", "Alt+P ou LB + D-pad Down, dans un commissariat.", function()
+        duty:add_action("duty", "Prendre son service", both("duty") .. ", dans un commissariat.", function()
             want("duty")
         end)
         duty:add_action("clear_suspension", "Lever la suspension", "Autorise la reprise du service au commissariat.", function()
@@ -51,19 +57,19 @@ return function(M: any)
         duty:add_action("callout_now", "Demander une intervention au central", "Le central vous appelle aussitot.", function()
             want("callout")
         end)
-        duty:add_action("accept", "Accepter l'appel en attente", "Alt+Y ou D-pad Right pendant qu'un appel est en attente.", function()
+        duty:add_action("accept", "Accepter l'appel en attente", both("accept") .. " pendant qu'un appel est en attente.", function()
             want("accept")
         end)
-        duty:add_action("traffic_stop", "Faire ranger le vehicule devant vous", "Alt+R ou D-pad Left.", function()
+        duty:add_action("traffic_stop", "Faire ranger le vehicule devant vous", both("stop") .. ".", function()
             want("stop")
         end)
-        duty:add_action("end_callout", "Terminer l'intervention ou le controle", "Alt+X ou LB + D-pad Left.", function()
+        duty:add_action("end_callout", "Terminer l'intervention ou le controle", both("finish") .. ".", function()
             want("end")
         end)
-        duty:add_action("backup", "Demander des renforts", "Alt+B ou LB + D-pad Down en patrouille. Police, ambulance ou depanneuse.", function()
+        duty:add_action("backup", "Demander des renforts", C.CONTROLS.backup[1] .. ". Choisissez un renfort de police, une ambulance ou une depanneuse.", function()
             V.want_backup = true
         end)
-        duty:add_action("transport", "Demander un transport de detenus", "Alt+T ou RB + D-pad Right.", function()
+        duty:add_action("transport", "Demander un transport de detenus", both("transport") .. ".", function()
             want("transport")
         end)
         duty:add_action("dismiss_partner", "Renvoyer mon collegue", "Parlez a un agent a pied pour l'inviter en patrouille.", function()
@@ -117,7 +123,7 @@ return function(M: any)
         end)
         switch(settings, "r_chatter", "Trafic radio des autres unites", "De courts textes d'autres unites de temps en temps.", V.radio_chatter,
             keep("radio_chatter", "radio_chatter"))
-        switch(settings, "hud", "HUD de patrouille", "Alt+H.", M.get("hud"), function(on: boolean)
+        switch(settings, "hud", "HUD de patrouille", C.CONTROLS.hud[1] .. ".", M.get("hud"), function(on: boolean)
             want("set_hud", on)
         end)
         switch(settings, "own_suspects", "Generer les suspects des appels", "La voiture ou la personne suspecte d'un appel est creee pour l'appel. Eteint : une voiture ou une personne au hasard a proximite, comme auparavant.", C.SUSPECT_OWN == true, function(on: boolean)
@@ -132,13 +138,13 @@ return function(M: any)
         settings:add_action("screen", "Taille de l'ecran de l'icone : " .. M.screen_name(), "Changez-le si les icones de la station se trouvent au mauvais endroit.", function()
             V.screen_preset = V.screen_preset % #C.SCREEN_PRESETS + 1
             vise.storage.set("icon_screen_preset", V.screen_preset)
-            settings:set_label("screen", "Icon screen size: " .. M.screen_name())
+            settings:set_label("screen", "Taille de l'ecran de l'icone : " .. M.screen_name())
             V.want_screen_read = true
         end)
     end
 
     local function build_uniform()
-        switch(settings, "uniform", "Uniforme de service", "En service, vous portez un uniforme de police et gardez votre propre tete. En dehors du service, vos propres vetements.", V.uniform_enabled, function(on: boolean)
+        switch(settings, "uniform", "Mettre l'uniforme automatiquement", "On : partir en service vous habille immediatement. Off : vous conservez vos propres vetements jusqu'a ce que vous utilisiez la boutique d'uniformes dans les vestiaires.", V.uniform_enabled, function(on: boolean)
             V.uniform_enabled = on
             vise.storage.set("uniform_on_duty", on)
             if on and V.morph_enabled then
@@ -207,7 +213,7 @@ return function(M: any)
     end
 
     -- ---------------------------------------------------------------------
-    -- Test pages (Settings -> "Show test menus")
+    -- Test pages (Settings -> "Afficher les menus de tests")
     -- ---------------------------------------------------------------------
     local function build_tests()
         tests = bridge:add_menu("leonida_patrol_test", "Leonida Patrol : appels de test", "Demarrez un appel immediatement (en service).")
@@ -216,6 +222,16 @@ return function(M: any)
             { "t_late", "Driver: stops, then runs", "Drives off when you walk up.", "traffic", "flee_late" },
             { "t_stall", "Driver: ignores you", "Keeps driving until the siren is on.", "traffic", "stall" },
             { "t_comply", "Driver: cooperative", "Pulls over and waits.", "traffic", "comply" },
+            { "t_ty_coward", "Type: coward", "Runs at once; gives up when you fire.", "traffic", "coward" },
+            { "t_ty_hothead", "Type: hothead", "Rams you, gets out and insults you.", "traffic", "hothead" },
+            { "t_ty_gambler", "Type: gambler", "Never brakes, never gives up while the car runs.", "traffic", "gambler" },
+            { "t_ty_pro", "Type: cold pro", "Walk up, then walk away: runs on foot.", "traffic", "pro" },
+            { "t_ty_drunk", "Type: drunk", "Weaves and brakes for no reason.", "traffic", "drunk" },
+            { "t_ty_loudmouth", "Type: loudmouth", "Runs, rolls slowly beside your car, then floors it.", "traffic", "loudmouth" },
+            { "t_ty_runaway", "Type: runaway", "Stops, leaves the car and runs.", "traffic", "runaway" },
+            { "t_ty_stubborn", "Type: stubborn", "Stays in the car until it is damaged.", "traffic", "stubborn" },
+            { "t_ty_maniac", "Type: maniac", "Random directions.", "traffic", "maniac" },
+            { "t_ty_clever", "Type: clever", "Feints turns.", "traffic", "clever" },
             { "t_armed", "Driver: armed", "Pulls over, then attacks or runs.", "robbery", "comply", true },
             { "t_shoplift", "On foot: cooperative", "Walk up and talk.", "shoplift", "comply" },
             { "t_foot_flee", "On foot: runs away", "Bolts when you get within 11 m.", "shoplift", "flee_early" },
@@ -226,6 +242,18 @@ return function(M: any)
             local e = t
             tests:add_action(e[1], e[2], e[3], function()
                 V.test = { kind = e[4], mood = e[5], label = e[2], armed = e[6] }
+                log("test menu: clicked '" .. e[2] .. "'")
+            end)
+        end
+        -- test person right in front of you (to remove: this loop and "if t.ahead" in V.run_test)
+        for _, t in {
+            { "t_ahead_comply", "In front of me: cooperative", "Shoplifter, does not run.", "shoplift", "comply" },
+            { "t_ahead_flee", "In front of me: runs at once", "Shoplifter, bolts right away.", "shoplift", "flee_early" },
+            { "t_ahead_stall", "In front of me: refuses first talk", "Disturbance.", "disturbance", "stall" },
+        } do
+            local e = t
+            tests:add_action(e[1], e[2], e[3], function()
+                V.test = { kind = e[4], mood = e[5], label = e[2], ahead = true }
                 log("test menu: clicked '" .. e[2] .. "'")
             end)
         end
@@ -264,6 +292,12 @@ return function(M: any)
                 V.modtest_want = what
             end)
         end
+        tools:add_action("wpn_part", "Test d'arme : fixer une piece (pistolet)", "Tenez le pistolet. Non verifie : peut planter.", function()
+            V.weapon_test_want = "part"
+        end)
+        tools:add_action("wpn_anim", "Test d'arme : inspecter l'animation", "Nom du clip suivant a chaque pression.", function()
+            V.weapon_test_want = "anim"
+        end)
         tools:add_action("modscan", "Pieces detachees automobiles : ecrire la liste dans le journal", "", function()
             V.modscan_want = true
         end)
@@ -361,7 +395,7 @@ return function(M: any)
         end
         sync_t = 0.0
         if duty ~= nil then
-            duty:set_label("duty", if M.get("duty") then "Go off duty" else "Go on duty")
+            duty:set_label("duty", if M.get("duty") then "Terminer le service" else "Prendre son service")
         end
         set_switch(settings, "hud", M.get("hud"))
         set_switch(settings, "uniform", V.uniform_enabled == true)

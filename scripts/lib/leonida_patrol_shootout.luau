@@ -275,8 +275,12 @@ return function(M: any)
             for _, ped in V.nearby_peds(me) do
                 pending.known[ped] = true
             end
-            local accepted, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32",
-                pending.model, pending.x, pending.y, pending.z, pending.h)
+            local accepted, taken
+            if V.create_ped ~= nil then
+                accepted, taken = pcall(V.create_ped, pending.model, pending.x, pending.y, pending.z, pending.h)
+            else
+                accepted, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", pending.model, pending.x, pending.y, pending.z, pending.h)
+            end
             if not accepted or (taken ~= 0 and taken ~= 1) then
                 retry_actor(me, s, "create queue rejected the ped")
             elseif taken == 1 then

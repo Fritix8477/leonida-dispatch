@@ -20,7 +20,7 @@ return function(M: any)
     local nearby_vehicles = M.nearby_vehicles
 
     C.SHOW_CAM_HASH = 0x19286A9 -- joaat("DEFAULT_SCRIPTED_CAMERA")
-    -- The fixed place: { x, y, z, h }, h in RADIANS, the way the cars look. F4 page Places, "Put the patrol car shop here"
+    -- The fixed place: { x, y, z, h }, h in RADIANS, the way the cars look. F4 page Places, "Placer le garage ici"
     -- saves your own, which comes first. C.SHOP_DOOR { x, y, z } only if the prompt has to be somewhere else.
     C.SHOP_DOOR = nil :: any
     C.SHOP_SPOT = { x = -2744.37, y = -6239.94, z = 4.07, h = -2.306 } :: any -- Key Lento police department (in game)
@@ -177,11 +177,11 @@ return function(M: any)
     function V.shop_route()
         local d = door_of()
         if d == nil then
-            hint("PATROL CAR SHOP", "Garage introuvable. Dans F4, ouvrez Leonida Patrol : Lieux, puis \" Placer le garage ici \".", 7)
+            hint("GARAGE DE POLICE", "Garage introuvable. Dans F4, ouvrez Leonida Patrol : Lieux, puis \" Placer le garage ici \".", 7)
             return
         end
         V.set_route(d.x, d.y, d.z)
-        hint("PATROL CAR SHOP", "Le garage est indique sur la carte.", 5)
+        hint("GARAGE DE POLICE", "Le garage est indique sur la carte.", 5)
     end
 
     -- every tick, on and off duty
@@ -195,7 +195,7 @@ return function(M: any)
                 V.shop_spot = p
                 vise.storage.set("shop_spot", p)
                 log(string.format("shop place: { x = %.2f, y = %.2f, z = %.2f, h = %.3f }", x, y :: number, z :: number, p.h))
-                hint("PATROL CAR SHOP", "Garage installe. Les vehicules apparaitront dans la direction de votre regard.", 5)
+                hint("GARAGE DE POLICE", "Garage installe. Les vehicules apparaitront dans la direction de votre regard.", 5)
                 if V.shop_blip ~= nil then
                     M.GameUI.remove_blip(V.shop_blip)
                     V.shop_blip = nil
@@ -214,7 +214,7 @@ return function(M: any)
             return
         end
         if V.shop_blip == nil then
-            V.shop_blip = M.GameUI.blip({ coords = { x = d.x, y = d.y, z = d.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE })
+            V.shop_blip = M.GameUI.blip({ coords = { x = d.x, y = d.y, z = d.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" })
         end
         local near = (d.x - x) ^ 2 + (d.y - (y :: number)) ^ 2 < C.SHOP_PROMPT_M ^ 2
         if not near or not M.on_duty() or V.show ~= nil or vehicle_of(me) ~= nil then
@@ -352,6 +352,8 @@ return function(M: any)
         return nil
     end
     local function drop_car(s: any)
+        V.shop_read_job = nil
+        V.shop_list_cache = nil
         local car = s.car
         s.car = nil
         if car ~= nil and valid(car) and not (s.own ~= nil and s.own.car == car) then
@@ -525,6 +527,10 @@ return function(M: any)
                 hide(kept.car, false)
                 call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", kept.car, 2)
             elseif s.wait >= 0.5 then
+                local look = V.shop_looks[s.look_key]
+                if look ~= nil and kept.look ~= look and not V.shop_read_step(kept.car) then
+                    return
+                end
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", kept.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
                 preview_serial += 1
@@ -596,6 +602,10 @@ return function(M: any)
             end
         elseif not valid(s.car) then
             fail(s, "Le vehicule a disparu. Essayez le suivant.", "car vanished in phase " .. s.phase)
+        elseif s.phase == "read" then
+            if not V.shop_read_step(s.car) then return end
+            s.phase = "ready"
+            V.shop_start(s, s.car, model)
         elseif s.phase == "preset" then
             if s.wait < 0.25 then
                 return -- the engine initializes the default vehicle parts just after creation
@@ -607,8 +617,8 @@ return function(M: any)
             end
             s.phase, s.wait = "settle", 0
         elseif s.phase == "settle" then
-            if s.wait < 0.7 then
-                return -- its parts need a moment, and it drops onto its wheels
+            if s.wait < 0.7 or not V.shop_read_step(s.car) then
+                return -- its parts need a moment and it drops onto its wheels; then they are read
             end
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
@@ -675,6 +685,7 @@ return function(M: any)
                 s.phase = "look_start"
             end
         elseif s.phase == "look_start" then
+            if V.shop_looks[s.look_key] ~= nil and not V.shop_read_step(s.car) then return end
             s.look_job = V.shop_look_job(s.car, model, s.look_key)
             s.phase = "look"
         elseif s.phase == "look" and (s.look_job == nil or V.shop_look_step(s.look_job)) then
@@ -692,6 +703,7 @@ return function(M: any)
             return
         end
         V.show = nil
+        V.shop_read_job = nil
         if s.shop ~= nil then
             V.shop_revert(s) -- the car stays in the world: nobody paid for these changes
         end
@@ -820,7 +832,7 @@ return function(M: any)
         end
         call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", me, car, -1)
         V.start_car = { car = car, t = 1.0 } -- the seat change shows a moment later
-        hint("PATROL CAR SHOP", string.format("Vehicule pret. Il vous reste $%d.", V.pay), 6)
+        hint("GARAGE DE POLICE", string.format("Vehicule pret. Il vous reste $%d.", V.pay), 6)
     end
 
     local function open(me: string)
@@ -828,7 +840,7 @@ return function(M: any)
             return
         end
         if vehicle_of(me) ~= nil then
-            hint("PATROL CAR SHOP", "Sortez d'abord du vehicule.", 4)
+            hint("GARAGE DE POLICE", "Sortez d'abord du vehicule.", 4)
             return
         end
         local spot = spot_of()
@@ -861,7 +873,7 @@ return function(M: any)
             return if offers[a].name ~= offers[b].name then offers[a].name < offers[b].name else a < b
         end)
         if #models == 0 then
-            hint("PATROL CAR SHOP", "Aucun modele connu. Approchez-vous d'un vehicule de police.", 6)
+            hint("GARAGE DE POLICE", "Aucun modele connu. Approchez-vous d'un vehicule de police.", 6)
             return
         end
         local groups, variants = {}, {}
@@ -900,7 +912,7 @@ return function(M: any)
             return
         end
         if V.owned_models[model] then
-            V.shop_start(s, s.car, model)
+            s.phase = "read"
             return
         end
         local name = offer.name
@@ -918,7 +930,7 @@ return function(M: any)
         V.own_model(model)
         V.unlocked[s.car] = true -- own_model forgot all cars; this one stays locked until it is taken
         log("showroom: bought " .. name .. " model " .. model)
-        V.shop_start(s, s.car, model) -- it is yours: straight on to its equipment
+        s.phase = "read" -- it is yours: straight on to its equipment
     end
 
     local function preview(s: any)
@@ -1052,7 +1064,7 @@ return function(M: any)
         if not ok then
             log("showroom: error, closing: " .. tostring(err))
             V.close_showroom(false)
-            hint("PATROL CAR SHOP", "Le garage a ferme a la suite d'une erreur.", 4)
+            hint("GARAGE DE POLICE", "Le garage a ferme a la suite d'une erreur.", 4)
         end
     end
 
@@ -1161,8 +1173,62 @@ return function(M: any)
         if s.note ~= nil then
             UI.text(s.note, cx, top + 232, { size = psize, capline = true, align = "center", color = { 255, 190, 120, 1 } })
         end
-        UI.text(keys, cx, top + 200, { size = psize, capline = true,
-            align = "center", color = C.HUD_SOFT })
+        Draw.round_rect(px, py, PW, PH, 12 * sc, C.G_D)
+        put(string.format("PATROL CAR SHOP   /   %d OF %d", s.idx, #s.models), px + 32 * sc, py + 22 * sc, 13, "plain", C.G_M, nil, 460 * sc)
+        put(offer.name, px + 30 * sc, py + 58 * sc, 30, "bold", C.G_W, nil, 600 * sc)
+        put(string.format("$%d", offer.price), px + PW - 32 * sc, py + 30 * sc, 26, "bold", C.G_W, "right")
+        local owned = V.owned_models[model] == true
+        local state = if s.own ~= nil and s.own.model == model then "VOTRE VOITURE" elseif owned then "LE VOTRE"
+            elseif locked then "RANG " .. string.upper(rank_name(offer.xp)) .. " OBLIGATOIRE" else string.format("IL VOUS RESTE $%d", V.pay)
+        local bad = locked and not owned
+        local scol = if bad then C.G_H else C.G_C
+        local rx = px + PW - 32 * sc
+        put(state, rx, py + 91 * sc, 16, "bold", scol, "right", 300 * sc)
+        if bad then -- a padlock: shackle outline over a body, drawn with two round boxes and a block
+            local lw = Draw.measure(state, V.cap(16 * sc, "bold"), "bold")
+            local lx, ly = rx - lw - 34 * sc, py + 87 * sc
+            Draw.round_rect(lx + 3 * sc, ly, 14 * sc, 14 * sc, 6 * sc, C.G_H)
+            Draw.round_rect(lx + 6 * sc, ly + 3 * sc, 8 * sc, 12 * sc, 4 * sc, C.G_D)
+            Draw.round_rect(lx, ly + 8 * sc, 20 * sc, 15 * sc, 3 * sc, C.G_H)
+        end
+        if s.note ~= nil then
+            put(s.note, px + 32 * sc, py + 104 * sc, 14, "plain", C.G_H, nil, 560 * sc)
+        end
+        Draw.rect(px + 32 * sc, py + 143 * sc, PW - 64 * sc, 2 * sc, C.G_T)
+        -- key hints: a dark cap, then what it does
+        local hy = py + 177 * sc
+        local kh = 30 * sc
+        local cx = px + 32 * sc
+        local key = function(control: string)
+            local label = V.label(control)
+            local ks = V.cap(12 * sc, "bold")
+            local kw = math.max(Draw.measure(label, ks, "bold") + 18 * sc, 32 * sc)
+            Draw.round_rect(cx, hy, kw, kh, 5 * sc, C.G_S)
+            put(label, cx + kw / 2, hy + 9 * sc, 12, "bold", C.G_W, "center")
+            cx += kw + 6 * sc
+        end
+        local act = function(label: string, col: any)
+            put(label, cx + 4 * sc, hy + 7 * sc, 15, "bold", col)
+            cx += Draw.measure(label, V.cap(15 * sc, "bold"), "bold") + 8 * sc + 34 * sc
+        end
+        if s.phase ~= "failed" and s.phase ~= "ready" and s.phase ~= "read" then
+            put("The car is on its way...", cx, hy + 7 * sc, 15, "plain", C.G_M)
+            cx += 300 * sc
+        else
+            key("shop_prev")
+            key("shop_next")
+            act("Changer", C.G_W)
+            if s.phase ~= "failed" then
+                key("shop_change")
+                act(if owned then "Personnaliser" else "Acheter", if bad then C.G_M else C.G_W)
+                if owned then
+                    key("shop_pay")
+                    act("Prendre", C.G_W)
+                end
+            end
+        end
+        key("shop_back")
+        act("Partir", C.G_W)
     end
 
     -- plain overlay panel, only when the kit HUD is off

@@ -17,11 +17,12 @@ return function(M: any)
     C.YIELD_RANGE_M = 100 -- (the list itself ends at about 60 m)
     C.YIELD_MIN_M = 7 -- closer than this: no time to pull aside
     C.YIELD_MAX_CARS = 6
-    C.YIELD_CHECK_S = 0.6
+    C.YIELD_CHECK_S = 0.3
     C.YIELD_AHEAD_DOT = 0.55 -- the car lies in front of the patrol car (cosine of the angle)
     C.YIELD_SAME_WAY_DOT = 0.2 -- and drives about the same way (oncoming traffic is left alone)
-    C.YIELD_SIDE_M = 4 -- it waits this far to the right of its lane
-    C.YIELD_STEP_M = 22 -- ... this far ahead
+    C.YIELD_SIDE_M = 4 -- it waits this far beside its lane
+    C.YIELD_LANE_M = 1.5 -- further left of the patrol car's line than this: it goes left, out of the way
+    C.YIELD_STOPPED_M = 5 -- this close to its spot at the side: it stops and waits
     C.YIELD_MAX_S = 20 -- never longer than this in one go
     C.YIELD_AGAIN_S = 15 -- a car that was let go is not asked again for this long
     C.YIELD_STOP_RADIUS_M = 70 -- traffic stop: cars this close to the stopped cars that drive toward them are halted
@@ -29,6 +30,7 @@ return function(M: any)
 
     V.yielding = {} :: { [string]: any } -- vehicle -> { drv, t, mode }
     V.yield_cool = {} :: { [string]: number }
+    V.yield_due = {} :: { [string]: number } -- vehicle -> when its driver has noticed us
     local check_t = 0.0
     local seen_n = -1
 
@@ -37,10 +39,10 @@ return function(M: any)
         if s ~= nil and (h == s.vehicle or h == s.driver) then
             return true
         end
-        if V.backup ~= nil and h == (V.backup :: any).car then
-            return true
+        if V.event ~= nil and (V.event :: any).car == h then
+            return true -- the traffic offender is about to be stopped
         end
-        if V.pre ~= nil and h == (V.pre :: any).car then
+        if V.is_backup_car(h) then
             return true
         end
         if V.sp ~= nil and h == (V.sp :: any).car then
@@ -88,7 +90,7 @@ return function(M: any)
     local function release(veh: string, y: any, why: string)
         V.yielding[veh] = nil
         V.yield_cool[veh] = M.clock()
-        if valid(y.drv) and valid(veh) and not is_dead(y.drv) and driver_of(veh) == y.drv then
+        if not ours(veh) and valid(y.drv) and valid(veh) and not is_dead(y.drv) and driver_of(veh) == y.drv then
             V.ai("yield", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", y.drv, veh, 14.0, C.STYLE_NORMAL, false)
         end
         log(string.format("yield: a car is let go (%s, %.0f s)", why, y.t))
@@ -138,6 +140,8 @@ return function(M: any)
             local drop: string? = nil
             if not valid(veh) or not valid(y.drv) or is_dead(y.drv) then
                 V.yielding[veh] = nil
+            elseif ours(veh) then
+                V.yielding[veh] = nil -- became the stop's car meanwhile: no more orders from here
             elseif y.t > C.YIELD_MAX_S then
                 drop = "time is up"
             elseif src == nil then
@@ -146,6 +150,13 @@ return function(M: any)
                 V.ai("yield_halt", "VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", veh, 8.0, C.YIELD_HALT_S, false, false) -- the halt runs out: again
             elseif mode == "lights" and mx ~= nil then
                 local vx, vy = pos(veh)
+                if y.tx ~= nil and vx ~= nil then
+                    local ex, ey = (vx :: number) - y.tx, (vy :: number) - y.ty
+                    y.parked = y.parked or ex * ex + ey * ey < C.YIELD_STOPPED_M * C.YIELD_STOPPED_M
+                    if y.parked then -- short halts, so it drives off soon after the release
+                        V.ai("yield_halt", "VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", veh, 8.0, 1, false, false)
+                    end
+                end
                 local fx, fy = forward(src :: string)
                 if vx ~= nil and fx ~= nil and (((vx :: number) - (mx :: number)) * (fx :: number) + ((vy :: number) - (my :: number)) * (fy :: number)) < -12 then
                     drop = "the patrol car has passed"
@@ -156,6 +167,7 @@ return function(M: any)
             end
         end
         if src == nil then
+            table.clear(V.yield_due)
             return
         end
         local sx, sy = pos(src :: string)
@@ -185,13 +197,25 @@ return function(M: any)
                             local ahead = (dx * (sfx :: number) + dy * (sfy :: number)) / d
                             local same = (vfx :: number) * (sfx :: number) + (vfy :: number) * (sfy :: number)
                             if ahead >= C.YIELD_AHEAD_DOT and same >= C.YIELD_SAME_WAY_DOT then
-                                local z = select(3, pos(veh))
-                                local tx = (vx :: number) + (vfx :: number) * C.YIELD_STEP_M + (vfy :: number) * C.YIELD_SIDE_M
-                                local ty = (vy :: number) + (vfy :: number) * C.YIELD_STEP_M - (vfx :: number) * C.YIELD_SIDE_M
-                                if V.ai("yield", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->",
-                                    drv, veh, tx, ty, (z :: number), 6.0, 1, 0, C.STYLE_NORMAL, 2.5, 12.0) then
-                                    V.yielding[veh] = { drv = drv, t = 0.0, mode = mode }
-                                    count += 1
+                                -- drivers notice us one after another: near ones first, each a bit differently
+                                local due = V.yield_due[veh]
+                                if due == nil then
+                                    V.yield_due[veh] = now + 0.2 + d / 60 + math.random() * 0.6
+                                elseif now >= due then
+                                    local z = select(3, pos(veh))
+                                    local v = speed(veh)
+                                    local step_m = math.clamp(v * 2.5, 18, 45) -- fast cars get more road to slow down
+                                    -- cars left of the patrol car must not cross its path to the right
+                                    local lat = dx * (sfy :: number) - dy * (sfx :: number) -- > 0: right of the patrol car
+                                    local side = if lat < -C.YIELD_LANE_M then -C.YIELD_SIDE_M else C.YIELD_SIDE_M
+                                    local tx = (vx :: number) + (vfx :: number) * step_m + (vfy :: number) * side
+                                    local ty = (vy :: number) + (vfy :: number) * step_m - (vfx :: number) * side
+                                    if V.ai("yield", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->",
+                                        drv, veh, tx, ty, (z :: number), math.clamp(v * 0.7, 5, 14), 1, 0, C.STYLE_NORMAL, 2.5, 12.0) then
+                                        V.yield_due[veh] = nil
+                                        V.yielding[veh] = { drv = drv, t = 0.0, mode = mode, tx = tx, ty = ty }
+                                        count += 1
+                                    end
                                 end
                             end
                         elseif d <= C.YIELD_STOP_RADIUS_M then

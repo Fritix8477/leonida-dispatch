@@ -29,7 +29,7 @@
 --   drunk         the person has been drinking (like dui, without the car)
 --   carry_item    { text, arrest, theft, chance }: what a frisk finds
 --   arrest_chance chance the crime alone justifies an arrest (e.g. threats)
-return {
+local calls = {
     {
         id = "traffic", title = "Infraction au code de la route", weight = 3,
         brief = "Un conducteur vient de griller un feu rouge.",
@@ -253,3 +253,32 @@ return {
         moods = { stall = 0.4 }, warrant = 0.1, contraband = 0.1,
     },
 }
+
+local variants = {
+    traffic = { "Un automobiliste vient de bruler un feu rouge.", "Signalement d'un vehicule qui ne respecte pas les feux." },
+    reckless = { "Des temoins signalent une conduite dangereuse.", "Un vehicule coupe la route aux autres conducteurs a vive allure." },
+    stolen = { "Un vehicule vole vient d'etre repere.", "Un lecteur de plaque signale une voiture volee dans le secteur." },
+    dui = { "Un conducteur ne tient pas sa voie. Ivresse possible.", "Un automobiliste signale un conducteur possiblement alcoolise." },
+    hitrun = { "Delit de fuite confirme dans le secteur.", "Un conducteur a quitte les lieux d'un accident." },
+    suspended = { "Un conducteur sous suspension de permis a ete repere.", "Controle de plaque positif pour permis suspendu." },
+    expired = { "Un vehicule circule avec une immatriculation expiree.", "Le controle de plaque signale des papiers perimes." },
+    fugitive = { "Un individu recherche par la justice a ete localise en voiture.", "Mandat actif sur un conducteur dans le secteur." },
+    pursuit = { "Une unite signale un refus d'obtemperer en cours.", "Un vehicule en fuite necessite une patrouille supplementaire." },
+    robbery = { "Vol a main armee confirme. Un suspect a pris la fuite en voiture.", "Une unite recherche le vehicule d'un braquage." },
+    shooter = { "Des tirs sont signales depuis une voiture.", "Un tireur mobile menace les passants. Intervention prioritaire." },
+    roadrage = { "Une altercation entre conducteurs a ete signalee.", "Deux automobilistes se disputent sur la chaussee." },
+    racing = { "Des voitures participent a une course illegale.", "Signalement de vehicules en course a grande vitesse." },
+    driveoff = { "Le gerant signale un depart sans payer a la pompe.", "Carburant impaye. Le suspect a quitte la station." },
+    accident = { "Collision signalee, une unite est demandee.", "Deux vehicules sont impliques dans un accident." },
+    shoplift = { "Un commercant signale un vol a l'etalage.", "Un suspect a quitte un magasin sans payer." },
+    drunk = { "Une personne alcoolisee perturbe les passants.", "Ivresse manifeste sur la voie publique." },
+    disturbance = { "Des temoins signalent une altercation a proximite.", "Un trouble a l'ordre public necessite une unite." },
+    suspicious = { "Une personne au comportement suspect est signalee.", "Des habitants demandent un controle d'individu suspect." },
+    weapon = { "Des temoins ont apercu une personne munie d'une arme.", "Individu arme dans le secteur. Intervention prioritaire." },
+    dealing = { "Activite de trafic de stupefiants signalee.", "Un temoin signale un echange de produits suspects." },
+    trespass = { "Un proprietaire signale une intrusion.", "Presence non autorisee sur une propriete privee." },
+}
+for _, c in calls do
+    c.more = variants[c.id] or { "Le central confirme le signalement. " .. c.brief, c.title .. ". Une unite est demandee." }
+end
+return calls

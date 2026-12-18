@@ -1197,7 +1197,7 @@ class MainForm : Form
     string Target { get { return folders.Text.Trim().Trim('"'); } }
 
     // The VISE bundle inside this exe (resource vise_bundle.zip). The mod is tested with this version; older than MinVise is updated.
-    const string BundledVise = "0.5.2", MinVise = "0.5.0";
+    const string BundledVise = "0.8.0", MinVise = "0.8.0";
 
     // a folder that holds a game runner (VISE goes here when it is missing)
     static string RunnerExecutable(string d)
@@ -1430,21 +1430,28 @@ class MainForm : Form
     // plugins\.disabled and the new one loads at the next game start. Returns true when the file changed.
     static bool SetPlugin(string target, bool install)
     {
-        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, "leonida_native.asi");
+        bool official = SetPluginFile(target, install, "leonida_native.asi");
+        bool swat = SetPluginFile(target, install, "leonida_fr_swat.asi");
+        return official || swat;
+    }
+
+    static bool SetPluginFile(string target, bool install, string name)
+    {
+        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name);
         byte[] fresh = null;
         if (install)
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("leonida_native.asi"))
+            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             using (var ms = new MemoryStream()) { res.CopyTo(ms); fresh = ms.ToArray(); }
         if (File.Exists(file))
         {
             if (install && File.ReadAllBytes(file).SequenceEqual(fresh)) return false;
             string old = Path.Combine(dir, ".disabled");
             Directory.CreateDirectory(old);
-            string bak = Path.Combine(old, "leonida_native.asi.bak");
+            string bak = Path.Combine(old, name + ".bak");
             if (File.Exists(bak))
             {
                 try { File.Delete(bak); }
-                catch (Exception) { bak = Path.Combine(old, "leonida_native." + DateTime.Now.Ticks + ".asi.bak"); }
+                catch (Exception) { bak = Path.Combine(old, name + "." + DateTime.Now.Ticks + ".bak"); }
             }
             File.Move(file, bak);
         }

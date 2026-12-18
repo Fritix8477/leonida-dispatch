@@ -4,13 +4,13 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2).
+Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.3 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.3).
 
 | | |
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
-| **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.5.0` ou plus récent |
-| **Version FR** | `v1.1.2-fr.3.15` |
+| **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
+| **Version FR** | `v1.1.3-fr.3.16` |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -19,7 +19,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 2. Lancez l’installateur. Si votre dossier n’est pas proposé, sélectionnez celui qui contient l’exécutable de votre runner ou celui où VISE est déjà installé (`vise_core.dll`).
 3. Cliquez sur **Installer le mod** ou **Mettre à jour le mod**, puis sur **Lancer le jeu**.
 
-L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il installe le VISE `0.5.2` inclus si VISE est absent ou trop ancien et que le runner est reconnu. Le mod est copié dans `scripts/` et le plugin d’uniformes et d’armurerie `leonida_native.asi` dans `plugins/`.
+L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il installe VISE `0.8.0` si nécessaire. Le mod est copié dans `scripts/` et ses deux plugins `leonida_native.asi` et `leonida_fr_swat.asi` dans `plugins/`.
 
 Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Paramètres** et **Commandes** permettent de régler les options du mod et les raccourcis clavier.
 
@@ -72,8 +72,15 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 
 À la prise de service, choisissez **Patrouille SWAT** pour équiper la tenue NOOSE et recevoir uniquement des interventions à haut risque. Cette restriction s’applique également aux missions sélectionnées depuis F4.
 
-- Le vestiaire donne accès au kit SWAT NOOSE, comprenant le Duke 556 tactique avec canon court, viseur point rouge, lampe tactique, crosse légère, chargeur métallique de 30 cartouches et un pistolet de service. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
+- Le Duke 556 tactique et le pistolet de service sont distribués gratuitement au début du service SWAT et restent accessibles à l'armurerie. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
 - Le garage fournit le Brute Police Riot, le Hauners Brigade Police et le Hauners APC Police lors du service SWAT. Les livrées sont choisies dans le catalogue et mémorisées.
+
+## Nouveautés de la base 1.1.3
+
+- Armurerie illustrée, achat permanent des armes, choix de l'équipement de service et modification des accessoires.
+- Vestiaire avec choix de l'uniforme et de ses pièces, protection et objets de soin, nouvelles icônes de carte.
+- Renforts multiples pour les poursuites, unités proches mobilisables et transport de détenus. Maintenez la croix directionnelle vers le haut ou utilisez `LB` + bas pour ouvrir le menu de renforts.
+- Personnalités de conducteurs, poursuites à pied et en véhicule plus variées, trois formulations des appels du central et voix françaises distinctes pour Jason et Lucia.
 - Les fusillades peuvent comporter une seconde vague de suspects armés. Après le combat, suivez le repère GPS et utilisez la croix gauche (ou `Alt` + `R`) pour saisir les armes et, selon la scène, vérifier le périmètre. Une intervention réussie rapporte 130 XP.
 
 ## Nouveautés de l’édition FR
@@ -90,7 +97,7 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 ## Problèmes connus
 
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
-- La version FR.3.15 a réussi 51 tests dans le banc de test VISE, dont la navigation du catalogue, le chargement à la validation, les livrées et la distribution du kit SWAT. Le rendu des véhicules et des accessoires du Duke 556 reste à vérifier dans le jeu avec une manette physique.
+- La version FR.3.16 a réussi 51 tests dans le banc de test VISE, dont la navigation du catalogue, les missions SWAT, la distribution du kit NOOSE et les renforts. Les nouvelles interactions et le rendu des véhicules et des armes restent à vérifier dans le jeu avec une manette physique.
 - En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source
@@ -111,7 +118,7 @@ Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bu
 
 ## Crédits et licences
 
-- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits).
+- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.3/README.md#credits).
 - **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
 - **Kerosene et GTA VI Explorer** pour leurs catalogues de véhicules et de livrées. [Kerosene](https://github.com/ACDevkit/Kerosene), [GTA VI Explorer](https://six.mics.dev/vehicle-mods).
 - **Kerosene (ACDevkit et Maxello1)** pour la documentation des accessoires et l'ajout d'objets à l'inventaire. Les licences MIT de Kerosene et VISE figurent dans [les mentions de tiers](scripts/leonida_patrol/third_party_notices.txt).

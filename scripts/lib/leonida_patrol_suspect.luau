@@ -304,6 +304,17 @@ return function(M: any)
         return if z ~= nil and z >= street - 2 and z <= street + 1.0 then z else nil
     end
 
+    -- 1.1.3 foot-search uses the same verified street level as the FR spawn rules.
+    V.street_at = setmetatable({}, { __mode = "k" })
+    function V.street_spot(me: string, place: any): (number?, number?, number?)
+        local street = V.foot_street_z(me, place)
+        if street == nil then return nil end
+        V.street_at[place] = street
+        local z = V.foot_ground_z(place.x, place.y, street)
+        if z ~= nil then return place.x, place.y, z end
+        return nil
+    end
+
     local view_x, view_y = buffer.create(16), buffer.create(16)
     function V.spawn_in_view(x: number, y: number, z: number): boolean
         local ok, visible = call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b", x, y, z, view_x, view_y)
@@ -442,7 +453,8 @@ return function(M: any)
                 end
                 local ok, taken
                 if j.foot then
-                    ok, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x, j.y, j.z, j.h)
+                    if V.create_ped then ok, taken = pcall(V.create_ped, j.ped_model, j.x, j.y, j.z, j.h)
+                    else ok, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x, j.y, j.z, j.h) end
                     j.phase = "find_ped"
                 else
                     ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", j.model, j.x, j.y, j.z, j.h)
@@ -477,7 +489,9 @@ return function(M: any)
                     return
                 end
                 j.x, j.y, j.z = cx, cy, cz
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
+                local ok, taken
+                if V.create_ped then ok, taken = pcall(V.create_ped, j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
+                else ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0) end
                 if ok and taken == 1 then
                     j.phase, j.t = "find_ped", 0.0
                 else

@@ -558,12 +558,14 @@ void poll_command_file(double dt)
     g_last_size = size;
 
     poll_swat_request(find_object(text, "swat_weapon_cmd"));
+#ifndef LEONIDA_SWAT_ONLY
     const std::string obj = find_object(text, "native_cmd");
     if (obj.empty()) {
         if (!g_seq_primed) g_seq_primed = true; // no command stored yet: everything that appears later is new
         return;
     }
     handle_command(obj);
+#endif
 }
 
 void advance_queue(double dt)
@@ -599,7 +601,9 @@ void VISE_CALL on_tick(void*, double dt_seconds)
 {
     if (dt_seconds < 0.0 || dt_seconds > 1.0) dt_seconds = 0.0;
     poll_command_file(dt_seconds);
+#ifndef LEONIDA_SWAT_ONLY
     advance_queue(dt_seconds);
+#endif
     if (g_swat_weapon.ped.valid()) {
         const int result = ln::advance_swat_weapon(g_host, g_swat_weapon, dt_seconds);
         if (result != 0) {
@@ -621,7 +625,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return st;
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
+#ifdef LEONIDA_SWAT_ONLY
+    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.4.6", "Leonida Patrol FR"); st != VISE_OK)
+#else
     if (const auto st = vise::fill_info(info, "leonida_native", "0.4.6", "Leonida Patrol"); st != VISE_OK)
+#endif
         return st;
     g_host = api;
     resolve_paths();

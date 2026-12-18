@@ -26,8 +26,8 @@ return function(M: any)
     }
     -- what the Montagne patrol car carries: lets a part come back that was taken off before the shop knew it
     C.SHOP_PAINT_ORDER = {}
-    for i, name in { "WHITE", "SILVER", "GREY", "BEIGE", "BROWN", "DARK RED", "RED", "ORANGE", "YELLOW", "GREEN", "DARK GREEN",
-        "TEAL", "BLUE", "DARK BLUE", "PURPLE", "PINK" } do
+    for i, name in { "WHITE", "SILVER", "GREY", "BEIGE", "BROWN", "ROUGE FONCE", "RED", "ORANGE", "YELLOW", "GREEN", "VERT FONCE",
+        "TEAL", "BLUE", "BLEU FONCE", "PURPLE", "PINK" } do
         C.SHOP_PAINT_ORDER[name] = i
     end
     C.SHOP_SEED = {
@@ -142,6 +142,31 @@ return function(M: any)
             has[e[1]] = e[2]
         end
         return has
+    end
+
+    C.SHOP_READ_PER_TICK, C.SHOP_READ_S = if vise.time then 25 else 8, 0.008 -- parts and seconds a tick, whichever ends first
+    V.shop_read_job = nil :: any
+    -- Reads the car over several ticks into V.shop_list_cache. False while reading; true also when the car has no list.
+    function V.shop_read_step(car: string): boolean
+        local cache = V.shop_list_cache
+        if cache ~= nil and cache.car == car and V.game_s() - cache.t < 3.0 then
+            return true
+        end
+        local job = V.shop_read_job
+        if job == nil or job.veh ~= car then
+            job = V.mods_start(car, "car on show")
+            V.shop_read_job = job
+            if job == nil then
+                return true
+            end
+        end
+        if not V.mods_step(job, C.SHOP_READ_PER_TICK, C.SHOP_READ_S) then
+            return false
+        end
+        log(string.format("shop: read %d parts in %d ticks", #job.items, job.ticks))
+        V.shop_read_job = nil
+        V.shop_list_cache = { car = car, list = job.list, t = V.game_s() }
+        return true
     end
 
     -- the known shop items of a model, slot -> item (what the car carries now is learned)
@@ -363,7 +388,9 @@ return function(M: any)
         for slot, item in fix do
             wish(slot, item)
         end
-        local list = V.installed_mods(car, "car on show")
+        local cache = V.shop_list_cache -- filled by V.shop_read_step
+        local list = if cache ~= nil and cache.car == car then cache.list else V.installed_mods(car, "car on show")
+        V.shop_list_cache = nil -- the car changes now
         if list == nil then
             job.note = "The equipment of this car cannot be changed."
             return job
@@ -423,6 +450,48 @@ return function(M: any)
     C.SHOP_DRESS_REST = 12 -- (6 tried 2026-12-14, back; was 20) ticks before the parts are counted
     C.SHOP_PAINT_LAYERS = { [0xFDB508CB] = true, [0xC22B0BD3] = true, [0x1FD596CB] = true, [0xDD9E4400] = true, [0xACE68306] = true,
         [0x96853611] = true, [0x7F520968] = true, [0x5A3D8325] = true, [0x05271C29] = true }
+    -- The quick way for cars that are not in the shop (backup): no scan of the car (2026-12-14: reading its ~150 parts took
+    -- ~770 ms per 20 parts in game), only the looks: bar, inside lights, livery, push bar, cage and the paint layers, in the
+    -- order of the learned kit. Paint layers replace what is there; the others go into slots that are empty on an ordinary car.
+    function V.shop_dress_fast(car: string, model: string): any?
+        local key = short(model)
+        -- service cars are built from the shipped list: a list learned in game can come from an odd car (17 parts
+        -- differed for the Lowline, its light bar stayed dark)
+        local kit = V.shop_default_kits[key] or V.shop_kits[key]
+        if type(kit) ~= "table" then
+            return nil
+        end
+        local fix = C.SHOP_FIX[key] or {}
+        local ops: { any } = {}
+        -- the whole kit: with only the visible parts (bar, inside lights, livery ...) the blue lights of backup cars
+        -- stayed dark although the game said "lights on" (2026-12-17)
+        for _, text in kit do
+            local slot, item = parse(text)
+            if slot ~= nil and item ~= nil and fix[slot] == nil then
+                table.insert(ops, { slot = slot, item = item, replace = true })
+            end
+        end
+        for slot, item in fix do
+            table.insert(ops, { slot = slot, item = item, replace = true })
+        end
+        return { car = car, ops = ops, at = 1, fast = true }
+    end
+    function V.shop_dress_fast_step(job: any, n: number): boolean
+        for _ = 1, n do
+            local op = job.ops[job.at]
+            if op == nil then
+                return true
+            end
+            job.at += 1
+            if op.replace then
+                fit(job.car, op.slot, op.item)
+            else
+                add(job.car, op.item)
+            end
+        end
+        return job.ops[job.at] == nil
+    end
+
     function V.shop_dress_step(job: any): boolean
         for _ = 1, C.SHOP_DRESS_PER_TICK do
             local op = job.ops[job.at]
@@ -430,6 +499,7 @@ return function(M: any)
                 break
             end
             job.at += 1
+            V.shop_list_cache = nil -- out of date from here on
             if op[1] then
                 add(job.car, op[2])
             else
@@ -446,12 +516,15 @@ return function(M: any)
         if job.rest < C.SHOP_DRESS_REST then
             return false
         end
+        if not V.shop_read_step(job.car) then
+            return false
+        end
         job.rest = 0
-        local list = V.installed_mods(job.car, "car on show")
-        if list == nil then
+        local cache = V.shop_list_cache
+        if cache == nil or cache.car ~= job.car then
             return true
         end
-        V.shop_list_cache = { car = job.car, list = list, t = V.game_s() }
+        local list = cache.list
         local has: { [number]: boolean } = {}
         local slot_now: { [number]: number } = {}
         for _, e in list do
@@ -632,7 +705,7 @@ return function(M: any)
     function V.shop_start(s: any, car: string, model: string): boolean
         local has = read_car(car)
         if has == nil then
-            hint("PATROL CAR SHOP", "Cette voiture ne peut pas etre modifiee.", 4)
+            hint("GARAGE DE POLICE", "Cette voiture ne peut pas etre modifiee.", 4)
             return false
         end
         local known = items_of(model, has, s.look_key)
@@ -860,7 +933,7 @@ return function(M: any)
         end
         if not valid(shop.car) or M.driver_of(shop.car) ~= nil then
             V.close_showroom(false)
-            hint("PATROL CAR SHOP", "La voiture a ete chassee.", 4)
+            hint("GARAGE DE POLICE", "La voiture a ete chassee.", 4)
             return
         end
         check_slots(shop, dt)
@@ -956,6 +1029,7 @@ return function(M: any)
         for i, row in shop.rows do
             vise.ui.draw_text(60, 136 + i * 26, (if i == shop.at then "> " else "   ") .. row.name .. ": " .. value_of(shop, row), 1, 1, 1, 1)
         end
-        vise.ui.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d / $%d   A modifier   X payer / recuperer   B retour", total(shop), V.pay), 1, 1, 1, 1)
+        vise.ui.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d de $%d %s changement %s payer/reprendre %s retour", total(shop), V.pay,
+            V.label("shop_change"), V.label("shop_pay"), V.label("shop_back")), 1, 1, 1, 1)
     end
 end

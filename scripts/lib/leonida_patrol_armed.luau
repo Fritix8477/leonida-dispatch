@@ -28,7 +28,7 @@ return function(M: any)
     C.STAGE_NEXT.armed_exit = "The driver is getting out"
     C.STAGE_TEXT.armed_exit = "The driver is getting out"
     C.STAGE_NEXT.armed_fight = "Subdue the suspect"
-    C.STAGE_NEXT.armed_run = "Run after them and catch them on foot"
+    C.STAGE_NEXT.armed_run = "Rattrapez la personne a pied"
     C.STAGE_TEXT.armed_fight = "Suspect attacks"
     C.STAGE_TEXT.armed_run = "Suspect on the run"
 
@@ -47,11 +47,14 @@ return function(M: any)
         return r.armed == true or text_has_gun(r.carry) or text_has_gun(r.contraband)
     end
 
-    local function fight_chance(r: any): number
+    local function fight_chance(r: any, stype: string?): number
         local persona = if V.persona_of ~= nil then V.persona_of(r) else "polite"
         local p = ({ cocky = 0.7, annoyed = 0.55, drunk = 0.45, panicked = 0.25, polite = 0.3, chatty = 0.3, tired = 0.2 })[persona] or 0.35
         if r.warrant == true then
             p += 0.15
+        end
+        if stype == "hothead" then
+            p += 0.3
         end
         return math.min(p, 0.85)
     end
@@ -115,15 +118,21 @@ return function(M: any)
             end
             a.fight = false -- the combat task is not available: run instead
         end
-        if V.foot_flee_start(s, me) then -- lib/leonida_patrol_foot.luau: tries flee styles until the person really runs
+        if V.foot_flee_start(s, me) then -- lib/leonida_patrol_foot.luau: flee order, a walk is sped up
             s.stage, s.timer, s.ai_timer = "armed_run", 0, 0
             s.record.evaded = true
             log("armed: " .. s.record.name .. " runs on foot")
-            hint("SUSPECT ARME", s.record.name .. " renfloue et court ! Poursuivez-les a pied.", 6)
+            hint(if a.unarmed then "POURSUITE A PIED" else "SUSPECT ARME", s.record.name .. " renfloue et court ! Poursuivez-les a pied.", 6)
         else
             s.armed_done = true
             log("armed: no combat and no flee task, the driver just stands there")
         end
+    end
+
+    -- an unarmed driver leaves the car and runs (types "pro" and "runaway")
+    function V.bail_out(s: Stop, me: string)
+        s.armed = { fight = false, unarmed = true, exited = false }
+        act(s, me)
     end
 
     -- every tick of a stop; true = this stage is handled here (the caller stops)
@@ -132,6 +141,10 @@ return function(M: any)
             return false
         end
         if s.stage == "armed_exit" then
+            if s.armed == nil then
+                s.stage = "stopped" -- restored after a reload: just a stop again
+                return false
+            end
             s.timer += dt
             if s.leaving == nil or s.timer > 6 then
                 act(s, me) -- now out of the car: fight or run (a.exited is set)
@@ -187,7 +200,7 @@ return function(M: any)
             -- 60 % of armed drivers do something at all; the rest sit still and give up the gun later
             local shoots = s.record.shoots == true -- the "Gunman" call: always acts, always shoots
             if V.force_armed or shoots or rand() < 0.6 then
-                a = { wait = if shoots then 2 + rand() * 2 else 4 + rand() * 6, fight = shoots or rand() < fight_chance(s.record), warned = false, t = 0 }
+                a = { wait = if shoots then 2 + rand() * 2 else 4 + rand() * 6, fight = shoots or rand() < fight_chance(s.record, s.stype), warned = false, t = 0 }
                 s.armed = a
                 log(string.format("armed: %s will act in %.0f s (fight %s)", s.record.name, a.wait, tostring(a.fight)))
             else

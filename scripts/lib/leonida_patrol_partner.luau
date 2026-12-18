@@ -99,7 +99,7 @@ return function(M: any)
         local name = "Officer " .. pick(C.LAST_NAMES)
         V.partner = {
             ped = cop, name = name, stage = "follow", timer = 0, task_timer = 99, seat_try = 1,
-            blip = follow_blip(cop, C.COLOR_WHITE), waiting = false,
+            blip = follow_blip(cop, C.COLOR_WHITE, "partner"), waiting = false,
         }
         hint("PARTENAIRE", name .. " roule avec vous. Montez dans une voiture et ils montent aussi.", 6)
         log("partner: " .. name .. " joined")

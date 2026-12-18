@@ -32,7 +32,7 @@ return function(M: any)
         ["D-pad Up"] = "btn_dpad_up", ["D-pad Down"] = "btn_dpad_down",
     }
 
-    -- A filled label ("ON DUTY", "PURSUIT", "DISPATCH"): the state is in the word,
+    -- A filled label ("EN SERVICE", "PURSUIT", "DISPATCH"): the state is in the word,
     -- not only in the colour. Returns its width; dry = only measure.
     function V.draw_chip(text: string, x: number, y: number, cap: number, bg: any, dot: boolean, dry: boolean?): number
         local UI = V.UI
@@ -100,9 +100,9 @@ return function(M: any)
             local ks = Draw.cap_size(cap * 0.9, "bold")
             local kw = Draw.measure(key, ks, "bold") + cap * 1.4
             if not dry then
-                Draw.round_rect(cx, y, kw, hb, hb * 0.2, { 245, 245, 245, 1 })
+                Draw.round_rect(cx, y, kw, hb, hb * 0.2, C.G_S)
                 UI.text(key, cx + kw / 2, y + (hb - cap * 0.9) / 2, { size = ks, face = "bold", capline = true,
-                    align = "center", color = { 20, 22, 28, 1 } })
+                    align = "center", color = C.G_W })
             end
             cx += kw
         end
@@ -157,16 +157,29 @@ return function(M: any)
     -- The patrol computer (design C, user pick 2026-12-12): one card top right with the duty header, the call, the
     -- buttons, and the radar while driving. Same shape as the game's own cards: flat, dark, no blur.
     -- ---------------------------------------------------------------------------
-    C.UI_PANEL = { 27, 30, 43, 1 }
-    C.UI_CARD = { 31, 33, 45, 1 }
-    C.UI_STRIP = { 42, 46, 64, 1 }
-    C.UI_LINE = { 51, 56, 76, 1 }
-    C.UI_BLUE = { 47, 95, 208, 1 }
-    C.UI_RED = { 179, 38, 30, 1 }
-    C.UI_HOT = { 255, 138, 128, 1 } -- red text on the dark card
-    C.UI_SOFT = { 213, 218, 230, 1 }
-    C.UI_DIM = { 174, 182, 200, 1 }
-    C.UI_INK = { 20, 22, 31, 1 }
+    -- Glass design V3 (2026-12-14, design/glass): the old UI_* names now carry the glass tokens, so the HUD, the messages, the
+    -- report and the locker list change look together. RGBA 0-255, alpha 0..1 (panel 78 %).
+    C.G_D = { 8, 20, 32, 0.78 }
+    C.G_INK = { 8, 20, 32, 1 }
+    C.G_L = { 16, 31, 48, 1 }
+    C.G_S = { 32, 51, 67, 1 }
+    C.G_T = { 54, 75, 96, 1 }
+    C.G_M = { 182, 199, 214, 1 }
+    C.G_W = { 246, 250, 255, 1 }
+    C.G_C = { 88, 228, 212, 1 }
+    C.G_P = { 255, 134, 181, 1 }
+    C.G_H = { 255, 192, 103, 1 }
+    C.UI_PANEL = C.G_D
+    C.UI_CARD = C.G_D
+    C.UI_STRIP = C.G_S
+    C.UI_LINE = C.G_T
+    C.UI_BLUE = C.G_C -- accent of a card (idle / info)
+    C.UI_RED = { 179, 38, 30, 1 } -- card_box turns it into the amber warning accent; dark red text on a pink row
+    C.UI_HOT = C.G_H -- warning text
+    C.UI_SOFT = C.G_W
+    C.UI_DIM = C.G_M
+    C.UI_INK = C.G_INK
+    C.HUD_CHIP_BLUE = C.G_T
     C.UNIT_W = 404
     C.UNIT_PIECES = 350 -- the game draws ~360 pieces a frame, the rest is dropped
     C.UNIT_STATUS_S = 6 -- the next step is shown this long after it changed, then the place / the tag
@@ -206,15 +219,11 @@ return function(M: any)
         return (if n < 0 then "-$" else "$") .. s .. out
     end
 
-    -- a card with round corners and a coloured head (clipped, so the two colours never mix at the corners)
+    -- a glass card: one rounded panel, a thin accent line under the head (teal; amber for a warning)
     function V.card_box(x: number, y: number, w: number, h: number, top_h: number, top: any, body: any)
         local Draw = V.UI.draw
-        local r = 8
-        Draw.clip({ x, y, w, top_h })
-        Draw.round_rect(x, y, w, top_h + r * 2, r, top)
-        Draw.clip({ x, y + top_h, w, h - top_h })
-        Draw.round_rect(x, y + top_h - r * 2, w, h - top_h + r * 2, r, body)
-        Draw.clip(nil)
+        Draw.round_rect(x, y, w, h, 12, body)
+        Draw.rect(x + 18, y + top_h - 2, w - 36, 2, if top == C.UI_RED then C.G_H else C.G_C)
     end
 
     -- the police star in front of a title; returns the room it takes (0 while the game has not loaded the picture)
@@ -233,10 +242,7 @@ return function(M: any)
         end
         local Draw = V.UI.draw
         local now = M.clock_s()
-        local R = V.radar
-        local radar = R ~= nil and R.show == true and V.card == nil -- the ID card needs the room and the pieces
-        local show = M.show_hud()
-        if not show and not radar then
+        if not M.show_hud() then
             return
         end
         -- the ID card and a message need sprites (the game draws ~360 a frame): only the call itself while one is up
@@ -257,7 +263,7 @@ return function(M: any)
         local x, y0 = Draw.width() - W - 52, 40
         local ix, rx = x + 18, x + W - 18
         local info: string? = nil
-        if show and not compact then
+        if not compact then
             local parts = {}
             if h.partner ~= nil then
                 table.insert(parts, "PARTNER " .. h.partner)
@@ -270,24 +276,18 @@ return function(M: any)
             end
         end
         local prompt2 = if compact then nil else h.prompt2
-        local xp_row = show and not compact and now - unit.sum_t < C.UNIT_XP_S
+        local xp_row = not compact and now - unit.sum_t < C.UNIT_XP_S
 
         -- height first, the card is drawn behind its text
-        local H = 44
-        if show then
-            H += 20 + 25 + 15 + 14 + 18
-            if h.prompt ~= nil then
-                H += 26 + 14
-            end
-            if prompt2 ~= nil then
-                H += 26 + 14
-            end
-            if info ~= nil then
-                H += 12 + 16
-            end
+        local H = 44 + 20 + 25 + 15 + 14 + 18
+        if h.prompt ~= nil then
+            H += 26 + 14
         end
-        if radar then
-            H += (if show then 2 else 0) + 18 + 33 + 13 + 11 + 16 + 38
+        if prompt2 ~= nil then
+            H += 26 + 14
+        end
+        if info ~= nil then
+            H += 12 + 16
         end
         if xp_row then
             H += 40
@@ -303,71 +303,41 @@ return function(M: any)
         V.put(area, rx, y0 + 14, 16, "condensed", nil, "right", 160)
         local y = y0 + 44
 
-        if show then
-            y += 20
-            -- the distance stands beside the headline; a long headline gets the whole line, the distance goes below it
-            local room, line_room = W - 36, W - 36
-            local head = h.head or "EN PATROUILLE"
-            local dw = if h.dist ~= nil then Draw.measure(h.dist, V.cap(20, "condensed"), "condensed", 0.5) + 16 else 0
-            local hw = Draw.measure(head, V.cap(25, "condensed"), "condensed", 0.5)
-            local n = if hw <= room - dw then 25 elseif hw * 0.84 <= room - dw then 21 else 20
-            V.put(head, ix, y + (25 - n), n, "condensed", nil, nil, if n == 20 then room else room - dw + 4)
-            if h.dist ~= nil then
-                if n == 20 then
-                    V.put(h.dist, rx, y + 25 + 14, 15, "condensed", nil, "right")
-                    line_room -= dw
-                else
-                    V.put(h.dist, rx, y + 5, 20, "condensed", nil, "right")
-                end
-            end
-            y += 25 + 15
-            local line = if h.sub == nil or now - unit.status_t < C.UNIT_STATUS_S then h.status else h.sub
-            if with_line then
-                V.put(line, ix, y, 14, "plain", C.UI_SOFT, nil, line_room)
-            end
-            y += 14 + 18
-            if h.prompt ~= nil then
-                if with_prompt then
-                    V.draw_prompt(h.prompt, ix, y, 26)
-                end
-                y += 26 + 14
-            end
-            if prompt2 ~= nil then
-                V.draw_prompt(prompt2, ix, y, 26)
-                y += 26 + 14
-            end
-            if info ~= nil then
-                V.put(info, ix, y, 12, "condensed", C.UI_DIM, nil, W - 36)
-                y += 12 + 16
+        y += 20
+        -- the distance stands beside the headline; a long headline gets the whole line, the distance goes below it
+        local room, line_room = W - 36, W - 36
+        local head = h.head or "EN PATROUILLE"
+        local dw = if h.dist ~= nil then Draw.measure(h.dist, V.cap(20, "condensed"), "condensed", 0.5) + 16 else 0
+        local hw = Draw.measure(head, V.cap(25, "condensed"), "condensed", 0.5)
+        local n = if hw <= room - dw then 25 elseif hw * 0.84 <= room - dw then 21 else 20
+        V.put(head, ix, y + (25 - n), n, "condensed", nil, nil, if n == 20 then room else room - dw + 4)
+        if h.dist ~= nil then
+            if n == 20 then
+                V.put(h.dist, rx, y + 25 + 14, 15, "condensed", nil, "right")
+                line_room -= dw
+            else
+                V.put(h.dist, rx, y + 5, 20, "condensed", nil, "right")
             end
         end
-
-        if radar then
-            if show then
-                Draw.rect(x, y, W, 2, C.UI_LINE)
-                y += 2
+        y += 25 + 15
+        local line = if h.sub == nil or now - unit.status_t < C.UNIT_STATUS_S then h.status else h.sub
+        if with_line then
+            V.put(line, ix, y, 14, "plain", C.UI_SOFT, nil, line_room)
+        end
+        y += 14 + 18
+        if h.prompt ~= nil then
+            if with_prompt then
+                V.draw_prompt(h.prompt, ix, y, 26)
             end
-            y += 18
-            local tg = R.tgt
-            local third = W / 3
-            local function cell(i: number, value: number?, label: string, col: any)
-                local cx = x + third * (i - 0.5)
-                V.put(if value ~= nil then string.format("%d", math.floor(value + 0.5)) else "--", cx, y, 33, "condensed",
-                    if value ~= nil then col else C.UI_DIM, "center")
-                V.put(label, cx, y + 33 + 13, 11, "condensed", C.UI_DIM, "center")
-            end
-            cell(1, if tg ~= nil then tg.kmh else nil, "AHEAD", { 255, 255, 255, 1 })
-            cell(2, if R.fast > 0 then R.fast else nil, "FASTEST", if R.fast > C.RADAR_FAST_KMH then C.UI_HOT else { 255, 255, 255, 1 })
-            cell(3, R.own, "YOU", C.UI_DIM)
-            y += 33 + 13 + 11 + 16
-            local foot_r = if xp_row then 0 else 8
-            Draw.rect(x, y, W, 38 - foot_r, C.UI_STRIP)
-            if foot_r > 0 then
-                Draw.round_rect(x, y + 14, W, 24, 8, C.UI_STRIP)
-            end
-            V.put(if tg ~= nil then "TAG " .. tg.plate else "PAS DE VOITURE A L'AVANT", ix, y + 12, 14, "condensed", if tg ~= nil then nil else C.UI_DIM)
-            V.put(if tg ~= nil then V.fmt_dist(tg.d) .. "  · MPH" else "MPH", rx, y + 12, 14, "condensed", C.UI_SOFT, "right")
-            y += 38
+            y += 26 + 14
+        end
+        if prompt2 ~= nil then
+            V.draw_prompt(prompt2, ix, y, 26)
+            y += 26 + 14
+        end
+        if info ~= nil then
+            V.put(info, ix, y, 12, "condensed", C.UI_DIM, nil, W - 36)
+            y += 12 + 16
         end
 
         if xp_row then
@@ -378,6 +348,50 @@ return function(M: any)
                 ix, y + 14, 14, "condensed")
             V.put(V.money(h.pay or 0) .. "  · REPRESENTANT " .. tostring(h.rep or 50), rx, y + 14, 14, "condensed", C.UI_SOFT, "right")
         end
+    end
+
+    -- Patrol radar, glass design V3 (design/glass/06-Radar/Radar.md, Front): bottom right, 704 x 176 at 2560 x 1440, scaled by the
+    -- screen height. Passive. Numbers are built-in text on dark windows (the segment digit images need an atlas). Only the front
+    -- sensor exists in the mod, so no rear row. ~24 pieces.
+    local RADAR_SHELL = { 32, 40, 49, 0.82 }
+    local RADAR_WINDOW = { 10, 14, 20, 1 }
+    local RADAR_AMBER = { 255, 160, 52, 1 }
+    local RADAR_RED = { 255, 65, 73, 1 }
+    local RADAR_GREEN = { 92, 247, 139, 1 }
+    function V.draw_radar_glass()
+        local R = V.radar
+        if R == nil or R.show ~= true or V.show ~= nil or V.card ~= nil then
+            return
+        end
+        local Draw = V.UI.draw
+        local sc = V.gs()
+        local W, H = 704 * sc, 176 * sc
+        local x, y = Draw.width() - 64 * sc - W, Draw.height() - 64 * sc - H
+        local put = function(text: string, tx: number, ty: number, n: number, face: string, col: any, align: string?, mw: number?)
+            V.put(text, tx, ty, n * sc, face, col, align, mw)
+        end
+        Draw.round_rect(x, y, W, H, 18 * sc, C.G_T)
+        Draw.round_rect(x + 3 * sc, y + 3 * sc, W - 6 * sc, H - 6 * sc, 15 * sc, RADAR_SHELL)
+        local tg = R.tgt
+        put("FRONT", x + 41 * sc, y + 70 * sc, 14, "bold", C.G_W)
+        Draw.shape("circle", x + 42 * sc, y + 100 * sc, 10 * sc, 10 * sc, if tg ~= nil then RADAR_GREEN else C.G_T)
+        put(if tg ~= nil then "LIVE" else "SCAN", x + 58 * sc, y + 99 * sc, 11, "plain", C.G_M)
+        local function window(wx: number, label: string, value: number?, col: any)
+            put(label, x + wx * sc + 72 * sc, y + 28 * sc, 13, "bold", C.G_W, "center")
+            Draw.round_rect(x + wx * sc, y + 55 * sc, 145 * sc, 70 * sc, 8 * sc, RADAR_WINDOW)
+            put(if value ~= nil then string.format("%d", math.floor(value + 0.5)) else "--", x + (wx + 133) * sc, y + 70 * sc, 38, "bold",
+                if value ~= nil then col else C.G_T, "right")
+        end
+        window(146, "TARGET", if tg ~= nil then tg.kmh else nil, RADAR_AMBER)
+        window(321, "PEAK", if R.fast > 0 then R.fast else nil, RADAR_RED)
+        window(522, "PATROUILLE", R.own, RADAR_GREEN)
+        Draw.rect(x + 489 * sc, y + 30 * sc, 2 * sc, 110 * sc, C.G_T)
+        put("RANGE", x + 146 * sc, y + 139 * sc, 11, "plain", C.G_M)
+        put(if tg ~= nil then V.fmt_dist(tg.d) else "--", x + 217 * sc, y + 139 * sc, 12, "plain", C.G_W, nil, 90 * sc)
+        if tg == nil and R.fast > 0 and R.fast_t > 0 then
+            put(string.format("PEAK HOLD   %d s", math.ceil(R.fast_t)), x + 312 * sc, y + 139 * sc, 11, "plain", C.G_M, nil, 170 * sc)
+        end
+        put("MPH", x + 522 * sc + 72 * sc, y + 139 * sc, 12, "plain", C.G_M, "center")
     end
 
     -- A message's text in lines. Wrapped once per message, word by word: measuring the growing line again for every
@@ -515,6 +529,26 @@ return function(M: any)
         UI.text(text, x, y + 7, { size = size, face = "condensed", capline = true, tracking = 1.2, align = "center" })
     end
 
+    -- the suspect marker shrinks with distance so the car under it stays visible
+    C.MARKER_NEAR_M = 150 -- full size up to here (metres)
+    C.MARKER_FAR_M = 300 -- smallest from here on
+    C.MARKER_MIN = 0.5
+    function V.marker_scale(d: number): number
+        local t = math.clamp((d - C.MARKER_NEAR_M) / (C.MARKER_FAR_M - C.MARKER_NEAR_M), 0, 1)
+        return 1 - (1 - C.MARKER_MIN) * t
+    end
+
+    -- screen-edge point (fractions) towards a target that is not on screen. yaw = camera heading in radians,
+    -- dx, dy = target minus camera. Behind the player = bottom edge.
+    function V.edge_point(yaw: number, dx: number, dy: number): (number, number)
+        local right = dx * math.cos(yaw) + dy * math.sin(yaw)
+        local ahead = dy * math.cos(yaw) - dx * math.sin(yaw)
+        local a = math.atan2(right, ahead)
+        local ux, uy = math.sin(a), -math.cos(a)
+        local k = 1 / math.max(math.abs(ux) / 0.43, math.abs(uy) / 0.22) -- y 0.28-0.72: clear of the card (top) and radar (bottom)
+        return 0.5 + ux * k, 0.5 + uy * k
+    end
+
     function V.draw_markers()
         local Draw = V.UI.draw
         local W, H = Draw.width(), Draw.height()
@@ -526,10 +560,19 @@ return function(M: any)
         local sd = V.suspect_draw
         if sd ~= nil and sd.fx ~= nil then
             local x, y = sd.fx * W, sd.fy * H
-            Draw.shape("tri_down", x - 17, y - 36, 34, 32, { 255, 255, 255, 1 })
             -- red for the suspect, yellow for a call location to drive to
-            Draw.shape("tri_down", x - 12, y - 33, 24, 23, if sd.call then { 240, 190, 40, 1 } else { 227, 52, 47, 1 })
-            V.draw_marker_label(sd.klabel, x, y + 2)
+            local col = if sd.call then { 240, 190, 40, 1 } else { 227, 52, 47, 1 }
+            if sd.edge then
+                Draw.shape("circle", x - 9, y - 9, 18, 18, { 255, 255, 255, 1 })
+                Draw.shape("circle", x - 6, y - 6, 12, 12, col)
+                V.draw_marker_label(sd.klabel, x, y - 39)
+            else
+                local s = V.marker_scale(sd.d or 0)
+                local top = y - 4 - 32 * s
+                Draw.shape("tri_down", x - 17 * s, top, 34 * s, 32 * s, { 255, 255, 255, 1 })
+                Draw.shape("tri_down", x - 12 * s, top + 3 * s, 24 * s, 23 * s, col)
+                V.draw_marker_label(sd.klabel, x, math.max(0, top - 30)) -- above, never over the car
+            end
         end
     end
 
@@ -558,11 +601,13 @@ return function(M: any)
                 fn()
                 counts[name] = (counts[name] or 0) + (Draw.count() - before)
             end
-            part("toast", V.draw_toast)
+            part("backup", V.draw_backup_menu)
+            part("toast", if V.bk == nil then V.draw_toast else nil) -- the menu takes the lower screen
             part("markers", V.draw_markers)
             part("doc", V.draw_doc)
             part("report", V.draw_report_card, 160)
             part("unit", V.draw_unit, if V.card ~= nil then 300 else 200)
+            part("radar", V.draw_radar_glass, 300)
             part("intro", V.draw_intro, 220)
             part("showroom", V.draw_showroom_kit)
             V.hud_count_frames += 1
