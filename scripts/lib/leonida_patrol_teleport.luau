@@ -114,7 +114,34 @@ return function(M: any)
         end
     end
 
+    -- The Rust plugin (plugins/leonida_rs.asi) does the jump once it has answered; without it the Lua path below does.
+    local rs_ready, rs_ping = false, 0.0
+    local rs_job: any = nil
+    vise.events.on("lp.rs.pong", function()
+        if not rs_ready then
+            log("teleport: rust plugin ready")
+        end
+        rs_ready = true
+    end)
+
     function V.update_teleport(me: string, dt: number)
+        if not rs_ready then
+            rs_ping -= dt
+            if rs_ping <= 0 then
+                rs_ping = 5.0
+                vise.events.emit("lp.rs.ping")
+            end
+        end
+        if rs_job ~= nil then
+            rs_job.t += dt
+            if not valid(rs_job.ent) then
+                vise.events.emit("lp.rs.tp.cancel")
+                rs_job = nil
+            elseif rs_job.t >= C.TP_FREEZE_S then
+                rs_job = nil
+            end
+            return
+        end
         local job = V.tp_job
         if job ~= nil then
             job.t += dt
@@ -143,6 +170,12 @@ return function(M: any)
         end
         local ent = vehicle_of(me) or me
         local x, y, z = s.x, s.y, s.z + C.TP_LIFT_M
+        if rs_ready then
+            vise.events.emit("lp.rs.tp", string.format("%s %.2f %.2f %.2f %d", V.hex(ent), x, y, z, math.floor(C.TP_FREEZE_S * 1000)))
+            rs_job = { ent = ent, t = 0.0 }
+            log("teleport: to " .. M.station_name(s) .. " (rust)")
+            return
+        end
         call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z)
         local ok = call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ent, x, y, z, false, false, false, 0.0)
         if not ok then

@@ -44,8 +44,8 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 [latest release](https://github.com/Zockernext/leonida-patrol/releases/latest), put it in a folder of its own and run it.
 On install it downloads the mod files of its version from this repository into that folder (internet needed the first
 time; every file is checked, and files that are already there are not downloaded again). It does everything:
-it looks for your game runner (LarpCity, VODKA) and VISE, **installs VISE 0.5.2 for you if it is missing or older than 0.5.0**
-(the VISE bundle is inside the launcher), copies the mod into the `scripts` folder, installs the small plugin
+it looks for your game runner (LarpCity, VODKA) and VISE, **installs or updates VISE to its newest release**
+(downloaded from the VISE repository and checked against its checksums; without a connection the VISE 0.8.0 inside the launcher is used), copies the mod into the `scripts` folder, installs the small plugin
 `leonida_native.asi` (uniform and weapon store; restart the game once) and sets three values in `vise.ini`:
 `enable_overlay = true`, `max_source_bytes = 262144` and `tick_hz = 144` (VISE's default of 60 made the on-screen
 display flicker on some runners). Your old `vise.ini` is kept as `vise.ini.leonida-backup`, and your saved progress is never touched.

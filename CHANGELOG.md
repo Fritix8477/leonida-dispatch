@@ -5,6 +5,11 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## Unreleased
+
+### Changed
+- The launcher now installs the newest VISE release every time you install the mod (VISE 0.8.0 or newer). Without a connection it uses the VISE 0.8.0 it carries.
+
 ## 1.1.5 – 2026-12-18
 
 Hotfix on top of 1.1.4.

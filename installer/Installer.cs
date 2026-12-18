@@ -955,8 +955,32 @@ class MainForm : Form
     void Say(string t) { log.AppendText(t + "\r\n"); }
     string Target { get { return folders.Text.Trim().Trim('"'); } }
 
-    // The VISE bundle inside this exe (resource vise_bundle.zip). The mod is tested with this version; older than MinVise is updated.
-    const string BundledVise = "0.5.2", MinVise = "0.5.0";
+    // Every install fetches the newest VISE release from GitHub. The bundle inside this exe (resource vise_bundle.zip) is
+    // only the fallback without a connection; older than MinVise does not work with our plugin.
+    const string BundledVise = "0.8.0", MinVise = "0.8.0";
+    const string ViseLatest = "https://api.github.com/repos/letilav0/VISE/releases/latest";
+
+    // Downloads the Runner Bundle of the newest VISE release into tmp and checks it against the release's SHA256SUMS.txt.
+    // Returns null when "installed" is already that new; throws when the release cannot be fetched or does not match.
+    string FetchNewestVise(string tmp, string installed, out string version)
+    {
+        string json = Path.Combine(tmp, "release.json"), sums = Path.Combine(tmp, "SHA256SUMS.release"), zip = Path.Combine(tmp, "bundle.zip");
+        Download(ViseLatest, json, null);
+        string body = File.ReadAllText(json);
+        var tag = Regex.Match(body, "\"tag_name\"\\s*:\\s*\"v?([0-9]+\\.[0-9]+\\.[0-9]+)\"");
+        var url = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+/(VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip))\"");
+        var list = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+/SHA256SUMS\\.txt)\"");
+        if (!tag.Success || !url.Success || !list.Success) throw new Exception("the release has no Windows bundle with checksums");
+        version = tag.Groups[1].Value;
+        if (installed != null && CompareVersion(installed, version) >= 0) return null;
+        Say("Downloading VISE " + version + " ...");
+        Download(list.Groups[1].Value, sums, null);
+        Download(url.Groups[1].Value, zip, p => bar.Value = 0.05f + p * 0.4f);
+        var want = Regex.Match(File.ReadAllText(sums), "([0-9a-fA-F]{64})\\s+\\*?" + Regex.Escape(url.Groups[2].Value));
+        if (!want.Success || !Sha(zip).Equals(want.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+            throw new Exception("the download does not match its checksum");
+        return zip;
+    }
 
     // a folder that holds a game runner (VISE goes here when it is missing)
     static bool IsRunner(string d)
@@ -999,24 +1023,37 @@ class MainForm : Form
         return 0;
     }
 
-    // Makes sure VISE is there: installs the bundled one with its own Install-VISE.cmd (non-interactive mode) when it is missing or older than MinVise.
+    // Makes sure the newest VISE is there: installs it with its own Install-VISE.cmd (non-interactive mode) when it is missing or older.
     bool EnsureVise(string target)
     {
         bool has = File.Exists(Path.Combine(target, "vise_core.dll"));
         string ver = has ? ViseVersion(target) : null;
-        if (has && ver != null && CompareVersion(ver, MinVise) >= 0) { Say("VISE " + ver + " found."); return true; }
+        bool usable = has && ver != null && CompareVersion(ver, MinVise) >= 0;
         if (!IsRunner(target))
         {
+            if (usable) { Say("VISE " + ver + " found."); return true; }
             Say("This folder has no game runner (larp.exe, vodka.exe ...), so VISE cannot be installed here. Pick the folder with your runner.");
             return false;
         }
-        Say(has ? "VISE " + (ver ?? "(unknown version)") + " is too old: updating to " + BundledVise + " ..." : "VISE not found: installing VISE " + BundledVise + " ...");
         string tmp = Path.Combine(Path.GetTempPath(), "lp-vise-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
             Directory.CreateDirectory(tmp);
             string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
+            string newest = BundledVise, downloaded = null;
+            try
+            {
+                downloaded = FetchNewestVise(tmp, ver, out newest);
+                if (downloaded == null) { Say("VISE " + ver + " found (newest)."); return true; }
+            }
+            catch (Exception ex)
+            {
+                newest = BundledVise;
+                Say("Could not get the newest VISE: " + ex.Message);
+                if (usable) { Say("Keeping VISE " + ver + "."); return true; }
+            }
+            Say("Installing VISE " + newest + " ...");
+            using (var res = downloaded != null ? File.OpenRead(downloaded) : Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
             {
                 if (res == null) { Say("This installer has no VISE bundle inside. Install VISE by hand (Install-VISE.cmd)."); return false; }
                 using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
@@ -1054,7 +1091,7 @@ class MainForm : Form
                     return false;
                 }
             }
-            Say("VISE " + BundledVise + " installed.");
+            Say("VISE " + newest + " installed.");
             return true;
         }
         catch (Exception ex) { Say("VISE install failed: " + ex.Message); return false; }
