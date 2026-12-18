@@ -6,6 +6,8 @@
 -- (h,f32,i32,b,b->, as the scene units), TASK_VEHICLE_DRIVE_WANDER (release). An error switches the group off for the session
 -- (V.ai "yield" / "yield_halt"). Never touches our own cars (suspect, backup, scene units, waiting suspect, shop cars) or police.
 -- Log prefix: "yield:". Untested in game.
+-- With the Rust plugin (plugins/leonida_rs.asi) Luau only finds the cars and says which may get orders; the plugin
+-- orders them (LeonidaRust/src/yield.rs, its copy of the C.YIELD_* numbers) and reports the held ones into V.yielding.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -96,7 +98,7 @@ return function(M: any)
         log(string.format("yield: a car is let go (%s, %.0f s)", why, y.t))
     end
 
-    function V.yield_release_all(why: string)
+    local function lua_release_all(why: string)
         for veh, y in V.yielding do
             release(veh, y, why)
         end
@@ -118,19 +120,7 @@ return function(M: any)
         return nil, nil
     end
 
-    function V.update_yield(me: string, dt: number)
-        if not C.YIELD_ON or V.ai_off.yield then
-            if next(V.yielding) ~= nil then
-                V.yield_release_all("switched off")
-            end
-            return
-        end
-        check_t += dt
-        if check_t < C.YIELD_CHECK_S then
-            return
-        end
-        local step = check_t
-        check_t = 0.0
+    local function lua_update(me: string, step: number)
         local now = M.clock()
         local src, mode = source(me)
         -- cars already yielding: time, and when the patrol car has passed
@@ -235,6 +225,138 @@ return function(M: any)
         if count ~= seen_n then
             seen_n = count
             log(string.format("yield: %d car(s) make room (%s)", count, tostring(mode)))
+        end
+    end
+
+    -- Rust path ---------------------------------------------------------------
+    local rs_ready, rs_live, rs_ping = false, false, 0.0
+    local rs_drv: { [string]: string } = {} -- vehicle -> the driver it was last sent with
+    local rs_had_src = false
+
+    -- "<veh>:<drv>", "<veh>:-" when the driver left the car (held, but no order on release)
+    local function entry(veh: string, drv: string): string
+        return V.hex(veh) .. ":" .. (if driver_of(veh) == drv then V.hex(drv) else "-")
+    end
+
+    -- a held car the plugin may still touch
+    local function alive(veh: string, drv: string): boolean
+        return valid(veh) and valid(drv) and not is_dead(drv) and not ours(veh)
+    end
+
+    local function rs_release_all(why: string)
+        local all = table.clone(rs_drv) -- also cars ordered this moment, their report is still on the way
+        for veh, y in V.yielding do
+            all[veh] = y.drv
+        end
+        local list: { string } = {}
+        for veh, drv in all do
+            if alive(veh, drv) then
+                table.insert(list, entry(veh, drv))
+            end
+        end
+        table.clear(V.yielding)
+        table.clear(rs_drv)
+        rs_had_src = false
+        vise.events.emit("lp.rs.yield.release", why .. "|" .. table.concat(list, " "))
+    end
+
+    local function rs_update(me: string, step: number)
+        local src, mode = source(me)
+        if src == nil and next(V.yielding) == nil and not rs_had_src then
+            return
+        end
+        rs_had_src = src ~= nil
+        table.clear(rs_drv)
+        local list: { string } = {}
+        for veh, y in V.yielding do
+            if alive(veh, y.drv) then
+                rs_drv[veh] = y.drv
+                table.insert(list, entry(veh, y.drv))
+            else
+                V.yielding[veh] = nil -- left out of the message: the plugin forgets it too
+            end
+        end
+        if src ~= nil then
+            local mine = vehicle_of(me)
+            for _, veh in M.nearby_vehicles(me) do
+                if veh ~= mine and veh ~= src and V.yielding[veh] == nil then
+                    local drv = driver_of(veh)
+                    if drv ~= nil and drv ~= me and not is_dead(drv) and not is_cop_quiet(drv) and not ours(veh) then
+                        rs_drv[veh] = drv
+                        table.insert(list, V.hex(veh) .. ":" .. V.hex(drv))
+                    end
+                end
+            end
+        end
+        vise.events.emit("lp.rs.yield.step", string.format("%.3f %.3f %s %s %s %s", M.clock(), step, mode or "-",
+            V.hex(me), if src ~= nil then V.hex(src) else "-", table.concat(list, " ")))
+    end
+
+    function V.yield_release_all(why: string)
+        if rs_live then
+            rs_release_all(why)
+        else
+            lua_release_all(why)
+        end
+    end
+
+    -- the pong carries the names of the plugin's ready modules; the callback only remembers it
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]yield%f[^%w_]") then
+            rs_ready = true
+            vise.events.emit("lp.rs.yield.reset")
+            log("yield: rust plugin ready")
+        end
+    end)
+
+    -- the cars the plugin holds, after each step (the main script reads V.yielding)
+    vise.events.on("lp.rs.yield.state", function(held: any)
+        if not rs_live then
+            return
+        end
+        local now_held: { [string]: any } = {}
+        for hex in string.gmatch(tostring(held), "%x+") do
+            local veh = V.unhex(hex)
+            if veh ~= nil then
+                local drv = rs_drv[veh] or (V.yielding[veh] ~= nil and V.yielding[veh].drv)
+                if drv then
+                    now_held[veh] = { drv = drv }
+                end
+            end
+        end
+        table.clear(V.yielding)
+        for veh, y in now_held do
+            V.yielding[veh] = y
+        end
+    end)
+
+    function V.update_yield(me: string, dt: number)
+        if not rs_ready then
+            rs_ping -= dt
+            if rs_ping <= 0 then
+                rs_ping = 5.0
+                vise.events.emit("lp.rs.ping")
+            end
+        elseif not rs_live then
+            lua_release_all("rust takes over") -- cars the Lua path still holds
+            rs_live = true
+        end
+        if not C.YIELD_ON or V.ai_off.yield then
+            if next(V.yielding) ~= nil then
+                V.yield_release_all("switched off")
+            end
+            return
+        end
+        check_t += dt
+        if check_t < C.YIELD_CHECK_S then
+            return
+        end
+        local step = check_t
+        check_t = 0.0
+        if rs_live then
+            rs_update(me, step)
+        else
+            lua_update(me, step)
         end
     end
 end
