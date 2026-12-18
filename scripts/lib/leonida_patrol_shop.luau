@@ -1017,7 +1017,7 @@ return function(M: any)
         text(string.format("TOTAL $%d", total(shop)), x, H - 220, 24, white)
         text(string.format("IL VOUS RESTE $%d", V.pay), x + w, H - 217, 18, { 139, 224, 166, 1 }, "right")
         local px = x
-        for _, p in { { key = "shop_change", label = "Change" }, { key = "shop_pay", label = if total(shop) == 0 then "Take the car" else "Pay and take" }, { key = "shop_back", label = "Back" } } do
+        for _, p in { { key = "shop_change", label = "Modifier" }, { key = "shop_pay", label = if total(shop) == 0 then "Recuperer" else "Payer et recuperer" }, { key = "shop_back", label = "Retour" } } do
             px += V.draw_prompt(p, px, H - 160, 30) + 34
         end
     end

@@ -5728,11 +5728,14 @@ vise.ui.on_hud(function()
     if V.screen_shown == false or V.hud_frames > 90 then -- 0.5.0 ticks come in bursts (33-45 Hz, stalls): 20 frames hid the HUD between ticks
         return
     end
+    if V.show ~= nil then
+        V.draw_showroom() -- only the fallback renderer draws here; the kit owns its own frame
+        return
+    end
     V.draw_store_images() -- before ui_busy: the full-screen store is a focused kit panel
     if V.ui_busy then
         return -- the stop page covers the screen; its card shows the results
     end
-    V.draw_showroom()
     V.draw_backup_images()
     -- labels and the suspect marker come from the UI kit (V.draw_markers) when it runs
     local kit = V.kit_hud_on and not V.hud_failed and V.UI ~= nil

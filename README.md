@@ -10,7 +10,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
-| **Version FR** | `v1.1.3-fr.3.17` |
+| **Version FR** | `v1.1.3-fr.3.18` |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -97,7 +97,7 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 ## Problèmes connus
 
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
-- La version FR.3.17 a réussi 53 tests dans le banc de test VISE, dont la sélection du kit NOOSE, le chargement du garage et le montage des huit accessoires SWAT. Le rendu des véhicules et des armes reste à vérifier dans le jeu avec une manette physique.
+- La version FR.3.18 a réussi 56 tests dans le banc de test VISE, dont la sélection du kit NOOSE, la navigation et l'affichage unique du garage. Le rendu des véhicules et des armes reste à vérifier dans le jeu avec une manette physique.
 - En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source

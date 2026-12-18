@@ -331,8 +331,10 @@ return function(M: any)
     end
     local closing_spawn: any = nil
     local function near_spot(s: any, veh: string, r: number): boolean
-        local x, y = pos(veh)
-        return x ~= nil and (x - s.spot.x) ^ 2 + ((y :: number) - s.spot.y) ^ 2 < r * r
+        local x, y, z = pos(veh)
+        -- Cached previews sit below the garage, and must not obstruct its surface.
+        return x ~= nil and z ~= nil and math.abs(z - s.spot.z) <= 5
+            and (x - s.spot.x) ^ 2 + ((y :: number) - s.spot.y) ^ 2 < r * r
     end
     local function model_of(car: string): string?
         local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
@@ -1084,6 +1086,19 @@ return function(M: any)
         return rows, first, math.min(first + 5, #rows)
     end
 
+    local function preview_keys(s: any, offer: any, locked: boolean, owned: boolean): string
+        local accept = if V.pad then "A" else "Entree"
+        local back = if V.pad then "B" else "Retour"
+        local extra = if V.pad then "X" else "Espace"
+        local catalogue = "      " .. back .. "  catalogue"
+        if s.phase == "failed" then return accept .. "  reessayer" .. catalogue end
+        if s.phase == "read" then return "Preparation de l'equipement..." .. catalogue end
+        if s.phase ~= "ready" then return "Le vehicule arrive..." .. catalogue end
+        if offer.swat_only then return (if locked then "Reserve au SWAT" else accept .. "  recuperer") .. catalogue end
+        if owned then return accept .. "  equiper      " .. extra .. "  recuperer" .. catalogue end
+        return (if locked then "Grade requis" else accept .. "  acheter") .. catalogue
+    end
+
     local function draw_catalogue(s: any)
         local Draw = V.UI.draw
         local x, y = 44, 58
@@ -1162,73 +1177,12 @@ return function(M: any)
         UI.text(state, cx, top + 146, { size = csize, face = "condensed", capline = true, tracking = 1.4,
             align = "center", color = if locked and not owned then C.HUD_RED else { 120, 220, 150, 1 } })
         local psize = Draw.cap_size(15, "plain")
-        local accept = if V.pad then "A" else "Entree"
-        local back = if V.pad then "B" else "Retour"
-        local extra = if V.pad then "X" else "Espace"
-        local keys = if s.phase == "failed" then accept .. "  reessayer      " .. back .. "  catalogue"
-            elseif s.phase ~= "ready" then "Le vehicule arrive...      " .. back .. "  catalogue"
-            elseif offer.swat_only then accept .. "  recuperer      " .. back .. "  catalogue"
-            elseif owned then accept .. "  equiper      " .. extra .. "  recuperer      " .. back .. "  catalogue"
-            else accept .. "  acheter      " .. back .. "  catalogue"
+        local keys = preview_keys(s, offer, locked, owned)
         if s.note ~= nil then
             UI.text(s.note, cx, top + 232, { size = psize, capline = true, align = "center", color = { 255, 190, 120, 1 } })
         end
-        Draw.round_rect(px, py, PW, PH, 12 * sc, C.G_D)
-        put(string.format("PATROL CAR SHOP   /   %d OF %d", s.idx, #s.models), px + 32 * sc, py + 22 * sc, 13, "plain", C.G_M, nil, 460 * sc)
-        put(offer.name, px + 30 * sc, py + 58 * sc, 30, "bold", C.G_W, nil, 600 * sc)
-        put(string.format("$%d", offer.price), px + PW - 32 * sc, py + 30 * sc, 26, "bold", C.G_W, "right")
-        local owned = V.owned_models[model] == true
-        local state = if s.own ~= nil and s.own.model == model then "VOTRE VOITURE" elseif owned then "LE VOTRE"
-            elseif locked then "RANG " .. string.upper(rank_name(offer.xp)) .. " OBLIGATOIRE" else string.format("IL VOUS RESTE $%d", V.pay)
-        local bad = locked and not owned
-        local scol = if bad then C.G_H else C.G_C
-        local rx = px + PW - 32 * sc
-        put(state, rx, py + 91 * sc, 16, "bold", scol, "right", 300 * sc)
-        if bad then -- a padlock: shackle outline over a body, drawn with two round boxes and a block
-            local lw = Draw.measure(state, V.cap(16 * sc, "bold"), "bold")
-            local lx, ly = rx - lw - 34 * sc, py + 87 * sc
-            Draw.round_rect(lx + 3 * sc, ly, 14 * sc, 14 * sc, 6 * sc, C.G_H)
-            Draw.round_rect(lx + 6 * sc, ly + 3 * sc, 8 * sc, 12 * sc, 4 * sc, C.G_D)
-            Draw.round_rect(lx, ly + 8 * sc, 20 * sc, 15 * sc, 3 * sc, C.G_H)
-        end
-        if s.note ~= nil then
-            put(s.note, px + 32 * sc, py + 104 * sc, 14, "plain", C.G_H, nil, 560 * sc)
-        end
-        Draw.rect(px + 32 * sc, py + 143 * sc, PW - 64 * sc, 2 * sc, C.G_T)
-        -- key hints: a dark cap, then what it does
-        local hy = py + 177 * sc
-        local kh = 30 * sc
-        local cx = px + 32 * sc
-        local key = function(control: string)
-            local label = V.label(control)
-            local ks = V.cap(12 * sc, "bold")
-            local kw = math.max(Draw.measure(label, ks, "bold") + 18 * sc, 32 * sc)
-            Draw.round_rect(cx, hy, kw, kh, 5 * sc, C.G_S)
-            put(label, cx + kw / 2, hy + 9 * sc, 12, "bold", C.G_W, "center")
-            cx += kw + 6 * sc
-        end
-        local act = function(label: string, col: any)
-            put(label, cx + 4 * sc, hy + 7 * sc, 15, "bold", col)
-            cx += Draw.measure(label, V.cap(15 * sc, "bold"), "bold") + 8 * sc + 34 * sc
-        end
-        if s.phase ~= "failed" and s.phase ~= "ready" and s.phase ~= "read" then
-            put("The car is on its way...", cx, hy + 7 * sc, 15, "plain", C.G_M)
-            cx += 300 * sc
-        else
-            key("shop_prev")
-            key("shop_next")
-            act("Changer", C.G_W)
-            if s.phase ~= "failed" then
-                key("shop_change")
-                act(if owned then "Personnaliser" else "Acheter", if bad then C.G_M else C.G_W)
-                if owned then
-                    key("shop_pay")
-                    act("Prendre", C.G_W)
-                end
-            end
-        end
-        key("shop_back")
-        act("Partir", C.G_W)
+        UI.text(keys, cx, top + 200, { size = psize, capline = true,
+            align = "center", color = C.HUD_SOFT })
     end
 
     -- plain overlay panel, only when the kit HUD is off
@@ -1268,9 +1222,10 @@ return function(M: any)
             return
         end
         local x0, y0 = math.floor((vw - 600) / 2), vh - 170
+        local label, locked = availability(model, offer)
         vise.ui.draw_rect(x0, y0, 600, 110, 0.03, 0.04, 0.055, 0.82, 10)
-        vise.ui.draw_text(x0 + 20, y0 + 14, offer.name .. "  /  " .. s.variant.name .. "  /  " .. availability(model, offer), 0.95, 0.957, 0.969, 1)
+        vise.ui.draw_text(x0 + 20, y0 + 14, offer.name .. "  /  " .. s.variant.name .. "  /  " .. label, 0.95, 0.957, 0.969, 1)
         if s.note ~= nil then vise.ui.draw_text(x0 + 20, y0 + 42, s.note, 1, 0.8, 0.5, 1) end
-        vise.ui.draw_text(x0 + 20, y0 + 70, if s.phase == "ready" then "A acheter/equiper/recuperer  /  X recuperer  /  B catalogue" else "Chargement  /  B catalogue", 0.79, 0.81, 0.83, 1)
+        vise.ui.draw_text(x0 + 20, y0 + 70, preview_keys(s, offer, locked, V.owned_models[model] == true), 0.79, 0.81, 0.83, 1)
     end
 end

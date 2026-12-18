@@ -601,15 +601,18 @@ return function(M: any)
                 fn()
                 counts[name] = (counts[name] or 0) + (Draw.count() - before)
             end
-            part("backup", V.draw_backup_menu)
-            part("toast", if V.bk == nil then V.draw_toast else nil) -- the menu takes the lower screen
-            part("markers", V.draw_markers)
-            part("doc", V.draw_doc)
-            part("report", V.draw_report_card, 160)
-            part("unit", V.draw_unit, if V.card ~= nil then 300 else 200)
-            part("radar", V.draw_radar_glass, 300)
-            part("intro", V.draw_intro, 220)
-            part("showroom", V.draw_showroom_kit)
+            if V.show ~= nil then
+                part("showroom", V.draw_showroom_kit)
+            else
+                part("backup", V.draw_backup_menu)
+                part("toast", if V.bk == nil then V.draw_toast else nil) -- the menu takes the lower screen
+                part("markers", V.draw_markers)
+                part("doc", V.draw_doc)
+                part("report", V.draw_report_card, 160)
+                part("unit", V.draw_unit, if V.card ~= nil then 300 else 200)
+                part("radar", V.draw_radar_glass, 300)
+                part("intro", V.draw_intro, 220)
+            end
             V.hud_count_frames += 1
             if V.hud_count_frames >= 1200 then -- about every 30 s: where do the ~500 sprites a frame come from?
                 local parts = {}
