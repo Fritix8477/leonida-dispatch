@@ -4,24 +4,26 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-Leonida Patrol vous permet d’incarner un agent de patrouille dans GTA VI. Prenez votre service, répondez au central, vérifiez les papiers des conducteurs et décidez de la suite du contrôle. Cette édition communautaire est basée sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2).
+Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.2 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.2).
 
 | | |
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.5.0` ou plus récent |
-| **Version FR** | [v1.1.2-fr.3.13](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.13) |
+| **Version FR** | [v1.1.2-fr.3.14](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest) |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
 
-1. Fermez le jeu et téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.13.exe` depuis la [dernière release](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest).
+1. Fermez le jeu et téléchargez le dernier installateur `.exe` depuis la [dernière release](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest).
 2. Lancez l’installateur. Si votre dossier n’est pas proposé, sélectionnez celui qui contient l’exécutable de votre runner ou celui où VISE est déjà installé (`vise_core.dll`).
-3. Cliquez sur **INSTALL** ou **UPDATE**, puis lancez GTA VI avec votre runner habituel.
+3. Cliquez sur **Installer le mod** ou **Mettre à jour le mod**, puis sur **Lancer le jeu**.
 
 L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il installe le VISE `0.5.2` inclus si VISE est absent ou trop ancien et que le runner est reconnu. Le mod est copié dans `scripts/` et le plugin d’uniformes et d’armurerie `leonida_native.asi` dans `plugins/`.
 
-Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Settings** et **Controls** permettent de régler les options du mod et les raccourcis clavier.
+Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Paramètres** et **Commandes** permettent de régler les options du mod et les raccourcis clavier.
+
+L’onglet **Mises à jour** compare automatiquement la version du lanceur à la dernière release GitHub de Fritix et affiche ses notes de version. Lorsqu’une nouvelle version est disponible, vous pouvez télécharger son installateur depuis cet onglet, puis l’ouvrir une fois le téléchargement vérifié.
 
 <details>
 <summary>Installation manuelle</summary>
@@ -45,7 +47,7 @@ Pour ajouter un poste à Vice City ou ailleurs, placez-vous devant l’entrée e
 
 ## Commandes
 
-Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifier dans l’onglet **Controls** de l’installateur.
+Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifier dans l’onglet **Commandes** de l’installateur.
 
 | Action | Manette | Clavier |
 | --- | --- | --- |
@@ -82,9 +84,9 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 
 ## Problèmes connus
 
-- Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. L’installateur et certains libellés secondaires restent en anglais.
+- Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
 - La version FR.3.13 a réussi 49 tests dans le banc de test VISE. Le rendu exact des livrées SWAT et les nouvelles étapes des fusillades restent à vérifier en jeu avec une manette physique.
-- En cas de problème, ouvrez **SHOW vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
+- En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source
 
