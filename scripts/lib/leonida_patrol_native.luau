@@ -39,11 +39,11 @@ return function(M: any)
         return okc and carry == true
     end
 
-    local function send(cmd: any)
+    local function send(cmd: any, channel: string?)
         V.native_seq += 1
         cmd.seq = V.native_seq
         vise.storage.set("native_seq", V.native_seq)
-        vise.storage.set("native_cmd", cmd)
+        vise.storage.set(channel or "native_cmd", cmd)
     end
 
     -- Ask the plugin to put a weapon into a ped's inventory. Returns false if there is nothing to do.
@@ -101,6 +101,27 @@ return function(M: any)
     V.native_arm = function(ped: string, id: string)
         arm(ped, C.NATIVE_WEAPONS[id])
     end
+    function V.native_swat_kit(ped: string): boolean
+        if not valid(ped) or not owns_weapon(ped, C.NATIVE_WEAPONS.rifle.key) then
+            return false
+        end
+        send({ op = "swat_weapon", ped = M.hex(ped) }, "swat_weapon_cmd")
+        V.swat_weapon_pending = { seq = V.native_seq, t = 43 }
+        log("native: Duke 556 SWAT configuration requested (seq " .. tostring(V.native_seq) .. ")")
+        return true
+    end
+    if vise.events ~= nil and type(vise.events.on) == "function" then
+        vise.events.on("leonida.swat_weapon.finished", function(payload: any)
+            local pending = V.swat_weapon_pending
+            if pending == nil or type(payload) ~= "table" or payload.seq ~= pending.seq then return end
+            V.swat_weapon_pending = nil
+            if payload.fitted == payload.total and payload.total == 8 then
+                M.hint("ARMURERIE", "Duke 556 SWAT : configuration complete.", 4)
+            else
+                M.hint("ARMURERIE", string.format("Duke 556 : %d/8 accessoires confirmes. Reessayez a l'armurerie.", tonumber(payload.fitted) or 0), 5)
+            end
+        end)
+    end
     function V.native_has(ped: string, id: string): boolean
         return owns_weapon(ped, C.NATIVE_WEAPONS[id].key)
     end
@@ -146,6 +167,14 @@ return function(M: any)
     end
 
     function V.update_native(me: string, dt: number)
+        local pending = V.swat_weapon_pending
+        if pending ~= nil then
+            pending.t -= dt
+            if pending.t <= 0 then
+                V.swat_weapon_pending = nil
+                M.hint("ARMURERIE", "Montage des accessoires non confirme. Le Duke 556 reste disponible.", 5)
+            end
+        end
         if V.native_call_test_t ~= nil then
             V.native_call_test_t -= dt
             if V.native_call_test_t <= 0 then

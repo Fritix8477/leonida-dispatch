@@ -145,8 +145,8 @@ return function(M: any)
     end
 
     -- the known shop items of a model, slot -> item (what the car carries now is learned)
-    local function items_of(model: string, has: { [number]: number }): { [number]: number }
-        local key = short(model)
+    local function items_of(model: string, has: { [number]: number }, variant_key: string?): { [number]: number }
+        local key = variant_key or short(model)
         local known: { [number]: number } = {}
         for slot, item in C.SHOP_SEED[key] or {} do
             known[slot] = item
@@ -635,9 +635,9 @@ return function(M: any)
             hint("PATROL CAR SHOP", "Cette voiture ne peut pas etre modifiee.", 4)
             return false
         end
-        local known = items_of(model, has)
+        local known = items_of(model, has, s.look_key)
         local shop: any = { car = car, model = model, known = known, at = 1, t = 0.0, msg = nil, msg_t = 0.0, want = {}, check = nil, again = false,
-            name = V.shop_offer(model).name, rows = {}, on = {}, base = {}, paints = {}, paint = 0, base_paint = 0 }
+            name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, on = {}, base = {}, paints = {}, paint = 0, base_paint = 0 }
         for _, row in C.SHOP_ROWS do
             local can, on = #row.slots == 0, row_on(car, row, has, known)
             for _, slot in row.slots do
@@ -752,7 +752,7 @@ return function(M: any)
         end
         local p = shop.paints[shop.paint]
         local paint = if p.item ~= nil then hex(p.item) else "black"
-        V.shop_looks[short(shop.model)] = { off = off, paint = paint }
+        V.shop_looks[shop.look_key or short(shop.model)] = { off = off, paint = paint }
         save_state()
         vise.storage.set("shop_looks", V.shop_looks)
         log(string.format("shop: paid $%d, off: %s, paint %s", sum, table.concat(off, " "), paint))
@@ -761,8 +761,8 @@ return function(M: any)
     end
 
     -- Build the paid look once. The showroom runs one mutation per tick.
-    function V.shop_look_job(car: string, model: string): any
-        local look = V.shop_looks[short(model)]
+    function V.shop_look_job(car: string, model: string, variant_key: string?): any
+        local look = V.shop_looks[variant_key or short(model)]
         if type(look) ~= "table" then
             return
         end
@@ -771,7 +771,7 @@ return function(M: any)
             return
         end
         V.shop_touched[car] = true
-        local known = items_of(model, has)
+        local known = items_of(model, has, variant_key)
         local job = { car = car, ops = {} :: { any }, rows = {} :: { [string]: boolean }, at = 1 }
         local function queue_fit(slot: number, item: number?)
             local now = item_in(car, slot)

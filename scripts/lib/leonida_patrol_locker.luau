@@ -416,7 +416,7 @@ return function(M: any)
         { id = "shotgun", text = "Kit de controle routier", info = "Pistolet et fusil a pompe.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
         { id = "smg", text = "Kit d'intervention", info = "Pistolet et mitraillette.", rank = 4, price = 600, guns = { "smg", "pistol" } },
         { id = "full", text = "Kit complet", info = "Pistolet, fusil a pompe et mitraillette.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
-        { id = "swat", text = "Kit SWAT NOOSE", info = "Duke 556 et pistolet de service.", rank = 1, price = 0,
+        { id = "swat", text = "Kit SWAT NOOSE", info = "Duke 556 tactique et pistolet de service.", rank = 1, price = 0,
             guns = { "pistol", "rifle" }, ready_weapon = "rifle", swat_only = true },
     }
 
@@ -531,6 +531,10 @@ return function(M: any)
                     return
                 end
                 V.native_arm(me, l.ready_weapon or "pistol")
+                if l.swat_only and V.native_swat_kit ~= nil and V.native_swat_kit(me) then
+                    hint("WEAPON STORE", "Duke 556 distribue. Montage des accessoires SWAT en cours.", 5)
+                    return
+                end
                 hint("WEAPON STORE", string.format("%s distribue. $%d restant.", l.text, V.pay), 5)
                 return
             end

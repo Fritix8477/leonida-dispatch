@@ -1,7 +1,8 @@
 -- Leonida Patrol: patrol car shop at one fixed place (v4, 2026-12-12, untested in game).
 -- One place is enough: the prompt and the car share it. While the shop is open the player is hidden and held still, so it
--- does not matter where he stands; taking a car puts him at the wheel. LB / RB brings the next model, A buys /
--- customizes it, X takes a car that is yours, B leaves. Park your own patrol car near the shop and it is the car on
+-- does not matter where he stands; taking a car puts him at the wheel. The catalogue browses models and factory
+-- variants without streaming them. A opens the selected preview, B returns to the list. Park your patrol car near the
+-- shop and it is the car on
 -- show: you change the car you drive instead of getting a new one. Recent previews are reused.
 -- A spawned car is an ordinary one of its model; V.shop_dress (shop module) gives it the police parts.
 -- Each model has a price and a rank (XP), by its place in the list of models the mod has learned (V.police_models).
@@ -13,6 +14,7 @@
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
+    local vehicle_names = require("leonida_patrol_vehicle_names")
     local log, hint, call, pos, valid = M.log, M.hint, M.call, M.pos, M.valid
     local vehicle_of, is_dead, driver_of = M.vehicle_of, M.is_dead, M.driver_of
     local nearby_vehicles = M.nearby_vehicles
@@ -31,18 +33,41 @@ return function(M: any)
         D879B1C4 = { name = "VAPID MONTAGNE", price = 300, xp = 0 },
         ["3FEF4C16"] = { name = "VAPID LOWLINE", price = 500, xp = 250 },
     }
-    -- Catalogued 1.0.2.1 police presets. Keep these out of the learned model
-    -- list: civilian traffic uses the same base models.
+    -- Ground police variants from VISE's 1.0.2.1 vehicle_catalog.hpp. A model owns all of its variants.
+    C.SHOP_CATEGORIES = { "Tous", "Police", "Lowriders", "Sportives", "Muscle cars", "SUV et 4x4", "Tout-terrain", "Motos", "SWAT", "Autres" }
     C.SHOP_PRESETS = {
-        ["0x0BB9FDEFC4BDE3DB"] = { name = "BRUTE POLICE RIOT - NOOSE", price = 0, xp = 0, preset = 0x0948AC66, swat_only = true, -- vise-validate: model-hash
-            liveries = { 0x9F8F7F78, 0x5CE54375, 0x65528BFD, 0x67518262 } },
-        ["0x813B4B530E463889"] = { name = "HAUNERS BRIGADE POLICE", price = 0, xp = 0, preset = 0x86A3B6ED, swat_only = true, -- vise-validate: model-hash
-            liveries = { 0xA4D12725 } },
-        ["0x006FB8715D528CAE"] = { name = "BRAVADO BUFFALO POLICE", price = 825, xp = 750, preset = 0x845C4327 }, -- vise-validate: model-hash
-        ["0x4A107770FE63D53A"] = { name = "BRAVADO BUFFALO CLASSIC POLICE", price = 650, xp = 450, preset = 0x1FD2CC6C }, -- vise-validate: model-hash
-        ["0x1E4C5B339626C217"] = { name = "BRAVADO GAUNTLET POLICE", price = 1300, xp = 1500, preset = 0x087D0BC4 }, -- vise-validate: model-hash
+        ["0xBF0A70C52349C98F"] = { name = "Vapid Stanier G2 Police", category = "Police", price = 350, xp = 0, presets = { 0x8BDE041C, 0x2CA274DE, 0x7F8AE636, 0xD75192A7 } }, -- vise-validate: model-hash
+        ["0xE72C86983FEF4C16"] = { name = "Vapid Lowline Police", category = "Lowriders", price = 500, xp = 250, presets = { 0x25A217E7, 0xFEB8CA15, 0xF8C7DE61, 0xA8CE1EF9, 0x8FAD92A8, 0xAA183385 } }, -- vise-validate: model-hash
+        ["0x96F79E5E3405B7E9"] = { name = "Invetero Coquette D10 Police", category = "Sportives", price = 1450, xp = 1500, presets = { 0x5E3E0034 } }, -- vise-validate: model-hash
+        ["0xC5DFEB180225A12A"] = { name = "Pegassi Tempesta Police", category = "Sportives", price = 2000, xp = 2500, presets = { 0xAA5C6802 } }, -- vise-validate: model-hash
+        ["0x006FB8715D528CAE"] = { name = "Bravado Buffalo Police", category = "Muscle cars", price = 825, xp = 750, presets = { 0x845C4327, 0x84F29776, 0x6FCFC207 } }, -- vise-validate: model-hash
+        ["0x4A107770FE63D53A"] = { name = "Bravado Buffalo Classic Police", category = "Muscle cars", price = 650, xp = 450, presets = { 0x1FD2CC6C } }, -- vise-validate: model-hash
+        ["0x1E4C5B339626C217"] = { name = "Bravado Gauntlet Hellfire Police", category = "Muscle cars", price = 1300, xp = 1500, presets = { 0x087D0BC4, 0x829DF565 } }, -- vise-validate: model-hash
+        ["0xAB8A9425D879B1C4"] = { name = "Vapid Montagne Police", category = "SUV et 4x4", price = 300, xp = 0, presets = { 0xB6213FB3 } }, -- vise-validate: model-hash
+        ["0x1226EFAFEE3CCE80"] = { name = "Declasse Granger Police", category = "SUV et 4x4", price = 775, xp = 600, presets = { 0xF6263CCA } }, -- vise-validate: model-hash
+        ["0xEAA63C6E490A96D5"] = { name = "Declasse Granger 3600LX", category = "SUV et 4x4", price = 900, xp = 750, presets = { 0x09BB8533 } }, -- vise-validate: model-hash
+        ["0x0969E976D376E60B"] = { name = "Dundreary Landstalker XL Police", category = "SUV et 4x4", price = 850, xp = 750, presets = { 0x82D4A58C } }, -- vise-validate: model-hash
+        ["0x090032E09079F6FE"] = { name = "Bravado Bison 1800 Police", category = "Tout-terrain", price = 600, xp = 350, presets = { 0x272B583F, 0x916E4C03 } }, -- vise-validate: model-hash
+        ["0xFDA9BEA1D416F987"] = { name = "Mer-Can Blast Police", category = "Tout-terrain", price = 500, xp = 250, presets = { 0x825481B7 } }, -- vise-validate: model-hash
+        ["0x4B82320CC5293143"] = { name = "Dinka Verus Police", category = "Tout-terrain", price = 400, xp = 0, presets = { 0xB129588A } }, -- vise-validate: model-hash
+        ["0x0BB9FDEFC4BDE3DB"] = { name = "Brute Police Riot - NOOSE", category = "SWAT", price = 0, xp = 0, swat_only = true, -- vise-validate: model-hash
+            presets = { 0x0948AC66, 0x178648E1, 0x07EC61DC, 0x3675F43A, 0xC727EE13 }, liveries = { 0x9F8F7F78, 0x5CE54375, 0x65528BFD, 0x67518262 } },
+        ["0x813B4B530E463889"] = { name = "Hauners Brigade Police", category = "SWAT", price = 0, xp = 0, swat_only = true, -- vise-validate: model-hash
+            presets = { 0x86A3B6ED }, liveries = { 0xA4D12725 } },
+        ["0x3E44C05A19E2EBBD"] = { name = "Hauners APC Police", category = "SWAT", price = 0, xp = 0, swat_only = true, presets = { 0xC1445B20 } }, -- vise-validate: model-hash
     }
-    local siren_parts = { [0x4FD248B1] = true, [0x8B99F1D5] = true, [0xE98F6CA0] = true, [0xECEABCD5] = true, [0xA20F4FC3] = true }
+    for _, offer in C.SHOP_PRESETS do
+        offer.preset = offer.presets[1] -- the backup module uses the default police recipe
+        offer.variants = {}
+        for i, livery in offer.liveries or {} do
+            table.insert(offer.variants, { key = string.format("L%08X", livery), name = "Livree " .. i, preset = offer.preset, livery = livery })
+        end
+        if offer.liveries == nil or #offer.presets > 1 then
+            for i, preset in offer.presets do
+                table.insert(offer.variants, { key = string.format("P%08X", preset), name = "Police " .. i, preset = preset })
+            end
+        end
+    end
 
     C.SHOP_OTHER = { { price = 800, xp = 750 }, { price = 1200, xp = 1500 }, { price = 2000, xp = 3000 } }
     C.SHOW_INPUT_DELAY_S = 0.7 -- the A press that picked the menu row must not buy
@@ -53,6 +78,11 @@ return function(M: any)
     V.fav_model = vise.storage.get("fav_police_model") -- the model you bought last
     local saved_liveries = vise.storage.get("swat_liveries")
     local swat_liveries = if type(saved_liveries) == "table" then saved_liveries else {}
+    local saved_variants = vise.storage.get("garage_variants")
+    local selected_variants = if type(saved_variants) == "table" then saved_variants else {}
+    local saved_issued = vise.storage.get("garage_issued_variants")
+    local issued_variants = if type(saved_issued) == "table" then saved_issued else {}
+    local plain_variant = { key = "default", name = "Police" }
 
     local function rank_name(xp_needed: number): string
         local name = C.RANKS[1].name
@@ -83,9 +113,28 @@ return function(M: any)
         table.sort(others)
         local at = table.find(others, short(model)) or 1
         local step = C.SHOP_OTHER[math.min(at, #C.SHOP_OTHER)]
-        return { name = string.format("VOITURE DE PATROUILLE %d", at + 2), price = step.price, xp = step.xp }
+        local known = vehicle_names[string.upper(model):gsub("^0X", "0x")]
+        return { name = if known then known[1] else string.format("Patrouille %s", short(model)),
+            category = if known then known[2] else "Autres", price = step.price, xp = step.xp }
     end
     V.shop_offer = offer_of
+
+    local function variants_of(offer: any): { any }
+        return offer.variants or { plain_variant }
+    end
+
+    local function selected_variant(model: string, offer: any): number
+        local variants = variants_of(offer)
+        for i, variant in variants do
+            if selected_variants[model] == variant.key then return i end
+        end
+        local old = swat_liveries[model]
+        return if offer.liveries ~= nil and type(old) == "number" and old >= 1 and old <= #offer.liveries then old else 1
+    end
+
+    local function look_key(model: string, offer: any, variant: any): string
+        return if variant == variants_of(offer)[1] then short(model) else short(model) .. ":" .. variant.key
+    end
 
     -- ---------------------------------------------------------------------
     -- The place
@@ -236,9 +285,9 @@ return function(M: any)
     local preview_limit = 5
     C.SHOP_STASH_M = 80
     local function save_pool()
-        local out: { [string]: string } = {}
+        local out: { [string]: any } = {}
         for key, p in V.shop_pool do
-            out[key] = V.hex(p.car)
+            out[key] = { car = V.hex(p.car), variant = p.variant }
         end
         vise.storage.set("shop_pool", out)
     end
@@ -248,12 +297,13 @@ return function(M: any)
         if type(saved) ~= "table" then
             return
         end
-        for key, text in saved do
+        for key, entry in saved do
+            local text = if type(entry) == "table" then entry.car else entry
             local car = if type(text) == "string" then V.unhex(text) else nil
             if car ~= nil and valid(car) and driver_of(car) == nil then
                 local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
                 if ok and type(m) == "string" and short(m) == key then
-                    V.shop_pool[key] = { car = car, look = nil, serial = 0 }
+                    V.shop_pool[key] = { car = car, look = nil, serial = 0, variant = if type(entry) == "table" then entry.variant else nil }
                     V.unlocked[car], V.shop_touched[car] = true, true
                 end
             end
@@ -336,7 +386,7 @@ return function(M: any)
     local function cache_preview(s: any, model: string)
         preview_serial += 1
         local key = short(model)
-        V.shop_pool[key] = { car = s.car, look = V.shop_looks[key], serial = preview_serial }
+        V.shop_pool[key] = { car = s.car, look = V.shop_looks[s.look_key], serial = preview_serial, variant = s.variant.key }
         local count, oldest, age = 0, nil, math.huge
         for other, preview in V.shop_pool do
             count += 1
@@ -394,7 +444,9 @@ return function(M: any)
         elseif driver_of(car) ~= nil then
             return nil, "Quelqu'un est assis dans votre vehicule de patrouille."
         end
-        for seat = 0, 2 do
+        local ok_seats, seats = call("VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS", "h->i32", car)
+        local max_seat = if ok_seats and type(seats) == "number" and seats >= 0 then math.min(8, seats) - 1 else 2
+        for seat = 0, max_seat do
             local ok, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", car, seat)
             if ok and free ~= true then
                 return nil, "Quelqu'un est assis dans votre vehicule de patrouille. Laissez-les sortir d'abord."
@@ -408,31 +460,30 @@ return function(M: any)
     -- starts loading the model at s.idx; the car appears a moment later (see load_step)
     local function bring_model(s: any)
         drop_car(s)
-        aim(s)
-        local preset = C.SHOP_PRESETS[s.models[s.idx]]
-        if preset ~= nil and preset.swat_only then
-            local saved = swat_liveries[s.models[s.idx]]
-            s.livery_index = if type(saved) == "number" and preset.liveries[saved] ~= nil then saved else 1
-        else
-            s.livery_index = nil
-        end
+        local model = s.models[s.idx]
+        local offer = s.offers[model]
+        s.variant = variants_of(offer)[s.variants[model]]
+        s.look_key = look_key(model, offer, s.variant)
+        s.preset_attempts = 0
         s.livery_attempts, s.livery_removed = 0, false
         s.phase, s.wait, s.note, s.total_s, s.poll = "load", 0.0, nil, 0, 0.4
         local own = s.own
         if own ~= nil and valid(own.car) then
             hide(own.car, true)
-            if own.model == s.models[s.idx] then
+            local issued = issued_variants[model] or variants_of(offer)[1].key
+            if own.model == model and issued == s.variant.key then
                 s.phase = "own"
                 return
             end
         end
-        local kept = V.shop_pool[short(s.models[s.idx])]
+        local kept = V.shop_pool[short(model)]
         if kept ~= nil then
-            if valid(kept.car) and driver_of(kept.car) == nil then
+            if kept.variant == s.variant.key and valid(kept.car) and driver_of(kept.car) == nil then
                 s.phase = "pool"
                 return
             end
-            V.shop_pool[short(s.models[s.idx])] = nil
+            V.shop_pool[short(model)] = nil
+            if valid(kept.car) and driver_of(kept.car) == nil then delete_preview(kept.car) end
             save_pool()
         end
     end
@@ -459,7 +510,7 @@ return function(M: any)
             elseif s.wait >= 1.2 then
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", own.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", own.car, true)
-                s.phase, s.wait = if offer_of(model).swat_only then "swat_livery" else "ready", 0
+                s.phase, s.wait = if s.variant.livery ~= nil then "swat_livery" else "ready", 0
                 log("showroom: your own car is on show, model " .. model)
             end
             return
@@ -478,8 +529,8 @@ return function(M: any)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
                 preview_serial += 1
                 kept.serial = preview_serial
-                s.phase = if offer_of(model).swat_only then "swat_livery"
-                    elseif kept.look ~= V.shop_looks[short(model)] then "look_start" else "ready"
+                s.phase = if s.variant.livery ~= nil then "swat_livery"
+                    elseif kept.look ~= V.shop_looks[s.look_key] then "look_start" else "ready"
                 s.wait = 0
             end
             return
@@ -535,7 +586,7 @@ return function(M: any)
             s.poll = s.wait + 0.10
             local veh = find_preview(s, model)
             if veh ~= nil then
-                s.car, s.phase, s.wait = veh, if C.SHOP_PRESETS[model] ~= nil then "preset" else "settle", 0.0
+                s.car, s.phase, s.wait = veh, if s.variant.preset ~= nil then "preset" else "settle", 0.0
                 V.unlocked[veh] = true -- the door lock is ours, not update_police_cars'
                 V.shop_touched[veh] = true -- never learn police parts from it
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", veh, true, true)
@@ -546,11 +597,11 @@ return function(M: any)
         elseif not valid(s.car) then
             fail(s, "Le vehicule a disparu. Essayez le suivant.", "car vanished in phase " .. s.phase)
         elseif s.phase == "preset" then
-            local preset = C.SHOP_PRESETS[model]
-            if preset.swat_only and s.wait < 0.25 then
+            if s.wait < 0.25 then
                 return -- the engine initializes the default vehicle parts just after creation
             end
-            if not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", s.car, preset.preset) then
+            s.preset_attempts += 1
+            if not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", s.car, s.variant.preset) then
                 fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset rejected: " .. model)
                 return
             end
@@ -562,22 +613,29 @@ return function(M: any)
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
             local preset = C.SHOP_PRESETS[model]
-            if preset ~= nil and preset.swat_only then
+            if s.variant.livery ~= nil then
                 s.phase, s.wait = "swat_livery", 0
+            elseif preset ~= nil and preset.swat_only then
+                cache_preview(s, model)
+                s.phase = "ready"
             elseif preset ~= nil then
                 local verified = false
-                local parts = V.installed_mods(s.car, "police preset") or {}
-                for _, part in parts do
-                    if siren_parts[part[2]] then
+                -- A police variant may use roof, grille or other emergency hardware, or a factory livery.
+                for _, slot in { 0x805D8F10, 0x3B15E7E2, 0x290F4879, 0x3DF45510, 0x6BB95519, 0xC8027E7E } do
+                    local ok, item = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", s.car, slot)
+                    if ok and type(item) == "number" and item ~= 0 and item ~= 0xFFFFFFFF then
                         verified = true
                         break
                     end
                 end
                 if not verified then
-                    fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset did not fit: " .. model)
-                    return
+                    if s.preset_attempts < 2 then
+                        s.phase, s.wait = "preset", 0
+                        return
+                    end
+                    s.note = "Configuration police non confirmee. Essayez une autre livree."
+                    log("showroom: police preset could not be verified: " .. model)
                 end
-                V.shop_list_cache = { car = s.car, list = parts, t = V.game_s() }
                 s.phase = "look_start"
             else
                 s.dress = V.shop_dress(s.car, model)
@@ -587,13 +645,9 @@ return function(M: any)
             if s.wait < 0.3 then
                 return
             end
-            local wanted = C.SHOP_PRESETS[model].liveries[s.livery_index]
+            local wanted = s.variant.livery
             local ok, current = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", s.car, 0x805D8F10)
             if ok and current == wanted then
-                if swat_liveries[model] ~= s.livery_index then
-                    swat_liveries[model] = s.livery_index
-                    vise.storage.set("swat_liveries", swat_liveries)
-                end
                 s.note = nil
                 log(string.format("showroom: SWAT livery %08X confirmed on %s", wanted, model))
             elseif s.livery_attempts < 2 then
@@ -621,7 +675,7 @@ return function(M: any)
                 s.phase = "look_start"
             end
         elseif s.phase == "look_start" then
-            s.look_job = V.shop_look_job(s.car, model)
+            s.look_job = V.shop_look_job(s.car, model, s.look_key)
             s.phase = "look"
         elseif s.phase == "look" and (s.look_job == nil or V.shop_look_step(s.look_job)) then
             s.look_job = nil
@@ -733,6 +787,10 @@ return function(M: any)
         if car == nil or not valid(car) then
             return
         end
+        if s.offers[s.models[s.idx]].swat_only and V.duty_mode ~= "swat" then
+            s.note = "Vehicule reserve au service SWAT."
+            return
+        end
         local own, old = s.own, V.my_car
         if own ~= nil and own.car ~= car then
             s.car = own.car -- your last car is hidden on the same spot: the new one takes its place
@@ -751,6 +809,8 @@ return function(M: any)
         end
         V.my_car = car
         V.fav_model = s.models[s.idx]
+        issued_variants[V.fav_model] = s.variant.key
+        vise.storage.set("garage_issued_variants", issued_variants)
         vise.storage.set("fav_police_model", V.fav_model)
         call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, false)
         call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
@@ -785,47 +845,47 @@ return function(M: any)
         if V.shop_pool == nil then
             load_pool()
         end
-        local own, why = find_own(spot)
-        if why ~= nil then
-            hint("PATROL CAR SHOP", why, 5)
-            return
-        end
         local models: { string } = {}
         for m in V.police_models do
-            if C.SHOP_PRESETS[m] == nil then
+            local known = vehicle_names[string.upper(m):gsub("^0X", "0x")]
+            if C.SHOP_PRESETS[m] == nil and (not known or known[2] ~= "Hors garage") then
                 table.insert(models, m)
             end
         end
         for model, preset in C.SHOP_PRESETS do
-            if not preset.swat_only or V.duty_mode == "swat" then
-                table.insert(models, model)
-            end
+            table.insert(models, model)
         end
+        local offers = {}
+        for _, model in models do offers[model] = offer_of(model) end
         table.sort(models, function(a: string, b: string): boolean
-            local pa, pb = offer_of(a).price, offer_of(b).price
-            return if pa ~= pb then pa < pb else a < b
+            return if offers[a].name ~= offers[b].name then offers[a].name < offers[b].name else a < b
         end)
         if #models == 0 then
             hint("PATROL CAR SHOP", "Aucun modele connu. Approchez-vous d'un vehicule de police.", 6)
             return
         end
-        local s: any = { me = me, cam = nil, models = models, idx = 1, car = nil, t = 0, spot = spot, own = own,
+        local groups, variants = {}, {}
+        for _, category in C.SHOP_CATEGORIES do
+            local rows = {}
+            for i, model in models do
+                if category == "Tous" or (offers[model].category or "Autres") == category then table.insert(rows, i) end
+            end
+            if #rows > 0 then table.insert(groups, { name = category, rows = rows }) end
+        end
+        for _, model in models do variants[model] = selected_variant(model, offers[model]) end
+        local s: any = { me = me, cam = nil, models = models, offers = offers, groups = groups, variants = variants,
+            group = 1, cursor = 1, idx = 1, phase = "catalogue", car = nil, t = 0, spot = spot, own = nil,
             slow = {}, lag_ready = 0.0, lag_build = 0.0, build_n = 0, usual = 0.0, usual_n = 0 }
         for i, m in models do
-            if m == (if own ~= nil then own.model else V.fav_model) then
-                s.idx = i
+            if m == V.fav_model then
+                s.idx, s.cursor = i, i
             end
         end
-        if not aim(s) then
-            hint("PATROL CAR SHOP", "La camera n'a pas pu etre creee.", 5)
-            return
-        end
         V.show_back = nil
-        hide(me, true)
         V.show = s
+        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", me, true)
         drop_prompt()
-        bring_model(s)
-        log(string.format("showroom: open, %d model(s), camera %d", #models, s.cam))
+        log(string.format("showroom: catalogue open, %d model(s)", #models))
     end
 
     local function buy(me: string, s: any)
@@ -834,6 +894,8 @@ return function(M: any)
         if offer.swat_only then
             if V.duty_mode == "swat" then
                 V.take_show_car(me, s)
+            else
+                s.note = "Vehicule reserve au service SWAT."
             end
             return
         end
@@ -859,10 +921,64 @@ return function(M: any)
         V.shop_start(s, s.car, model) -- it is yours: straight on to its equipment
     end
 
+    local function preview(s: any)
+        if s.own == nil then
+            local own, why = find_own(s.spot)
+            if why ~= nil then
+                s.note = why
+                return
+            end
+            s.own = own
+        end
+        if not aim(s) then
+            s.note = "La camera n'a pas pu etre creee."
+            return
+        end
+        hide(s.me, true)
+        s.t = 0
+        bring_model(s)
+        local model = s.models[s.idx]
+        selected_variants[model] = s.variant.key
+        vise.storage.set("garage_variants", selected_variants)
+    end
+
+    local function back_to_catalogue(s: any)
+        drop_car(s)
+        own_home(s)
+        s.phase, s.t, s.note = "catalogue", 0, nil
+    end
+
+    local function catalogue_step(s: any)
+        local inp = vise.input
+        local group = s.groups[s.group]
+        if inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
+            V.close_showroom(false)
+        elseif inp.pad_just_pressed("RB") or inp.just_pressed("RIGHT") or inp.pad_just_pressed("DPAD_RIGHT") then
+            s.group = s.group % #s.groups + 1
+            s.cursor, s.idx, s.note = 1, s.groups[s.group].rows[1], nil
+        elseif inp.pad_just_pressed("LB") or inp.just_pressed("LEFT") or inp.pad_just_pressed("DPAD_LEFT") then
+            s.group = (s.group - 2) % #s.groups + 1
+            s.cursor, s.idx, s.note = 1, s.groups[s.group].rows[1], nil
+        elseif inp.pad_just_pressed("DPAD_DOWN") or inp.just_pressed("DOWN") then
+            s.cursor = s.cursor % #group.rows + 1
+            s.idx, s.note = group.rows[s.cursor], nil
+        elseif inp.pad_just_pressed("DPAD_UP") or inp.just_pressed("UP") then
+            s.cursor = (s.cursor - 2) % #group.rows + 1
+            s.idx, s.note = group.rows[s.cursor], nil
+        elseif inp.pad_just_pressed("X") or inp.just_pressed("SPACE") then
+            local model = s.models[s.idx]
+            local n = #variants_of(s.offers[model])
+            s.variants[model] = s.variants[model] % n + 1
+            s.note = nil
+        elseif inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then
+            preview(s)
+        end
+    end
+
     local function step(me: string, dt: number, s: any)
         s.t += dt
         local raw = V.shop_raw or dt
-        if s.phase == "ready" then
+        if s.phase == "catalogue" or s.phase == "ready" then
             s.usual += raw
             s.usual_n += 1
             s.lag_ready = math.max(s.lag_ready, raw)
@@ -880,9 +996,13 @@ return function(M: any)
             V.shop_step(me, dt, s)
             return
         end
+        if s.phase == "catalogue" then
+            if s.t >= C.SHOW_INPUT_DELAY_S then catalogue_step(s) end
+            return
+        end
         local inp = vise.input
         if s.t >= C.SHOW_INPUT_DELAY_S and (inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE")) then
-            V.close_showroom(false)
+            back_to_catalogue(s)
             return
         end
         local loading = s.phase ~= "ready" and s.phase ~= "failed"
@@ -898,19 +1018,11 @@ return function(M: any)
         if loading then
             return
         end
-        local nxt = inp.pad_just_pressed("RB") or inp.just_pressed("RIGHT")
-        local prv = inp.pad_just_pressed("LB") or inp.just_pressed("LEFT")
-        if (nxt or prv) and (#s.models > 1 or s.phase == "failed") then
-            s.idx = if nxt then s.idx % #s.models + 1 else (s.idx - 2) % #s.models + 1
-            bring_model(s)
-        elseif s.phase ~= "ready" then
+        if s.phase == "failed" then
+            if inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then preview(s) end
             return
         elseif inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then
             buy(me, s)
-        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and offer_of(s.models[s.idx]).swat_only then
-            local preset = offer_of(s.models[s.idx])
-            s.livery_index = s.livery_index % #preset.liveries + 1
-            s.phase, s.wait, s.livery_attempts, s.livery_removed = "swat_livery", 0, 0, false
         elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and V.owned_models[s.models[s.idx]]
             and not offer_of(s.models[s.idx]).swat_only then
             V.take_show_car(me, s)
@@ -944,6 +1056,63 @@ return function(M: any)
         end
     end
 
+    local function availability(model: string, offer: any): (string, boolean)
+        if offer.swat_only then
+            return if V.duty_mode == "swat" then "Service SWAT" else "SWAT requis", V.duty_mode ~= "swat"
+        end
+        if V.owned_models[model] then return "Acquis", false end
+        if M.xp() < offer.xp then return rank_name(offer.xp), true end
+        return "$" .. tostring(offer.price), false
+    end
+
+    local function catalogue_window(s: any): (any, number, number)
+        local rows = s.groups[s.group].rows
+        -- The game's overlay has a limited sprite budget. Six flat rows leave room for every button.
+        local first = math.max(1, math.min(s.cursor - 2, #rows - 5))
+        return rows, first, math.min(first + 5, #rows)
+    end
+
+    local function draw_catalogue(s: any)
+        local Draw = V.UI.draw
+        local x, y = 44, 58
+        local w = math.min(880, Draw.width() - 88)
+        local h = math.min(790, Draw.height() - 116)
+        Draw.round_rect(x, y, w, h, 8, C.UI_PANEL)
+        Draw.rect(x, y, w, 7, C.UI_BLUE)
+        local left, right = x + 34, x + w - 34
+        V.put("GARAGE DE POLICE", left, y + 34, 30, "condensed")
+        V.put(V.money(V.pay), right, y + 38, 22, "condensed", C.UI_SOFT, "right")
+        Draw.rect(left, y + 92, w - 68, 52, { 45, 50, 70, 1 })
+        local category = s.groups[s.group]
+        local direction = if V.pad then "LB / RB" else "Gauche / Droite"
+        V.put(direction, left + 14, y + 110, 14, "condensed", C.UI_SOFT)
+        V.put(string.upper(category.name) .. "  /  " .. #category.rows, right - 14, y + 107, 21, "condensed", nil, "right")
+        local rows, first, last = catalogue_window(s)
+        for i = first, last do
+            local model = s.models[rows[i]]
+            local offer = s.offers[model]
+            local state, locked = availability(model, offer)
+            local selected = i == s.cursor
+            local ry = y + 166 + (i - first) * 60
+            Draw.rect(left, ry, w - 68, 54, if selected then { 239, 242, 250, 1 } else C.UI_STRIP)
+            local ink = if selected then C.UI_INK elseif locked then C.UI_DIM else { 255, 255, 255, 1 }
+            V.put(offer.name, left + 16, ry + 16, 20, "condensed", ink, nil, w - 270)
+            V.put(state, right - 18, ry + 18, 17, "condensed", ink, "right")
+        end
+        local model = s.models[s.idx]
+        local offer = s.offers[model]
+        local at, variants = s.variants[model], variants_of(offer)
+        local fy = y + 530
+        Draw.rect(left, fy, w - 68, 2, C.UI_LINE)
+        V.put(offer.name, left, fy + 22, 24, "condensed")
+        V.put(string.format("%s  (%d / %d)", variants[at].name, at, #variants), left, fy + 56, 17, "plain", C.UI_SOFT)
+        if s.note ~= nil then V.put(s.note, left, fy + 90, 15, "plain", C.UI_HOT, nil, w - 68) end
+        V.draw_prompt({ key = "ui_ok", label = "Afficher le vehicule" }, left, y + h - 64, 30)
+        V.draw_prompt({ key = "shop_pay", label = "Livree" }, left + 270, y + h - 64, 30)
+        V.draw_prompt({ key = "ui_back", label = "Quitter" }, right - 120, y + h - 64, 30)
+        V.put(if V.pad then "Croix haut / bas pour naviguer" else "Fleches haut / bas pour naviguer", left, y + h - 28, 12, "plain", C.UI_DIM)
+    end
+
     -- The panel in the game's own look (UI kit, called from V.kit_hud).
     function V.draw_showroom_kit()
         local s = V.show
@@ -954,37 +1123,41 @@ return function(M: any)
             V.draw_shop_kit(s.shop)
             return
         end
+        if s.phase == "catalogue" then
+            draw_catalogue(s)
+            return
+        end
         local model = s.models[s.idx]
-        local offer = offer_of(model)
-        local locked = M.xp() < offer.xp
+        local offer = s.offers[model]
+        local label, locked = availability(model, offer)
         local UI = V.UI
         local Draw = UI.draw
         local cx = Draw.width() / 2
         local top = Draw.height() - 330
         V.draw_shade("mid", cx - 520, 1040, top - 40, top + 250, 0.7)
-        local kicker = string.format("GARAGE DE POLICE  ·  %d / %d", s.idx, #s.models)
+        local kicker = string.upper(offer.category or "Police") .. "  /  APERCU"
         local kw = V.draw_chip(kicker, 0, 0, 13, C.HUD_CHIP_BLUE, false, true)
         V.draw_chip(kicker, cx - kw / 2, top, 13, C.HUD_CHIP_BLUE, false)
         UI.text(offer.name, cx, top + 54, { size = Draw.cap_size(34, "condensed"),
             face = "condensed", capline = true, tracking = 1.0, align = "center" })
-        local price = string.format("$%d", offer.price)
-        local rank = "RANK  " .. string.upper(rank_name(offer.xp))
         local csize = Draw.cap_size(18, "condensed")
-        local terms = if offer.swat_only then string.format("VEHICULE SWAT     ·     LIVREE %d / %d", s.livery_index, #offer.liveries)
-            else price .. "     ·     " .. rank
+        local terms = string.upper(s.variant.name) .. "     /     " .. string.upper(label)
         UI.text(terms, cx, top + 112, { size = csize, face = "condensed", capline = true,
             tracking = 1.4, align = "center", color = if locked then C.HUD_RED else C.HUD_SOFT })
         local owned = V.owned_models[model] == true
-        local state = if offer.swat_only then "MIS A DISPOSITION" elseif s.own ~= nil and s.own.model == model then "VOTRE VEHICULE"
+        local state = if offer.swat_only then (if locked then "RESERVE AU SWAT" else "MIS A DISPOSITION") elseif s.own ~= nil and s.own.car == s.car then "VOTRE VEHICULE"
             elseif owned then "ACHETE" elseif locked then "VERROUILLE" else string.format("IL VOUS RESTE $%d", V.pay)
         UI.text(state, cx, top + 146, { size = csize, face = "condensed", capline = true, tracking = 1.4,
             align = "center", color = if locked and not owned then C.HUD_RED else { 120, 220, 150, 1 } })
         local psize = Draw.cap_size(15, "plain")
-        local keys = if s.phase == "failed" then "LB / RB  changer de voiture      B  quitter"
-            elseif s.phase ~= "ready" then "Le vehicule arrive...      B  quitter"
-            elseif offer.swat_only then "LB / RB  changer      A  recuperer      X  livree      B  quitter"
-            elseif owned then "LB / RB  changer      A  equiper      X  recuperer      B  quitter"
-            else "LB / RB  changer      A  acheter      B  quitter"
+        local accept = if V.pad then "A" else "Entree"
+        local back = if V.pad then "B" else "Retour"
+        local extra = if V.pad then "X" else "Espace"
+        local keys = if s.phase == "failed" then accept .. "  reessayer      " .. back .. "  catalogue"
+            elseif s.phase ~= "ready" then "Le vehicule arrive...      " .. back .. "  catalogue"
+            elseif offer.swat_only then accept .. "  recuperer      " .. back .. "  catalogue"
+            elseif owned then accept .. "  equiper      " .. extra .. "  recuperer      " .. back .. "  catalogue"
+            else accept .. "  acheter      " .. back .. "  catalogue"
         if s.note ~= nil then
             UI.text(s.note, cx, top + 232, { size = psize, capline = true, align = "center", color = { 255, 190, 120, 1 } })
         end
@@ -1003,15 +1176,35 @@ return function(M: any)
             return
         end
         local model = s.models[s.idx]
-        local offer = offer_of(model)
+        local offer = s.offers[model]
         local vw, vh = vise.ui.viewport_size()
         if vw <= 0 then
             vw, vh = 1920, 1080
         end
-        local x0, y0 = math.floor((vw - 520) / 2), vh - 170
-        vise.ui.draw_rect(x0, y0, 520, 110, 0.03, 0.04, 0.055, 0.82, 10)
-        vise.ui.draw_text(x0 + 20, y0 + 14, string.format("%s · $%d · rang %s", offer.name, offer.price,
-            rank_name(offer.xp)), 0.95, 0.957, 0.969, 1)
-        vise.ui.draw_text(x0 + 20, y0 + 70, "LB / RB changer   ·   A acheter / equiper   ·   X recuperer   ·   B quitter", 0.79, 0.81, 0.83, 1)
+        if s.phase == "catalogue" then
+            local rows, first, last = catalogue_window(s)
+            local x0, y0, w = 36, 36, math.min(650, vw - 72)
+            vise.ui.draw_rect(x0, y0, w, 340, 0.03, 0.04, 0.055, 0.94, 8)
+            vise.ui.draw_text(x0 + 16, y0 + 12, "GARAGE DE POLICE  /  " .. s.groups[s.group].name, 1, 1, 1, 1)
+            for i = first, last do
+                local m = s.models[rows[i]]
+                local o = s.offers[m]
+                local state = availability(m, o)
+                local row_y = y0 + 44 + (i - first) * 30
+                if i == s.cursor then vise.ui.draw_rect(x0 + 9, row_y - 4, w - 18, 27, 0.18, 0.35, 0.60, 1, 4) end
+                vise.ui.draw_text(x0 + 16, row_y, o.name .. "  /  " .. state, 0.95, 0.96, 0.98, 1)
+            end
+            local variants, i = variants_of(offer), s.variants[model]
+            vise.ui.draw_text(x0 + 16, y0 + 232, string.format("%s (%d / %d)", variants[i].name, i, #variants), 0.85, 0.91, 1, 1)
+            vise.ui.draw_text(x0 + 16, y0 + 262, "LB/RB ou fleches : categories   /   Haut/bas : liste", 0.8, 0.85, 0.9, 1)
+            vise.ui.draw_text(x0 + 16, y0 + 292, "A/Entree : afficher   X/Espace : livree   B/Retour : quitter", 1, 1, 1, 1)
+            if s.note ~= nil then vise.ui.draw_text(x0 + 16, y0 + 316, s.note, 1, 0.8, 0.5, 1) end
+            return
+        end
+        local x0, y0 = math.floor((vw - 600) / 2), vh - 170
+        vise.ui.draw_rect(x0, y0, 600, 110, 0.03, 0.04, 0.055, 0.82, 10)
+        vise.ui.draw_text(x0 + 20, y0 + 14, offer.name .. "  /  " .. s.variant.name .. "  /  " .. availability(model, offer), 0.95, 0.957, 0.969, 1)
+        if s.note ~= nil then vise.ui.draw_text(x0 + 20, y0 + 42, s.note, 1, 0.8, 0.5, 1) end
+        vise.ui.draw_text(x0 + 20, y0 + 70, if s.phase == "ready" then "A acheter/equiper/recuperer  /  X recuperer  /  B catalogue" else "Chargement  /  B catalogue", 0.79, 0.81, 0.83, 1)
     end
 end

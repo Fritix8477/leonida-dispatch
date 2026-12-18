@@ -955,4 +955,318 @@ Kind item_kind(const OutfitItem& item, const char** name) noexcept
     return Kind::Unknown;
 }
 
+namespace {
+
+// Inventory layouts and the checked add-item request are based on Kerosene (ACDevkit,
+// MIT), inventory.cpp, wardrobe.cpp and wallet.cpp (Maxello1's add request, PR #122).
+// The component IDs are from the game's Duke 556 parts catalogue (build 1.0.2.1).
+constexpr std::uint32_t kDuke = 0x298D4E30u;
+constexpr std::uint32_t kDukeBase = 0xCA5732BEu;
+constexpr std::uint32_t kDukeBaseSlot = 0x57D30765u;
+struct RiflePart { std::uint32_t slot, item; };
+constexpr RiflePart kSwatParts[] = {
+    {0xD63DF56Eu, 0x3BF0C2F2u}, // 10.5-inch short barrel
+    {0x15CEBAD3u, 0x2910C2CCu}, // Tactical Carbine handguard
+    {0xA6768E58u, 0x0D4E3DF8u}, // Light stock
+    {0xA801CF6Du, 0xBAC978DEu}, // Stiff Tip Red Dot
+    {0x908FD4AEu, 0x8D265C55u}, // Aftermath Tactical light
+    {0xDFC84584u, 0x2B2BF784u}, // 30-round metal magazine
+    {0x9D37D1A6u, 0x9BA8A4F5u}, // Standard flash hider
+    {0xEEFA72F4u, 0x03AAFBF3u}, // Standard trigger
+    {0x00000000u, 0x00000000u}, // end of configuration
+};
+
+struct InventoryRecord {
+    alignas(16) std::uint8_t data[128]{};
+    std::uint32_t u32(unsigned offset) const noexcept {
+        std::uint32_t value{};
+        std::memcpy(&value, data + offset, sizeof(value));
+        return value;
+    }
+    std::uint32_t item() const noexcept { return u32(0x10); }
+    std::uint32_t slot() const noexcept { return u32(0x24); }
+    bool fitted() const noexcept { return data[0x28] != 0; }
+    unsigned children() const noexcept { return std::min(u32(0x38), 8192u); }
+    void guid(std::uint64_t* out) const noexcept { std::memcpy(out, data, 16); }
+};
+
+bool inv_record(const vise::Host& host, int inv, const std::uint64_t* guid, InventoryRecord& out) noexcept
+{
+    alignas(16) std::uint64_t id[4] = {guid[0], guid[1]};
+    out = {};
+    vise::NativeCall nc;
+    nc.push_i32(inv); nc.push_u64(reinterpret_cast<std::uintptr_t>(id));
+    nc.push_u64(reinterpret_cast<std::uintptr_t>(out.data)); nc.push_bool(false);
+    return host.invoke_native(0x3B546F7668FF1710ULL, nc) == VISE_OK && nc.return_bool();
+}
+
+bool inv_child(const vise::Host& host, int inv, const std::uint64_t* guid, unsigned index, InventoryRecord& out) noexcept
+{
+    alignas(16) std::uint64_t id[4] = {guid[0], guid[1]};
+    out = {};
+    vise::NativeCall nc;
+    nc.push_i32(inv); nc.push_u64(reinterpret_cast<std::uintptr_t>(id)); nc.push_i32(static_cast<int>(index));
+    nc.push_u64(reinterpret_cast<std::uintptr_t>(out.data));
+    return host.invoke_native(0xD4C7C4BB3265B7A0ULL, nc) == VISE_OK && nc.return_bool();
+}
+
+bool inv_find(const vise::Host& host, int inv, const std::uint64_t* parent, unsigned count,
+              std::uint32_t item, std::uint32_t slot, InventoryRecord& out) noexcept
+{
+    bool found = false;
+    for (unsigned i = 0; i < count; ++i) {
+        InventoryRecord r;
+        if (!inv_child(host, inv, parent, i, r) || r.item() != item || (slot && r.slot() != slot)) continue;
+        out = r;
+        found = true;
+        if (r.fitted()) break;
+    }
+    return found;
+}
+
+bool inv_equip(const vise::Host& host, int inv, const InventoryRecord& record, bool on) noexcept
+{
+    alignas(16) std::uint64_t id[4]{};
+    record.guid(id);
+    vise::NativeCall nc;
+    nc.push_i32(inv); nc.push_u64(reinterpret_cast<std::uintptr_t>(id)); nc.push_bool(on);
+    nc.push_u32(on ? record.slot() : 0u);
+    return host.invoke_native(0x7AD89F2F8CBCEE1DULL, nc) == VISE_OK;
+}
+
+int inventory_for(const vise::Host& host, vise::NativeHandle ped) noexcept
+{
+    vise::NativeCall nc;
+    nc.push_handle(ped);
+    return host.invoke_native(0x5C09919CEC2DCB5DULL, nc) == VISE_OK ? nc.return_i32() : -1;
+}
+
+std::uint32_t player_character(const vise::Host& host, vise::NativeHandle ped) noexcept
+{
+    vise::NativeCall nc;
+    if (host.invoke_native(0x6471F11FF69D8A77ULL, nc) != VISE_OK || nc.return_handle() != ped) return 0;
+    nc.reset();
+    nc.push_handle(ped);
+    if (host.invoke_native(0xE14D40F7F7B2B95DULL, nc) != VISE_OK) return 0;
+    const auto character = nc.return_u32();
+    return character == 0x072B3FF4u || character == 0xD058819Fu ? character : 0;
+}
+
+bool find_player_rifle(const vise::Host& host, SwatWeaponJob& job) noexcept
+{
+    const int inv = job.inventory;
+    alignas(16) std::uint64_t zero[4]{}, root[4]{};
+    vise::NativeCall nc;
+    nc.push_i32(inv); nc.push_u64(reinterpret_cast<std::uintptr_t>(zero)); nc.push_u32(0x350BCC77u);
+    nc.push_u32(0x3DABBFA7u); nc.push_u64(reinterpret_cast<std::uintptr_t>(root));
+    if (host.invoke_native(0xE7A37576779202C1ULL, nc) != VISE_OK || !nc.return_bool()) return false;
+    InventoryRecord r;
+    bool at_root = false;
+    for (unsigned depth = 0; depth < 16; ++depth) {
+        if (!inv_record(host, inv, root, r)) return false;
+        if (!(r.u32(0x14) | r.u32(0x18) | r.u32(0x1C) | r.u32(0x20))) { at_root = true; break; }
+        std::memcpy(root, r.data + 0x14, 16);
+    }
+    if (!at_root) return false;
+    const auto body = job.character == 0x072B3FF4u ? 0x28B9713Fu : 0xF31883A7u;
+    for (unsigned i = 0; i < std::min(r.children(), 64u); ++i) {
+        InventoryRecord character, wardrobe, owned_body, locker;
+        std::uint64_t ch[2]{}, wd[2]{}, guns[2]{};
+        if (!inv_child(host, inv, root, i, character) || character.item() != 0x4F31C2D3u) continue;
+        character.guid(ch);
+        if (!inv_find(host, inv, ch, std::min(character.children(), 256u), 0x350BCC77u, 0, wardrobe)) continue;
+        wardrobe.guid(wd);
+        if (!inv_find(host, inv, wd, wardrobe.children(), body, 0, owned_body)) continue;
+        if (!inv_find(host, inv, ch, std::min(character.children(), 256u), 0x7A2BBA25u, 0, locker)) return false;
+        locker.guid(guns);
+        InventoryRecord duke;
+        bool have = false;
+        for (unsigned j = 0; j < std::min(locker.children(), 512u); ++j) {
+            InventoryRecord candidate;
+            if (!inv_child(host, inv, guns, j, candidate) || candidate.item() != kDuke) continue;
+            const auto slot = candidate.slot();
+            if (slot != 0x7A78C04Du && slot != 0xB0D77466u && slot != 0x1D2757A5u) continue;
+            duke = candidate;
+            have = true;
+            if (duke.fitted()) break;
+        }
+        if (!have) return false;
+        duke.guid(job.gun);
+        InventoryRecord base;
+        if (!inv_find(host, inv, job.gun, std::min(duke.children(), 128u), kDukeBase, kDukeBaseSlot, base)) return false;
+        base.guid(job.base);
+        return true;
+    }
+    return false;
+}
+
+struct AddRequestFields {
+    std::uint32_t reason = 0xE4DF46D5u;
+    std::uint32_t reserved[6]{};
+    std::uint32_t item = 0;
+    std::int32_t quantity = 1;
+    std::uint32_t parent[4]{};
+    std::uint32_t slot = 0, flags = 0, options = 0;
+    std::uintptr_t additional_data = 0;
+};
+static_assert(offsetof(AddRequestFields, quantity) == 0x20 && offsetof(AddRequestFields, parent) == 0x24 &&
+              offsetof(AddRequestFields, slot) == 0x34 && offsetof(AddRequestFields, additional_data) == 0x40);
+constexpr std::uintptr_t kAddManager = 0x0A922BD8, kAddMutex = 0x0AAD44E0, kAddLock = 0x00004B40, kAddUnlock = 0x04D9DAB0;
+constexpr std::uintptr_t kAddFind = 0x00B44D50, kAddConstruct = 0x05A76220, kAddFill = 0x03EA46A0, kAddValidate = 0x03EA4B70;
+constexpr std::uintptr_t kAddThread = 0x055DB994, kAddSubmit = 0x0583D700, kAddSubmitImpl = 0x01B111B0, kAddDestroy = 0x00BFE920;
+constexpr std::uintptr_t kNoTransaction = 0x0AB3CD80;
+
+bool add_part_supported(std::uintptr_t base) noexcept
+{
+    struct Signature { std::uintptr_t rva; std::uint8_t bytes[12]; };
+    constexpr Signature checks[] = {
+        {kAddFind, {0x56,0x57,0x53,0x48,0x83,0xEC,0x20,0x48,0x8D,0xB1,0x00,0x78}},
+        {kAddConstruct, {0x41,0x57,0x41,0x56,0x41,0x54,0x56,0x57,0x53,0x48,0x81,0xEC}},
+        {kAddFill, {0x56,0x57,0x53,0x48,0x83,0xEC,0x50,0x8B,0x01,0x48,0x8D,0x5C}},
+        {kAddValidate, {0x48,0x83,0xEC,0x28,0x89,0xCA,0xB1,0x01,0xE8,0xA3,0x13,0x01}},
+        {kAddThread, {0x45,0x33,0xC0,0x33,0xC9,0x41,0x8D,0x50,0x02,0xE9,0x52,0x1B}},
+        {kAddSubmit, {0xE9,0xAB,0x3A,0x2D,0xFC,0xCC,0xCC,0xCC,0xCC,0xCC,0xCC,0xCC}},
+        {kAddSubmitImpl, {0x41,0x56,0x56,0x57,0x53,0x48,0x81,0xEC,0x18,0x02,0x00,0x00}},
+        {kAddDestroy, {0x41,0x57,0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xEC,0x20,0x48}},
+        {kAddLock, {0x41,0x57,0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xEC,0x28}},
+        {kAddUnlock, {0x48,0x8B,0x01,0xFF,0x49,0x10,0x75,0x2A,0x49,0xB8,0x00,0x00}},
+    };
+    if (!base) return false;
+    for (const auto& check : checks) {
+        std::uint8_t actual[12]{};
+        if (!exec_rva(check.rva) || !read_bytes(base + check.rva, actual, sizeof(actual)) ||
+            std::memcmp(actual, check.bytes, sizeof(actual)) != 0) return false;
+    }
+    return true;
+}
+
+bool add_part(std::uintptr_t base, int inv, const std::uint64_t* parent, RiflePart part) noexcept
+{
+    if (!add_part_supported(base)) return false;
+    __try {
+        auto* const mutex = reinterpret_cast<void*>(base + kAddMutex);
+        reinterpret_cast<void (*)(void*)>(base + kAddLock)(mutex);
+        bool submitted = false;
+        __try {
+            void* manager = *reinterpret_cast<void* const*>(base + kAddManager);
+            void* inventory = manager ? reinterpret_cast<void* (*)(void*, int)>(base + kAddFind)(manager, inv) : nullptr;
+            AddRequestFields fields;
+            std::memcpy(fields.parent, parent, 16);
+            fields.item = part.item;
+            fields.slot = part.slot;
+            if (inventory && reinterpret_cast<bool (*)(std::uint32_t)>(base + kAddValidate)(fields.reason)) {
+                alignas(16) std::uint8_t request[0x200]{};
+                reinterpret_cast<void (*)(void*)>(base + kAddConstruct)(request);
+                __try {
+                    reinterpret_cast<void (*)(const AddRequestFields*, void*)>(base + kAddFill)(&fields, request);
+                    reinterpret_cast<void (*)()>(base + kAddThread)();
+                    const auto none = *reinterpret_cast<const std::uint32_t*>(base + kNoTransaction);
+                    auto id = none;
+                    reinterpret_cast<void (*)(void*, std::uint32_t*, const void*, bool)>(base + kAddSubmit)(inventory, &id, request, false);
+                    submitted = id != none;
+                } __finally {
+                    reinterpret_cast<void (*)(void*)>(base + kAddDestroy)(request);
+                }
+            }
+        } __finally {
+            reinterpret_cast<void (*)(void*)>(base + kAddUnlock)(mutex);
+        }
+        return submitted;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+std::uint32_t current_weapon(const vise::Host& host, vise::NativeHandle ped) noexcept
+{
+    alignas(16) std::uint64_t current[2]{};
+    vise::NativeCall nc;
+    nc.push_handle(ped); nc.push_u64(reinterpret_cast<std::uintptr_t>(current)); nc.push_i32(0); nc.push_bool(false);
+    return host.invoke_native(0x465FE2ABC5781BB4ULL, nc) == VISE_OK ? static_cast<std::uint32_t>(current[0]) : 0;
+}
+
+void draw_weapon(const vise::Host& host, vise::NativeHandle ped, std::uint32_t weapon) noexcept
+{
+    vise::NativeCall nc;
+    nc.push_handle(ped); nc.push_u32(weapon); nc.push_bool(true); nc.push_i32(0); nc.push_bool(false); nc.push_bool(false); nc.push_i32(4);
+    (void)host.invoke_native(0x85DF36CC23E9EDD3ULL, nc);
+}
+
+} // namespace
+
+int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) noexcept
+{
+    job.elapsed += dt;
+    job.part_elapsed += dt;
+    job.cooldown -= dt;
+    if (job.cooldown > 0) return 0;
+    job.cooldown = 0.20;
+    if (job.elapsed > 38 || !image_base()) return -1;
+    const auto character = player_character(host, job.ped);
+    if (!character || (job.character && job.character != character)) return -1;
+    job.character = character;
+    const int inv = inventory_for(host, job.ped);
+    if (inv == 0 || inv == -1) return -1;
+    if (job.inventory != -1 && inv != job.inventory) return -1;
+    job.inventory = inv;
+    if (!(job.base[0] || job.base[1])) {
+        if (!find_player_rifle(host, job)) {
+            job.cooldown = 0.6;
+            return job.elapsed < 4 ? 0 : -1;
+        }
+        job.part_elapsed = 0;
+    }
+    if (!kSwatParts[job.part].item) {
+        constexpr std::uint32_t unarmed = 0x5595784Fu;
+        const auto current = current_weapon(host, job.ped);
+        if (!job.redraw && current == kDuke && job.fitted > 0) {
+            draw_weapon(host, job.ped, unarmed);
+            job.redraw = true;
+            return 0;
+        }
+        if (job.redraw && current == unarmed) draw_weapon(host, job.ped, kDuke);
+        return job.fitted == job.part ? 1 : -1;
+    }
+    InventoryRecord gun, base, part;
+    if (!inv_record(host, inv, job.gun, gun) || gun.item() != kDuke ||
+        !inv_record(host, inv, job.base, base) || base.item() != kDukeBase || base.slot() != kDukeBaseSlot ||
+        std::memcmp(base.data + 0x14, job.gun, 16) != 0) return -1;
+    if (!base.fitted()) {
+        if (job.part_elapsed > 2) return -1;
+        (void)inv_equip(host, inv, base, true);
+        return 0;
+    }
+    const RiflePart target = kSwatParts[job.part];
+    const auto children = std::min(base.children(), 256u);
+    const bool present = inv_find(host, inv, job.base, children, target.item, target.slot, part);
+    bool complete = false;
+    if (present && part.fitted()) {
+        complete = true;
+        for (unsigned i = 0; i < children; ++i) {
+            InventoryRecord other;
+            if (inv_child(host, inv, job.base, i, other) && other.slot() == target.slot && other.fitted() &&
+                std::memcmp(other.data, part.data, 16) != 0) {
+                complete = false;
+                (void)inv_equip(host, inv, other, false);
+            }
+        }
+    } else if (present && job.phase != 2) {
+        (void)inv_equip(host, inv, part, true);
+        job.phase = 2;
+    } else if (!present && job.phase == 0) {
+        (void)add_part(image_base(), inv, job.base, target);
+        job.phase = 1;
+    }
+    if (complete || job.part_elapsed >= 3.5) {
+        if (complete) ++job.fitted;
+        char message[100];
+        std::snprintf(message, sizeof(message), "leonida_native: Duke 556 part %08X: %s", target.item, complete ? "fitted" : "unavailable");
+        host.log(complete ? VISE_LOG_INFO : VISE_LOG_WARN, message);
+        ++job.part;
+        job.phase = 0;
+        job.part_elapsed = 0;
+    }
+    return 0;
+}
+
 } // namespace ln

@@ -2,7 +2,7 @@
   "schema": "vise.mod_package.v1",
   "id": "leonida-patrol",
   "name": "Leonida Patrol",
-  "version": "1.1.2-fr.3.14",
+  "version": "1.1.2-fr.3.15",
   "author": "Leonida Patrol contributors",
   "description": "Play as a police officer: go on duty at your station, take dispatch calls read out over the radio, pull drivers over, check papers, chase suspects and arrest them.",
   "type": "luau",
@@ -43,9 +43,11 @@
     "scripts/lib/leonida_patrol_modscan.luau",
     "scripts/lib/leonida_patrol_radar.luau",
     "scripts/lib/leonida_patrol_showroom.luau",
+    "scripts/lib/leonida_patrol_vehicle_names.luau",
     "scripts/lib/leonida_patrol_shop.luau",
     "scripts/leonida_patrol/police_station.png",
     "scripts/leonida_patrol/sheriff_station.png",
+    "scripts/leonida_patrol/third_party_notices.txt",
     "scripts/leonida_patrol/voice/"
   ],
   "requires_libs": [

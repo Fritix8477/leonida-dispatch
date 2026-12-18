@@ -43,6 +43,26 @@ enum class Submit { Ok, Retry, Failed };
 // 0 = still running, 1 = finished ok, -1 = failed/refused/timed out
 [[nodiscard]] int poll_give(GiveTask& task) noexcept;
 
+// Equip the verified Duke 556 parts on the player's own carried rifle. One inventory
+// transaction at a time; the weapon remains usable even if a part is unavailable.
+struct SwatWeaponJob {
+    vise::NativeHandle ped{};
+    std::uint64_t gun[2]{};
+    std::uint64_t base[2]{};
+    std::int32_t inventory = -1;
+    std::uint32_t character = 0;
+    unsigned part = 0;
+    unsigned fitted = 0;
+    unsigned phase = 0;
+    bool redraw = false;
+    double elapsed = 0;
+    double part_elapsed = 0;
+    double cooldown = 0;
+};
+
+// 0 = pending, 1 = all parts verified, -1 = partial or unavailable.
+[[nodiscard]] int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) noexcept;
+
 // ---- outfits (read-only views of the game's data; layouts from VISE docs/re-deep/wardrobe-ped-models-1.0.2.1.md) ----
 
 struct OutfitItem {

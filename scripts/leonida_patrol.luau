@@ -4292,7 +4292,7 @@ require("leonida_patrol_teleport")({ C = C, V = V, log = log, hint = hint, call 
     get_stations = function(): { Station } return stations end, station_name = station_name })
 require("leonida_patrol_modscan")({ C = C, V = V, log = log, hint = hint, pos = pos, handle_buf = handle_buf, call = call, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles })
-require("leonida_patrol_native")({ C = C, V = V, log = log, call = call, valid = valid, pos = pos, dist_between = dist_between,
+require("leonida_patrol_native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between,
     is_cop_quiet = is_cop_quiet, hex = function(h: string): string return V.hex(h) end })
 require("leonida_patrol_group")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, driver_of = driver_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, handle_buf = handle_buf,

@@ -10,7 +10,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.5.0` ou plus récent |
-| **Version FR** | [v1.1.2-fr.3.14](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest) |
+| **Version FR** | `v1.1.2-fr.3.15` |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -61,14 +61,19 @@ Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifie
 | Activer ou couper la sirène | `RB` + croix bas | `G` |
 | Donner un ordre en visant | `X` | `Alt` + `G` |
 
-Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider et `B` pour revenir. Au garage, `LB` et `RB` changent de modèle, `A` achète le véhicule ou ouvre son équipement, `X` permet de prendre le véhicule et `B` ferme le menu.
+Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider et `B` pour revenir. Le garage ouvre un catalogue de 17 modèles terrestres de police issus de VISE, complété par les véhicules de patrouille découverts en jeu. Les catégories et les livrées sont disponibles sans chargement préalable.
+
+- `LB` / `RB` ou gauche / droite sur la croix directionnelle changent de catégorie.
+- Haut / bas permet de sélectionner un modèle et `X` de choisir sa livrée.
+- `A` affiche le véhicule sélectionné. Une seconde validation permet de l'acheter, de l'équiper ou de le récupérer selon le modèle. Pour une voiture déjà achetée, `X` permet de la récupérer directement.
+- `B` revient du véhicule au catalogue, puis ferme le garage.
 
 ## Service SWAT
 
 À la prise de service, choisissez **Patrouille SWAT** pour équiper la tenue NOOSE et recevoir uniquement des interventions à haut risque. Cette restriction s’applique également aux missions sélectionnées depuis F4.
 
-- Le vestiaire donne accès au kit SWAT NOOSE, comprenant le fusil d’assaut Duke 556 et un pistolet de service.
-- Le garage fournit le Brute Police Riot et le Hauners Brigade Police. Utilisez `A` pour récupérer le véhicule et `X` pour changer ou réappliquer sa livrée. La variante sélectionnée est mémorisée.
+- Le vestiaire donne accès au kit SWAT NOOSE, comprenant le Duke 556 tactique avec canon court, viseur point rouge, lampe tactique, crosse légère, chargeur métallique de 30 cartouches et un pistolet de service. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
+- Le garage fournit le Brute Police Riot, le Hauners Brigade Police et le Hauners APC Police lors du service SWAT. Les livrées sont choisies dans le catalogue et mémorisées.
 - Les fusillades peuvent comporter une seconde vague de suspects armés. Après le combat, suivez le repère GPS et utilisez la croix gauche (ou `Alt` + `R`) pour saisir les armes et, selon la scène, vérifier le périmètre. Une intervention réussie rapporte 130 XP.
 
 ## Nouveautés de l’édition FR
@@ -85,7 +90,7 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 ## Problèmes connus
 
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
-- La version FR.3.13 a réussi 49 tests dans le banc de test VISE. Le rendu exact des livrées SWAT et les nouvelles étapes des fusillades restent à vérifier en jeu avec une manette physique.
+- La version FR.3.15 a réussi 51 tests dans le banc de test VISE, dont la navigation du catalogue, le chargement à la validation, les livrées et la distribution du kit SWAT. Le rendu des véhicules et des accessoires du Duke 556 reste à vérifier dans le jeu avec une manette physique.
 - En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source
@@ -109,4 +114,5 @@ Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bu
 - **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits).
 - **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
 - **Kerosene et GTA VI Explorer** pour leurs catalogues de véhicules et de livrées. [Kerosene](https://github.com/ACDevkit/Kerosene), [GTA VI Explorer](https://six.mics.dev/vehicle-mods).
+- **Kerosene (ACDevkit et Maxello1)** pour la documentation des accessoires et l'ajout d'objets à l'inventaire. Les licences MIT de Kerosene et VISE figurent dans [les mentions de tiers](scripts/leonida_patrol/third_party_notices.txt).
 - **Voix françaises** générées avec Piper, d’après les modèles SIWIS pour le central et UPMC pour le terrain. [Piper](https://github.com/rhasspy/piper), [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium), [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium).

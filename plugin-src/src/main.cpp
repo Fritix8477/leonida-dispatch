@@ -33,6 +33,9 @@ namespace {
 
 vise::Host g_host(nullptr);
 vise_handle_t g_tick{};
+ln::SwatWeaponJob g_swat_weapon{};
+double g_swat_seq = 0;
+bool g_swat_primed = false;
 
 // ---- logging -------------------------------------------------------------------------------------------
 
@@ -518,6 +521,26 @@ void handle_command(const std::string& obj)
     logf(VISE_LOG_WARN, "leonida_native: unknown op '%s' (seq %.0f)", op.c_str(), seq);
 }
 
+void poll_swat_request(const std::string& obj)
+{
+    // The armory request has a dedicated mailbox so an actor being armed by a dispatch
+    // call in the same tick cannot replace it in native_cmd.
+    const double seq = obj.empty() ? 0 : std::atof(field(obj, "seq").c_str());
+    if (!g_swat_primed) {
+        g_swat_primed = true;
+        g_swat_seq = seq;
+        return;
+    }
+    if (obj.empty() || seq == g_swat_seq || field(obj, "op") != "swat_weapon") return;
+    vise::NativeHandle ped{};
+    if (!unhex_handle(field(obj, "ped"), ped)) return;
+    g_swat_seq = seq;
+    if (g_swat_weapon.ped == ped) return;
+    g_swat_weapon = {};
+    g_swat_weapon.ped = ped;
+    logf(VISE_LOG_INFO, "leonida_native: Duke 556 SWAT configuration queued");
+}
+
 void poll_command_file(double dt)
 {
     g_poll_accum += dt;
@@ -534,6 +557,7 @@ void poll_command_file(double dt)
     g_last_write = info.ftLastWriteTime;
     g_last_size = size;
 
+    poll_swat_request(find_object(text, "swat_weapon_cmd"));
     const std::string obj = find_object(text, "native_cmd");
     if (obj.empty()) {
         if (!g_seq_primed) g_seq_primed = true; // no command stored yet: everything that appears later is new
@@ -576,6 +600,16 @@ void VISE_CALL on_tick(void*, double dt_seconds)
     if (dt_seconds < 0.0 || dt_seconds > 1.0) dt_seconds = 0.0;
     poll_command_file(dt_seconds);
     advance_queue(dt_seconds);
+    if (g_swat_weapon.ped.valid()) {
+        const int result = ln::advance_swat_weapon(g_host, g_swat_weapon, dt_seconds);
+        if (result != 0) {
+            logf(result > 0 ? VISE_LOG_INFO : VISE_LOG_WARN, "leonida_native: Duke 556 SWAT: %u of 8 parts verified", g_swat_weapon.fitted);
+            char payload[128]{};
+            std::snprintf(payload, sizeof(payload), "{\"seq\":%.0f,\"fitted\":%u,\"total\":8}", g_swat_seq, g_swat_weapon.fitted);
+            (void)g_host.emit_event("leonida.swat_weapon.finished", payload, VISE_EVENT_EMIT_DEFERRED);
+            g_swat_weapon = {};
+        }
+    }
 }
 
 } // namespace
@@ -587,7 +621,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return st;
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto st = vise::fill_info(info, "leonida_native", "0.4.5", "Leonida Patrol"); st != VISE_OK)
+    if (const auto st = vise::fill_info(info, "leonida_native", "0.4.6", "Leonida Patrol"); st != VISE_OK)
         return st;
     g_host = api;
     resolve_paths();
@@ -606,5 +640,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     (void)g_host.unregister_tick(g_tick);
     g_host.log(VISE_LOG_INFO, "leonida_native: shutdown");
     g_queue.clear();
+    g_swat_weapon = {};
     g_host = vise::Host(nullptr);
 }
