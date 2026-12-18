@@ -26,6 +26,7 @@
 #include <cstring>
 #include <deque>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -224,6 +225,8 @@ void run_call(const std::string& obj, double seq)
 
 constexpr std::uint64_t kRemoveOutfitItem = 0x015459341C6A1F83ULL;
 constexpr std::uint64_t kInsertOutfitItem = 0x702229C7017811F7ULL;
+constexpr std::uint64_t kRequestOutfitCollection = 0xF3C87E2F9F2FF6B1ULL;
+constexpr std::uint64_t kReleaseOutfitCollection = 0x8D7FC24751107432ULL;
 
 std::string g_uniform_list; // every item of both outfits, written to a file (the log drops lines when many come at once)
 
@@ -314,6 +317,56 @@ std::vector<ln::OutfitItem> read_clothes(const std::wstring& path)
     return items;
 }
 
+constexpr unsigned kUpper = 1u;
+constexpr unsigned kLower = 2u;
+constexpr unsigned kEssentialClothes = kUpper | kLower;
+
+unsigned clothing_coverage(const ln::OutfitItem& item)
+{
+    const char* name = "";
+    if (ln::item_kind(item, &name) != ln::Kind::Clothing) return 0u;
+    std::string_view part(name);
+    if (part.starts_with("proxy")) part.remove_prefix(5u);
+    else if (part.starts_with("alt")) part.remove_prefix(3u);
+    if (part == "fullbody" || part == "dress" || part == "costume") return kEssentialClothes;
+    if (part == "shirts" || part == "tshirts" || part == "tanktops" || part == "sweatshirts" ||
+        part == "hoodies" || part == "basetops" || part == "jackets" || part == "coats") return kUpper;
+    if (part == "pants" || part == "shorts" || part == "skirts" || part == "basebottoms") return kLower;
+    return 0u;
+}
+
+bool covers_player(const std::vector<ln::OutfitItem>& items)
+{
+    unsigned coverage = 0u;
+    for (const auto& item : items) coverage |= clothing_coverage(item);
+    return coverage == kEssentialClothes;
+}
+
+void release_outfit(std::uint32_t coll)
+{
+    vise::NativeCall nc{};
+    if (nc.push_u32(coll)) (void)g_host.invoke_native(kReleaseOutfitCollection, nc);
+}
+
+// A detached collection can only take streamed items. Probe the essentials before stripping
+// the player's spare copy. The final candidate is checked again for conflicts between items.
+bool can_load_saved_uniform(const std::vector<ln::OutfitItem>& items)
+{
+    if (!covers_player(items)) return false;
+    vise::NativeCall nc{};
+    if (g_host.invoke_native(kRequestOutfitCollection, nc) != VISE_OK) return false;
+    const auto probe = static_cast<std::uint32_t>(nc.return_u64());
+    if (probe == 0u || probe == 0xFFFFFFFFu) return false;
+    unsigned coverage = 0u;
+    for (const auto& it : items) {
+        const unsigned part = clothing_coverage(it);
+        if (part != 0u && insert_item(probe, it.item, it.variant)) coverage |= part;
+        if (coverage == kEssentialClothes) break;
+    }
+    release_outfit(probe);
+    return coverage == kEssentialClothes;
+}
+
 void run_uniform(const std::string& obj, double seq)
 {
     g_uniform_list.clear();
@@ -322,6 +375,7 @@ void run_uniform(const std::string& obj, double seq)
     };
     const std::uint32_t own_c = num("own"), dst = num("dst");
     const bool saved = num("saved") == 1u;
+    if (dst == 0u || dst == own_c) return;
     const std::wstring clothes_path =
         uniform_path(field(obj, "sex") == "f" ? L"leonida_native_uniform_f.txt" : L"leonida_native_uniform_m.txt");
     const std::wstring list_path = uniform_path(L"leonida_native_uniform_list.txt");
@@ -339,12 +393,14 @@ void run_uniform(const std::string& obj, double seq)
     // written first: if the game goes down in the next step, the file is there
     write_text(list_path, g_uniform_list);
 
+    const bool base_dressed = covers_player(base);
     int in = 0, out = 0, refused = 0;
     if (saved) {
         const std::vector<ln::OutfitItem> clothes = read_clothes(clothes_path);
-        if (clothes.empty() || base.empty()) {
-            logf(VISE_LOG_WARN, "leonida_native: uniform seq %.0f: %u saved clothes, %u own items, nothing changed", seq,
-                 static_cast<unsigned>(clothes.size()), static_cast<unsigned>(base.size()));
+        if (base.empty() || !can_load_saved_uniform(clothes)) {
+            std::uint8_t record[0x80]{};
+            if (ln::read_outfit_record(dst, record)) release_outfit(dst);
+            logf(VISE_LOG_WARN, "leonida_native: uniform seq %.0f rejected: saved top or bottom not available", seq);
             return;
         }
         std::vector<std::uint32_t> taken; // slots the player keeps (skin and the like): the saved item stays out
@@ -369,16 +425,14 @@ void run_uniform(const std::string& obj, double seq)
             return;
         }
         std::string clothes;
-        int shirts = 0;
         for (const auto& it : base) {
             const ln::Kind k = kind(it);
             if (k == ln::Kind::Body) continue;
-            if (k == ln::Kind::Clothing) ++shirts;
             char line[40];
             std::snprintf(line, sizeof(line), "%08X %08X %08X\n", it.item, it.variant, it.slot);
             clothes += line;
         }
-        if (shirts >= 3) write_text(clothes_path, clothes); // at least top, trousers, shoes
+        if (base_dressed) write_text(clothes_path, clothes);
         for (const auto& it : base)
             if (kind(it) == ln::Kind::Body && remove_item(dst, it.item)) ++out;
         for (const auto& it : own) {
@@ -388,6 +442,11 @@ void run_uniform(const std::string& obj, double seq)
     }
     list_outfit("result", dst, base);
     write_text(list_path, g_uniform_list);
+    if ((saved || base_dressed) && !covers_player(base)) {
+        release_outfit(dst); // A rejected, incomplete collection must never reach the player.
+        logf(VISE_LOG_WARN, "leonida_native: uniform seq %.0f rejected: result missing a top or bottom", seq);
+        return;
+    }
     logf(VISE_LOG_INFO, "leonida_native: uniform seq %.0f ready (%s): %d in, %d refused, %d out", seq,
          saved ? "saved clothes" : "officer", in, refused, out);
 }
@@ -528,7 +587,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return st;
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto st = vise::fill_info(info, "leonida_native", "0.4.4", "Leonida Patrol"); st != VISE_OK)
+    if (const auto st = vise::fill_info(info, "leonida_native", "0.4.5", "Leonida Patrol"); st != VISE_OK)
         return st;
     g_host = api;
     resolve_paths();

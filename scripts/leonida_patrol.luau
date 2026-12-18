@@ -9,7 +9,8 @@
 -- around you. Only natives with verified 1.0.2.1 signatures are called.
 --
 -- Keyboard (hold Alt)          Controller (hold LB)
---   Alt+P  go on / off duty      LB + D-pad Down
+--   Alt+P  go on / off duty      LB + D-pad Down at a station
+--   Alt+B  open backup menu      LB + D-pad Down while on patrol
 --   Alt+Y  accept a callout      LB + D-pad Right
 --   Alt+R  pull over / stop      LB + D-pad Up
 --   Alt+X  end current callout   LB + D-pad Left
@@ -91,8 +92,8 @@ end
 -- Tuning
 -- ---------------------------------------------------------------------------
 
-C.CALLOUT_MIN_S = 45 -- seconds between dispatch calls, minimum
-C.CALLOUT_MAX_S = 110
+C.CALLOUT_MIN_S = 20 -- seconds between dispatch calls while free
+C.CALLOUT_MAX_S = 50
 C.CALLOUT_ACCEPT_S = 20 -- how long a dispatch call waits for you
 C.PULLOVER_RANGE_M = 40 -- how close you must be to pull a callout car over
 C.STATION_RADIUS_M = 30 -- duty toggle and booking radius around the station
@@ -326,7 +327,7 @@ C.CONTROLS = {
     lights = { "Q", "L3" },
     siren = { "G", "L3 twice" },
     command = { "Alt+G", "X" },
-    backup = { "Alt+B", "F4 menu" },
+    backup = { "Alt+B", "LB + D-pad Down" },
     hud = { "Alt+H", "F4 menu" },
 }
 
@@ -627,6 +628,7 @@ local on_duty = false
 -- little above the stamp = same game (script reload); anything else = new game.
 V.resume_duty = false -- decided on the first tick
 V.saved_on_duty = vise.storage.get("on_duty_saved") == true
+V.duty_mode = if V.saved_on_duty and vise.storage.get("duty_mode") == "swat" then "swat" else "patrol"
 V.session_stamp = vise.storage.get("session_ms")
 V.stamp_timer = 0.0
 C.SESSION_GAP_MS = 60000
@@ -2283,6 +2285,22 @@ C.SELF_STOP = { id = "self", title = "Controle routier", flee = 0.1, warrant = 0
 --   comply    : pulls over and waits
 C.SPOT_M = 45
 C.FLOOR_IT_M = 7
+
+local function is_high_risk_call(kind: any): boolean
+    return kind.high_risk == true or kind.shootout ~= nil
+end
+
+C.SWAT_CALLOUTS = {}
+for _, kind in C.CALLOUTS do
+    if is_high_risk_call(kind) then
+        table.insert(C.SWAT_CALLOUTS, kind)
+    end
+end
+
+function V.call_allowed_on_duty(kind: any): boolean
+    return V.duty_mode ~= "swat" or is_high_risk_call(kind)
+end
+
 -- a call by weight (C.CALLOUTS[i].weight, default 1); `night` / `day` scale it
 -- by the game clock (CLOCK::GET_CLOCK_HOURS, verified "->i32"; night 21-5 h)
 function V.kind_weight(k: any, night: boolean): number
@@ -2296,20 +2314,21 @@ function V.kind_weight(k: any, night: boolean): number
 end
 
 function V.pick_kind(): any
+    local kinds = if V.duty_mode == "swat" then C.SWAT_CALLOUTS else C.CALLOUTS
     local ok_h, hour = call("CLOCK::GET_CLOCK_HOURS", "->i32")
     local night = ok_h and type(hour) == "number" and (hour >= 21 or hour < 5)
     local total = 0
-    for _, k in C.CALLOUTS do
+    for _, k in kinds do
         total += V.kind_weight(k, night) * V.rep_weight(k)
     end
     local r = rand() * total
-    for _, k in C.CALLOUTS do
+    for _, k in kinds do
         r -= V.kind_weight(k, night) * V.rep_weight(k)
         if r <= 0 then
             return k
         end
     end
-    return C.CALLOUTS[1]
+    return kinds[1]
 end
 
 -- A call can change on the way (kind.twists: { chance, after, text, record,
@@ -2555,6 +2574,8 @@ C.CALL_MIN_M = 300
 C.CALL_MAX_M = 1500
 C.CALL_ARRIVE_M = 50
 C.CALL_ARRIVE_FOOT_M = 45 -- calls on foot: the suspect is picked near the place itself
+C.CALL_PREPARE_SHOOTOUT_M = 62 -- start preparing before the officer reaches the combat radius
+C.CALL_ARRIVE_SHOOTOUT_M = 36 -- last try when the ground around a scene is not yet available
 C.CALL_RESPOND_S = 300
 C.BLIP_YELLOW = 0x96085F9C
 do
@@ -2666,8 +2687,12 @@ function V.cancel_respond(why: string?)
     V.respond = nil
     V.clear_route()
     if why ~= nil then
-        if V.drop_pre_suspect ~= nil then
-            V.drop_pre_suspect() -- the call is gone: so is the suspect that waited at the place
+        if r.shootout_started and V.shootout ~= nil then
+            V.clear_shootout(player_ped(), nil)
+        elseif V.sp ~= nil and V.sp.wait then
+            V.cancel_spawn_suspect()
+        elseif V.drop_pre_suspect ~= nil then
+            V.drop_pre_suspect()
         end
         hint("DISPATCH", why, 5)
     end
@@ -2684,26 +2709,39 @@ function V.update_respond(me: string, dt: number)
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
     end
-    -- a call on the map: the suspect is made at the place while the officer is still on the way, and waits there
-    if not r.kind.scene and not r.kind.shootout and not r.pre and V.sp == nil and search == nil and V.spawn_suspect ~= nil
-        and V.place_dist(me, r.place) <= C.SPAWN_PREP_M then
-        r.pre = true
-        V.spawn_suspect(me, r.kind, r.place, true)
+    local distance = V.place_dist(me, r.place)
+    r.pre_poll = (r.pre_poll or 0) - dt
+    if r.kind.shootout then
+        if r.shootout_started then
+            if V.shootout == nil or V.shootout.phase == "fight" then
+                V.cancel_respond(nil)
+            end
+        elseif distance <= C.CALL_PREPARE_SHOOTOUT_M and r.pre_poll <= 0 then
+            r.pre_poll = 0.75
+            if V.begin_shootout(me, r.kind, r.place) then
+                r.shootout_started = true
+            elseif distance <= C.CALL_ARRIVE_SHOOTOUT_M then
+                V.cancel_respond(nil)
+                hint("DISPATCH", "Le secteur n'est pas accessible. Intervention close.", 6)
+                next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+            end
+        end
+        return
+    end
+    local prep_distance = if r.kind.on_foot then C.SPAWN_PREP_FOOT_M else C.SPAWN_PREP_M
+    if not r.kind.scene and not r.pre and V.sp == nil and search == nil and V.spawn_suspect ~= nil
+        and distance <= prep_distance and r.pre_poll <= 0 then
+        r.pre_poll = 0.75
+        r.pre = V.spawn_suspect(me, r.kind, r.place, true)
     end
     if V.snap_pre ~= nil then
         V.snap_pre(me)
     end
-    if (search ~= nil or V.sp ~= nil) or V.place_dist(me, r.place) > (if r.kind.on_foot then C.CALL_ARRIVE_FOOT_M else C.CALL_ARRIVE_M) then
+    local arrive = if r.kind.on_foot then C.CALL_ARRIVE_FOOT_M else C.CALL_ARRIVE_M
+    if search ~= nil or V.sp ~= nil or distance > arrive then
         return
     end
     V.cancel_respond(nil)
-    if r.kind.shootout then
-        if not V.begin_shootout(me, r.kind, r.place) then
-            hint("DISPATCH", "Le secteur n'est pas accessible. Intervention close.", 6)
-            next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
-        end
-        return
-    end
     if r.kind.scene then
         if not V.begin_scene(me, r.kind, r.place) then
             hint("DISPATCH", "Sur scene a " .. r.place.name .. ", mais l'accident a deja ete eclairci. Appel ferme.", 6)
@@ -2717,6 +2755,7 @@ function V.update_respond(me: string, dt: number)
     if r.kind.on_foot then
         if not V.hunt(me, r.kind, r.place) then
             hint("DISPATCH", "Sur scene a " .. r.place.name .. ", mais personne ne correspond a la description. Appel ferme.", 6)
+            next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
             next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         end
         return
@@ -2791,7 +2830,8 @@ function V.hunt(me: string, kind: any, place: any?): boolean
 end
 function V.hunt_old(me: string, kind: any, place: any?): boolean
     if kind.on_foot then
-        return V.find_foot_suspect(me, kind, place) or (place ~= nil and V.find_foot_suspect(me, kind))
+        return V.find_foot_suspect(me, kind, place)
+            or (place ~= nil and not kind.require_place and V.find_foot_suspect(me, kind))
     end
     return start_search(me, "callout", kind)
 end
@@ -2817,7 +2857,16 @@ require("leonida_patrol_suspect")({ C = C, V = V, log = log, call = call, pos = 
 
 -- Multi-suspect dispatch calls.
 require("leonida_patrol_shootout")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
-    is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist,
+    is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist, vehicle_of = vehicle_of,
+    mark_search = function(p: any)
+        V.cancel_respond(nil)
+        V.set_route(p.x, p.y, p.z)
+        return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW })
+    end,
+    remove_blip = function(id: number?)
+        remove_blip(id)
+        V.clear_route()
+    end,
     add_xp = add_xp, next_call = function() next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S) end })
 
 -- Personalities, bigger answer pools, more questions, running people on foot: lib/leonida_patrol_talk.luau
@@ -3131,7 +3180,7 @@ require("leonida_patrol_locker")({ C = C, V = V, GameUI = GameUI, log = log, hin
     get_xp = function() return xp end })
 
 -- Uniform on duty and the police settings (ignore flags): lib/leonida_patrol_uniform.luau
-require("leonida_patrol_uniform")({ C = C, V = V, log = log, call = call, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
+require("leonida_patrol_uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
 
 
 local function set_duty(me: string, on: boolean)
@@ -3143,10 +3192,11 @@ local function set_duty(me: string, on: boolean)
     end
     on_duty = on
     vise.storage.set("on_duty_saved", on)
+    vise.storage.set("duty_mode", if on then V.duty_mode else "patrol")
     V.note("duty", on)
     V.stamp_session()
     if on then
-        if become_officer(me) then
+        if V.duty_mode ~= "swat" and become_officer(me) then
             -- the rest of the kit goes onto the new body a few ticks later
             call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
         end
@@ -3192,16 +3242,21 @@ local function set_duty(me: string, on: boolean)
         issue_duty_kit(me)
         V.uniform_tries = 0
         V.wear_uniform(me)
-        next_callout = rand_int(15, 35)
+        next_callout = rand_int(10, 25)
         local rank = rank_of(xp)
         if V.resuming then
             hint("PATROUILLE", "Mod mis a jour : vous etes toujours en service.", 4)
             return
         end
-        banner("EN SERVICE", rank .. ", vous etes en patrouille. Sante, protection et munitions reapprovisionnees.", 3)
+        if V.duty_mode == "swat" then
+            banner("EN SERVICE SWAT", "Appels a haut risque. Kit NOOSE a l'armurerie, vehicules SWAT au garage.", 4)
+        else
+            banner("EN SERVICE", rank .. ", vous etes en patrouille. Sante, protection et munitions reapprovisionnees.", 3)
+        end
         V.say({ "j_on_duty", "on_duty" })
     else
         V.take_off_uniform()
+        V.duty_mode = "patrol"
         clear_stop(true)
         for _, p in prisoners do
             free_prisoner(p)
@@ -3246,7 +3301,7 @@ function V.at_station(me: string): boolean
     return d <= C.STATION_RADIUS_M
 end
 
-local function toggle_duty(me: string)
+local function toggle_duty(me: string, mode: string?)
     if not on_duty and clock_s < V.suspended_until then
         hint("AFFAIRES INTERNES", string.format("Vous etes suspendu pour un autre %d s.",
             math.ceil(V.suspended_until - clock_s)), 5)
@@ -3256,7 +3311,31 @@ local function toggle_duty(me: string)
         hint("PATROUILLE", "Rendez-vous dans un commissariat ou au bureau du sherif pour prendre votre service. Ils sont indiques sur la carte.", 6)
         return
     end
-    set_duty(me, not on_duty)
+    if on_duty then
+        if mode == nil then
+            set_duty(me, false)
+        end
+    elseif mode ~= nil then
+        V.duty_mode = mode
+        set_duty(me, true)
+    elseif not V.talk_open and V.panel == nil and not V.ui_busy and not GameUI.is_menu_open() then
+        local ok, err = GameUI.menu({ "Patrouille classique", "Patrouille SWAT" }, {
+            on_select = function(index: number)
+                V.duty_menu_open, V.talk_open = false, false
+                V.duty_mode_pick = if index == 2 then "swat" else "patrol"
+            end,
+            on_cancel = function()
+                V.duty_menu_open, V.talk_open = false, false
+            end,
+        })
+        if ok then
+            V.duty_menu_open, V.talk_open = true, true
+        else
+            log("duty selection menu unavailable: " .. tostring(err))
+            V.duty_mode = "patrol"
+            set_duty(me, true)
+        end
+    end
 end
 
 local function add_station(me: string, kind: string)
@@ -4295,9 +4374,19 @@ local function update_hud(me: string)
             local fight = V.shootout
             h.head = string.upper(fight.kind.title)
             h.sub = fight.place.name
-            h.status = if fight.phase == "prepare" then "Restez dans le secteur" else string.format("Suspects actifs : %d", fight.left)
-            h.alert, h.alert_text = true, "COUPS DE FEU"
+            h.status = if fight.phase == "prepare" then "Restez dans le secteur"
+                elseif fight.phase == "ready" then "Approchez-vous de la scene"
+                elseif fight.left == 0 and not fight.prep_done then "Autres suspects signales"
+                else string.format("Suspects actifs : %d", fight.left)
+            h.alert, h.alert_text = true, if fight.phase == "fight" then "COUPS DE FEU" else "SUSPECTS ARMES"
             h.prompt = { key = "finish", label = "Quitter l'intervention" }
+            if fight.phase == "search" then
+                h.status = "Rejoignez le repere a pied"
+                h.dist = V.fmt_dist(V.place_dist(me, fight.search_point))
+                h.alert_text = if fight.search_stage == 2 then "VERIFICATION DU PERIMETRE" else "SAISIE DES ARMES"
+                h.prompt2 = h.prompt
+                h.prompt = { key = "stop", label = if fight.search_stage == 2 then "Securiser le secteur" else "Saisir les armes" }
+            end
             table.insert(lines, string.format("%s : %s", fight.kind.title, h.status))
         elseif V.scene ~= nil then
             table.insert(lines, "Accident de la route : parlez aux conducteurs")
@@ -4327,7 +4416,7 @@ local function update_hud(me: string)
             h.prompt = { key = "accept", label = "Accepter l'appel" }
         else
             table.insert(lines, "Patrouille. " .. ctl("stop") .. " arrete la voiture devant vous.")
-            h.head = "EN PATROUILLE"
+            h.head = if V.duty_mode == "swat" then "PATROUILLE SWAT" else "EN PATROUILLE"
             if V.cop_near ~= nil then
                 h.status = "Un agent se trouve a proximite"
                 h.prompt = { key = "stop", label = "Parler a l'agent" }
@@ -4358,9 +4447,13 @@ function V.run_test(me: string)
         hint("ESSAYER", "Terminez d'abord l'appel en cours (" .. ctl("finish") .. ").", 4)
         return
     end
+    local kind = V.kind_by_id(t.kind)
+    if not V.call_allowed_on_duty(kind) then
+        hint("ESSAYER", "En service SWAT, choisissez une intervention a haut risque.", 4)
+        return
+    end
     offer = nil
     V.offer_place = nil
-    local kind = V.kind_by_id(t.kind)
     log("test call: " .. t.label)
     V.force_armed = t.armed == true
     if t.dispatch or t.mood == "far" or kind.require_place then
@@ -4513,7 +4606,9 @@ function V.load_work(me: string)
             if st.driver_out then
                 move_blip(st.blip, drv)
             end
-            if st.stage == "pursuit" then
+            if kind ~= C.SELF_STOP and not V.call_allowed_on_duty(kind) then
+                clear_stop(true)
+            elseif st.stage == "pursuit" then
                 st.ai_ok = V.flee(veh, drv, me)
             elseif st.stage == "halting" then
                 hold_vehicle(veh)
@@ -4521,7 +4616,9 @@ function V.load_work(me: string)
             elseif st.stage == "stopped" and not st.foot then
                 lock_vehicle(veh)
             end
-            table.insert(told, "the stop")
+            if stop ~= nil then
+                table.insert(told, "the stop")
+            end
         else
             log("work: the stopped car or driver is gone")
         end
@@ -4553,7 +4650,7 @@ function V.load_work(me: string)
         end
     end
     local rd = data.respond
-    if type(rd) == "table" and type(rd.place) == "table" and stop == nil then
+    if type(rd) == "table" and type(rd.place) == "table" and stop == nil and V.call_allowed_on_duty(V.kind_by_id(rd.kind)) then
         local pl = rd.place
         local id = GameUI.blip({ coords = { x = pl.x, y = pl.y, z = pl.z }, style = C.BLIP_STYLE_WAYPOINT,
             color = C.BLIP_YELLOW })
@@ -4629,7 +4726,8 @@ V.tick_body = function(dt: number)
         end
     end
     -- keys work even before natives are ready; they only queue work
-    if key_duty() or pad_chord("DPAD_DOWN") then want_duty = true end
+    if key_duty() then want_duty = true end
+    if pad_chord("DPAD_DOWN") then V.want_pad_duty = true end
     -- a pending dispatch call is taken with a single D-pad Right press
     -- (only while one is waiting, so the game keeps D-pad Right otherwise)
     local plain_right = offer ~= nil and V.show == nil and not vise.input.pad_is_down("LB")
@@ -4754,7 +4852,9 @@ V.tick_body = function(dt: number)
             V.resume_duty = V.saved_on_duty
         else
             V.forget_uniform()
+            V.duty_mode = "patrol"
             vise.storage.set("on_duty_saved", false)
+            vise.storage.set("duty_mode", "patrol")
         end
         if not V.resume_duty then
             V.join_police(me, false) -- a reload that ended off duty left the police settings on
@@ -4791,6 +4891,7 @@ V.tick_body = function(dt: number)
         V.stamp_session()
         if V.save_loaded then
             V.save_loaded = false
+            V.cancel_swat_uniform(me, true)
             V.dress = nil
             V.forget_uniform()
             if on_duty then
@@ -5059,7 +5160,30 @@ V.tick_body = function(dt: number)
             V.locker_buy(me, pick_i)
         end
     end
-    if want_duty then
+    if V.want_clear_suspension then
+        V.want_clear_suspension = false
+        V.clear_suspension(clock_s)
+    end
+    if V.want_pad_duty then
+        V.want_pad_duty = false
+        if V.panel == nil and V.show == nil and not GameUI.is_menu_open() then
+            if on_duty and (not V.at_station(me) or vehicle_of(me) ~= nil) then
+                V.want_backup = true
+            else
+                want_duty = true
+            end
+        end
+    end
+    if V.duty_menu_open and not GameUI.is_menu_open() then
+        V.duty_menu_open, V.talk_open = false, false
+    end
+    if V.duty_mode_pick ~= nil then
+        local mode = V.duty_mode_pick
+        V.duty_mode_pick, want_duty = nil, false
+        if not is_dead(me) then
+            toggle_duty(me, mode)
+        end
+    elseif want_duty then
         want_duty = false
         toggle_duty(me)
     end
@@ -5101,6 +5225,8 @@ V.tick_body = function(dt: number)
                 else
                     hint("ARRET DE CIRCULATION", "Approchez-vous d'abord du chauffeur.", 3)
                 end
+            elseif V.check_shootout_scene(me) then
+                -- the interaction belongs to the active SWAT scene
             elseif V.scene ~= nil and V.scene_near ~= nil and V.open_scene_talk() then
                 -- on foot next to a driver of the accident scene: its talk menu opened
             elseif vehicle_of(me) == nil and V.cop_near ~= nil and valid(V.cop_near) then
@@ -5358,6 +5484,10 @@ end)
 -- ---------------------------------------------------------------------------
 
 local function cleanup(reason: string?)
+    if V.duty_menu_open then
+        GameUI.close_menu()
+    end
+    V.cancel_swat_uniform(player_ped(), true)
     if reason == "reload" then
         -- the new version takes the work over (V.load_work): keep the suspect, the
         -- prisoners and the partner as they are; only this version's marks go

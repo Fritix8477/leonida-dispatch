@@ -296,7 +296,7 @@ return function(M: any)
         vise.storage.set("shop_looks", V.shop_looks)
     end
     V.shop_touched = {} :: { [string]: boolean } -- cars we spawned or changed: never learned from
-    C.SHOP_DRESS_PER_TICK = 3 -- (2026-12-14: 5 and shorter waits tried, lights of the shop SUV dead afterwards, back to 3; was 2, 2026-12-13: loading took too long) every change rebuilds a piece of the car: spread them out (6 made a hitch, 2026-12-12)
+    C.SHOP_DRESS_PER_TICK = 1 -- each part change may rebuild vehicle geometry
     -- Ordinary parts that are swapped for the patrol car's. All other filled slots stay as they are (about 50 trim pieces
     -- that nobody sees): the police parts go into slots that are empty on an ordinary car.
     C.SHOP_SWAP = { [0x5FBD8E4D] = true, [0x85BE39BE] = true, [0x1324C9DA] = true, [0x03BC4FB4] = true, [0x76694229] = true } -- rims, tyres, engine, transmission, armour
@@ -760,10 +760,9 @@ return function(M: any)
         V.take_show_car(me, s)
     end
 
-    -- the paid look on another car of the model (the garage brings you one)
-    function V.shop_apply(car: string)
-        local okm, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
-        local look = if okm and type(model) == "string" then V.shop_looks[short(model)] else nil
+    -- Build the paid look once. The showroom runs one mutation per tick.
+    function V.shop_look_job(car: string, model: string): any
+        local look = V.shop_looks[short(model)]
         if type(look) ~= "table" then
             return
         end
@@ -773,6 +772,19 @@ return function(M: any)
         end
         V.shop_touched[car] = true
         local known = items_of(model, has)
+        local job = { car = car, ops = {} :: { any }, rows = {} :: { [string]: boolean }, at = 1 }
+        local function queue_fit(slot: number, item: number?)
+            local now = item_in(car, slot)
+            if now == item then
+                return
+            end
+            if now ~= nil then
+                table.insert(job.ops, { false, now })
+            end
+            if item ~= nil then
+                table.insert(job.ops, { true, item })
+            end
+        end
         local off: { [string]: boolean } = {}
         for _, id in look.off or {} do
             off[id] = true
@@ -782,29 +794,58 @@ return function(M: any)
             if #row.slots > 0 and row_on(car, row, has, known) ~= on then
                 for _, slot in row.slots do
                     if on and known[slot] ~= nil then
-                        fit(car, slot, known[slot])
+                        queue_fit(slot, known[slot])
                     elseif not on then
                         if has[slot] ~= nil then
-                            remove(car, has[slot])
+                            table.insert(job.ops, { false, has[slot] })
                         end
                         if known[slot] ~= nil and known[slot] ~= has[slot] then
-                            remove(car, known[slot])
+                            table.insert(job.ops, { false, known[slot] })
                         end
                     end
                 end
-                set_state(car, row.id, on)
+                job.rows[row.id] = on
             end
         end
-        save_state()
         if look.paint == "black" then
-            fit(car, C.SHOP_PAINT_SLOT, nil)
+            queue_fit(C.SHOP_PAINT_SLOT, nil)
         elseif type(look.paint) == "string" then
             local item = tonumber(look.paint, 16)
             if item ~= nil then
-                fit(car, C.SHOP_PAINT_SLOT, item)
+                queue_fit(C.SHOP_PAINT_SLOT, item)
             end
         end
+        return job
+    end
+
+    function V.shop_look_step(job: any): boolean
+        local op = job.ops[job.at]
+        if op ~= nil then
+            if op[1] then
+                add(job.car, op[2])
+            else
+                remove(job.car, op[2])
+            end
+            job.at += 1
+            return false
+        end
+        if next(job.rows) ~= nil then
+            for id, on in job.rows do
+                set_state(job.car, id, on)
+            end
+            save_state()
+        end
         log("shop: your look is on the car")
+        return true
+    end
+
+    -- The locker can still apply the look immediately to a car it brings up.
+    function V.shop_apply(car: string)
+        local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
+        local job = if ok and type(model) == "string" then V.shop_look_job(car, model) else nil
+        if job ~= nil then
+            while not V.shop_look_step(job) do end
+        end
     end
 
     -- one tick of the open shop (called by the showroom)

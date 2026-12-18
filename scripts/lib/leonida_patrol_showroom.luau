@@ -2,7 +2,7 @@
 -- One place is enough: the prompt and the car share it. While the shop is open the player is hidden and held still, so it
 -- does not matter where he stands; taking a car puts him at the wheel. LB / RB brings the next model, A buys /
 -- customizes it, X takes a car that is yours, B leaves. Park your own patrol car near the shop and it is the car on
--- show: you change the car you drive instead of getting a new one. Other models are spawned and deleted again.
+-- show: you change the car you drive instead of getting a new one. Recent previews are reused.
 -- A spawned car is an ordinary one of its model; V.shop_dress (shop module) gives it the police parts.
 -- Each model has a price and a rank (XP), by its place in the list of models the mod has learned (V.police_models).
 -- SET_ENTITY_VISIBLE / SET_ENTITY_COLLISION / SET_ENTITY_COORDS_NO_OFFSET / SET_PED_INTO_VEHICLE (verified).
@@ -34,9 +34,13 @@ return function(M: any)
     -- Catalogued 1.0.2.1 police presets. Keep these out of the learned model
     -- list: civilian traffic uses the same base models.
     C.SHOP_PRESETS = {
-        ["0x006FB8715D528CAE"] = { name = "BRAVADO BUFFALO POLICE", price = 825, xp = 750, preset = 0x845C4327 },
-        ["0x4A107770FE63D53A"] = { name = "BRAVADO BUFFALO CLASSIC POLICE", price = 650, xp = 450, preset = 0x1FD2CC6C },
-        ["0x1E4C5B339626C217"] = { name = "BRAVADO GAUNTLET POLICE", price = 1300, xp = 1500, preset = 0x087D0BC4 },
+        ["0x0BB9FDEFC4BDE3DB"] = { name = "BRUTE POLICE RIOT - NOOSE", price = 0, xp = 0, preset = 0x0948AC66, swat_only = true, -- vise-validate: model-hash
+            liveries = { 0x9F8F7F78, 0x5CE54375, 0x65528BFD, 0x67518262 } },
+        ["0x813B4B530E463889"] = { name = "HAUNERS BRIGADE POLICE", price = 0, xp = 0, preset = 0x86A3B6ED, swat_only = true, -- vise-validate: model-hash
+            liveries = { 0xA4D12725 } },
+        ["0x006FB8715D528CAE"] = { name = "BRAVADO BUFFALO POLICE", price = 825, xp = 750, preset = 0x845C4327 }, -- vise-validate: model-hash
+        ["0x4A107770FE63D53A"] = { name = "BRAVADO BUFFALO CLASSIC POLICE", price = 650, xp = 450, preset = 0x1FD2CC6C }, -- vise-validate: model-hash
+        ["0x1E4C5B339626C217"] = { name = "BRAVADO GAUNTLET POLICE", price = 1300, xp = 1500, preset = 0x087D0BC4 }, -- vise-validate: model-hash
     }
     local siren_parts = { [0x4FD248B1] = true, [0x8B99F1D5] = true, [0xE98F6CA0] = true, [0xECEABCD5] = true, [0xA20F4FC3] = true }
 
@@ -47,6 +51,8 @@ return function(M: any)
     V.show_back = nil :: any -- { me, t }: the player is shown again in t seconds
     V.want_showroom = false
     V.fav_model = vise.storage.get("fav_police_model") -- the model you bought last
+    local saved_liveries = vise.storage.get("swat_liveries")
+    local swat_liveries = if type(saved_liveries) == "table" then saved_liveries else {}
 
     local function rank_name(xp_needed: number): string
         local name = C.RANKS[1].name
@@ -184,6 +190,8 @@ return function(M: any)
         local vf, vr, vu = 7, 4, 1.6
         if view ~= nil then
             vf, vr, vu = view[1], view[2], view[3]
+        elseif offer_of(s.models[s.idx]).swat_only then
+            vf, vr, vu = 10, 5, 2.8
         end
         local cx, cy, cz = px + fx * vf + rx * vr, py + fy * vf + ry * vr, pz + vu
         local dx, dy, dz = px - cx, py - cy, (pz + 0.9) - cz
@@ -221,11 +229,12 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ent, not on, not on, false)
         call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, on)
     end
-    -- Finished shop cars are kept: one per model, hidden while it is not on show, so switching back to it is instant.
-    -- (Building one costs about 110 part changes = a hitch, and the game does not let us delete cars, 2026-12-12.)
-    -- short model -> { car, look }. Storage "shop_pool" (handles as hex) finds them again after a script reload.
+    -- Keep a bounded cache of finished previews. Each preview is moved to the stash once when it leaves the camera.
+    -- Storage "shop_pool" (handles as hex) finds the previews again after a script reload.
     V.shop_pool = nil :: any
-    C.SHOP_STASH_M = 80 -- they wait this far below the shop while it is closed
+    local preview_serial = 0
+    local preview_limit = 5
+    C.SHOP_STASH_M = 80
     local function save_pool()
         local out: { [string]: string } = {}
         for key, p in V.shop_pool do
@@ -244,7 +253,7 @@ return function(M: any)
             if car ~= nil and valid(car) and driver_of(car) == nil then
                 local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
                 if ok and type(m) == "string" and short(m) == key then
-                    V.shop_pool[key] = { car = car, look = nil }
+                    V.shop_pool[key] = { car = car, look = nil, serial = 0 }
                     V.unlocked[car], V.shop_touched[car] = true, true
                 end
             end
@@ -262,24 +271,15 @@ return function(M: any)
 
     V.shop_gone = {} :: { [string]: number } -- deleted cars -> seconds until we look whether they are really gone
     V.shop_stuck = {} :: { [string]: boolean } -- did not go: hidden, and they never block the car spot
-    local function drop_car(s: any)
-        local car = s.car
-        s.car = nil
-        if car ~= nil and valid(car) and not (s.own ~= nil and s.own.car == car) then
-            hide(car, true) -- out of sight at once
-            if not is_pooled(car) then
-                local ok, err = V.delete_entity(car)
-                if not ok then
-                    log("showroom: delete failed: " .. tostring(err))
-                end
-                V.shop_gone[car] = 3.0 -- checked by V.shop_settle
-            end
+    local function delete_preview(car: string)
+        hide(car, true)
+        local ok, err = V.delete_entity(car)
+        if not ok then
+            log("showroom: delete failed: " .. tostring(err))
         end
-        if s.asked ~= nil then
-            call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", s.asked)
-            s.asked = nil
-        end
+        V.shop_gone[car] = 3.0 -- checked by V.shop_settle
     end
+    local closing_spawn: any = nil
     local function near_spot(s: any, veh: string, r: number): boolean
         local x, y = pos(veh)
         return x ~= nil and (x - s.spot.x) ^ 2 + ((y :: number) - s.spot.y) ^ 2 < r * r
@@ -292,6 +292,66 @@ return function(M: any)
     local function put(car: string, x: number, y: number, z: number, h: number)
         call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, x, y, z, false, false, false, 0.0)
         call("ENTITY::SET_ENTITY_HEADING", "h,f32->", car, math.deg(h)) -- degrees, as the garage does
+    end
+    local function find_preview(s: any, model: string): string?
+        for _, veh in nearby_vehicles(s.me) do
+            if not s.known[veh] and near_spot(s, veh, 6) and model_of(veh) == model and driver_of(veh) == nil then
+                return veh
+            end
+        end
+        return nil
+    end
+    local function drop_car(s: any)
+        local car = s.car
+        s.car = nil
+        if car ~= nil and valid(car) and not (s.own ~= nil and s.own.car == car) then
+            if s.look_job ~= nil then
+                -- A partially applied look should never be offered as a finished preview.
+                local key = short(s.models[s.idx])
+                local kept = V.shop_pool[key]
+                if kept ~= nil and kept.car == car then
+                    V.shop_pool[key] = nil
+                    save_pool()
+                end
+            end
+            if is_pooled(car) then
+                hide(car, true)
+                put(car, s.spot.x, s.spot.y, s.spot.z - C.SHOP_STASH_M, s.spot.h)
+            else
+                delete_preview(car)
+            end
+        end
+        if s.asked ~= nil then
+            if s.phase == "find" then
+                closing_spawn = { me = s.me, known = s.known, spot = s.spot, model = s.asked, poll = 0,
+                    remaining = math.max(1, C.SHOP_LOAD_S - s.wait) }
+            else
+                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", s.asked)
+            end
+            s.asked = nil
+        end
+        s.look_job, s.dress = nil, nil
+    end
+
+    local function cache_preview(s: any, model: string)
+        preview_serial += 1
+        local key = short(model)
+        V.shop_pool[key] = { car = s.car, look = V.shop_looks[key], serial = preview_serial }
+        local count, oldest, age = 0, nil, math.huge
+        for other, preview in V.shop_pool do
+            count += 1
+            if other ~= key and preview.serial < age then
+                oldest, age = other, preview.serial
+            end
+        end
+        if count > preview_limit and oldest ~= nil then
+            local car = V.shop_pool[oldest].car
+            V.shop_pool[oldest] = nil
+            if valid(car) and driver_of(car) == nil then
+                delete_preview(car)
+            end
+        end
+        save_pool()
     end
     local function own_home(s: any)
         local own = s.own
@@ -315,8 +375,13 @@ return function(M: any)
         end
         local model = model_of(car)
         local x, y, z = pos(car)
-        if is_pooled(car) or model == nil or x == nil or not V.owned_models[model]
-            or (not V.police_models[model] and (C.SHOP_PRESETS[model] == nil or car ~= V.my_car)) then
+        if is_pooled(car) or model == nil or x == nil then
+            return nil, nil
+        end
+        local preset = C.SHOP_PRESETS[model]
+        local issued = car == V.my_car and preset ~= nil and preset.swat_only
+        if not issued and (not V.owned_models[model]
+            or (not V.police_models[model] and (preset == nil or car ~= V.my_car))) then
             return nil, nil
         end
         local d2 = (x - spot.x) ^ 2 + ((y :: number) - spot.y) ^ 2
@@ -343,7 +408,16 @@ return function(M: any)
     -- starts loading the model at s.idx; the car appears a moment later (see load_step)
     local function bring_model(s: any)
         drop_car(s)
-        s.phase, s.wait, s.note, s.total_s = "load", 0.0, nil, 0
+        aim(s)
+        local preset = C.SHOP_PRESETS[s.models[s.idx]]
+        if preset ~= nil and preset.swat_only then
+            local saved = swat_liveries[s.models[s.idx]]
+            s.livery_index = if type(saved) == "number" and preset.liveries[saved] ~= nil then saved else 1
+        else
+            s.livery_index = nil
+        end
+        s.livery_attempts, s.livery_removed = 0, false
+        s.phase, s.wait, s.note, s.total_s, s.poll = "load", 0.0, nil, 0, 0.4
         local own = s.own
         if own ~= nil and valid(own.car) then
             hide(own.car, true)
@@ -361,8 +435,6 @@ return function(M: any)
             V.shop_pool[short(s.models[s.idx])] = nil
             save_pool()
         end
-        s.asked = s.models[s.idx]
-        call("STREAMING::REQUEST_MODEL", "u64->", s.asked)
     end
 
     local function fail(s: any, note: string, why: string)
@@ -387,7 +459,7 @@ return function(M: any)
             elseif s.wait >= 1.2 then
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", own.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", own.car, true)
-                s.phase = "ready"
+                s.phase, s.wait = if offer_of(model).swat_only then "swat_livery" else "ready", 0
                 log("showroom: your own car is on show, model " .. model)
             end
             return
@@ -404,22 +476,35 @@ return function(M: any)
             elseif s.wait >= 0.5 then
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", kept.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
-                if kept.look ~= V.shop_looks[short(model)] then
-                    kept.look = V.shop_looks[short(model)]
-                    V.shop_apply(kept.car)
-                end
-                s.phase = "ready"
+                preview_serial += 1
+                kept.serial = preview_serial
+                s.phase = if offer_of(model).swat_only then "swat_livery"
+                    elseif kept.look ~= V.shop_looks[short(model)] then "look_start" else "ready"
+                s.wait = 0
             end
             return
         end
         if s.phase == "load" then
+            if closing_spawn ~= nil then
+                s.wait = 0
+                return
+            end
+            if s.asked == nil then
+                s.asked = model
+                call("STREAMING::REQUEST_MODEL", "u64->", model)
+                return
+            end
             if s.wait > C.SHOP_LOAD_S then
                 fail(s, "Le vehicule n'a pas charge. Essayez le suivant.", "model " .. model .. " did not load")
                 return
             end
+            if s.wait < s.poll then
+                return
+            end
+            s.poll = s.wait + 0.10
             local ok_l, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", model)
-            if s.wait < 0.4 or not ok_l or loaded ~= true then
-                return -- the car before needs a moment to be gone, too
+            if not ok_l or loaded ~= true then
+                return
             end
             s.known = {}
             for _, veh in nearby_vehicles(me) do
@@ -429,7 +514,7 @@ return function(M: any)
                     return
                 end
             end
-            local ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32",
+            local ok, taken = call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32",
                 model, s.spot.x, s.spot.y, s.spot.z + 0.3, s.spot.h)
             if ok and taken == 0 then
                 return -- the queue is busy: again next tick
@@ -438,38 +523,51 @@ return function(M: any)
                 fail(s, "Le vehicule n'a pas charge. Essayez le suivant.", "create said " .. tostring(taken))
                 return
             end
-            s.phase, s.wait = "find", 0.0
+            s.phase, s.wait, s.poll = "find", 0.0, 0.0
         elseif s.phase == "find" then
             if s.wait > C.SHOP_LOAD_S then
                 fail(s, "Le vehicule n'a pas charge. Essayez le suivant.", "created, but not found near the spot")
                 return
             end
-            for _, veh in nearby_vehicles(me) do
-                if not s.known[veh] and near_spot(s, veh, 6) and model_of(veh) == model
-                    and (C.SHOP_PRESETS[model] == nil or driver_of(veh) == nil) then
-                    s.car, s.phase, s.wait = veh, "settle", 0.0
-                    V.unlocked[veh] = true -- the door lock is ours, not update_police_cars'
-                    V.shop_touched[veh] = true -- never learn police parts from it
-                    call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", veh, true, true)
-                    call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", veh, 2)
-                    local preset = C.SHOP_PRESETS[model]
-                    if preset ~= nil and not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", veh, preset.preset) then
-                        fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset rejected: " .. model)
-                    end
-                    return
-                end
+            if s.wait < s.poll then
+                return
+            end
+            s.poll = s.wait + 0.10
+            local veh = find_preview(s, model)
+            if veh ~= nil then
+                s.car, s.phase, s.wait = veh, if C.SHOP_PRESETS[model] ~= nil then "preset" else "settle", 0.0
+                V.unlocked[veh] = true -- the door lock is ours, not update_police_cars'
+                V.shop_touched[veh] = true -- never learn police parts from it
+                call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", veh, true, true)
+                call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", veh, 2)
+                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", model)
+                s.asked = nil
             end
         elseif not valid(s.car) then
             fail(s, "Le vehicule a disparu. Essayez le suivant.", "car vanished in phase " .. s.phase)
+        elseif s.phase == "preset" then
+            local preset = C.SHOP_PRESETS[model]
+            if preset.swat_only and s.wait < 0.25 then
+                return -- the engine initializes the default vehicle parts just after creation
+            end
+            if not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", s.car, preset.preset) then
+                fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset rejected: " .. model)
+                return
+            end
+            s.phase, s.wait = "settle", 0
         elseif s.phase == "settle" then
             if s.wait < 0.7 then
                 return -- its parts need a moment, and it drops onto its wheels
             end
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
-            if C.SHOP_PRESETS[model] ~= nil then
+            local preset = C.SHOP_PRESETS[model]
+            if preset ~= nil and preset.swat_only then
+                s.phase, s.wait = "swat_livery", 0
+            elseif preset ~= nil then
                 local verified = false
-                for _, part in V.installed_mods(s.car, "police preset") or {} do
+                local parts = V.installed_mods(s.car, "police preset") or {}
+                for _, part in parts do
                     if siren_parts[part[2]] then
                         verified = true
                         break
@@ -479,22 +577,55 @@ return function(M: any)
                     fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset did not fit: " .. model)
                     return
                 end
-                s.phase = "look"
+                V.shop_list_cache = { car = s.car, list = parts, t = V.game_s() }
+                s.phase = "look_start"
             else
                 s.dress = V.shop_dress(s.car, model)
                 s.phase = "dress"
             end
+        elseif s.phase == "swat_livery" then
+            if s.wait < 0.3 then
+                return
+            end
+            local wanted = C.SHOP_PRESETS[model].liveries[s.livery_index]
+            local ok, current = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", s.car, 0x805D8F10)
+            if ok and current == wanted then
+                if swat_liveries[model] ~= s.livery_index then
+                    swat_liveries[model] = s.livery_index
+                    vise.storage.set("swat_liveries", swat_liveries)
+                end
+                s.note = nil
+                log(string.format("showroom: SWAT livery %08X confirmed on %s", wanted, model))
+            elseif s.livery_attempts < 2 then
+                if s.livery_attempts == 1 and not s.livery_removed and type(current) == "number"
+                    and current ~= 0 and current ~= 0xFFFFFFFF then
+                    call("VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", s.car, current)
+                    s.livery_removed, s.wait = true, 0
+                    return
+                end
+                call("VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE", "h,u32,b->", s.car, wanted, false)
+                s.livery_attempts += 1
+                s.wait = 0
+                return
+            else
+                s.note = "Livree non confirmee. Vous pouvez reessayer."
+                log(string.format("showroom: SWAT livery %08X did not fit on %s", wanted, model))
+            end
+            if s.own == nil or s.own.car ~= s.car then
+                cache_preview(s, model)
+            end
+            s.phase = "ready"
         elseif s.phase == "dress" then
             if V.shop_dress_step(s.dress) then
                 s.note = s.dress.note
-                s.phase = "look"
+                s.phase = "look_start"
             end
-        elseif s.phase == "look" then
-            V.shop_apply(s.car) -- the look you paid for, if any (a tick of its own: step budget)
-            if C.SHOP_PRESETS[model] == nil then
-                V.shop_pool[short(model)] = { car = s.car, look = V.shop_looks[short(model)] }
-                save_pool()
-            end
+        elseif s.phase == "look_start" then
+            s.look_job = V.shop_look_job(s.car, model)
+            s.phase = "look"
+        elseif s.phase == "look" and (s.look_job == nil or V.shop_look_step(s.look_job)) then
+            s.look_job = nil
+            cache_preview(s, model)
             s.phase = "ready"
             log(string.format("showroom: car ready, model %s, %.1f s after the pick", model, s.total_s or 0))
         end
@@ -516,12 +647,6 @@ return function(M: any)
         else
             drop_car(s)
             own_home(s)
-        end
-        for _, p in V.shop_pool do
-            if valid(p.car) and p.car ~= V.my_car then
-                hide(p.car, true)
-                put(p.car, s.spot.x, s.spot.y, s.spot.z - C.SHOP_STASH_M, s.spot.h)
-            end
         end
         log(string.format("showroom: slowest tick while browsing %.0f ms, building %.0f ms (%d ticks), usual %.0f ms",
             s.lag_ready * 1000, s.lag_build * 1000, s.build_n, if s.usual_n > 0 then s.usual / s.usual_n * 1000 else 0))
@@ -546,6 +671,22 @@ return function(M: any)
 
     -- every tick, on and off duty: the hidden player comes back
     function V.shop_settle(dt: number)
+        local pending = closing_spawn
+        if pending ~= nil then
+            pending.remaining -= dt
+            pending.poll -= dt
+            if pending.poll <= 0 then
+                pending.poll = 0.15
+                local car = if valid(pending.me) then find_preview(pending, pending.model) else nil
+                if car ~= nil then
+                    delete_preview(car)
+                end
+                if car ~= nil or pending.remaining <= 0 then
+                    call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", pending.model)
+                    closing_spawn = nil
+                end
+            end
+        end
         for car, t in V.shop_gone do
             if not valid(car) then
                 V.shop_gone[car] = nil
@@ -651,10 +792,12 @@ return function(M: any)
         end
         local models: { string } = {}
         for m in V.police_models do
-            table.insert(models, m)
+            if C.SHOP_PRESETS[m] == nil then
+                table.insert(models, m)
+            end
         end
-        for model in C.SHOP_PRESETS do
-            if not V.police_models[model] then
+        for model, preset in C.SHOP_PRESETS do
+            if not preset.swat_only or V.duty_mode == "swat" then
                 table.insert(models, model)
             end
         end
@@ -682,21 +825,22 @@ return function(M: any)
         V.show = s
         drop_prompt()
         bring_model(s)
-        for _, m in models do -- the other cars stream in while the first is built (2026-12-14: faster switching)
-            if m ~= s.asked and C.SHOP_PRESETS[m] == nil then
-                call("STREAMING::REQUEST_MODEL", "u64->", m)
-            end
-        end
         log(string.format("showroom: open, %d model(s), camera %d", #models, s.cam))
     end
 
     local function buy(me: string, s: any)
         local model = s.models[s.idx]
+        local offer = offer_of(model)
+        if offer.swat_only then
+            if V.duty_mode == "swat" then
+                V.take_show_car(me, s)
+            end
+            return
+        end
         if V.owned_models[model] then
             V.shop_start(s, s.car, model)
             return
         end
-        local offer = offer_of(model)
         local name = offer.name
         if M.xp() < offer.xp then
             s.note = string.format("Grade requis : %s.", rank_name(offer.xp))
@@ -736,6 +880,11 @@ return function(M: any)
             V.shop_step(me, dt, s)
             return
         end
+        local inp = vise.input
+        if s.t >= C.SHOW_INPUT_DELAY_S and (inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE")) then
+            V.close_showroom(false)
+            return
+        end
         local loading = s.phase ~= "ready" and s.phase ~= "failed"
         if loading then
             load_step(me, dt, s)
@@ -744,11 +893,6 @@ return function(M: any)
             return
         end
         if s.t < C.SHOW_INPUT_DELAY_S then
-            return
-        end
-        local inp = vise.input
-        if inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
-            V.close_showroom(false)
             return
         end
         if loading then
@@ -763,7 +907,12 @@ return function(M: any)
             return
         elseif inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then
             buy(me, s)
-        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and V.owned_models[s.models[s.idx]] then
+        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and offer_of(s.models[s.idx]).swat_only then
+            local preset = offer_of(s.models[s.idx])
+            s.livery_index = s.livery_index % #preset.liveries + 1
+            s.phase, s.wait, s.livery_attempts, s.livery_removed = "swat_livery", 0, 0, false
+        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and V.owned_models[s.models[s.idx]]
+            and not offer_of(s.models[s.idx]).swat_only then
             V.take_show_car(me, s)
         end
     end
@@ -821,15 +970,19 @@ return function(M: any)
         local price = string.format("$%d", offer.price)
         local rank = "RANK  " .. string.upper(rank_name(offer.xp))
         local csize = Draw.cap_size(18, "condensed")
-        UI.text(price .. "     ·     " .. rank, cx, top + 112, { size = csize, face = "condensed", capline = true,
+        local terms = if offer.swat_only then string.format("VEHICULE SWAT     ·     LIVREE %d / %d", s.livery_index, #offer.liveries)
+            else price .. "     ·     " .. rank
+        UI.text(terms, cx, top + 112, { size = csize, face = "condensed", capline = true,
             tracking = 1.4, align = "center", color = if locked then C.HUD_RED else C.HUD_SOFT })
         local owned = V.owned_models[model] == true
-        local state = if s.own ~= nil and s.own.model == model then "VOTRE VEHICULE" elseif owned then "ACHETE" elseif locked then "VERROUILLE" else string.format("IL VOUS RESTE $%d", V.pay)
+        local state = if offer.swat_only then "MIS A DISPOSITION" elseif s.own ~= nil and s.own.model == model then "VOTRE VEHICULE"
+            elseif owned then "ACHETE" elseif locked then "VERROUILLE" else string.format("IL VOUS RESTE $%d", V.pay)
         UI.text(state, cx, top + 146, { size = csize, face = "condensed", capline = true, tracking = 1.4,
             align = "center", color = if locked and not owned then C.HUD_RED else { 120, 220, 150, 1 } })
         local psize = Draw.cap_size(15, "plain")
         local keys = if s.phase == "failed" then "LB / RB  changer de voiture      B  quitter"
             elseif s.phase ~= "ready" then "Le vehicule arrive...      B  quitter"
+            elseif offer.swat_only then "LB / RB  changer      A  recuperer      X  livree      B  quitter"
             elseif owned then "LB / RB  changer      A  equiper      X  recuperer      B  quitter"
             else "LB / RB  changer      A  acheter      B  quitter"
         if s.note ~= nil then

@@ -416,7 +416,16 @@ return function(M: any)
         { id = "shotgun", text = "Kit de controle routier", info = "Pistolet et fusil a pompe.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
         { id = "smg", text = "Kit d'intervention", info = "Pistolet et mitraillette.", rank = 4, price = 600, guns = { "smg", "pistol" } },
         { id = "full", text = "Kit complet", info = "Pistolet, fusil a pompe et mitraillette.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
+        { id = "swat", text = "Kit SWAT NOOSE", info = "Duke 556 et pistolet de service.", rank = 1, price = 0,
+            guns = { "pistol", "rifle" }, ready_weapon = "rifle", swat_only = true },
     }
+
+    function V.loadout_lock(l: any, rank: number): string?
+        if l.swat_only and V.duty_mode ~= "swat" then
+            return "Service SWAT"
+        end
+        return if rank < l.rank then C.RANKS[l.rank].name else nil
+    end
 
     -- Going off duty: the duty weapons are taken away. _REMOVE_ALL_PED_WEAPONS_OF_CATEGORY (verified h,i32,u32->)
     -- with the carry classes 1 to 3 (1.0.2.1 has no REMOVE_ALL_PED_WEAPONS). Switch: C.CONFISCATE ~= false.
@@ -462,10 +471,11 @@ return function(M: any)
         local rows: { any } = {}
         for _, l in C.LOADOUTS do
             local label = string.format("%s: %s  ($%d)", l.text, string.lower(string.sub(l.info, 1, -2)), l.price)
-            if have >= l.rank then
+            local lock = V.loadout_lock(l, have)
+            if lock == nil then
                 table.insert(rows, label)
             else
-                table.insert(rows, { text = label .. "  [" .. C.RANKS[l.rank].name .. "]", enabled = false })
+                table.insert(rows, { text = label .. "  [" .. lock .. "]", enabled = false })
             end
         end
         local ok, err = GameUI.menu(rows, {
@@ -490,20 +500,25 @@ return function(M: any)
         if l == nil or V.native_give == nil then
             return
         end
-        if rank_index() < l.rank then
-            hint("WEAPON STORE", "Il te faut le rang " .. C.RANKS[l.rank].name .. " pour ce kit.", 5)
+        local lock = V.loadout_lock(l, rank_index())
+        if lock ~= nil then
+            hint("WEAPON STORE", "Kit reserve : " .. lock .. ".", 5)
             return
         end
         if V.store_busy ~= nil then
             hint("WEAPON STORE", "Votre dernier kit est toujours en cours de distribution.", 4)
             return
         end
-        if not charge(l.price, l.text) then
+        if l.price > 0 and not charge(l.price, l.text) then
             return
         end
         V.store_busy = 30.0 -- seconds; cleared when the last weapon is out
         log("weapon store: loadout " .. l.id)
         local function step(i: number)
+            if l.swat_only and V.duty_mode ~= "swat" then
+                V.store_busy = nil
+                return
+            end
             if i > #l.guns then
                 V.store_busy = nil
                 local got: { string } = {}
@@ -511,7 +526,11 @@ return function(M: any)
                     table.insert(got, id .. "=" .. tostring(V.native_has(me, id)))
                 end
                 log("weapon store: on the player now: " .. table.concat(got, " "))
-                V.native_arm(me, "pistol")
+                if l.swat_only and not V.native_has(me, l.ready_weapon) then
+                    hint("WEAPON STORE", "Duke 556 indisponible. Reessayez a l'armurerie.", 5)
+                    return
+                end
+                V.native_arm(me, l.ready_weapon or "pistol")
                 hint("WEAPON STORE", string.format("%s distribue. $%d restant.", l.text, V.pay), 5)
                 return
             end

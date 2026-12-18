@@ -83,7 +83,7 @@ return function(M: any)
                 call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", m)
             end
         end
-        if gone or u.car == nil or u.ped == nil or not valid(u.car) or not valid(u.ped) then
+        if gone or not u.ready or u.car == nil or u.ped == nil or not valid(u.car) or not valid(u.ped) then
             delete(u.ped)
             delete(u.car)
         else
@@ -203,7 +203,11 @@ return function(M: any)
             local car = find_near(cars, u.model, u.x, u.y, 30, true, u.known)
             if car ~= nil then
                 u.car = car
+                V.stage_unit_vehicle(car, true)
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
+                for _, ped in V.nearby_peds(me) do
+                    u.known[ped] = true
+                end
                 local cx, cy, cz = pos(car)
                 if cx ~= nil then
                     u.x, u.y, u.z = cx :: number, cy :: number, cz :: number -- it may have snapped to a lane
@@ -230,10 +234,7 @@ return function(M: any)
                 call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
                 V.keep_driver(ped, true)
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, u.car, -1)
-                call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", u.car, true, true, false)
-                u.blip = follow_blip(u.car, C.COLOR_WHITE)
-                u.phase, u.t, u.task_t = "lights", 0, 99
-                log("scene: " .. u.role .. " unit at the wheel")
+                u.phase, u.t = "seat", 0
             elseif u.t > 10 then
                 fail_unit(sc, u, string.format("driver not found within 40 m of the vehicle (list: %d people)", #peds))
             end
@@ -246,12 +247,20 @@ return function(M: any)
             fail_unit(sc, u, "unit lost")
             return
         end
-        if u.phase == "lights" then
-            if u.role == "ems" then
-                lights_on(u.car)
+        if u.phase == "seat" then
+            if driver_of(u.car) == u.ped then
+                V.show_spawned_ped(u.ped)
+                V.stage_unit_vehicle(u.car, false)
+                call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", u.car, true, true, false)
+                if u.role == "ems" then
+                    lights_on(u.car)
+                end
+                u.blip = follow_blip(u.car, C.COLOR_WHITE)
+                u.ready, u.phase, u.t, u.task_t, u.log_t = true, "drive", 0, 99, 0
+                log(string.format("scene: %s unit: driver confirmed, driving to the scene", u.role))
+            elseif u.t > 2.5 then
+                fail_unit(sc, u, "le conducteur n'a pas pris le volant")
             end
-            u.phase, u.t, u.log_t = "drive", 0, 0
-            log(string.format("scene: %s unit: driving to the scene (%s)", u.role, tostring(u.car)))
             return
         end
         local tx, ty, tz = sc.x - sc.fx * 12, sc.y - sc.fy * 12, sc.z
@@ -731,11 +740,12 @@ return function(M: any)
         V.services = {}
     end
 
-    -- Alt+B / F4 "Request backup": what do you need?
+    -- Alt+B, LB + D-pad Down in the field, or the F4 service menu.
     function V.open_backup_menu(me: string)
-        if V.talk_open or GameUI.is_menu_open() then
+        if V.cop_menu_open or GameUI.is_menu_open() then
             return
         end
+        log("backup: menu requested")
         local ok, err = GameUI.menu({
             "Renforts de police",
             "Ambulance",

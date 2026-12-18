@@ -79,9 +79,19 @@ return function(M: any)
         end
     end
 
-    -- serious calls: likely to run, or wanted people
+    function V.clear_suspension(clock: number)
+        if V.want_suspend or V.suspended_until > clock then
+            V.want_suspend = false
+            V.suspended_until = 0
+            hint("AFFAIRES INTERNES", "Suspension levee. Vous pouvez reprendre votre service au commissariat.", 6)
+        else
+            hint("AFFAIRES INTERNES", "Aucune suspension en cours.", 4)
+        end
+    end
+
+    -- Serious calls include armed incidents, likely pursuits and wanted suspects.
     local function serious(k: any): boolean
-        return (k.flee or 0) >= 0.4 or (k.warrant or 0) >= 0.5 or k.start_pursuit == true
+        return k.shootout ~= nil or (k.flee or 0) >= 0.4 or (k.warrant or 0) >= 0.5 or k.start_pursuit == true
     end
 
     -- weight factor for V.pick_kind

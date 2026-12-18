@@ -77,9 +77,9 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     -- Locker room and weapon store: a full-height panel on the left
     -- ---------------------------------------------------------------------
-    local function store_item(p: any): (any, boolean)
+    local function store_item(p: any): (any, string?)
         local item = p.rows[p.sel]
-        return item, p.id == "store" and p.rank < item.rank
+        return item, if p.id == "store" then V.loadout_lock(item, p.rank) else nil
     end
 
     local function list_step(p: any, dt: number): boolean
@@ -109,7 +109,7 @@ return function(M: any)
             if p.id == "store" then
                 V.store_pick = p.sel
                 -- close, so the player sees the weapons arrive
-                return locked or V.pay < item.price or V.store_busy ~= nil
+                return locked ~= nil or V.pay < item.price or V.store_busy ~= nil
             end
             V.locker_pick = p.sel
             -- the store opens on top of this panel; everything else that leads away closes it
@@ -142,7 +142,7 @@ return function(M: any)
         local ry = 184
         for i, item in p.rows do
             local on = i == p.sel
-            local locked = p.id == "store" and p.rank < item.rank
+            local locked = if p.id == "store" then V.loadout_lock(item, p.rank) else nil
             local y = ry + (i - 1) * 60
             local ink = if on then C.UI_INK elseif locked then C.UI_DIM else WHITE
             if on then
@@ -153,7 +153,7 @@ return function(M: any)
             local right: string? = nil
             local rcol = if on then C.UI_INK else C.UI_SOFT
             if locked then
-                right = string.upper(C.RANKS[item.rank].name)
+                right = string.upper(locked)
                 rcol = if on then C.UI_INK else C.UI_DIM
             elseif item.price ~= nil then
                 right = V.money(item.price)
@@ -174,7 +174,7 @@ return function(M: any)
         if text == nil then
             text = item.info
             if locked then
-                text = item.info .. " Il te faut le rang " .. C.RANKS[item.rank].name .. "."
+                text = item.info .. " Requis : " .. locked .. "."
             elseif V.store_busy ~= nil and p.id == "store" then
                 text = "Votre dernier kit est toujours en cours de distribution."
             end

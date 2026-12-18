@@ -17,6 +17,8 @@
 --   places        kinds of place the call happens at: gas, shop, bank, bar, auto, gym
 --   require_place do not offer the call without finding a matching point of interest
 --   shootout      { team one, team two }; zero in team two means hostility toward the officer
+--   high_risk     reported armed threat eligible for SWAT; shootouts are always eligible
+--   weapons       repeating list of native weapon IDs for the scripted actors
 --   day, night    weight factor by the game clock (night = 21:00 - 5:00)
 --   twists        { { chance, after, text, record, mood } }: dispatch passes on a new
 --                 report while you look for the suspect (one per call)
@@ -83,7 +85,7 @@ return {
         flee = 1.0, warrant = 0.5, contraband = 0.5, start_pursuit = true,
     },
     {
-        id = "robbery", title = "Suspect de vol a main armee", weight = 1, night = 1.5,
+        id = "robbery", title = "Suspect de vol a main armee", weight = 1, night = 1.5, high_risk = true,
         brief = "Un magasin vient d'etre cambriole. Le suspect est parti a bord d'une voiture et pourrait etre arme.",
         moods = { flee_early = 0.55, flee_late = 0.25, stall = 0.05 },
         warrant = 0.7, contraband = 0.6, stolen = true,
@@ -93,7 +95,7 @@ return {
     {
         -- Always ends in a shoot-out: the driver pulls over, gets a pistol from the native plugin and shoots at you
         -- (record.shoots, see lib/leonida_patrol_armed.luau). Without the plugin it is a fist fight.
-        id = "shooter", title = "Tireur : coups de feu", weight = 0.7, night = 1.3,
+        id = "shooter", title = "Tireur : coups de feu", weight = 0.7, night = 1.3, high_risk = true,
         brief = "Des coups de feu ont ete tires depuis une voiture. Le conducteur est arme et dangereux. Abordez avec prudence.",
         flee = 0.0, warrant = 1.0, contraband = 0.0,
         record = { warrant = true, warrant_for = "Agression avec une arme mortelle", armed = true, shoots = true,
@@ -146,19 +148,59 @@ return {
     },
 
     {
-        id = "gang_crossfire", title = "Fusillade entre bandes", weight = 1.0, night = 1.7,
+        id = "gang_crossfire", title = "Fusillade entre bandes", weight = 1.55, night = 1.7,
         brief = "Deux groupes se tirent dessus. Rendez-vous sur place et securisez le secteur.",
-        places = { "bar", "auto" }, require_place = true, shootout = { 2, 2 }, warrant = 0.6,
+        places = { "bar", "auto" }, require_place = true, shootout = { 2, 2 },
+        weapons = { "pistol", "smg", "pistol", "shotgun" }, warrant = 0.6,
     },
     {
-        id = "parking_ambush", title = "Embuscade au parking", weight = 0.85,
+        id = "parking_ambush", title = "Embuscade au parking", weight = 1.35,
         brief = "Trois suspects armes ont ete signales sur un parking. Plusieurs temoins ont entendu des tirs.",
-        places = { "shop", "auto", "gas" }, require_place = true, shootout = { 3, 0 }, warrant = 0.6,
+        places = { "shop", "auto", "gas" }, require_place = true, shootout = { 3, 0 },
+        weapons = { "shotgun", "pistol", "smg" }, warrant = 0.6,
     },
     {
-        id = "gang_reckoning", title = "Reglement de comptes", weight = 0.7, night = 2,
+        id = "gang_reckoning", title = "Reglement de comptes", weight = 1.15, night = 1.6,
         brief = "Deux bandes s'affrontent. Plusieurs suspects armes ont ete vus a l'exterieur.",
-        places = { "bar", "bank", "auto" }, require_place = true, shootout = { 3, 2 }, long_gun = true, warrant = 0.6,
+        places = { "bar", "bank", "auto" }, require_place = true, shootout = { 3, 2 },
+        weapons = { "smg", "pistol", "shotgun", "smg", "pistol" }, warrant = 0.6,
+    },
+
+    {
+        id = "gas_exchange", title = "Echange de tirs a la station-service", weight = 1.35,
+        brief = "Plusieurs temoins signalent des tirs entre deux groupes sur le parking d'une station-service.",
+        places = { "gas" }, require_place = true, shootout = { 3, 3 },
+        weapons = { "pistol", "smg", "pistol", "shotgun", "pistol", "smg" },
+    },
+    {
+        id = "shop_hold_up", title = "Tirs devant un commerce", weight = 1.35,
+        brief = "Un vol a main armee a degenere. Le central signale plusieurs suspects armes a l'exterieur du commerce.",
+        places = { "shop" }, require_place = true, shootout = { 4, 0 }, warrant = 0.7,
+        weapons = { "shotgun", "pistol", "smg", "pistol" },
+    },
+    {
+        id = "workshop_clash", title = "Affrontement pres d'un atelier", weight = 1.15, night = 1.4,
+        brief = "Deux groupes armes s'affrontent pres d'un atelier automobile. Rendez-vous sur place.",
+        places = { "auto" }, require_place = true, shootout = { 4, 4 },
+        weapons = { "smg", "pistol", "shotgun", "pistol", "shotgun", "pistol", "smg", "pistol" },
+    },
+    {
+        id = "bar_exchange", title = "Coups de feu a la sortie d'un bar", weight = 1.2, night = 1.6,
+        brief = "Une altercation a la sortie d'un bar s'est transformee en fusillade. Des temoins sont encore dans le secteur.",
+        places = { "bar" }, require_place = true, shootout = { 3, 2 },
+        weapons = { "pistol", "smg", "shotgun", "pistol", "smg" },
+    },
+    {
+        id = "bank_alert", title = "Alerte armee a la banque", weight = 1.2,
+        brief = "L'alarme d'une banque a retenti. Le central confirme des coups de feu a l'exterieur.",
+        places = { "bank" }, require_place = true, shootout = { 5, 0 }, warrant = 0.7,
+        weapons = { "smg", "pistol", "shotgun", "pistol", "smg" },
+    },
+    {
+        id = "street_clash", title = "Fusillade dans le quartier", weight = 1.55,
+        brief = "Le central recoit plusieurs appels pour des coups de feu. Deux groupes sont encore sur place.",
+        places = { "shop", "bar", "auto", "gas" }, require_place = true, shootout = { 4, 3 },
+        weapons = { "shotgun", "pistol", "smg", "pistol", "smg", "shotgun", "pistol" },
     },
 
     -- on foot ------------------------------------------------------------------
@@ -190,7 +232,7 @@ return {
         carry_item = { text = "un slim jim et un tournevis", arrest = false, chance = 0.4 },
     },
     {
-        id = "weapon", title = "Individu arme", weight = 0.9, on_foot = true, night = 1.5,
+        id = "weapon", title = "Individu arme", weight = 0.9, on_foot = true, night = 1.5, high_risk = true,
         brief = "Les appelants signalent un homme montrant une arme de poing.",
         places = { "bar", "shop", "gas" }, crime = "disturbance", arrest_chance = 0.6,
         moods = { stall = 0.5 }, warrant = 0.2, contraband = 0.2,

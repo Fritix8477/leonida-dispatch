@@ -4,7 +4,7 @@
 -- the code used to stand, with the helpers it needs.
 --
 -- Backup (experimental): a patrol car (VISE::_CREATE_VEHICLE, as the locker) and an
--- officer (VISE::_CREATE_PED, as the hidden driver) appear C.BACKUP_SPAWN_M behind
+-- officer prepared off-camera when possible appear behind
 -- the player, the officer is seated at the wheel, lights on, and drives to the
 -- player (TASK_VEHICLE_DRIVE_TO_COORD, the pull-over task) or, in a pursuit, to the
 -- suspect car. On scene it parks with the lights on. It clears when the call ends,
@@ -20,7 +20,9 @@ return function(M: any)
     local handle_buf, follow_blip, remove_blip = M.handle_buf, M.follow_blip, M.remove_blip
     local driver_of, rand, pick = M.driver_of, M.rand, M.pick
 
-    C.BACKUP_SPAWN_M = 70
+    C.BACKUP_SPAWN_M = 34
+    local backup_model = "0x4A107770FE63D53A" -- vise-validate: model-hash
+    local backup_officer = "0x9A48388B0AD1E29F" -- vise-validate: model-hash (Vice City patrol officer)
     C.BACKUP_COOLDOWN_S = 90
     C.BACKUP_ARRIVE_M = 22
     C.BACKUP_STAY_S = 180
@@ -39,6 +41,21 @@ return function(M: any)
         end
     end
 
+    -- Keep service vehicles out of view until their driver is confirmed at the wheel.
+    function V.stage_unit_vehicle(car: string, staged: boolean)
+        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", car, not staged)
+        call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", car, not staged, not staged, false)
+        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, staged)
+    end
+
+    local function remember_known(me: string, b: any, cars: boolean)
+        table.clear(b.known)
+        local entities = if cars then M.nearby_vehicles(me) else V.nearby_peds(me)
+        for _, h in entities do
+            b.known[h] = true
+        end
+    end
+
     -- the unit leaves: drives off on its own (DRIVE_WANDER) and is left to the game
     function V.release_backup(why: string?, gone: boolean?)
         local b = V.backup
@@ -50,7 +67,8 @@ return function(M: any)
         if b.model ~= nil then
             call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.model)
         end
-        if gone then
+        call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", backup_officer)
+        if gone or not b.ready or b.car == nil or driver_of(b.car) ~= b.ped then
             delete(b.ped)
             delete(b.car)
         else
@@ -81,60 +99,61 @@ return function(M: any)
             hint("RADIO", string.format("Le central : toutes les unites sont occupees. Reessayez dans %d s.", math.ceil(V.backup_ready_at - now)), 4)
             return
         end
-        local model: string? = nil
-        for m in V.police_models do
-            model = m
-            break
-        end
+        local preset = C.SHOP_PRESETS and C.SHOP_PRESETS[backup_model]
+        local model: string? = if preset ~= nil then backup_model else next(V.police_models)
         local x, y, z = pos(me)
         if model == nil or x == nil then
             hint("RADIO", "Le central : aucune unite disponible (passer une fois a proximite d'une voiture de police).", 5)
             return
         end
-        -- 2026-12-14: 70 m behind the player was out of reach of the game's nearby list ("backup: car not found"); the car
-        -- now appears on a road close to the player (V.unit_spot, lib/leonida_patrol_suspect.luau), 70 m behind only as a fallback
+        -- Keep the spawn within range of the nearby vehicle and pedestrian lists.
         local bx, by, bz, bh, how = V.unit_spot(me)
-        if bx == nil then
+        local needs_distance = bx == nil or ((bx - (x :: number)) ^ 2 + ((by :: number) - (y :: number)) ^ 2 < 26 ^ 2)
+        if needs_distance then
             local src = vehicle_of(me) or me
             local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
             if not ok or type(fx) ~= "number" or type(fy) ~= "number" then
                 fx, fy = 0, 1
             end
-            bx = (x :: number) - (fx :: number) * C.BACKUP_SPAWN_M
-            by = (y :: number) - (fy :: number) * C.BACKUP_SPAWN_M
-            bz = (z :: number) + 0.5
-            bh = math.atan2(-(fx :: number), fy :: number)
-            how = "fallback, " .. tostring(how)
+            local rx = (x :: number) - (fx :: number) * C.BACKUP_SPAWN_M
+            local ry = (y :: number) - (fy :: number) * C.BACKUP_SPAWN_M
+            local rz = V.ground_z(rx, ry, z :: number)
+            if rz ~= nil and V.is_on_road(rx, ry, rz) then
+                bx, by, bz, bh = rx, ry, rz + 0.5, math.atan2(-(fx :: number), fy :: number)
+                how = "road behind the officer"
+            end
+        end
+        if bx == nil then
+            hint("RADIO", "Le central : aucun point d'arrivee accessible. Rapprochez-vous d'une route.", 5)
+            return
         end
         call("STREAMING::REQUEST_MODEL", "u64->", model)
-        local known: { [string]: boolean } = {}
-        for _, v in M.nearby_vehicles(me) do
-            known[v] = true
-        end
-        for _, p in V.nearby_peds(me) do
-            known[p] = true
-        end
-        V.backup = { phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
-            h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known }
+        call("STREAMING::REQUEST_MODEL", "u64->", backup_officer)
+        V.backup = { phase = "load", model = model, preset = preset, x = bx :: number, y = by :: number, z = bz :: number,
+            h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = {} }
         V.backup_ready_at = now + C.BACKUP_COOLDOWN_S
         log(string.format("backup: requested, model %s at (%.0f, %.0f), %s", model, bx :: number, by :: number, tostring(how)))
         hint("RADIO", "Vous : demande de renforts sur ma position.", 4)
         V.say({ "j_enroute" })
     end
 
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
+    local function find_near(list: { string }, model: string, x: number, y: number, r: number, cars: boolean, skip: { [string]: boolean }): string?
+        local best, distance = nil, r ^ 2
         for _, h in list do
-            local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
+            if not skip[h] and (if cars then driver_of(h) == nil else vehicle_of(h) == nil) then
                 local hx, hy = pos(h)
-                if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
-                    if not want_empty or driver_of(h) == nil then
-                        return h
+                if hx ~= nil and hy ~= nil then
+                    local d = (hx - x) ^ 2 + (hy - y) ^ 2
+                    if d < distance then
+                        local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+                        if ok and type(m) == "string" and m:upper() == model:upper() then
+                            best, distance = h, d
+                        end
                     end
                 end
             end
         end
-        return nil
+        return best
     end
 
     local function lights_on(car: string)
@@ -168,8 +187,10 @@ return function(M: any)
         b.t += dt
         if b.phase == "load" then
             local ok_l, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", b.model)
-            if ok_l and loaded == true then
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", b.model, b.x, b.y, b.z, b.h)
+            local ok_p, officer_loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", backup_officer)
+            if ok_l and loaded == true and ok_p and officer_loaded == true and b.t <= 8 then
+                remember_known(me, b, true)
+                local ok, taken = call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", b.model, b.x, b.y, b.z, b.h)
                 if ok and taken == 0 then
                     return
                 end
@@ -178,60 +199,89 @@ return function(M: any)
                     return
                 end
                 log("backup: car refused: " .. tostring(taken))
-            elseif b.t < 6 then
+            elseif b.t < 8 then
                 return
             end
             V.release_backup(nil, true)
-            hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+            hint("RADIO", "Le central : aucune unite disponible pour le moment.", 4)
             return
         end
         if b.phase == "find_car" then
-            local car = find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 30, true, b.known)
+            local car = find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 22, true, b.known)
             if car ~= nil then
                 b.car = car
+                V.stage_unit_vehicle(car, true)
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", C.GHOST_MODEL, b.x + 2.5, b.y, b.z, 0.0)
-                if ok and taken == 1 then
-                    b.phase, b.t = "find_ped", 0
-                else
-                    log("backup: officer refused: " .. tostring(taken))
+                if b.preset ~= nil and not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", car, b.preset.preset) then
+                    log("backup: police preset refused")
                     V.release_backup(nil, true)
-                    hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                    hint("RADIO", "Le central : aucun vehicule de police disponible.", 4)
+                    return
                 end
-            elseif b.t > 6 then
-                log(string.format("backup: car not found within 30 m of (%.0f, %.0f) after %.0f s", b.x, b.y, b.t))
+                local x, y, z = pos(car)
+                if x ~= nil and y ~= nil and z ~= nil then
+                    b.x, b.y, b.z = x, y, z
+                end
+                b.phase, b.t = "spawn_ped", 0
+            elseif b.t > 7 then
+                log("backup: spawned car not found")
                 V.release_backup(nil, true)
-                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                hint("RADIO", "Le central : aucune unite disponible pour le moment.", 4)
+            end
+            return
+        end
+        if b.car == nil or not valid(b.car) then
+            V.release_backup(nil, true)
+            return
+        end
+        if b.phase == "spawn_ped" then
+            remember_known(me, b, false)
+            local x, y = b.x + math.cos(b.h) * 2.5, b.y + math.sin(b.h) * 2.5
+            local ok, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", backup_officer, x, y, b.z + 0.3, b.h)
+            if ok and taken == 1 then
+                b.phase, b.t = "find_ped", 0
+            elseif not ok or taken ~= 0 or b.t > 5 then
+                log("backup: officer request failed: " .. tostring(taken))
+                V.release_backup(nil, true)
+                hint("RADIO", "Le central : aucun conducteur disponible.", 4)
             end
             return
         end
         if b.phase == "find_ped" then
-            local ped = find_near(V.nearby_peds(me), C.GHOST_MODEL, b.x, b.y, 40, false, b.known)
-            if ped ~= nil and vehicle_of(ped) == nil then
+            local ped = find_near(V.nearby_peds(me), backup_officer, b.x, b.y, 12, false, b.known)
+            if ped ~= nil then
                 b.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
                 call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
                 V.keep_driver(ped, true)
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, b.car, -1)
-                call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", b.car, true, true, false)
-                b.blip = follow_blip(b.car, C.COLOR_WHITE)
-                b.phase, b.t, b.task_t = "lights", 0, 99
-                log("backup: officer at the wheel")
-                hint("RADIO", b.unit .. ": 10-4, en route vers votre emplacement.", 5)
+                b.phase, b.t = "seat", 0
             elseif b.t > 6 then
                 log("backup: officer not found")
                 V.release_backup(nil, true)
-                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                hint("RADIO", "Le central : aucun conducteur disponible.", 4)
             end
             return
         end
-        if b.ped == nil or b.car == nil or not valid(b.ped) or not valid(b.car) or is_dead(b.ped) then
+        if b.ped == nil or not valid(b.ped) or is_dead(b.ped) then
             V.release_backup(nil, true)
             return
         end
-        if b.phase == "lights" then
-            lights_on(b.car) -- a frame after the seat change
-            b.phase = "drive"
+        if b.phase == "seat" then
+            if driver_of(b.car) == b.ped then
+                V.show_spawned_ped(b.ped)
+                V.stage_unit_vehicle(b.car, false)
+                call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", b.car, true, true, false)
+                lights_on(b.car)
+                b.blip = follow_blip(b.car, C.COLOR_WHITE)
+                b.ready, b.phase, b.t, b.task_t = true, "drive", 0, 99
+                log("backup: police unit visible, officer confirmed at the wheel")
+                hint("RADIO", b.unit .. ": 10-4, en route vers votre emplacement.", 5)
+            elseif b.t > 2.5 then
+                log("backup: officer failed to enter the driver's seat")
+                V.release_backup(nil, true)
+                hint("RADIO", "Le central : le vehicule de renfort n'a pas pu partir.", 4)
+            end
             return
         end
         local d = dist_between(me, b.car)

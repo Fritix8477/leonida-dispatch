@@ -10,12 +10,12 @@ Leonida Patrol vous permet d’incarner un agent de patrouille dans GTA VI. Pren
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.5.0` ou plus récent |
-| **Version FR** | [v1.1.2-fr.3.4](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.4) |
+| **Version FR** | [v1.1.2-fr.3.13](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.2-fr.3.13) |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
 
-1. Fermez le jeu et téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.4.exe` depuis la [dernière release](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest).
+1. Fermez le jeu et téléchargez `LeonidaPatrolLauncher-1.1.2-FR.3.13.exe` depuis la [dernière release](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest).
 2. Lancez l’installateur. Si votre dossier n’est pas proposé, sélectionnez celui qui contient l’exécutable de votre runner ou celui où VISE est déjà installé (`vise_core.dll`).
 3. Cliquez sur **INSTALL** ou **UPDATE**, puis lancez GTA VI avec votre runner habituel.
 
@@ -35,7 +35,7 @@ Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier
 
 ## Premiers pas en patrouille
 
-1. **Prenez votre service.** Rejoignez le commissariat de **Key Lento** et utilisez l’invite de prise de service.
+1. **Prenez votre service.** Rejoignez le commissariat de **Key Lento**, utilisez l’invite de prise de service et sélectionnez la patrouille classique ou le service SWAT.
 2. **Passez au vestiaire et au garage.** Le vestiaire donne accès à l’équipement, aux soins et au **Garage de police**. Choisissez un véhicule de patrouille et équipez-le selon votre budget et votre grade.
 3. **Répondez au central.** Acceptez une intervention et suivez le repère sur la carte. Vous pouvez aussi faire ranger de votre propre initiative le véhicule devant vous.
 4. **Faites le contrôle.** À la fenêtre du conducteur, demandez son permis, vérifiez sa plaque ou faites un alcootest. Selon le résultat, vous pouvez le laisser repartir, le verbaliser ou l’arrêter.
@@ -52,7 +52,7 @@ Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifie
 | Prendre ou quitter le service à un commissariat | `LB` + croix bas | `Alt` + `P` |
 | Accepter un appel | Croix droite ou `LB` + croix droite | `Alt` + `Y` |
 | Faire ranger un véhicule ou parler au conducteur arrêté à proximité | Croix gauche ou `LB` + croix haut | `Alt` + `R` |
-| Demander des renforts | Menu `F4` | `Alt` + `B` |
+| Demander des renforts | `LB` + croix bas en patrouille, hors du commissariat ou en véhicule | `Alt` + `B` |
 | Quitter une intervention en cours | `LB` + croix gauche | `Alt` + `X` |
 | Demander un transport de détenu | `RB` + croix droite | `Alt` + `T` |
 | Activer ou couper les gyrophares | `RB` + croix haut | `Q` |
@@ -61,19 +61,29 @@ Les raccourcis clavier ci-dessous sont ceux par défaut. Vous pouvez les modifie
 
 Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider et `B` pour revenir. Au garage, `LB` et `RB` changent de modèle, `A` achète le véhicule ou ouvre son équipement, `X` permet de prendre le véhicule et `B` ferme le menu.
 
+## Service SWAT
+
+À la prise de service, choisissez **Patrouille SWAT** pour équiper la tenue NOOSE et recevoir uniquement des interventions à haut risque. Cette restriction s’applique également aux missions sélectionnées depuis F4.
+
+- Le vestiaire donne accès au kit SWAT NOOSE, comprenant le fusil d’assaut Duke 556 et un pistolet de service.
+- Le garage fournit le Brute Police Riot et le Hauners Brigade Police. Utilisez `A` pour récupérer le véhicule et `X` pour changer ou réappliquer sa livrée. La variante sélectionnée est mémorisée.
+- Les fusillades peuvent comporter une seconde vague de suspects armés. Après le combat, suivez le repère GPS et utilisez la croix gauche (ou `Alt` + `R`) pour saisir les armes et, selon la scène, vérifier le périmètre. Une intervention réussie rapporte 130 XP.
+
 ## Nouveautés de l’édition FR
 
 - **Traduction et doublage radio.** Menus, objectifs, contrôles d’identité, notifications et échanges radio en français. Le central, votre agent et les autres unités ont des voix synthétisées en français. Vous entendrez toujours les codes radio et les noms de lieux du mod.
-- **Six interventions supplémentaires.** Véhicule de fuite, carambolage au carrefour, vol à l’arraché, fusillade entre bandes, embuscade au parking et règlement de comptes.
+- **Douze interventions supplémentaires.** Véhicule de fuite, carambolage, vol à l’arraché, fusillade entre bandes, embuscade au parking, règlement de comptes, échange de tirs à la station-service, tirs devant un commerce, affrontement près d’un atelier, coups de feu à la sortie d’un bar, alerte armée à la banque et fusillade dans le quartier.
 - **Missions à la demande.** Une fois en service et libre de toute intervention, ouvrez **F4 → Extensions & Custom Menus → Leonida Patrol : Tester une mission**. Choisissez un appel puis fermez le menu.
 - **Nouveaux véhicules de patrouille.** Versions police des Bravado Buffalo, Buffalo Classic et Gauntlet.
-- **Placement des suspects.** Le mod cherche un point sur la route pour les véhicules suspects et peut utiliser un conducteur déjà dans la circulation. Le vol à l’étalage commence près d’un commerce.
-- **Discipline.** Une sanction pour usage de la force peut entraîner un avertissement et une pénalité sans mettre automatiquement fin au service.
+- **Placement des suspects.** Recherche de points sur la route pour les véhicules et vérification du niveau de la rue pour les piétons. Les suspects sont préparés progressivement à l’approche du secteur.
+- **Interventions armées.** Équipement et armes variés, engagement des suspects à l’arrivée de l’agent et prise en compte des suspects gravement blessés pour la fin de la mission.
+- **Garage et renforts.** Chargement progressif des véhicules, réutilisation des aperçus et apparition des renforts avec leur conducteur.
+- **Discipline.** Une sanction pour usage de la force peut entraîner un avertissement et une pénalité sans mettre automatiquement fin au service. Le menu F4 permet de lever une suspension.
 
 ## Problèmes connus
 
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. L’installateur et certains libellés secondaires restent en anglais.
-- Les trois nouvelles fusillades ont été vérifiées dans le banc de test VISE. Elles restent à confirmer en jeu avec une manette physique.
+- La version FR.3.13 a réussi 49 tests dans le banc de test VISE. Le rendu exact des livrées SWAT et les nouvelles étapes des fusillades restent à vérifier en jeu avec une manette physique.
 - En cas de problème, ouvrez **SHOW vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source
@@ -96,4 +106,5 @@ Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bu
 
 - **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.2/README.md#credits).
 - **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
+- **Kerosene et GTA VI Explorer** pour leurs catalogues de véhicules et de livrées. [Kerosene](https://github.com/ACDevkit/Kerosene), [GTA VI Explorer](https://six.mics.dev/vehicle-mods).
 - **Voix françaises** générées avec Piper, d’après les modèles SIWIS pour le central et UPMC pour le terrain. [Piper](https://github.com/rhasspy/piper), [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium), [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium).

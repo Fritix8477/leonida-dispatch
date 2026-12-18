@@ -15,6 +15,7 @@ return function(M: any)
         pistol = { key = 0x5875B5DC, name = "Klose K17", ammo = 120 },
         smg = { key = 0x9B877501, name = "Vom Feuer VF5", ammo = 250 },
         shotgun = { key = 0x2E40179C, name = "Girardi AZ1200", ammo = 80 },
+        rifle = { key = 0x298D4E30, name = "Duke 556", ammo = 240 },
         knife = { key = 0x4969611C, name = "Combat Knife", ammo = 1 },
     }
     C.NATIVE_GIVE_TIMEOUT_S = 8

@@ -45,6 +45,9 @@ return function(M: any)
         duty:add_action("duty", "Prendre son service", "Alt+P ou LB + D-pad Down, dans un commissariat.", function()
             want("duty")
         end)
+        duty:add_action("clear_suspension", "Lever la suspension", "Autorise la reprise du service au commissariat.", function()
+            V.want_clear_suspension = true
+        end)
         duty:add_action("callout_now", "Demander une intervention au central", "Le central vous appelle aussitot.", function()
             want("callout")
         end)
@@ -57,7 +60,7 @@ return function(M: any)
         duty:add_action("end_callout", "Terminer l'intervention ou le controle", "Alt+X ou LB + D-pad Left.", function()
             want("end")
         end)
-        duty:add_action("backup", "Demander des renforts", "Alt+B. Choisissez un renfort de police, une ambulance ou une depanneuse.", function()
+        duty:add_action("backup", "Demander des renforts", "Alt+B ou LB + D-pad Down en patrouille. Police, ambulance ou depanneuse.", function()
             V.want_backup = true
         end)
         duty:add_action("transport", "Demander un transport de detenus", "Alt+T ou RB + D-pad Right.", function()
@@ -229,7 +232,7 @@ return function(M: any)
     end
     local function build_missions()
         missions = bridge:add_menu("leonida_patrol_missions", "Leonida Patrol : Tester une mission",
-            "En service, choisissez une intervention et fermez F4 pour la jouer.")
+            "Choisissez une intervention puis fermez F4. En service SWAT, appels a haut risque uniquement.")
     end
 
     -- One entry per call type, with the normal dispatch path.

@@ -21,6 +21,12 @@ return function(M: any)
     C.VOICE_GAP_S = 0.06
     C.VOICE_PLACE_M = 2500 -- farther than this from every place: "near your position"
     C.VOICE_LEN = {
+        kind_gas_exchange = 3.966,
+        kind_shop_hold_up = 3.652,
+        kind_workshop_clash = 4.360,
+        kind_bar_exchange = 3.443,
+        kind_bank_alert = 3.234,
+        kind_street_clash = 3.652,
         kind_gang_crossfire = 5.266,
         kind_parking_ambush = 4.801,
         kind_gang_reckoning = 5.208,

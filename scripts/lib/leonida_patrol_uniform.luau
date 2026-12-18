@@ -7,6 +7,7 @@ return function(M: any)
     local C: any, V: any = M.C, M.V
     local log = M.log
     local call = M.call
+    local pos = M.pos
     local dist_between = M.dist_between
     local vehicle_of = M.vehicle_of
     local is_dead = M.is_dead
@@ -38,6 +39,7 @@ return function(M: any)
     -- the player's own clothes and old collection ids mean nothing any more
     function V.forget_uniform()
         V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
+        V.head_job, V.saved_uniform_refused = nil, nil
         vise.storage.remove("uniform_custom_coll")
         vise.storage.remove("uniform_own_coll")
         vise.storage.remove("uniform_head_coll")
@@ -55,6 +57,8 @@ return function(M: any)
     C.UNIFORM_RETRY_S = 15
     C.UNIFORM_MAX_TRIES = 8
     C.OUTFIT_LOAD_GIVE_UP_S = 6
+    local swat_model = "0xE30935864A8FDB5A" -- s_m_x_aa_armoredswat_00 -- vise-validate: model-hash
+    local swat_job: any = nil
 
     function V.store_outfit_state()
         -- (a table literal drops nil values, so each key is handled on its own)
@@ -85,7 +89,7 @@ return function(M: any)
     -- a new collection holding what `ped` wears, or nil
     function V.outfit_copy(ped: string): number?
         local ok, coll = pcall(vise.native.call, "MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
-        if not ok or type(coll) ~= "number" then
+        if not ok or type(coll) ~= "number" or coll == 0 or coll == -1 then
             V.uniform_off = true
             log("uniform: no outfit collection, uniform off: " .. tostring(coll))
             return nil
@@ -159,14 +163,15 @@ return function(M: any)
     -- The officer's clothes with the player's own head. Our plugin (LeonidaNative, op "uniform") works on `dst`:
     --   with an officer nearby: dst = copy of the officer; his body parts go out, the player's go in, his clothes are
     --   written to a file. Without the plugin dst simply stays the plain officer look.
-    --   without one: dst = copy of the player; his clothes go out, the saved uniform goes in (untested in game).
-    -- After C.HEAD_WAIT_S the look is put on.
+    --   without one: dst = copy of the player; the plugin checks the saved clothes before editing that copy.
+    -- The plugin discards incomplete collections, so the loader refuses them and leaves the player dressed.
     C.HEAD_WAIT_S = 1.2 -- the plugin looks at its command file every 0.1 s
     V.head_job = nil :: any -- { t, sex, saved }
     local function make_look(me: string, cop: string?): boolean
         local ok, male = call("PED::IS_PED_MALE", "h->b", me)
         local sex = if ok and male == false then "f" else "m"
-        if cop == nil and (V.own_coll == nil or vise.storage.get("uniform_saved_" .. sex) ~= true) then
+        if cop == nil and (V.saved_uniform_refused == sex or V.native_uniform == nil
+            or vise.storage.get("uniform_saved_" .. sex) ~= true) then
             return false
         end
         V.cop_coll = V.outfit_copy(cop or me)
@@ -197,23 +202,142 @@ return function(M: any)
             V.dress.look = j
             return
         end
+        if j.saved then
+            V.saved_uniform_refused = j.sex
+            hint("UNIFORME", "Uniforme indisponible. Vous gardez votre tenue en attendant un agent a proximite.", 6)
+        end
         V.cop_coll = nil
         V.store_outfit_state()
         V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
     end
 
+    local function find_swat_donor(me: string, job: any): string?
+        for _, ped in V.nearby_peds(me) do
+            if not job.known[ped] then
+                local x, y = pos(ped)
+                if x ~= nil and y ~= nil and (x - job.x) ^ 2 + (y - job.y) ^ 2 < 9 then
+                    local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", ped)
+                    if ok and type(model) == "string" and model:upper() == swat_model:upper() then
+                        return ped
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    local function release_swat_job()
+        call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", swat_model)
+        swat_job = nil
+    end
+
+    function V.cancel_swat_uniform(me: string?, unload: boolean?)
+        local job = swat_job
+        if job ~= nil then
+            if job.known ~= nil then
+                job.cancelled = true -- poll for the pending donor so it does not remain in the world
+                if not unload then
+                    return
+                end
+                local ped = if me ~= nil then find_swat_donor(me, job) else nil
+                if ped ~= nil then
+                    V.delete_entity(ped)
+                end
+            end
+            release_swat_job()
+        end
+        if unload and V.dress ~= nil and V.dress.swat then
+            V.outfit_release(V.dress.coll)
+            V.dress = nil
+        end
+    end
+
+    local function update_swat_donor(me: string, dt: number)
+        local job = swat_job
+        if job == nil then
+            return
+        end
+        job.left -= dt
+        job.poll -= dt
+        if job.poll > 0 then
+            return
+        end
+        job.poll = 0.15
+        if job.known ~= nil then
+            local ped = find_swat_donor(me, job)
+            if ped ~= nil then
+                local coll = nil
+                if not job.cancelled and M.on_duty() and V.duty_mode == "swat" and V.dress == nil and not is_dead(me) then
+                    call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
+                    coll = V.outfit_copy(ped)
+                end
+                V.delete_entity(ped)
+                release_swat_job()
+                if coll ~= nil then
+                    if V.outfit_put_on(coll, "uniform") then
+                        V.dress.swat = true
+                        return
+                    end
+                    V.outfit_release(coll)
+                end
+            end
+        elseif job.left > 0 then
+            local ok, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", swat_model)
+            if ok and loaded == true then
+                local known = {}
+                for _, ped in V.nearby_peds(me) do
+                    known[ped] = true
+                end
+                local submitted, status = call("VISE::_CREATE_PED", "u64,v3,f32->i32", swat_model, job.x, job.y, job.z, 0)
+                if submitted and status == 1 then
+                    job.known, job.left = known, 5
+                elseif not submitted or status ~= 0 then
+                    job.left = 0
+                end
+            end
+        end
+        if swat_job == nil or job.left <= 0 then
+            if swat_job ~= nil then
+                release_swat_job()
+            end
+            if not job.cancelled and M.on_duty() and V.duty_mode == "swat" then
+                hint("UNIFORME SWAT", "Tenue NOOSE indisponible. Vous gardez votre tenue actuelle.", 5)
+            end
+        end
+    end
+
     function V.wear_uniform(me: string)
-        if not V.uniform_enabled or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil then
+        local swat = V.duty_mode == "swat"
+        if (not swat and not V.uniform_enabled) or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil then
             return
         end
         if V.own_coll == nil then
             V.own_coll = V.outfit_copy(me)
             V.store_outfit_state()
+            if V.own_coll == nil then
+                V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
+                return
+            end
         end
-        if V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
-            V.dress.custom = true
-            V.uniform_retry = -1
+        if swat then
+            if swat_job ~= nil then
+                V.uniform_retry = 1
+                return
+            end
+            local x, y, z = pos(me)
+            if x ~= nil and y ~= nil and z ~= nil then
+                call("STREAMING::REQUEST_MODEL", "u64->", swat_model)
+                swat_job = { x = x + 2.5, y = y, z = z + 0.3, left = 5, poll = 0 }
+            end
             return
+        end
+        if V.custom_coll ~= nil then
+            if V.outfit_put_on(V.custom_coll, "uniform") then
+                V.dress.custom = true
+                V.uniform_retry = -1
+                return
+            end
+            V.custom_coll = nil
         end
         if V.cop_coll ~= nil and V.outfit_put_on(V.cop_coll :: number, "uniform") then
             V.uniform_retry = -1
@@ -231,8 +355,8 @@ return function(M: any)
         V.uniform_tries += 1
         if not V.uniform_off then -- keeps looking every 15 s while on duty (no try cap since 2026-12-11)
             V.uniform_retry = C.UNIFORM_RETRY_S
-            if V.uniform_tries == 1 then
-                hint("UNIFORM", "No officer on foot nearby to take the uniform from. It goes on as soon as one is within 50 m.", 6)
+            if V.uniform_tries == 1 and V.saved_uniform_refused == nil then
+                hint("UNIFORME", "Vous gardez votre tenue jusqu'a ce qu'un uniforme soit disponible.", 6)
             end
         else
             V.uniform_retry = -1
@@ -242,7 +366,12 @@ return function(M: any)
     function V.take_off_uniform()
         V.uniform_retry = -1
         V.uniform_tries = 0
+        V.saved_uniform_refused = nil
+        V.cancel_swat_uniform(nil)
         if V.dress ~= nil and V.dress.what == "uniform" then
+            if V.dress.swat then
+                V.outfit_release(V.dress.coll)
+            end
             V.dress = nil -- still loading: never mind
         end
         if V.head_job ~= nil then -- stopped while the plugin was at work: the look may be half done
@@ -256,17 +385,15 @@ return function(M: any)
             V.store_outfit_state()
             return
         end
-        if V.own_coll ~= nil and not V.uniform_off and V.outfit_put_on(V.own_coll :: number, "own") then
+        if V.own_coll ~= nil and V.outfit_put_on(V.own_coll, "own") then
             return
         end
-        V.uniform_worn = false
-        V.own_coll = nil
-        V.store_outfit_state()
-        hint("UNIFORM", "Could not put your own clothes back on. Change at a wardrobe or clothes store.", 6)
+        hint("UNIFORME", "Tenue d'origine indisponible. Utilisez un vestiaire pour vous changer.", 6)
     end
 
     -- every tick: finishes a load, retries finding an officer while on duty
     function V.update_uniform(me: string, dt: number)
+        update_swat_donor(me, dt)
         if V.uniform_retry >= 0 then
             V.uniform_retry -= dt
             if V.uniform_retry < 0 then
@@ -300,20 +427,27 @@ return function(M: any)
         end
         d.waited += dt
         -- polled under pcall: an error in on_tick would turn the whole mod off
-        local ok, done = pcall(function(): boolean
+        local ok, result = pcall(function(): string
             local req = d.req or vise.native.call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", d.coll)
+            if type(req) ~= "string" or req == string.rep("\0", 16) then
+                return "loading"
+            end
             d.req = req
             if not vise.native.call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", req) then
-                return false
+                return "loading"
             end
-            vise.native.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", me, req, false)
-            return true
+            d.applying = true
+            return if vise.native.call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", me, req, false) == true
+                then "applied" else "refused"
         end)
-        if ok and not done and d.waited <= C.OUTFIT_LOAD_GIVE_UP_S then
+        if ok and result == "loading" and d.waited <= C.OUTFIT_LOAD_GIVE_UP_S then
             return
         end
         V.dress = nil
-        if ok and done then
+        if d.swat then
+            V.outfit_release(d.coll)
+        end
+        if ok and result == "applied" then
             log(string.format("uniform: %s outfit on after %.1f s", d.what, d.waited))
             if d.what == "uniform" then
                 V.uniform_worn = true
@@ -323,29 +457,49 @@ return function(M: any)
                         vise.storage.set("uniform_saved_" .. d.look.sex, true)
                     end
                 end
-                hint("UNIFORM", "Uniform on.", 3)
+                hint("UNIFORME", if d.swat then "Tenue NOOSE equipee." else "Uniforme equipe.", 3)
             else
                 V.uniform_worn = false
                 V.outfit_release(V.own_coll) -- only after the ped is dressed
                 V.own_coll = nil
+                if d.retry_uniform and M.on_duty() and not V.uniform_off then
+                    V.uniform_retry = C.UNIFORM_RETRY_S
+                end
             end
             V.store_outfit_state()
             return
         end
-        log("uniform: the " .. d.what .. " outfit did not go on: " .. (if ok then "load timed out" else tostring(done)))
+        log("uniform: the " .. d.what .. " outfit did not go on: " .. tostring(result))
         if not ok then
             V.uniform_off = true
         end
-        if d.what == "uniform" and d.custom then
-            V.custom_coll = nil -- the saved look did not load: fall back to an officer
-            V.uniform_retry = if V.uniform_off then -1 else 2
-        elseif d.what == "uniform" then
-            V.cop_coll = nil -- copy again from the next officer
-            V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
+        if d.what == "uniform" then
+            if d.look ~= nil and d.look.saved then
+                V.saved_uniform_refused = d.look.sex
+            end
+            if d.swat then
+                hint("UNIFORME SWAT", "Impossible d'equiper la tenue NOOSE.", 5)
+            elseif d.custom then
+                V.outfit_release(V.custom_coll)
+                V.custom_coll = nil
+            else
+                V.outfit_release(V.cop_coll)
+                V.cop_coll = nil
+            end
+            if d.applying then
+                V.uniform_worn = true -- the engine may have applied only part of the outfit
+                if V.own_coll ~= nil and V.outfit_put_on(V.own_coll, "own") then
+                    V.dress.retry_uniform = not d.swat
+                    hint("UNIFORME", "Uniforme refuse. Restauration de votre tenue d'origine.", 6)
+                    V.store_outfit_state()
+                    return
+                end
+                hint("UNIFORME", "Tenue d'origine indisponible. Utilisez un vestiaire pour vous changer.", 6)
+            elseif not d.swat then
+                V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
+            end
         else
-            V.uniform_worn = false
-            V.own_coll = nil
-            hint("UNIFORM", "Could not put your own clothes back on. Change at a wardrobe or clothes store.", 6)
+            hint("UNIFORME", "Tenue d'origine indisponible. Utilisez un vestiaire pour vous changer.", 6)
         end
         V.store_outfit_state()
     end

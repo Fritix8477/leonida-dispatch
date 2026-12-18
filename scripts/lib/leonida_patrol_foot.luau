@@ -124,7 +124,7 @@ return function(M: any)
     }
     C.FOOT_LEVEL_M = 2.5 -- a person stands about level with the officer (not on a roof)
 
-    C.FOOT_PLACE_LEVEL_M = 4.0 -- with a place: the person stands within this height of the place (not on a roof above it)
+    C.FOOT_PLACE_LEVEL_M = 1.8 -- relative to the verified street height, including the ped's centre offset
     -- people already dealt with (stopped and let go): uninvolved from then on, never picked again as a suspect
     V.done_people = {} :: { [string]: boolean }
 
@@ -185,10 +185,15 @@ return function(M: any)
             taken[p.ped] = true
         end
         local best, best_score = nil, math.huge
+        local street = V.foot_street_z(me, place)
+        if street == nil then
+            return false
+        end
+        local max_place_dist = if kind.id == "shoplift" then 30 else C.FOOT_PLACE_M
         local seen = 0
         for _, h in V.nearby_peds(me) do
             if h ~= me and not taken[h] and not V.calmed[h] and not is_dead(h) and vehicle_of(h) == nil
-                and not is_cop_quiet(h) and V.is_person(me, h, if place ~= nil then place.z else nil) then
+                and not is_cop_quiet(h) and V.is_person(me, h, street) then
                 seen += 1
                 local d = dist_between(me, h)
                 -- someone who stands rooted to the spot (a scenario person, one hiding in the greenery) is the last choice
@@ -198,7 +203,7 @@ return function(M: any)
                     if hx ~= nil and d >= C.FOOT_PICK_MIN_M then
                         local dp = math.sqrt(((hx :: number) - place.x) ^ 2 + ((hy :: number) - place.y) ^ 2)
                         local sc = dp + rand() * 10 + idle
-                        if dp <= C.FOOT_PLACE_M and sc < best_score then
+                        if dp <= max_place_dist and sc < best_score then
                             best, best_score = h, sc
                         end
                     end
