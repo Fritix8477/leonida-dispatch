@@ -117,11 +117,12 @@ return function(M: any)
     -- The Rust plugin (plugins/leonida_rs.asi) does the jump once it has answered; without it the Lua path below does.
     local rs_ready, rs_ping = false, 0.0
     local rs_job: any = nil
-    vise.events.on("lp.rs.pong", function()
-        if not rs_ready then
+    -- the pong carries the names of the plugin's ready modules
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]teleport%f[^%w_]") then
+            rs_ready = true
             log("teleport: rust plugin ready")
         end
-        rs_ready = true
     end)
 
     function V.update_teleport(me: string, dt: number)
