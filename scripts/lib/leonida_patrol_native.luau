@@ -136,9 +136,17 @@ return function(M: any)
             return false
         end
         send({ op = "swat_weapon", ped = M.hex(ped) }, "swat_weapon_cmd")
+        V.swat_object_fallback = false
         V.swat_weapon_pending = { seq = V.native_seq, t = 43 }
         log("native: Duke 556 SWAT configuration requested (seq " .. tostring(V.native_seq) .. ")")
         return true
+    end
+    function V.native_cancel_swat()
+        if V.swat_weapon_pending ~= nil then
+            send({ op = "swat_cancel" }, "swat_weapon_cmd")
+            V.swat_weapon_pending = nil
+        end
+        V.swat_object_fallback = false
     end
     if vise.events ~= nil and type(vise.events.on) == "function" then
         vise.events.on("leonida.swat_weapon.finished", function(payload: any)
@@ -146,9 +154,11 @@ return function(M: any)
             if pending == nil or type(payload) ~= "table" or payload.seq ~= pending.seq then return end
             V.swat_weapon_pending = nil
             if payload.fitted == payload.total and payload.total == 8 then
+                V.swat_object_fallback = false
                 M.hint("ARMURERIE", "Duke 556 SWAT : configuration complete.", 4)
             else
-                M.hint("ARMURERIE", string.format("Duke 556 : %d/8 accessoires confirmes. Reessayez a l'armurerie.", tonumber(payload.fitted) or 0), 5)
+                V.swat_object_fallback = V.duty_mode == "swat"
+                M.hint("ARMURERIE", "Montage des accessoires sur l'arme en cours.", 5)
             end
         end)
     end
@@ -461,7 +471,8 @@ return function(M: any)
             pending.t -= dt
             if pending.t <= 0 then
                 V.swat_weapon_pending = nil
-                M.hint("ARMURERIE", "Montage des accessoires non confirme. Le Duke 556 reste disponible.", 5)
+                V.swat_object_fallback = V.duty_mode == "swat"
+                M.hint("ARMURERIE", "Montage des accessoires sur l'arme en cours.", 5)
             end
         end
         if V.native_call_test_t ~= nil then

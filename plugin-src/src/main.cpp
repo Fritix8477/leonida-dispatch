@@ -531,11 +531,17 @@ void poll_swat_request(const std::string& obj)
         g_swat_seq = seq;
         return;
     }
-    if (obj.empty() || seq == g_swat_seq || field(obj, "op") != "swat_weapon") return;
+    if (obj.empty() || seq == g_swat_seq) return;
+    const auto op = field(obj, "op");
+    if (op == "swat_cancel") {
+        g_swat_seq = seq;
+        g_swat_weapon = {};
+        return;
+    }
+    if (op != "swat_weapon") return;
     vise::NativeHandle ped{};
     if (!unhex_handle(field(obj, "ped"), ped)) return;
     g_swat_seq = seq;
-    if (g_swat_weapon.ped == ped) return;
     g_swat_weapon = {};
     g_swat_weapon.ped = ped;
     logf(VISE_LOG_INFO, "leonida_native: Duke 556 SWAT configuration queued");
@@ -626,7 +632,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
 #ifdef LEONIDA_SWAT_ONLY
-    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.4.6", "Leonida Patrol FR"); st != VISE_OK)
+    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.4.7", "Leonida Patrol FR"); st != VISE_OK)
 #else
     if (const auto st = vise::fill_info(info, "leonida_native", "0.4.6", "Leonida Patrol"); st != VISE_OK)
 #endif

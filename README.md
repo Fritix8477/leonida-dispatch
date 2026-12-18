@@ -10,7 +10,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
-| **Version FR** | `v1.1.3-fr.3.16` |
+| **Version FR** | `v1.1.3-fr.3.17` |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -72,7 +72,7 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 
 À la prise de service, choisissez **Patrouille SWAT** pour équiper la tenue NOOSE et recevoir uniquement des interventions à haut risque. Cette restriction s’applique également aux missions sélectionnées depuis F4.
 
-- Le Duke 556 tactique et le pistolet de service sont distribués gratuitement au début du service SWAT et restent accessibles à l'armurerie. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
+- Le Duke 556 tactique et le pistolet de service sont distribués gratuitement au début du service SWAT. La carte **Kit SWAT NOOSE** est sélectionnée à l'ouverture de l'armurerie SWAT, et `A` permet de récupérer l'équipement. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
 - Le garage fournit le Brute Police Riot, le Hauners Brigade Police et le Hauners APC Police lors du service SWAT. Les livrées sont choisies dans le catalogue et mémorisées.
 
 ## Nouveautés de la base 1.1.3
@@ -97,7 +97,7 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 ## Problèmes connus
 
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
-- La version FR.3.16 a réussi 51 tests dans le banc de test VISE, dont la navigation du catalogue, les missions SWAT, la distribution du kit NOOSE et les renforts. Les nouvelles interactions et le rendu des véhicules et des armes restent à vérifier dans le jeu avec une manette physique.
+- La version FR.3.17 a réussi 53 tests dans le banc de test VISE, dont la sélection du kit NOOSE, le chargement du garage et le montage des huit accessoires SWAT. Le rendu des véhicules et des armes reste à vérifier dans le jeu avec une manette physique.
 - En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
 
 ## Code source

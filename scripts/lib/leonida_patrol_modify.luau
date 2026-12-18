@@ -169,10 +169,60 @@ return function(M: any)
     local last_gun: string? = nil
     local again: number? = nil
 
+    -- Alternate route for the SWAT kit when the inventory refuses a transaction. These
+    -- are the same eight Duke 556 parts as the native plugin. Operate on the held weapon
+    -- (the 1.1.3 armory's component natives), one change per tick. The patrol loadout's
+    -- saved purchases and modifications are kept separate.
+    local SWAT_PARTS = {
+        { 0x3BF0C2F2, { 0x276D19EB, 0xEDA1A655, 0xDBB90284, 0x0D9EE64F } },
+        { 0x2910C2CC, { 0xD4AFB193, 0xF83A78A8, 0x8A8D1D4B, 0xE5185264, 0x2F384F1F, 0x4482F9B0, 0x390B62C5 } },
+        { 0x0D4E3DF8, { 0x456F700D, 0x0ACBC3F4, 0x5242F7D1 } },
+        { 0xBAC978DE, { 0xE3D4F124, 0xDA9C96B2, 0x799A1CB0, 0x43FA6974, 0xC46E2FAE, 0xCEFBB8B9,
+            0xFB226B37, 0xD05623F7, 0x7D4DEF8C, 0x8D379DBB, 0x6C4A7835 } },
+        { 0x8D265C55, { 0x77D431B1, 0xC9FF5C90 } },
+        { 0x2B2BF784, { 0x58E0FEDB, 0x468E5A36, 0x4FE8C0F5, 0xE353389D, 0xD5149C20 } },
+        { 0x9BA8A4F5, { 0xC0256DEE, 0xF70AEB6B, 0xD87C9E58, 0xDCC9B6E9, 0x89FA0198 } },
+        { 0x03AAFBF3, { 0xD56C1F76 } },
+    }
+    local swat_ops = {}
+    for _, part in SWAT_PARTS do
+        for _, other in part[2] do table.insert(swat_ops, { hash = other, add = false }) end
+        table.insert(swat_ops, { hash = part[1], add = true })
+    end
+    local swat_job: any = nil
+    local weapon_hash = buffer.create(16)
+    local function fit_swat_object(me: string, gun: string)
+        if not V.swat_object_fallback then swat_job = nil; return end
+        if V.swat_weapon_pending ~= nil or V.panel ~= nil then return end
+        if swat_job ~= nil and swat_job.gun == gun and swat_job.at > #swat_ops then return end
+        local ok, has = call("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", me, weapon_hash, 0, false)
+        if not ok or not has or buffer.readu32(weapon_hash, 0) ~= 0x298D4E30 then return end
+        if swat_job == nil or swat_job.gun ~= gun then
+            swat_job = { gun = gun, at = 1, applied = 0 }
+        end
+        local op = swat_ops[swat_job.at]
+        if op == nil then return end
+        local ran, accepted = call(if op.add then "0x7EB4D8252084C7E1" else "0x6F96CA1470CDD36D",
+            "h,sbuf->b", gun, V.part_array(op.hash))
+        if not ran then
+            swat_job.at = #swat_ops + 1
+            log("modify: SWAT weapon component native unavailable")
+            return
+        end
+        if op.add and accepted == true then swat_job.applied += 1 end
+        swat_job.at += 1
+        if swat_job.at > #swat_ops then
+            log(string.format("modify: SWAT visual component requests accepted %d/8", swat_job.applied))
+            hint("ARMURERIE", string.format("Duke 556 SWAT : %d/8 accessoires acceptes sur l'arme.", swat_job.applied), 5)
+        end
+    end
+
     -- every tick: a weapon drawn anew is a new object without our parts
     function V.mod_tick(me: string, dt: number)
         if V.mods_off or not M.on_duty() then
             last_gun = nil
+            swat_job = nil
+            V.swat_object_fallback = false
             return
         end
         -- the Modify panel has had this weapon in the officer's hand for a while: that is its model
@@ -182,6 +232,11 @@ return function(M: any)
         if gun == nil or model == nil then
             last_gun = nil
             return
+        end
+        if V.duty_mode == "swat" then
+            fit_swat_object(me, gun)
+        else
+            swat_job = nil
         end
         if p ~= nil and p.id == "modify" and p.t > 2.5 and saved(p.weapon.id).model ~= model then
             saved(p.weapon.id).model = model
@@ -196,6 +251,7 @@ return function(M: any)
             return
         end
         for weapon in C.WEAPON_MODS do
+            if weapon == "rifle" and V.duty_mode == "swat" then continue end
             local mine = saved(weapon)
             if mine.model == model and next(mine.owned) ~= nil then
                 apply(weapon, gun)

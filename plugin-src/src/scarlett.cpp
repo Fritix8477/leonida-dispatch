@@ -1044,10 +1044,17 @@ int inventory_for(const vise::Host& host, vise::NativeHandle ped) noexcept
 std::uint32_t player_character(const vise::Host& host, vise::NativeHandle ped) noexcept
 {
     vise::NativeCall nc;
-    if (host.invoke_native(0x6471F11FF69D8A77ULL, nc) != VISE_OK || nc.return_handle() != ped) return 0;
+    if (host.invoke_native(0x6471F11FF69D8A77ULL, nc) != VISE_OK) return 0;
+    if (nc.ctx.return_count >= 2) {
+        if (nc.return_handle() != ped) return 0;
+    } else if (nc.ctx.return_count != 1 || nc.return_u64() != ped.lo) {
+        return 0;
+    }
     nc.reset();
-    nc.push_handle(ped);
-    if (host.invoke_native(0xE14D40F7F7B2B95DULL, nc) != VISE_OK) return 0;
+    // The persistent-character hash of the live ped is zero while disguised as NOOSE.
+    // PLAYER::_GET_PLAYER_CHARACTER_HASH still returns Jason or Lucia (confirmed in game).
+    nc.push_i32(0);
+    if (host.invoke_native(0x6BB683FC651CCE47ULL, nc) != VISE_OK) return 0;
     const auto character = nc.return_u32();
     return character == 0x072B3FF4u || character == 0xD058819Fu ? character : 0;
 }
@@ -1079,22 +1086,33 @@ bool find_player_rifle(const vise::Host& host, SwatWeaponJob& job) noexcept
         if (!inv_find(host, inv, wd, wardrobe.children(), body, 0, owned_body)) continue;
         if (!inv_find(host, inv, ch, std::min(character.children(), 256u), 0x7A2BBA25u, 0, locker)) return false;
         locker.guid(guns);
-        InventoryRecord duke;
-        bool have = false;
+        InventoryRecord duke, base;
+        int best = -1;
         for (unsigned j = 0; j < std::min(locker.children(), 512u); ++j) {
             InventoryRecord candidate;
             if (!inv_child(host, inv, guns, j, candidate) || candidate.item() != kDuke) continue;
             const auto slot = candidate.slot();
             if (slot != 0x7A78C04Du && slot != 0xB0D77466u && slot != 0x1D2757A5u) continue;
-            duke = candidate;
-            have = true;
-            if (duke.fitted()) break;
+            std::uint64_t candidate_id[2]{};
+            candidate.guid(candidate_id);
+            InventoryRecord receiver;
+            if (!inv_find(host, inv, candidate_id, std::min(candidate.children(), 128u),
+                          kDukeBase, kDukeBaseSlot, receiver)) continue;
+            // Prefer a carried standard rifle over changing a separate unique/collector variant.
+            const int score = (receiver.fitted() ? 4 : 0) + (candidate.fitted() ? 2 : 0);
+            if (score > best) {
+                duke = candidate;
+                base = receiver;
+                best = score;
+            }
         }
-        if (!have) return false;
+        if (best < 0) return false;
         duke.guid(job.gun);
-        InventoryRecord base;
-        if (!inv_find(host, inv, job.gun, std::min(duke.children(), 128u), kDukeBase, kDukeBaseSlot, base)) return false;
         base.guid(job.base);
+        char message[128];
+        std::snprintf(message, sizeof(message), "leonida_fr_swat: found Duke 556 in slot %08X, standard receiver %s",
+                      duke.slot(), base.fitted() ? "fitted" : "available");
+        host.log(VISE_LOG_INFO, message);
         return true;
     }
     return false;
@@ -1192,6 +1210,16 @@ void draw_weapon(const vise::Host& host, vise::NativeHandle ped, std::uint32_t w
     (void)host.invoke_native(0x85DF36CC23E9EDD3ULL, nc);
 }
 
+void draw_rifle_copy(const vise::Host& host, const SwatWeaponJob& job) noexcept
+{
+    alignas(16) std::uint64_t id[4] = {job.gun[0], job.gun[1]};
+    vise::NativeCall nc;
+    nc.push_handle(job.ped); nc.push_u64(reinterpret_cast<std::uintptr_t>(id));
+    nc.push_bool(true); nc.push_i32(0); nc.push_bool(false); nc.push_bool(false); nc.push_i32(4);
+    // SET_CURRENT_PED_WEAPON_BY_GUID: draw the actual copy which received the attachments.
+    (void)host.invoke_native(0xC2A86DC7ED046A01ULL, nc);
+}
+
 } // namespace
 
 int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) noexcept
@@ -1201,18 +1229,31 @@ int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) n
     job.cooldown -= dt;
     if (job.cooldown > 0) return 0;
     job.cooldown = 0.20;
-    if (job.elapsed > 38 || !image_base()) return -1;
+    if (job.elapsed > 38 || !image_base()) {
+        host.log(VISE_LOG_WARN, "leonida_fr_swat: weapon job timed out or game image unavailable");
+        return -1;
+    }
     const auto character = player_character(host, job.ped);
-    if (!character || (job.character && job.character != character)) return -1;
+    if (!character || (job.character && job.character != character)) {
+        if (!job.character && job.elapsed < 3) return 0;
+        host.log(VISE_LOG_WARN, "leonida_fr_swat: active protagonist could not be verified");
+        return -1;
+    }
     job.character = character;
     const int inv = inventory_for(host, job.ped);
-    if (inv == 0 || inv == -1) return -1;
+    if (inv == 0 || inv == -1) {
+        if (job.elapsed < 3) return 0;
+        host.log(VISE_LOG_WARN, "leonida_fr_swat: no player inventory");
+        return -1;
+    }
     if (job.inventory != -1 && inv != job.inventory) return -1;
     job.inventory = inv;
     if (!(job.base[0] || job.base[1])) {
         if (!find_player_rifle(host, job)) {
             job.cooldown = 0.6;
-            return job.elapsed < 4 ? 0 : -1;
+            if (job.elapsed < 6) return 0;
+            host.log(VISE_LOG_WARN, "leonida_fr_swat: no carried Duke 556 with a standard receiver found");
+            return -1;
         }
         job.part_elapsed = 0;
     }
@@ -1224,17 +1265,36 @@ int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) n
             job.redraw = true;
             return 0;
         }
-        if (job.redraw && current == unarmed) draw_weapon(host, job.ped, kDuke);
+        if (job.redraw && current == unarmed) draw_rifle_copy(host, job);
         return job.fitted == job.part ? 1 : -1;
     }
     InventoryRecord gun, base, part;
     if (!inv_record(host, inv, job.gun, gun) || gun.item() != kDuke ||
         !inv_record(host, inv, job.base, base) || base.item() != kDukeBase || base.slot() != kDukeBaseSlot ||
-        std::memcmp(base.data + 0x14, job.gun, 16) != 0) return -1;
+        std::memcmp(base.data + 0x14, job.gun, 16) != 0) {
+        host.log(VISE_LOG_WARN, "leonida_fr_swat: the selected rifle was removed or changed");
+        return -1;
+    }
     if (!base.fitted()) {
-        if (job.part_elapsed > 2) return -1;
+        if (job.part_elapsed > 2) {
+            host.log(VISE_LOG_WARN, "leonida_fr_swat: standard receiver could not be fitted");
+            return -1;
+        }
         (void)inv_equip(host, inv, base, true);
         return 0;
+    }
+    // The game can keep a previously fitted unique receiver alongside the standard one.
+    // Only remove it from this rifle, once the new standard receiver is actually fitted.
+    if (job.part == 0) {
+        for (unsigned i = 0; i < std::min(gun.children(), 128u); ++i) {
+            InventoryRecord other;
+            if (inv_child(host, inv, job.gun, i, other) && other.slot() == kDukeBaseSlot &&
+                other.fitted() && std::memcmp(other.data, base.data, 16) != 0) {
+                if (job.part_elapsed > 3.5) return -1;
+                (void)inv_equip(host, inv, other, false);
+                return 0;
+            }
+        }
     }
     const RiflePart target = kSwatParts[job.part];
     const auto children = std::min(base.children(), 256u);
@@ -1254,7 +1314,11 @@ int advance_swat_weapon(const vise::Host& host, SwatWeaponJob& job, double dt) n
         (void)inv_equip(host, inv, part, true);
         job.phase = 2;
     } else if (!present && job.phase == 0) {
-        (void)add_part(image_base(), inv, job.base, target);
+        if (!add_part(image_base(), inv, job.base, target)) {
+            char message[100];
+            std::snprintf(message, sizeof(message), "leonida_fr_swat: item %08X transaction refused", target.item);
+            host.log(VISE_LOG_WARN, message);
+        }
         job.phase = 1;
     }
     if (complete || job.part_elapsed >= 3.5) {

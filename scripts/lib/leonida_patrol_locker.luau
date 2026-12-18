@@ -546,6 +546,23 @@ return function(M: any)
         { id = "baton", text = "Baton", slot = "melee", rank = 1, price = 25, info = "Melee. Remplace le couteau." },
         { id = "knife", text = "Couteau de combat", slot = "melee", rank = 2, price = 50, info = "Melee. Remplace le baton." },
     }
+
+    -- Keep the rifle image and its card position, but expose a genuine, free SWAT kit.
+    -- The regular armory and its saved purchases remain independent of the SWAT issue.
+    function V.armory_rows(): { any }
+        if V.duty_mode ~= "swat" then return C.ARMORY end
+        local rows = table.clone(C.ARMORY)
+        for i, weapon in rows do
+            if weapon.id == "rifle" then
+                rows[i] = { id = "rifle", text = "Kit SWAT NOOSE", slot = "long", rank = 1, price = 0,
+                    swat_kit = true, info = "Duke 556 tactique (viseur, lampe, canon court, crosse legere) et pistolet. Kit gratuit." }
+            elseif weapon.id == "pistol" then
+                rows[i] = { id = "pistol", text = weapon.text, slot = weapon.slot, rank = 1, price = 0,
+                    info = "Pistolet compris dans le kit SWAT NOOSE." }
+            end
+        end
+        return rows
+    end
     C.LOADOUT_SETTLE_S = 2.0 -- quiet time after a pick or a body switch
     C.LOADOUT_CLEAR_S = 1.0 -- between taking the old weapons and giving the new ones
 
@@ -559,11 +576,13 @@ return function(M: any)
     V.loadout_cleared = false
 
     function V.request_loadout()
+        if V.native_cancel_swat ~= nil then V.native_cancel_swat() end
         V.loadout_gen += 1
         V.loadout_wait, V.loadout_cleared = C.LOADOUT_SETTLE_S, false
     end
 
     local function drop_loadout()
+        if V.native_cancel_swat ~= nil then V.native_cancel_swat() end
         V.loadout_gen += 1
         V.loadout_wait = nil
     end
@@ -621,9 +640,18 @@ return function(M: any)
             return
         end
         if V.post_morph_timer >= 0 or V.return_ped ~= nil or V.item_queue ~= nil or V.vest_want
-            or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
+            or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil or V.closeup_live
+            or (V.panel ~= nil and (V.panel.id == "store" or V.panel.id == "modify")) then
             V.loadout_wait = math.max(V.loadout_wait, C.LOADOUT_SETTLE_S)
             return
+        end
+        -- Wait for any weapon preview already sent to the game. A late preview give
+        -- can otherwise replace the rifle even after the kit has been issued.
+        for _, job in V.native_jobs or {} do
+            if job.ped == me then
+                V.loadout_wait = math.max(V.loadout_wait, C.LOADOUT_SETTLE_S)
+                return
+            end
         end
         V.loadout_wait -= dt
         if V.loadout_wait > 0 then
@@ -694,9 +722,9 @@ return function(M: any)
             return
         end
         local rows: { any } = {}
-        for _, w in C.ARMORY do
+        for _, w in V.armory_rows() do
             local label = w.text .. "  " .. V.armory_state(w)
-            table.insert(rows, if have >= w.rank then label
+            table.insert(rows, if V.loadout_lock(w, have) == nil then label
                 else { text = label .. "  [" .. C.RANKS[w.rank].name .. "]", enabled = false })
         end
         local ok, err = GameUI.menu(rows, {
@@ -727,13 +755,13 @@ return function(M: any)
 
     -- buy (once), else put the weapon into the loadout or take it out
     function V.armory_pick(index: number)
-        local w = C.ARMORY[index]
+        local w = V.armory_rows()[index]
         if w == nil then
             return
         end
         if V.duty_mode == "swat" and (w.id == "rifle" or w.id == "pistol") then
-            if V.panel ~= nil and V.panel.id == "store" then V.closeup_dirty = true else V.request_loadout() end
-            hint("ARMURERIE", "Kit SWAT NOOSE : Duke 556 tactique et pistolet de service.", 4)
+            V.request_loadout()
+            hint("ARMURERIE", "Kit SWAT NOOSE selectionne. Distribution et montage des accessoires en cours.", 5)
             return
         end
         local a = V.armory

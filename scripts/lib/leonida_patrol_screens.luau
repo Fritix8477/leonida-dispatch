@@ -91,7 +91,7 @@ return function(M: any)
         local n = #p.rows
         V.block_controls() -- locker panels: no walking, shooting, weapon wheel
         if p.id == "store" then
-            V.closeup(p.rows[p.sel].id)
+            if not p.rows[p.sel].swat_kit then V.closeup(p.rows[p.sel].id) end
         end
         if I.pressed("up") or (p.id == "store" and I.pressed("left")) then
             p.sel = if p.sel > 1 then p.sel - 1 else n
@@ -103,7 +103,7 @@ return function(M: any)
             V.shop_pick = { row = p.rows[p.sel], dir = if I.pressed("left") then -1 else 1 }
             p.said = nil
         elseif p.id == "store" and I.pressed("alt") then
-            if V.open_modify ~= nil and V.open_modify(p.rows[p.sel], p.sel, p.rank) then
+            if not p.rows[p.sel].swat_kit and V.open_modify ~= nil and V.open_modify(p.rows[p.sel], p.sel, p.rank) then
                 return true -- the modify panel took this one's place
             end
         elseif I.pressed("back") then
@@ -114,6 +114,10 @@ return function(M: any)
             return false
         elseif I.pressed("accept") then
             local item, locked = store_item(p)
+            if p.id == "store" and item.swat_kit then
+                V.store_pick = p.sel
+                return false -- close the preview so the kit can be issued immediately
+            end
             if p.id == "shop" then
                 V.shop_pick = { row = item, dir = 1 }
                 return true
@@ -237,6 +241,7 @@ return function(M: any)
 
     -- "locked", "price", "poor", "owned", "equipped"
     local function card_state(p: any, w: any): string
+        if w.swat_kit then return "swat" end
         if V.duty_mode == "swat" and (w.id == "rifle" or w.id == "pistol") then return "equipped" end
         if V.armory.owned[w.id] then
             return if V.armory.carry[w.slot] == w.id then "equipped" else "owned"
@@ -284,7 +289,7 @@ return function(M: any)
             local ink = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
             write(w.text, x + CARD_W / 2, 1131, 21, ink, "center")
             local icon = st == "locked" or st == "poor"
-            local text = if st == "equipped" then "EQUIPE" elseif st == "owned" then "PROPRIETE"
+            local text = if st == "swat" then "GRATUIT" elseif st == "equipped" then "EQUIPE" elseif st == "owned" then "PROPRIETE"
                 elseif st == "locked" then "RANG " .. tostring(w.rank) else V.money(w.price)
             local col = if on then C.G_INK elseif icon then C.G_H elseif st == "equipped" then C.G_C
                 elseif st == "owned" then C.G_M else C.G_W
@@ -310,7 +315,7 @@ return function(M: any)
         Draw.text(text, tx, ty, { size = V.cap(21, "plain"), capline = true, wrap = 417, line_gap = 6, color = C.G_W })
 
         box(90, 1276, 2380, 2, C.G_T)
-        local label = if state == "equipped" then "Ranger" elseif state == "owned" then "Equiper" else "Acheter"
+        local label = if state == "swat" then "Equiper le kit" elseif state == "equipped" then "Ranger" elseif state == "owned" then "Equiper" else "Acheter"
         local back = { key = "ui_back", label = "Retour" }
         local rx, ry = at(2420, 1316)
         local bx = rx - V.draw_prompt(back, 0, ry - 16, 32, true)
@@ -385,8 +390,11 @@ return function(M: any)
         if not ready() or (V.panel == nil and V.UI.busy()) then
             return false
         end
-        local rows = if which == "store" then C.ARMORY elseif which == "shop" then C.SHOP else C.LOCKER
+        local rows = if which == "store" then (if V.armory_rows ~= nil then V.armory_rows() else C.ARMORY) elseif which == "shop" then C.SHOP else C.LOCKER
         local sel = 1
+        if which == "store" and V.duty_mode == "swat" then
+            for i, item in rows do if item.swat_kit then sel = i; break end end
+        end
         if which == "locker" and V.panel ~= nil then -- back from the store or the controls
             local from = if V.panel.id == "controls" then "controls" elseif V.panel.id == "shop" then "uniform" else "weapons"
             for i, item in rows do
