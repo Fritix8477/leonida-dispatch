@@ -13,7 +13,7 @@ return function(M: any)
     local log, hint, call, pos, valid = M.log, M.hint, M.call, M.pos, M.valid
     local driver_of, dist_between, vehicle_of = M.driver_of, M.dist_between, M.vehicle_of
 
-    C.PAY_START = 500 -- duty pay on a fresh save
+    C.PAY_START = 750 -- duty pay on a fresh save
     C.PAY_PER_XP = 1.5 -- dollars for each XP earned
     C.CAR_SPAWN_BACK_M = 7 -- a new patrol car is put this far behind the player
     C.CAR_MARK_S = 120 -- the marker on your patrol car stays this long

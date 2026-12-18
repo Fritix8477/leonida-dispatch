@@ -5,6 +5,18 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 1.1.4 – 2026-12-18
+
+Hotfix on top of 1.1.3 (tag `v1.1.3`).
+
+### Changed
+- **Starting money is $750** (was $500). Only for a new save; an existing save keeps its money.
+
+### Added
+- **Measurement log for testers** (no effect on gameplay): the mod writes timing and list sizes to
+  `logs\leonida_patrol_measure.log` in your game folder, next to `plugins\`. It needs the new
+  `leonida_native.asi` (0.4.23) and a restart of the game. Please send this file when we ask for it.
+
 ## 1.1.3 – 2026-12-18
 
 Compared with 1.1.2 (tag `v1.1.2`). Status tags: *(experimental)* uses game functions that are not fully verified; *(not tested yet)* was built and checked offline but not yet played through in the game.

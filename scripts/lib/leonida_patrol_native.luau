@@ -50,6 +50,7 @@ return function(M: any)
         vise.storage.set("native_seq", V.native_seq)
         vise.storage.set("native_cmd", cmd)
     end
+    V.send_native = send -- the measurement log writes through the plugin (see leonida_patrol_measure.luau)
 
     -- VISE::_CREATE_PED; when it says 0 (VISE 0.8.0 does not find its task token) the plugin spawns instead.
     -- Same answer as VISE: 1 = asked for. The ped is found by its model, as before.

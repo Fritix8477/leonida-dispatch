@@ -201,6 +201,7 @@ end
 local function log(msg: string)
     vise.log("leonida_patrol: " .. msg)
 end
+local MT = require("leonida_patrol_measure")({ C = C, V = V, log = log }) -- measurement only
 
 local function call(name: string, sig: string, ...: any): (boolean, any, any, any)
     local ok, a, b, c = pcall(vise.native.call, name, sig, ...)
@@ -1100,6 +1101,8 @@ local function nearby_vehicles(me: string): { string }
     end
     return list
 end
+
+nearby_vehicles = MT.list("veh", nearby_vehicles) -- measurement only
 
 -- The same for people: PED::GET_PED_NEARBY_PEDS ("h,buf,i32->", research sig
 -- "h,u64,i32->" corroborated: ped, out array pointer, ped type to ignore) fills
@@ -4816,6 +4819,7 @@ C.UI_WAIT_S = 10 -- the game must be on screen this long before the UI kit loads
 V.ui_ready = false
 V.ui_go = nil :: number? -- set by the main tick, taken by the UI kit tick
 V.ui_missed = 0
+MT.install() -- measurement only: wraps the functions above, once
 V.tick_body = function(dt: number)
     local step = if dt > 0 and dt < 0.5 then dt else (1 / 60)
     clock_s += step
@@ -5405,13 +5409,13 @@ V.tick_body = function(dt: number)
             V.work_timer = C.WORK_SAVE_S
             V.save_work()
         end
-        update_search(me)
+        MT.timed("search", update_search, me) -- measurement only: MT.timed returns the same result as the call
         if V.update_spawn_suspect ~= nil then
             V.update_spawn_suspect(me, step)
         end
-        update_dispatch(step)
-        update_stop(me, step)
-        update_prisoners(me, step)
+        MT.timed("dispatch", update_dispatch, step)
+        MT.timed("stop", update_stop, me, step)
+        MT.timed("prisoners", update_prisoners, me, step)
         V.update_partner(me, step) -- also keeps nearby officers calm (V.calm_cops)
     else
         -- Off duty too (2026-12-12): the officers around the station reacted to the player getting into a police car
@@ -5446,7 +5450,7 @@ V.tick_body = function(dt: number)
     update_station_icons(me, step)
     V.update_animal_filter(on_duty)
     update_targets(me, step)
-    update_police_cars(me, step)
+    MT.timed("police_cars", update_police_cars, me, step)
 end
 
 -- UI kit tick: its own handler, registered before the main one. VISE gives every handler 20000 steps per tick; sharing
@@ -5481,6 +5485,7 @@ do
     vise.on_tick(function(dt: number)
         local t0 = if clk ~= nil then (clk :: any)() else 0
         V.tick_body(dt)
+        MT.tick_end(dt) -- measurement only
         if clk ~= nil then
             local ms = ((clk :: any)() - t0) * 1000
             sum += ms
