@@ -3,6 +3,8 @@
 -- This module gives NO task orders after the join; it only sets the officer up and watches.
 -- Same setup as the vise-menu bodyguards (VISE 0.4.0, trainer.cpp configure_bodyguard) plus two guards against
 -- pulling the player out of the car. One failing native switches the experiment off for the session (V.ai_off.group).
+-- With the Rust plugin (leonida_rs, "group" in lp.rs.pong) the watch step (join check, wheel, boarding help, attack on
+-- the player) runs there; setup and release stay here. Without it the Lua watch below does all of it.
 -- Log prefix: "group:". Confirmed in game 2026-12-12 with the test button: got into the passenger side, got out with the
 -- player, fought the armed attacker. Use as the partner is untested.
 
@@ -66,6 +68,30 @@ return function(M: any)
         V.ai("group", "PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", ped, attr, on)
     end
 
+    -- the plugin: chosen once per officer (g.rs); it runs one watch step for every check we send
+    local rs_ready, rs_ping = false, 0.0
+    local function rs_reset()
+        if rs_ready then
+            vise.events.emit("lp.rs.group.reset")
+        end
+    end
+    -- the pong carries the names of the plugin's ready modules
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]group%f[^%w_]") then
+            rs_ready = true
+            rs_reset() -- after a script reload the plugin still has the old officer
+            log("group: rust plugin ready")
+        end
+    end)
+    -- "<ped hex> <code>": the plugin wants the officer out; done in our tick
+    vise.events.on("lp.rs.group.out", function(text: any)
+        local g = V.group_test
+        local ped, code = string.match(tostring(text), "(%x+) (%a+)")
+        if g ~= nil and g.rs and ped == V.hex(g.ped) then
+            g.rs_out = code
+        end
+    end)
+
     -- "wait here": out of the group but still ours; back in when released from waiting
     function V.group_hold(on: boolean)
         local g = V.group_test
@@ -73,6 +99,7 @@ return function(M: any)
             return
         end
         g.held = on
+        rs_reset() -- drop a check that is still on the way
         set_flag(g.ped, FLAG.never_leaves_group, not on)
         if on then
             V.ai("group", "PED::REMOVE_PED_FROM_GROUP", "h->", g.ped)
@@ -98,6 +125,7 @@ return function(M: any)
             return
         end
         V.group_test, V.group_ped = nil, nil
+        rs_reset()
         -- plain calls on purpose: this must also run after an error switched the experiment off
         if valid(g.ped) then
             call("PED::SET_PED_CONFIG_FLAG", "h,i32,b->", g.ped, FLAG.never_leaves_group, false)
@@ -174,7 +202,9 @@ return function(M: any)
             old_rel = C.COP_GROUP % 0x100000000 -- taken over after a script reload: still carries the player's group
         end
         V.group_ped = cop
+        rs_reset()
         V.group_test = {
+            rs = rs_ready,
             ped = cop, leader = me, group = group, old_rel = old_rel, age = 0.0, check_t = 0.0, report_t = 0.0,
             joined = false, held = false, where = "", wheel_car = nil, wheel_t = 99.0, fights = {}, shot = false,
         }
@@ -241,6 +271,60 @@ return function(M: any)
         end
     end
 
+    -- why a watch (here or in the plugin) takes the officer out again
+    local function stop_watch(g: any, code: string)
+        if code == "wheel" then
+            C.GROUP_FIXED_SEAT = true
+            V.group_release("wheel")
+            test_hint(g, "The officer took the wheel. Test stopped. The next try uses a fixed passenger seat.")
+        elseif code == "notjoined" then
+            V.group_release("the game did not take them into the group")
+            test_hint(g, "The game did not take the officer into your group.")
+        elseif code == "attack" then
+            V.group_release("attack")
+            test_hint(g, "The officer attacked you. Test stopped.")
+        else
+            V.ai_off.group = true
+            log("group: off for this session: the plugin could not call a native")
+            V.group_release("a native failed")
+        end
+    end
+
+    -- stays in Lua: the foes are entities only the script can check
+    local function watch_fights(g: any, ped: string)
+        local foes: { string } = {}
+        for _, f in V.native_fights do
+            table.insert(foes, f.ped)
+        end
+        local s = M.stop()
+        if s ~= nil and s.driver ~= nil then
+            table.insert(foes, s.driver)
+        end
+        for _, foe in foes do
+            if not g.fights[foe] and valid(foe) and ask("PED::IS_PED_IN_COMBAT", "h,h->b", ped, foe) == true then
+                g.fights[foe] = true
+                log("group: GOOD: the officer fights the attacker / suspect")
+            end
+        end
+        if not g.shot and ask("PED::IS_PED_SHOOTING", "h->b", ped) == true then
+            g.shot = true
+            log("group: the officer shoots")
+        end
+    end
+
+    local function send_check(g: any, me: string)
+        local confirm = not g.joined and not g.held and g.age >= 1
+        if confirm then
+            g.joined = true
+        end
+        local report = g.on_end == nil and g.report_t >= C.GROUP_REPORT_S
+        if report then
+            g.report_t = 0.0
+        end
+        vise.events.emit("lp.rs.group.check", string.format("%s %s %s %d %d %d %.1f %d", V.hex(g.ped), V.hex(me), V.hex(g.group),
+            if confirm then 1 else 0, if g.held then 1 else 0, if V.ai_off.board then 0 else 1, g.age, if report then 1 else 0))
+    end
+
     -- what the game makes of it, as log lines
     local function watch(g: any, me: string)
         local ped = g.ped
@@ -251,8 +335,7 @@ return function(M: any)
             if ask("PED::GET_PED_GROUP_INDEX", "h->h", ped) == g.group then
                 log("group: the game confirms the officer is in the group")
             else
-                V.group_release("the game did not take them into the group")
-                test_hint(g, "The game did not take the officer into your group.")
+                stop_watch(g, "notjoined")
                 return
             end
         end
@@ -268,9 +351,7 @@ return function(M: any)
             g.wheel_t += C.GROUP_CHECK_S
             if valid(g.wheel_car) and driver_of(g.wheel_car) == ped then
                 log(string.format("group: BAD: the officer sits at the wheel %.1f s after the player did", g.wheel_t))
-                C.GROUP_FIXED_SEAT = true
-                V.group_release("wheel")
-                test_hint(g, "The officer took the wheel. Test stopped. The next try uses a fixed passenger seat.")
+                stop_watch(g, "wheel")
                 return
             elseif g.wheel_t > 10 then
                 g.wheel_car = nil
@@ -331,28 +412,10 @@ return function(M: any)
         if ask("PED::IS_PED_IN_COMBAT", "h,h->b", ped, me) == true then
             log("group: BAD: the officer attacks the player")
             call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
-            V.group_release("attack")
-            test_hint(g, "The officer attacked you. Test stopped.")
+            stop_watch(g, "attack")
             return
         end
-        local foes: { string } = {}
-        for _, f in V.native_fights do
-            table.insert(foes, f.ped)
-        end
-        local s = M.stop()
-        if s ~= nil and s.driver ~= nil then
-            table.insert(foes, s.driver)
-        end
-        for _, foe in foes do
-            if not g.fights[foe] and valid(foe) and ask("PED::IS_PED_IN_COMBAT", "h,h->b", ped, foe) == true then
-                g.fights[foe] = true
-                log("group: GOOD: the officer fights the attacker / suspect")
-            end
-        end
-        if not g.shot and ask("PED::IS_PED_SHOOTING", "h->b", ped) == true then
-            g.shot = true
-            log("group: the officer shoots")
-        end
+        watch_fights(g, ped)
 
         if g.on_end == nil and g.report_t >= C.GROUP_REPORT_S then
             g.report_t = 0.0
@@ -362,6 +425,13 @@ return function(M: any)
 
     -- every tick, on and off duty
     function V.update_group(me: string, dt: number)
+        if not rs_ready then
+            rs_ping -= dt
+            if rs_ping <= 0 then
+                rs_ping = 5.0
+                vise.events.emit("lp.rs.ping")
+            end
+        end
         if V.group_want then
             V.group_want = false
             if V.partner ~= nil then
@@ -375,6 +445,10 @@ return function(M: any)
         end
         local g = V.group_test
         if g == nil then
+            return
+        end
+        if g.rs_out ~= nil then
+            stop_watch(g, g.rs_out)
             return
         end
         g.age += dt
@@ -394,6 +468,9 @@ return function(M: any)
         elseif dist_between(me, g.ped) > C.GROUP_LOST_M then
             V.group_release("lost")
             test_hint(g, "The officer did not keep up.")
+        elseif g.rs then
+            send_check(g, me)
+            watch_fights(g, g.ped)
         else
             watch(g, me)
         end
