@@ -5,7 +5,7 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
-## 1.1.3 – not released yet
+## 1.1.3 – 2026-12-18
 
 - The launcher is smaller and downloads the mod files itself from this repository into its own folder (internet needed on the first install).
 - Weapon store: your officer now holds the selected weapon and the camera moves in for a close look.
