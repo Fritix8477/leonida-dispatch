@@ -10,7 +10,7 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 |  |  |
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
-| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.8.0 or newer (tested with 0.8.0; the body armour item needs 0.7). The launcher adds it if it is missing |
+| **Needs** | [VISE](https://github.com/letilav0/VISE) 0.8.0 or newer The launcher adds it if it is missing |
 | **Version** | 1.1.3, see the [changelog](CHANGELOG.md) |
 | **State** | 1.1.3. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
