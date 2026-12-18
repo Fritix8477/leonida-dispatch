@@ -5,49 +5,98 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
-## 1.1.3 – not released yet
+## FR 1.1.5-fr.3.19
 
-- The launcher is smaller and downloads the mod files itself from this repository into its own folder (internet needed on the first install).
-- Weapon store: your officer now holds the selected weapon and the camera moves in for a close look.
-- Locker room, weapon store and uniform shop: walking, shooting and the weapon wheel are blocked while they are open.
+- Intégration des correctifs officiels 1.1.4 et 1.1.5, dont le HUD de retour après les services de secours, les tentatives de menottes limitées et la sélection du menu de contrôle conservée.
+- Nouveau launcher Fritix avec tableau de bord, paramètres en deux colonnes, raccourcis clavier, suivi des versions et diagnostic.
+- Journal de performances facultatif, désactivé par défaut pour les patrouilles normales, accessible depuis les paramètres.
+- Garage FR, équipement NOOSE, interventions supplémentaires et commandes préservés.
 
-- New dispatch voice: a female voice for dispatch and the other units, clearer radio sound, much louder than before.
+## 1.1.5 – 2026-12-18
 
-- Pursuit backup: units now drive up from around the chase, often ahead of the suspect, and join as the suspect reaches them. A police car that is already driving nearby takes the call before a new one is sent. Units are no longer set down into each other or into standing cars, and switching their lights on no longer makes the game stutter. A unit that fails to show up is tried a second time *(experimental)*.
+Hotfix on top of 1.1.4.
 
-- Fix for VISE 0.8.0: officers can be spawned again (uniform shop, backup, suspects, hidden driver) when VISE itself refuses *(experimental)*.
+### Fixed
+- **HUD gone after calling prisoner transport, a tow truck or an ambulance** (bug in 1.1.4): the mod stopped running, so you could no longer talk to anyone or pull anyone over.
+- **Stutter after an arrest:** when the game refuses the handcuffs object, the mod now gives up after a few seconds instead of retrying every 2 seconds. In that case the suspect wears no visible handcuffs.
+- **Stop menu:** the selection no longer jumps back to the first entry after each action.
 
-- Map: the mod has its own map symbols for stations, suspects, calls, prisoners, your partner, backup, radar hits, the showroom and your parked car *(experimental)*.
+### Changed
+- The measurement log for testers now shows which part of the mod takes time.
 
-- Weapon store: new full-screen look with a card and picture for every weapon.
-- Weapon store: instead of duty kits you now buy single weapons once and keep them. Pick your duty loadout (one sidearm, the taser, one long gun, one melee weapon; the taser is now its own item for $75); it is saved and handed out at the start of every shift; the knife or baton is your melee weapon *(experimental)*.
+## 1.1.4 – 2026-12-18
 
-- Fixed: removing people and cars no longer keeps asking the game about them afterwards, which could crash it.
+Hotfix on top of 1.1.3 (tag `v1.1.3`).
 
-- Locker room: buying body armour also gives you the game's own Body Armor vest for the item wheel. It stays in your save *(experimental, needs VISE 0.7)*.
+### Changed
+- **Starting money is $750** (was $500). Only for a new save; an existing save keeps its money.
 
-- Fleeing suspects now drive like the game's own getaway drivers: slightly slower, no more swerves to spots off the road, and a new escape order only when the car is really stuck *(experimental)*.
+### Added
+- **Measurement log for testers** (no effect on gameplay): the mod writes timing and list sizes to
+  `logs\leonida_patrol_measure.log` in your game folder, next to `plugins\`. It needs the new
+  `leonida_native.asi` (0.4.23) and a restart of the game. Please send this file when we ask for it.
 
-- Fixed: pursuit backup could appear right beside or inside your car. It now starts on the road behind you.
-- Pursuit backup keeps up: it drives round traffic, and a unit left behind rejoins behind you *(experimental)*.
+## 1.1.3 – 2026-12-18
 
-- Prisoner transport arrives much faster: it starts closer and goes round traffic instead of queuing *(experimental)*.
+Compared with 1.1.2 (tag `v1.1.2`). Status tags: *(experimental)* uses game functions that are not fully verified; *(not tested yet)* was built and checked offline but not yet played through in the game.
 
-- Suspects have personalities: coward, hothead, gambler, cold pro, drunk, loudmouth, runaway, stubborn, maniac or clever. They change how a driver flees and gives up *(experimental)*.
-- Backup menu: hold D-pad Up on duty to pick a unit from pictures at the bottom of the screen. Driving stays yours while it is open *(experimental)*.
+### Added
+- **Armory (locker room):** buy each weapon once and keep it. No more duty kits. Pick your duty loadout (one sidearm, the taser at $75, one long gun, one melee weapon: knife or baton). It is saved and handed out at the start of every shift. *(experimental)*
+- **Armory, fullscreen store:** a card and a picture for every weapon.
+- **Armory, modify view:** Space / X on your pistol opens a close look. The weapon floats in front of your officer, and you can mount attachments. Duke 556 works in-game; shotgun and VF5 are not checked yet. *(experimental)*
+- **Prisoner transport:** after an arrest the stop menu has **Call prisoner transport**. A van arrives, an officer takes the prisoner to it and drives off. *(experimental)*
+- **Backup menu:** hold D-pad Up on duty (Alt+B or F4) and pick a unit from pictures at the bottom of the screen. Driving stays yours while it is open. *(experimental)*
+- **Backup, situation-aware:** send two units after a fleeing car, or have a unit park behind the car you stopped. Up to three units at once. Roadblocks are not available yet. *(experimental)*
+- **Suspect personalities:** coward, hothead, gambler, cold pro, drunk, loudmouth, runaway, stubborn, maniac or clever. They change how a driver flees and when they give up. *(experimental)*
+- **Own map symbols:** stations, suspects, calls, prisoners, your partner, backup, radar hits, the showroom and your parked car. *(experimental)*
+- **Suspect marker:** it shrinks with distance and sits above the car. A target off screen shows as a dot at the screen edge with the distance. *(experimental)*
+- **Dispatch:** a new female voice for dispatch and the other units, with a clearer radio sound, much louder than before. *(not tested yet)*
+- **Dispatch calls:** every call has three written wordings.
+- **Launcher:** new **Check for updates** button. The launcher downloads the mod files of its version from this repository on first install (internet needed), checks every file, and skips files it already has. *(GitHub download not tested yet)*
+- **Body armour:** buying it in the locker room also gives you the game's Body Armor vest on the item wheel. Needs VISE 0.7 or newer. *(experimental)*
 
-- Fixed: backup units could arrive as plain vans or riot vans instead of patrol cars.
+### Changed
+- **Backup units** come from around the chase, often ahead of the suspect, and join as it reaches them. A patrol car already nearby takes the call before a new one is sent. Units keep a 40 m minimum spacing from each other and from parked cars. A unit left behind catches up and drives behind you. A unit that does not show up is tried a second time. *(experimental)*
+- **Tow truck** starts 40 to 90 m away and no longer deletes a car that drove off. *(not tested yet)*
+- **Suspects on foot** run instead of walk, and become a vehicle chase if they take a car. They spawn at street level, not on shop roofs. *(experimental)*
+- **Getaway drivers** drive like the game's own: slightly slower, no swerving off the road, and a new escape order only when the car is really stuck. *(experimental)*
+- **Arrests:** the driver is pulled out of the car, an arrest animation plays, and the person is handcuffed. The weapon is put away first. *(experimental)*
+- **Hands up** when you pull someone over, and they stay up while you aim. *(experimental)*
+- **Traffic stops:** the car pulls over to the side. Cars make way for your patrol car and lights, one after another.
+- **Story missions pause while you are on duty.** Do not go on duty in the middle of a story mission. *(experimental)*
+- **Button hints** follow the device you last used: keyboard keys on keyboard, controller buttons on controller, the patrol car shop included. *(experimental)*
+- **Locker room, armory, uniform shop:** walking, shooting and the weapon wheel are blocked while they are open.
+- **Uniform:** you keep your own clothes at the start of a shift. Pick your uniform in the uniform shop.
+- **Pursuit:** switching on the lights no longer makes the game stutter.
+- **Patrol car shop:** the car's parts are read over several frames, so the short freeze while browsing and buying is gone. *(experimental)*
+- **Launcher:** smaller.
 
-- Dispatch calls: every call now has three written wordings. A place far away is also named correctly for traffic accidents.
-- Suspect marker: it now shrinks with distance and its label sits above it, so the car you are chasing stays visible. A far target that is off screen shows as a dot at the screen edge with the distance *(experimental)*.
-- Pointing a gun: raised hands should now show and stay up while you aim. Arrests: a driver is pulled out of the car, an arrest animation plays and the person is handcuffed *(experimental)*.
-- Button hints now follow what you play with: keyboard keys without a controller or after a key press, controller buttons after a button press. This includes the patrol car shop *(experimental)*.
-- Foot chase: if the suspect takes a car, it turns into a vehicle pursuit. Suspects should run instead of walk *(experimental)*.
-- Calls on foot: suspects are now placed at street level, no longer on shop roofs *(experimental)*.
-- Patrol car shop: the short freeze while browsing and buying should be gone, the car's parts are now read over several frames *(experimental)*.
-- **The story pauses while you are on duty** *(experimental)*: the game is told a mission is running, so story calls should not come in. Do not go on duty in the middle of a story mission.
-- **Backup menu (Alt+B or F4) knows the situation** *(experimental)*: send two units after a fleeing car, or have a unit park behind the car you stopped. Up to three units at once. Roadblocks are not available yet. A unit that cannot be sent no longer costs you the cooldown.
-- After an arrest the stop menu now has **Call prisoner transport**: you no longer have to drive the prisoner yourself. A police van drives up, an officer gets out, takes the prisoner to the van and drives off *(experimental)*.
+### Fixed
+- Removing people and cars no longer keeps asking the game about them afterwards, which could crash it.
+- **VISE 0.8.0:** officers can be spawned again (uniform shop, backup, suspects, hidden driver) when VISE refuses. Confirmed in-game.
+- Backup units no longer arrive as plain vans or riot vans instead of patrol cars.
+- Backup no longer appears right beside or inside your car. It starts on the road behind you.
+- A backup car with its lights on and a dark light bar gets the full police set of parts. *(not tested yet)*
+- "Officer not found" during pursuit backup: the officer is created before it is moved. *(not tested yet)*
+- Backup units no longer spawn into occupied spots, and the stutter when their engine starts is gone. *(not tested yet)*
+- Map blips of partner, backup and tow truck follow their unit. Going off duty clears the event blip and the patrol car marker, so no blips are left behind. *(not tested yet)*
+- Arrest: the weapon is put away before the suspect gives up. Confirmed in-game.
+- Arrest: the person is turned 0.5 s before the clip so the animation lines up. *(not tested yet)*
+- Weapon attachments mount correctly (by slot ID). Confirmed in-game for Duke 556.
+- The floating weapon in the modify view keeps a fixed pose. *(not tested yet)*
+- Modify view: reused weapons are visible again, the sky background is gone and the HUD is scaled to 80 %. *(not tested yet)*
+- Taser: handed straight into your inventory. The game had refused it to the player through the script, so a hidden NPC copy was removed. *(not tested yet)*
+- Officers who should drive a car now do so reliably. *(confirmed in log)*
+- Body armour holds while the vest is worn. Confirmed in-game (vital 150/150).
+
+### Known issues
+- The first aid kit does not reach the player yet, and its effect (adrenaline, painkillers) is not checked.
+- Backup car: the light bar sometimes stays dark while the siren works. Cause still open.
+- Roadblocks are not in yet (the game native is waiting for approval).
+- Arrest: the grip on the suspect is not finished.
+- Modify view: shotgun and VF5 not checked in-game; red dot and compensator never seen in-game.
+- Taser for Jason and Lucia not yet confirmed in-game (the officer's taser works).
+- Not in yet: screams and laughs as sound, donuts, fences, staggering on foot.
 
 ## 1.1.2 – 2026-12-14
 

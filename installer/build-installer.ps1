@@ -1,4 +1,4 @@
-﻿# Builds LeonidaPatrolLauncher.exe (one self-contained window, mod files + logo embedded).
+# Builds LeonidaPatrolLauncher.exe (one self-contained window, mod files + logo embedded).
 # Needs only the .NET Framework compiler that ships with Windows.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -41,7 +41,7 @@ $ig.DrawImage($img, (New-Object Drawing.Rectangle 0, 0, 256, 256), (New-Object D
 $ig.Dispose(); $img.Dispose(); $ib.Save($iconPng, [Drawing.Imaging.ImageFormat]::Png); $ib.Dispose()
 
 $version = (Get-Content (Join-Path $root "mods.json") -Raw | ConvertFrom-Json).version
-$cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw).Replace("@VERSION@", $version)
+$cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw -Encoding UTF8).Replace("@VERSION@", $version)
 $csPath = Join-Path $tmp "Installer.cs"
 [IO.File]::WriteAllText($csPath, $cs, (New-Object Text.UTF8Encoding($true)))
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
