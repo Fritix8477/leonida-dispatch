@@ -10,7 +10,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
-| **Version FR** | `v1.1.3-fr.3.18` |
+| **Version FR** | [v1.1.3-fr.3.18](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.3-fr.3.18) |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -29,7 +29,7 @@ L’onglet **Mises à jour** compare automatiquement la version du lanceur à la
 <summary>Installation manuelle</summary>
 
 1. Installez VISE pour votre runner avec `Install-VISE.cmd` du [VISE Runner Bundle](https://github.com/letilav0/VISE/releases).
-2. Copiez le contenu du dossier [`scripts/`](scripts) dans le dossier `scripts/` de VISE. Copiez également [`leonida_native.asi`](plugins/leonida_native.asi) dans `plugins/` pour les fonctions liées à l’armurerie et aux uniformes.
+2. Copiez le contenu du dossier [`scripts/`](scripts) dans le dossier `scripts/` de VISE. Copiez également [`leonida_native.asi`](plugins/leonida_native.asi) et [`leonida_fr_swat.asi`](plugins/leonida_fr_swat.asi) dans `plugins/` pour les fonctions liées à l’armurerie, aux uniformes et aux accessoires du kit SWAT.
 3. Dans la section `[vise]` de `vise.ini`, activez `enable_overlay = true` et utilisez au moins `max_source_bytes = 262144` et `tick_hz = 144`.
 4. Lancez le jeu. La ligne `leonida_patrol: loaded` dans `vise.log` confirme le chargement du mod.
 
