@@ -124,12 +124,12 @@ return function(M: any)
     }
     C.FOOT_LEVEL_M = 2.5 -- a person stands about level with the officer (not on a roof)
 
-    C.FOOT_PLACE_LEVEL_M = 4.0 -- with a place: the person stands within this height of the place (not on a roof above it)
     -- people already dealt with (stopped and let go): uninvolved from then on, never picked again as a suspect
     V.done_people = {} :: { [string]: boolean }
 
     -- A person, not an animal, standing on their feet at street level, not dealt with before (2026-12-14: a woman in a bush
-    -- and a person on a roof were marked as suspects). `ref_z`: the height of the place of the call, else the officer's own.
+    -- and a person on a roof were marked as suspects). `ref_z`: the height of a person standing on the street at the place
+    -- (probed, V.street_at; the catalog z of a place can be its roof), else the officer's own.
     function V.is_person(me: string, h: string, ref_z: number?): boolean
         local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
         if ok_m and type(model) == "string" and C.ANIMAL_MODELS[string.upper(string.sub(model, 3))] then
@@ -149,8 +149,7 @@ return function(M: any)
         local _, _, mz = M.pos(me)
         local _, _, hz = M.pos(h)
         local ref = if ref_z ~= nil then ref_z else mz
-        local tol = if ref_z ~= nil then C.FOOT_PLACE_LEVEL_M else C.FOOT_LEVEL_M
-        if ref ~= nil and hz ~= nil and math.abs((hz :: number) - (ref :: number)) > tol then
+        if ref ~= nil and hz ~= nil and math.abs((hz :: number) - (ref :: number)) > C.FOOT_LEVEL_M then
             return false
         end
         return true
@@ -159,15 +158,18 @@ return function(M: any)
     function V.foot_found(me: string, kind: any, best: string)
         local _, bm = call("ENTITY::GET_ENTITY_MODEL", "h->u64", best)
         local _, bg = call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->i32", best)
-        log(string.format("foot suspect: model %s, group 0x%08X", tostring(bm),
-            if type(bg) == "number" then bg % 0x100000000 else 0))
+        local _, _, bz = M.pos(best)
+        local _, _, mz = M.pos(me)
+        log(string.format("foot suspect: model %s, group 0x%08X, z %.2f (officer %.2f)", tostring(bm),
+            if type(bg) == "number" then bg % 0x100000000 else 0, bz or 0, mz or 0))
+        local forced = V.force_mood ~= nil -- begin_stop uses it up
         begin_stop(kind, best, best, "locate")
         local s = M.stop() :: Stop
         s.foot = true
         V.foot_record(s.record, kind)
         -- a guilty or scared person may run (forced by the test call "Shoplifter runs")
         s.foot_flee = s.mood == "flee_early" -- forced by the test call: runs at 11 m
-        if V.foot_flee_will ~= nil and V.mind_new ~= nil then
+        if not forced and V.foot_flee_will ~= nil and V.mind_new ~= nil then -- a test mood stays as chosen
             V.mind_new(s, V.foot_flee_will(s.record)) -- otherwise stress decides (lib/leonida_patrol_mind.luau)
         end
         hint(string.upper(kind.title), "Suspect marked in red. Walk up to them on foot.", 7)
@@ -184,11 +186,18 @@ return function(M: any)
         for _, p in M.prisoners() do
             taken[p.ped] = true
         end
+        local street: number? = nil
+        if place ~= nil then
+            if V.street_at[place] == nil then
+                V.street_spot(me, place)
+            end
+            street = V.street_at[place]
+        end
         local best, best_score = nil, math.huge
         local seen = 0
         for _, h in V.nearby_peds(me) do
             if h ~= me and not taken[h] and not V.calmed[h] and not is_dead(h) and vehicle_of(h) == nil
-                and not is_cop_quiet(h) and V.is_person(me, h, if place ~= nil then place.z else nil) then
+                and not is_cop_quiet(h) and V.is_person(me, h, if street ~= nil then street + 1.0 else nil) then
                 seen += 1
                 local d = dist_between(me, h)
                 -- someone who stands rooted to the spot (a scenario person, one hiding in the greenery) is the last choice
@@ -251,12 +260,14 @@ return function(M: any)
     C.FOOT_CHASE_S = 80
     C.FOOT_NEAR_KEEP_M = 45 -- while the officer is this close the chase is not closed as "got away" (2026-12-14: it was, after 80 s, with the officer 10 m behind a walking suspect)
     C.FOOT_CHASE_MAX_S = 300
-    -- 2026-12-14: the person only WALKED away. p2 of TASK_FLEE_PED (h,h,i32,u64->) is a flee style whose meaning is unverified:
-    -- the styles are tried in turn until the person really runs (speed above C.FOOT_RUN_MPS; a walk is about 1.4 m/s, a run 5-7),
-    -- last resort: PED::SET_PED_MOVE_RATE_OVERRIDE (verified, h,f32->) speeds the walk up. Log lines "foot flee:".
-    C.FOOT_FLEE_STYLES = { 0, 1, 2, 3 }
+    -- 2026-12-14: the person only WALKED away; 0-3 all walked (2026-12-17 log). p2 of TASK_FLEE_PED (h,h,i32,u64->) has an
+    -- unverified meaning: 18 is what a game script passes on foot (dirtracermallrobbery, user-approved 2026-12-17). No run
+    -- (speed above C.FOOT_RUN_MPS; a walk is about 1.4 m/s): TASK::SET_PED_DESIRED_MOVE_BLEND_RATIO every tick (user-approved
+    -- 2026-12-17), then PED::SET_PED_MOVE_RATE_OVERRIDE (verified, h,f32->) speeds the walk up, logged as an ERROR.
+    C.FOOT_FLEE_STYLE = 18
+    C.FOOT_BLEND = 3.0 -- move blend ratio: 1 walk, 2 run, 3 sprint
     C.FOOT_RUN_MPS = 3.0
-    C.FOOT_STYLE_S = 2.0 -- a style gets this long to make the person run
+    C.FOOT_STYLE_S = 2.0 -- the flee order gets this long to make the person run
     C.FOOT_REISSUE_S = 8 -- the flee order is repeated this often
     C.FOOT_MOVE_RATE = 1.7
 
@@ -266,8 +277,7 @@ return function(M: any)
     end
 
     local function flee_task(s: Stop, me: string): boolean
-        local style = C.FOOT_FLEE_STYLES[s.flee_try or 1] or 0
-        return V.ai("footflee", "TASK::TASK_FLEE_PED", "h,h,i32,u64->", s.driver, me, style, 0)
+        return V.ai("footflee", "TASK::TASK_FLEE_PED", "h,h,i32,u64->", s.driver, me, C.FOOT_FLEE_STYLE, 0)
     end
 
     -- first order to run. false = the flee task is not available (the person stays)
@@ -276,16 +286,16 @@ return function(M: any)
         V.keep_driver(s.driver, true)
         -- "keep" blocks reactions to events; the flee order itself needs none, but a blocked ped may only shuffle off
         V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", s.driver, false)
-        s.flee_try, s.flee_since, s.flee_top, s.flee_again, s.flee_runs, s.flee_rate = 1, 0, 0, 0, false, false
+        s.flee_since, s.flee_top, s.flee_again, s.flee_runs, s.flee_rate, s.flee_blend = 0, 0, 0, false, false, false
         local ok = flee_task(s, me)
-        log(string.format("foot flee: order given, style %d, %s", C.FOOT_FLEE_STYLES[1], tostring(ok)))
+        log(string.format("foot flee: order given, style %d, %s", C.FOOT_FLEE_STYLE, tostring(ok)))
         return ok
     end
 
-    -- every tick while the person runs: watch the speed, change the style when it is only a walk, repeat the order
+    -- every tick while the person runs: watch the speed, speed a walk up, repeat the order
     function V.foot_flee_tick(s: Stop, me: string, dt: number)
         if s.flee_since == nil then -- a chase restored after a script reload has no flee state yet
-            s.flee_try, s.flee_since, s.flee_top, s.flee_again, s.flee_runs, s.flee_rate = 1, 0, 0, 0, false, false
+            s.flee_since, s.flee_top, s.flee_again, s.flee_runs, s.flee_rate = 0, 0, 0, false, false
         end
         s.flee_since += dt
         s.flee_again += dt
@@ -293,21 +303,23 @@ return function(M: any)
         if v > s.flee_top then
             s.flee_top = v
         end
-        if not s.flee_runs and s.flee_top >= C.FOOT_RUN_MPS then
+        if not s.flee_runs and not s.flee_rate and s.flee_top >= C.FOOT_RUN_MPS then
             s.flee_runs = true
-            log(string.format("foot flee: style %d makes %s run (%.1f m/s)", C.FOOT_FLEE_STYLES[s.flee_try or 1] or 0, s.record.name, s.flee_top))
+            log(string.format("foot flee: style %d%s makes %s run (%.1f m/s)", C.FOOT_FLEE_STYLE,
+                if s.flee_blend then " + move blend" else "", s.record.name, s.flee_top))
         end
-        if not s.flee_runs and s.flee_since >= C.FOOT_STYLE_S then
-            if (s.flee_try or 1) < #C.FOOT_FLEE_STYLES then
-                s.flee_try = (s.flee_try or 1) + 1
-                s.flee_since, s.flee_top, s.flee_again = 0, 0, 0
-                local ok = flee_task(s, me)
-                log(string.format("foot flee: only %.1f m/s, trying style %d (%s)", v, C.FOOT_FLEE_STYLES[s.flee_try], tostring(ok)))
-            elseif not s.flee_rate then
-                s.flee_rate = true
-                local ok = V.ai("footrate", "PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", s.driver, C.FOOT_MOVE_RATE)
-                log(string.format("foot flee: no style makes them run (%.1f m/s), move rate x%.1f (%s)", v, C.FOOT_MOVE_RATE, tostring(ok)))
-            end
+        if not s.flee_runs and not s.flee_blend and s.flee_since >= C.FOOT_STYLE_S then
+            s.flee_blend, s.flee_since, s.flee_top = true, 0, 0
+            log(string.format("foot flee: only %.1f m/s with style %d, adding move blend %.1f", v, C.FOOT_FLEE_STYLE, C.FOOT_BLEND))
+        end
+        if s.flee_blend and not s.flee_rate then
+            V.ai("footblend", "TASK::SET_PED_DESIRED_MOVE_BLEND_RATIO", "h,f32->", s.driver, C.FOOT_BLEND)
+        end
+        if not s.flee_runs and not s.flee_rate and s.flee_blend and s.flee_since >= C.FOOT_STYLE_S then
+            s.flee_rate = true
+            local ok = V.ai("footrate", "PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", s.driver, C.FOOT_MOVE_RATE)
+            log(string.format("foot flee ERROR: no run with style %d (%.1f m/s), fallback move rate x%.1f (%s)",
+                C.FOOT_FLEE_STYLE, v, C.FOOT_MOVE_RATE, tostring(ok)))
         end
         if s.flee_again >= C.FOOT_REISSUE_S then
             s.flee_again = 0
@@ -337,6 +349,12 @@ return function(M: any)
             log("foot chase: flee task unavailable, the person stays")
         end
         if s.stage == "foot_chase" then
+            -- the person got into a car and drives it (seen 2026-12-17): from here it is a car pursuit
+            local car = vehicle_of(s.driver)
+            if car ~= nil and M.driver_of(car) == s.driver then
+                V.foot_to_car(s, me, car)
+                return
+            end
             s.timer += dt
             V.foot_flee_tick(s, me, dt)
             if d <= C.FOOT_CATCH_M and vehicle_of(me) == nil then
@@ -364,6 +382,21 @@ return function(M: any)
             end
         end
         -- "stopped": prompt upkeep is shared with car stops (main update_stop)
+    end
+
+    function V.foot_to_car(s: Stop, me: string, car: string)
+        reset_rate(s)
+        s.foot, s.foot_flee, s.mind = false, false, nil
+        s.vehicle = car
+        s.max_v, s.boxed_timer, s.lost_timer = 0, 0, 0
+        s.record.stolen = true -- not their car
+        if V.plate_of ~= nil then
+            s.record.plate = V.plate_of(car)
+        end
+        call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
+        V.keep_driver(s.driver, true)
+        log("foot chase: " .. s.record.name .. " took a car, vehicle pursuit")
+        M.start_pursuit(s, me)
     end
 
     -- a stop on foot ends: the person goes back to their own business
@@ -529,6 +562,11 @@ return function(M: any)
                 finish_with_release(s)
             end },
         }
+        if s.cuffed then
+            table.insert(actions, { "Call prisoner transport", function()
+                V.arrest_to_transport(s)
+            end })
+        end
         local rows: { any } = {}
         for _, a in actions do
             table.insert(rows, a[1])

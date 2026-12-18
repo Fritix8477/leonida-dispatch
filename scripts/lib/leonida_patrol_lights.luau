@@ -72,7 +72,6 @@ return function(M: any)
         if not ok or runs ~= true then
             V.engine_on(veh)
         end
-        V.shop_light_log(veh)
     end
 
     function V.restart_lights(veh: string, why: string)
@@ -83,7 +82,7 @@ return function(M: any)
             log("lights: restart (" .. why .. "), pattern " .. st.pattern)
             return
         end
-        call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, false) -- toggle: off
+        call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", veh, false) -- toggle: off
         local _, now = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
         V.lights_restart_veh = veh
         log("lights: restart (" .. why .. "), off -> car says " .. tostring(now))
@@ -161,7 +160,7 @@ return function(M: any)
                 return
             end
             local sx, sy = (x :: number) - fx * 3.5, (y :: number) - fy * 3.5
-            local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32",
+            local ok, taken = pcall(V.create_ped,
                 C.GHOST_MODEL, sx, sy, z, 0.0)
             if not ok then
                 V.ghost_broken = true
@@ -221,7 +220,7 @@ return function(M: any)
             V.lights_restart_veh = nil
             local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
             if ok and on ~= true then
-                call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, true) -- toggle: on
+                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", veh, true) -- toggle: on
             end
             local _, now = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
             log("lights: restart, on -> car says " .. tostring(now))
@@ -347,8 +346,8 @@ return function(M: any)
         -- the same frame does nothing). IS_VEHICLE_SIREN_ON matches the screen. So
         -- call it only when the car is not already in the wanted state.
         local after_switch = "unchanged"
-        if now_on ~= lights_on then
-            call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, lights_on)
+        if now_on ~= lights_on or not lights_on then
+            call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", veh, lights_on)
             after_switch = says()
         end
         local after_mute = "-"
@@ -475,7 +474,7 @@ return function(M: any)
                 V.em_flips += 1
                 -- unmute first (muting first left the car dark), then the toggle
                 call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, false)
-                call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", veh, want_lights)
+                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", veh, want_lights)
                 log(string.format("emergency: flip %d towards stage %d (car says lights=%s)", V.em_flips, target, tostring(on)))
             end
         else

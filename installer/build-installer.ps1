@@ -1,21 +1,29 @@
-﻿# Builds LeonidaPatrolLauncher.exe (one self-contained window, mod files + logo embedded).
-# Needs only the .NET Framework compiler that ships with Windows.
+﻿# Builds LeonidaPatrolLauncher.exe (logo, VISE bundle, plugin and the list of mod files embedded).
+# The launcher downloads the mod files from the repo at tag v<version>. The list comes from the last commit, so for a
+# release: commit, then build, then tag that commit. -FilesUrl / -Out are for tests.
+# Needs only the .NET Framework compiler that ships with Windows, and git.
+param([string]$FilesUrl = "", [string]$Out = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "lp-installer-build"
+$tmp = Join-Path ([IO.Path]::GetTempPath()) "lp-installer-build-$PID"
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 New-Item -ItemType Directory $tmp | Out-Null
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Drawing
 
-# mod files
-$zipPath = Join-Path $tmp "payload.zip"
-$zip = [IO.Compression.ZipFile]::Open($zipPath, "Create")
-$src = Join-Path $root "scripts"
-Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne "lengths.txt" -and $_.FullName -notmatch '__pycache__' } | ForEach-Object {
-    $rel = $_.FullName.Substring($src.Length + 1).Replace('\', '/')
-    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, "Optimal") | Out-Null
+# mod files: "sha256|size|path" of every committed file in scripts\, with the bytes git serves
+$zipPath = Join-Path $tmp "scripts.zip"
+git -C $root -c core.autocrlf=false archive --format=zip -o $zipPath HEAD scripts
+if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
+if (git -C $root status --porcelain -- scripts) { Write-Warning "scripts\ has uncommitted changes: the built launcher will NOT download them" }
+$sha = [Security.Cryptography.SHA256]::Create()
+$zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+$lines = foreach ($e in $zip.Entries | Where-Object { $_.Name }) {
+    $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose()
+    "$([BitConverter]::ToString($sha.ComputeHash($ms.ToArray())).Replace('-', ''))|$($ms.Length)|$($e.FullName)"
 }
 $zip.Dispose()
+$listPath = Join-Path $tmp "files.txt"
+[IO.File]::WriteAllLines($listPath, [string[]]$lines)
 
 # logo: shrink the banner to 1416 px wide (2x the window) as JPEG
 $logoPath = Join-Path $tmp "logo.jpg"
@@ -41,15 +49,16 @@ $ig.DrawImage($img, (New-Object Drawing.Rectangle 0, 0, 256, 256), (New-Object D
 $ig.Dispose(); $img.Dispose(); $ib.Save($iconPng, [Drawing.Imaging.ImageFormat]::Png); $ib.Dispose()
 
 $version = (Get-Content (Join-Path $root "mods.json") -Raw | ConvertFrom-Json).version
-$cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw).Replace("@VERSION@", $version)
+if (-not $FilesUrl) { $FilesUrl = "https://raw.githubusercontent.com/Zockernext/leonida-patrol/v$version/" }
+if (-not $Out) { $Out = Join-Path $root "LeonidaPatrolLauncher.exe" }
+$cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw).Replace("@VERSION@", $version).Replace("@FILESURL@", $FilesUrl)
 $csPath = Join-Path $tmp "Installer.cs"
 [IO.File]::WriteAllText($csPath, $cs, (New-Object Text.UTF8Encoding($true)))
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$out = Join-Path $root "LeonidaPatrolLauncher.exe"
 $refs = @("/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll")
 $viseZip = Join-Path $PSScriptRoot "vise-bundle.zip"
 if (-not (Test-Path $viseZip)) { throw "installer\vise-bundle.zip is missing (the VISE Runner Bundle zip, see zwischenstand)" }
-$res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi")
+$res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$listPath,files.txt", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi")
 
 # pass 1: plain build, only used to draw the icon (same drawing code as the program)
 $probe = Join-Path $tmp "probe.exe"

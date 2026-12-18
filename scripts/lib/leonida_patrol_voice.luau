@@ -7,6 +7,7 @@ type Record = any
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
+    local vise = M.vise or vise -- tools/test_voice.luau passes a mock
     local log = M.log
     local player_ped = M.player_ped
     local pos = M.pos
@@ -19,33 +20,75 @@ return function(M: any)
     -- ---------------------------------------------------------------------------
     C.VOICE_DIR = "leonida_patrol/voice/"
     C.VOICE_GAP_S = 0.06
+    -- The officer's own lines ("j_" ids) come from VOICE_DIR/<jason|lucia>/ when that clip is listed here
+    -- with its measured length; every other clip stays the one in VOICE_DIR. Never list a guessed length.
+    C.VOICE_LEN_CHAR = {
+        jason = {
+            j_on_duty = 2.29, j_off_duty = 3.44, j_enroute = 3.32, j_stop = 2.59, j_tag = 0.44,
+            j_end = 1.62, j_pursuit = 4.49, j_custody = 3.85, j_cmd_hands = 1.65, j_cmd_out = 3.60,
+            j_cmd_still = 1.78, j_clear = 3.30, j_place_none = 0.94, j_id_1 = 4.62, j_id_2 = 4.76,
+            j_id_3 = 4.92, j_id_4 = 5.21, j_a = 0.44, j_b = 0.62, j_c = 0.43,
+            j_d = 1.03, j_e = 0.52, j_f = 0.65, j_g = 0.41, j_h = 1.26,
+            j_j = 0.53, j_k = 0.47, j_l = 0.37, j_m = 0.46, j_n = 0.60,
+            j_p = 0.35, j_r = 0.63, j_s = 0.55, j_t = 0.43, j_u = 0.70,
+            j_v = 0.98, j_w = 1.49, j_x = 0.57, j_y = 0.45, j_z = 0.62,
+            j_0 = 1.10, j_1 = 1.16, j_2 = 0.51, j_3 = 1.05, j_4 = 1.14,
+            j_5 = 0.86, j_6 = 0.66, j_7 = 1.04, j_8 = 0.86, j_9 = 0.48,
+            j_place_ambrosia = 1.02, j_place_balsero = 1.00, j_place_big_pine = 0.85, j_place_buckskin = 1.34, j_place_capri = 0.84,
+            j_place_civic = 1.27, j_place_dalton = 1.12, j_place_downtown = 0.93, j_place_draper = 1.12, j_place_gloriana = 1.24,
+            j_place_grayson = 0.74, j_place_hamlet = 0.78, j_place_key_lento = 1.02, j_place_la_perle = 0.90, j_place_millport = 0.90,
+            j_place_mountainside = 1.19, j_place_ocean_beach = 1.04, j_place_port_gellhorn = 1.16, j_place_ranchers = 0.75, j_place_salton = 0.77,
+            j_place_vice_beach = 0.92, j_place_airport = 1.37, j_place_waning_sands = 1.13, j_place_vice_city = 0.96, j_place_vice_dale = 0.89,
+            j_place_leonard = 1.09,
+        },
+        lucia = {
+            j_on_duty = 3.49, j_off_duty = 4.93, j_enroute = 4.16, j_stop = 3.14, j_tag = 0.73,
+            j_end = 0.70, j_pursuit = 6.37, j_custody = 4.66, j_cmd_hands = 2.23, j_cmd_out = 6.05,
+            j_cmd_still = 2.88, j_clear = 4.63, j_place_none = 1.66, j_id_1 = 7.14, j_id_2 = 6.56,
+            j_id_3 = 7.36, j_id_4 = 10.20, j_a = 0.57, j_b = 0.68, j_c = 0.52,
+            j_d = 0.58, j_e = 0.47, j_f = 1.66, j_g = 0.61, j_h = 0.62,
+            j_j = 0.67, j_k = 0.47, j_l = 0.47, j_m = 0.41, j_n = 0.69,
+            j_p = 0.43, j_r = 0.55, j_s = 0.54, j_t = 0.66, j_u = 0.78,
+            j_v = 0.50, j_w = 0.65, j_x = 0.54, j_y = 0.68, j_z = 0.64,
+            j_0 = 0.62, j_1 = 0.53, j_2 = 0.50, j_3 = 0.39, j_4 = 0.46,
+            j_5 = 0.48, j_6 = 0.56, j_7 = 0.52, j_8 = 0.37, j_9 = 0.59,
+            j_place_ambrosia = 1.00, j_place_balsero = 1.04, j_place_big_pine = 1.13, j_place_buckskin = 1.41, j_place_capri = 1.04,
+            j_place_civic = 1.58, j_place_dalton = 1.51, j_place_downtown = 1.38, j_place_draper = 1.37, j_place_gloriana = 1.95,
+            j_place_grayson = 0.87, j_place_hamlet = 0.78, j_place_key_lento = 1.32, j_place_la_perle = 1.41, j_place_millport = 1.02,
+            j_place_mountainside = 1.70, j_place_ocean_beach = 1.08, j_place_port_gellhorn = 1.78, j_place_ranchers = 0.93, j_place_salton = 0.90,
+            j_place_vice_beach = 1.00, j_place_airport = 1.81, j_place_waning_sands = 1.67, j_place_vice_city = 1.02, j_place_vice_dale = 1.28,
+            j_place_leonard = 1.23,
+        },
+    }
+    -- character hashes of PLAYER::_GET_PLAYER_CHARACTER_HASH (VISE example protagonist_switcher)
+    C.VOICE_CHARS = { [0x072B3FF4] = "jason", [0xD058819F] = "lucia" }
     C.VOICE_PLACE_M = 2500 -- farther than this from every place: "near your position"
     C.VOICE_LEN = {
-        intro_1 = 1.75,
-        intro_2 = 1.50,
-        kind_traffic = 1.72,
-        kind_stolen = 2.27,
-        kind_dui = 2.31,
-        kind_fugitive = 2.51,
-        kind_pursuit = 3.75,
-        kind_accident = 3.07,
-        j_cmd_hands = 1.77, j_cmd_out = 3.37, j_cmd_still = 1.93,
-        place_none = 0.93,
-        ask_1 = 1.93,
-        ask_2 = 1.99,
-        accept_1 = 4.60,
-        accept_2 = 4.48,
-        gone_1 = 3.84,
-        gone_2 = 3.42,
-        copy_1 = 1.41,
-        copy_2 = 1.26,
-        on_duty = 2.37,
-        off_duty = 3.05,
-        plate_clear = 2.24,
-        plate_issue = 3.08,
-        plate_stolen = 4.95,
-        pursuit = 4.88,
-        custody = 2.48,
+        intro_1 = 1.98,
+        intro_2 = 1.73,
+        kind_traffic = 1.49,
+        kind_stolen = 2.35,
+        kind_dui = 2.80,
+        kind_fugitive = 2.47,
+        kind_pursuit = 3.65,
+        kind_accident = 3.15,
+        j_cmd_hands = 1.71, j_cmd_out = 3.39, j_cmd_still = 1.80,
+        place_none = 0.95,
+        ask_1 = 2.15,
+        ask_2 = 2.17,
+        accept_1 = 5.69,
+        accept_2 = 5.06,
+        gone_1 = 4.59,
+        gone_2 = 3.66,
+        copy_1 = 1.61,
+        copy_2 = 1.55,
+        on_duty = 2.93,
+        off_duty = 3.88,
+        plate_clear = 2.26,
+        plate_issue = 3.10,
+        plate_stolen = 4.80,
+        pursuit = 5.44,
+        custody = 2.77,
         j_on_duty = 2.45,
         j_off_duty = 3.76,
         j_enroute = 3.26,
@@ -89,132 +132,132 @@ return function(M: any)
         j_7 = 0.43,
         j_8 = 0.19,
         j_9 = 0.43,
-        place_ambrosia = 0.96,
+        place_ambrosia = 1.25,
         j_place_ambrosia = 0.98,
         place_balsero = 0.96,
         j_place_balsero = 0.87,
-        place_big_pine = 1.04,
+        place_big_pine = 1.77,
         j_place_big_pine = 1.04,
-        place_buckskin = 1.13,
+        place_buckskin = 1.29,
         j_place_buckskin = 1.24,
-        place_capri = 0.87,
+        place_capri = 0.75,
         j_place_capri = 0.91,
-        place_civic = 1.39,
+        place_civic = 1.43,
         j_place_civic = 1.48,
-        place_dalton = 1.09,
+        place_dalton = 1.30,
         j_place_dalton = 1.32,
-        place_downtown = 1.18,
+        place_downtown = 1.03,
         j_place_downtown = 1.01,
-        place_draper = 1.12,
+        place_draper = 1.28,
         j_place_draper = 1.29,
-        place_gloriana = 1.35,
+        place_gloriana = 1.12,
         j_place_gloriana = 1.13,
-        place_grayson = 0.79,
+        place_grayson = 0.84,
         j_place_grayson = 0.95,
-        place_hamlet = 0.86,
+        place_hamlet = 0.95,
         j_place_hamlet = 0.81,
-        place_key_lento = 0.94,
+        place_key_lento = 1.14,
         j_place_key_lento = 0.90,
-        place_la_perle = 0.92,
+        place_la_perle = 1.01,
         j_place_la_perle = 0.91,
-        place_millport = 0.93,
+        place_millport = 0.80,
         j_place_millport = 0.92,
-        place_mountainside = 1.03,
+        place_mountainside = 1.26,
         j_place_mountainside = 1.05,
-        place_ocean_beach = 0.98,
+        place_ocean_beach = 1.12,
         j_place_ocean_beach = 1.18,
-        place_port_gellhorn = 1.11,
+        place_port_gellhorn = 1.29,
         j_place_port_gellhorn = 1.26,
-        place_ranchers = 0.83,
+        place_ranchers = 1.26,
         j_place_ranchers = 0.83,
-        place_salton = 0.71,
+        place_salton = 0.84,
         j_place_salton = 0.88,
-        place_vice_beach = 1.00,
+        place_vice_beach = 1.20,
         j_place_vice_beach = 1.02,
-        place_airport = 1.30,
+        place_airport = 1.39,
         j_place_airport = 1.39,
-        place_waning_sands = 1.02,
+        place_waning_sands = 1.27,
         j_place_waning_sands = 1.17,
-        place_vice_city = 0.89,
+        place_vice_city = 1.02,
         j_place_vice_city = 1.19,
-        place_vice_dale = 1.06,
+        place_vice_dale = 0.93,
         j_place_vice_dale = 1.00,
-        place_leonard = 1.11,
+        place_leonard = 1.24,
         j_place_leonard = 1.30,
-        id_clear_1 = 4.43,
-        id_clear_2 = 3.32,
-        id_wanted_1 = 6.35,
-        id_wanted_2 = 4.93,
-        id_license_1 = 3.76,
-        id_clear_3 = 3.98,
-        id_clear_4 = 4.12,
-        id_wanted_3 = 5.42,
-        id_wanted_4 = 5.08,
+        id_clear_1 = 4.79,
+        id_clear_2 = 3.88,
+        id_wanted_1 = 6.40,
+        id_wanted_2 = 5.60,
+        id_license_1 = 3.81,
+        id_clear_3 = 3.56,
+        id_clear_4 = 4.16,
+        id_wanted_3 = 5.93,
+        id_wanted_4 = 5.20,
         id_license_2 = 4.97,
-        id_license_3 = 4.35,
-        id_license_4 = 4.44,
+        id_license_3 = 4.19,
+        id_license_4 = 4.73,
         j_id_1 = 4.68,
         j_id_2 = 5.48,
         j_id_3 = 4.81,
         j_id_4 = 5.41,
-        ch_u1_1 = 2.83,
-        ch_u1_2 = 4.20,
-        ch_u1_3 = 2.93,
-        ch_u1_4 = 4.13,
-        ch_u1_5 = 3.09,
-        ch_u1_6 = 2.46,
-        ch_u1_7 = 2.85,
-        ch_u1_8 = 3.25,
-        ch_u1_9 = 2.79,
-        ch_u1_10 = 4.65,
-        ch_dcopy_1 = 2.21,
-        ch_u2_1 = 3.25,
-        ch_u2_2 = 4.56,
-        ch_u2_3 = 3.22,
-        ch_u2_4 = 4.42,
-        ch_u2_5 = 3.58,
-        ch_u2_6 = 3.05,
-        ch_u2_7 = 3.10,
-        ch_u2_8 = 3.80,
-        ch_u2_9 = 3.47,
-        ch_u2_10 = 5.02,
-        ch_dcopy_2 = 2.15,
-        ch_u3_1 = 2.70,
-        ch_u3_2 = 3.92,
-        ch_u3_3 = 2.54,
-        ch_u3_4 = 3.61,
-        ch_u3_5 = 3.19,
-        ch_u3_6 = 2.52,
-        ch_u3_7 = 2.71,
-        ch_u3_8 = 3.10,
-        ch_u3_9 = 2.59,
-        ch_u3_10 = 4.17,
-        ch_dcopy_3 = 2.24,
-        ch_u4_1 = 3.01,
-        ch_u4_2 = 4.66,
-        ch_u4_3 = 3.35,
-        ch_u4_4 = 4.49,
-        ch_u4_5 = 3.62,
-        ch_u4_6 = 2.88,
-        ch_u4_7 = 3.23,
-        ch_u4_8 = 3.60,
-        ch_u4_9 = 3.19,
-        ch_u4_10 = 5.50,
-        ch_dcopy_4 = 2.06,
-        ch_u5_1 = 2.72,
-        ch_u5_2 = 4.07,
-        ch_u5_3 = 2.76,
-        ch_u5_4 = 3.81,
-        ch_u5_5 = 3.03,
-        ch_u5_6 = 2.49,
-        ch_u5_7 = 2.72,
-        ch_u5_8 = 3.03,
-        ch_u5_9 = 2.66,
-        ch_u5_10 = 4.36,
-        ch_dcopy_5 = 1.97,
-        ch_d1 = 3.04,
-        ch_d2 = 3.70,
-        ch_d3 = 3.40,
+        ch_u1_1 = 3.30,
+        ch_u1_2 = 4.64,
+        ch_u1_3 = 3.62,
+        ch_u1_4 = 4.63,
+        ch_u1_5 = 3.62,
+        ch_u1_6 = 3.21,
+        ch_u1_7 = 3.80,
+        ch_u1_8 = 4.13,
+        ch_u1_9 = 3.49,
+        ch_u1_10 = 5.02,
+        ch_dcopy_1 = 2.78,
+        ch_u2_1 = 3.44,
+        ch_u2_2 = 5.16,
+        ch_u2_3 = 3.40,
+        ch_u2_4 = 4.41,
+        ch_u2_5 = 3.73,
+        ch_u2_6 = 3.03,
+        ch_u2_7 = 3.94,
+        ch_u2_8 = 4.39,
+        ch_u2_9 = 3.30,
+        ch_u2_10 = 5.00,
+        ch_dcopy_2 = 2.61,
+        ch_u3_1 = 3.05,
+        ch_u3_2 = 4.48,
+        ch_u3_3 = 3.60,
+        ch_u3_4 = 4.67,
+        ch_u3_5 = 3.54,
+        ch_u3_6 = 3.22,
+        ch_u3_7 = 3.38,
+        ch_u3_8 = 3.93,
+        ch_u3_9 = 3.46,
+        ch_u3_10 = 4.73,
+        ch_dcopy_3 = 3.07,
+        ch_u4_1 = 3.68,
+        ch_u4_2 = 5.33,
+        ch_u4_3 = 3.62,
+        ch_u4_4 = 4.88,
+        ch_u4_5 = 3.81,
+        ch_u4_6 = 3.64,
+        ch_u4_7 = 4.12,
+        ch_u4_8 = 4.40,
+        ch_u4_9 = 4.13,
+        ch_u4_10 = 5.57,
+        ch_dcopy_4 = 3.03,
+        ch_u5_1 = 3.46,
+        ch_u5_2 = 4.53,
+        ch_u5_3 = 3.30,
+        ch_u5_4 = 4.31,
+        ch_u5_5 = 3.37,
+        ch_u5_6 = 3.15,
+        ch_u5_7 = 3.45,
+        ch_u5_8 = 3.69,
+        ch_u5_9 = 3.17,
+        ch_u5_10 = 5.38,
+        ch_dcopy_5 = 2.78,
+        ch_d1 = 3.06,
+        ch_d2 = 3.54,
+        ch_d3 = 3.63,
     }
     -- area names with points (districts from vise-menu's world POI catalog plus the
     -- impound places); the nearest point names the area
@@ -258,6 +301,38 @@ return function(M: any)
     -- one of stem_1 .. stem_n (default 2)
     function V.voice_pick(stem: string, n: number?): string
         return stem .. "_" .. tostring(math.random(1, n or 2))
+    end
+
+    -- who the player is; anything else (cop body while on duty, native failing) keeps the last one
+    V.voice_char = "jason"
+    V.voice_char_wait = 0.0
+
+    local function watch_char(dt: number)
+        V.voice_char_wait -= dt
+        if V.voice_char_wait > 0 then
+            return
+        end
+        V.voice_char_wait = 1.0
+        local ok, hash = pcall(vise.native.call, "PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
+        if not ok then
+            V.voice_char_wait = math.huge
+            log("dispatch voice: character check off (" .. tostring(hash) .. ")")
+            return
+        end
+        local name = C.VOICE_CHARS[hash]
+        if name ~= nil and name ~= V.voice_char then
+            V.voice_char = name
+            log("dispatch voice: officer is " .. name)
+        end
+    end
+
+    -- character clips that would not play: the default one is used from then on
+    V.voice_missing = {} :: { [string]: boolean }
+
+    -- the character's own clip length, nil = use the default clip
+    local function own_len(id: string): number?
+        local set = C.VOICE_LEN_CHAR[V.voice_char]
+        return if set ~= nil and not V.voice_missing[V.voice_char .. "/" .. id] then set[id] else nil
     end
 
     -- replace whatever is being said with these clips (append = after it)
@@ -357,7 +432,7 @@ return function(M: any)
         local ask = V.voice_pick("j_id", 4)
         local wait = 3.0
         if V.voice_enabled and not V.voice_broken and C.VOICE_LEN[ask] ~= nil then
-            wait = C.VOICE_LEN[ask] + C.VOICE_GAP_S + 0.4
+            wait = (own_len(ask) or C.VOICE_LEN[ask]) + C.VOICE_GAP_S + 0.4
             V.say({ ask, reply })
         end
         V.id_reply = { wait = wait, text = text }
@@ -366,6 +441,7 @@ return function(M: any)
 
     -- every tick
     function V.update_voice(dt: number)
+        watch_char(dt)
         local pending = V.id_reply
         if pending ~= nil then
             pending.wait -= dt
@@ -382,6 +458,16 @@ return function(M: any)
             return
         end
         local id = table.remove(V.voice_queue, 1)
+        local len = own_len(id)
+        if len ~= nil then
+            local ok_own, played_own = pcall(vise.audio.play, C.VOICE_DIR .. V.voice_char .. "/" .. id .. ".opus")
+            if ok_own and played_own == true then
+                V.voice_wait = len + C.VOICE_GAP_S
+                return
+            end
+            V.voice_missing[V.voice_char .. "/" .. id] = true
+            log("dispatch voice: no " .. V.voice_char .. " clip " .. id .. " (" .. tostring(played_own) .. "), default used")
+        end
         local ok, played = pcall(vise.audio.play, C.VOICE_DIR .. id .. ".opus")
         if not ok or played ~= true then
             log("dispatch voice: could not play " .. id .. " (" .. tostring(played) .. "), voice off until reload")

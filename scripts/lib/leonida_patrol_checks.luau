@@ -118,8 +118,92 @@ return function(M: any)
         }
     end
 
+    -- ---------------------------------------------------------------------------
+    -- Glass design (V3, 2026-12-14, design/glass/02-05/Design.md): tokens RGBA 0-255 with the alpha as 0..1 for the kit.
+    -- The mock-up is absolute 2560 x 1440 pixels; V.gs() scales by the real screen height. Set C.UI_GLASS = false for the old card.
+    -- ---------------------------------------------------------------------------
+    C.UI_GLASS = true
+
+    -- scale of the glass mock-up (2560 x 1440): the kit draws in its own space (Draw.height()), NOT in game pixels
+    -- (screen_h made the first showroom panel twice as big, 2026-12-14)
+    function V.gs(): number
+        local h = V.UI.draw.height()
+        return if type(h) == "number" and h > 0 then h / 1440 else 1
+    end
+
+    -- the document card in the glass look: head (icon, title, status chip), rows, footer. Same data as the old card.
+    local function draw_doc_glass()
+        local c = V.card
+        local Draw = V.UI.draw
+        local s = V.gs()
+        local W = 512 * s
+        local pad = 24 * s
+        local x, y = Draw.width() - W - 52, (V.unit_bottom or 28) + 12
+        local put = function(text: string, tx: number, ty: number, n: number, face: string, col: any, align: string?, mw: number?)
+            V.put(text, tx, ty, n * s, face, col, align, mw)
+        end
+        local head_h = 62 * s
+        local body_h = if c.photo then (18 + 124 + 18) * s else (20 + 38 + #c.lines * 31 + 8) * s
+        local foot_h = 52 * s
+        local H = head_h + body_h + foot_h
+        Draw.round_rect(x, y, W, H, 12 * s, C.G_D)
+        -- head: ID outline icon, title, status chip
+        local ix, iy = x + pad, y + 18 * s
+        Draw.round_rect(ix, iy, 34 * s, 26 * s, 5 * s, C.G_P)
+        Draw.round_rect(ix + 2 * s, iy + 2 * s, 30 * s, 22 * s, 4 * s, C.G_INK)
+        Draw.rect(ix + 7 * s, iy + 8 * s, 9 * s, 9 * s, C.G_P)
+        Draw.rect(ix + 20 * s, iy + 9 * s, 8 * s, 2 * s, C.G_P)
+        Draw.rect(ix + 20 * s, iy + 15 * s, 8 * s, 2 * s, C.G_P)
+        local chip_col = if c.stamp_bad then C.G_H else C.G_C
+        local scap = V.cap(14 * s, "bold")
+        local sw = Draw.measure(c.stamp, scap, "bold", 0.6) + 24 * s + 20 * s
+        local cx = x + W - pad - sw
+        Draw.round_rect(cx, y + 14 * s, sw, 34 * s, 7 * s, C.G_S)
+        if c.stamp_bad then
+            put("!", cx + 20 * s, y + 24 * s, 14, "bold", chip_col, "center")
+        else
+            Draw.shape("check", cx + 10 * s, y + 24 * s, 14 * s, 14 * s, chip_col)
+        end
+        put(c.stamp, cx + 32 * s, y + 24 * s, 14, "bold", chip_col, nil, sw - 38 * s)
+        put(c.band, ix + 46 * s, y + 21 * s, 18, "bold", C.G_W, nil, cx - ix - 56 * s)
+        Draw.rect(x + 20 * s, y + head_h, W - 40 * s, 2 * s, C.G_T)
+        -- body
+        local by = y + head_h + 18 * s
+        local tx = x + pad
+        if c.photo then
+            Draw.round_rect(tx, by, 100 * s, 124 * s, 8 * s, C.G_S)
+            Draw.shape("circle", tx + 30 * s, by + 18 * s, 40 * s, 44 * s, C.G_T)
+            Draw.round_rect(tx + 14 * s, by + 68 * s, 72 * s, 56 * s, 22 * s, C.G_T)
+            tx += 120 * s
+        else
+            by += 2 * s
+        end
+        local room = x + W - pad - tx
+        local ncap = if Draw.measure(c.name, V.cap(18 * s, "bold"), "bold") > room then 14 else 18
+        put(c.name, tx, by, ncap, "bold", C.G_W, nil, room)
+        local ly = by + 38 * s
+        for _, line in c.lines do
+            put(line, tx, ly, 14, "plain", C.G_M, nil, room)
+            ly += 31 * s
+        end
+        -- footer
+        local fy = y + head_h + body_h
+        Draw.rect(x + 20 * s, fy, W - 40 * s, 2 * s, C.G_T)
+        local fx = x + pad
+        local ty = fy + 19 * s
+        if c.foot_l_bad then
+            Draw.shape("circle", fx, ty - 3 * s, 22 * s, 22 * s, C.G_H)
+            put("!", fx + 11 * s, ty, 14, "bold", C.G_INK, "center")
+            fx += 32 * s
+        end
+        put(c.foot_l, fx, ty, 14, if c.foot_l_bad then "bold" else "plain", if c.foot_l_bad then C.G_H else C.G_M, nil, W * 0.6)
+        if c.foot_r ~= "" then
+            put(c.foot_r, x + W - pad, ty, 14, "plain", C.G_M, "right")
+        end
+    end
+
     -- draws V.card top right with the UI kit (game font; called from V.kit_hud)
-    function V.draw_doc()
+    local function draw_doc_classic()
         local c = V.card
         if c == nil then
             return
@@ -181,6 +265,17 @@ return function(M: any)
         UI.text(c.foot_l, fx, fy, { size = small, capline = true, color = foot_color, face = foot_face })
         if c.foot_r ~= "" then
             UI.text(c.foot_r, x + W - 18, fy, { size = small, capline = true, color = ink, align = "right" })
+        end
+    end
+
+    function V.draw_doc()
+        if V.card == nil then
+            return
+        end
+        if C.UI_GLASS then
+            draw_doc_glass()
+        else
+            draw_doc_classic()
         end
     end
 

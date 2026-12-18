@@ -11,15 +11,15 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.5.0 or newer (the launcher adds it if it is missing) |
-| **Version** | 1.1.2, see the [changelog](CHANGELOG.md) |
-| **State** | 1.1.2. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
+| **Version** | 1.1.3, see the [changelog](CHANGELOG.md) |
+| **State** | 1.1.3. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 | **Fluxer**  | https://fluxer.gg/EOMffVjq |
 
 ## A shift in Leonida
 
 1. **Clock in.** Drive to one of your stations and use the **GO ON DUTY** prompt.
-   You get the uniform of the nearest officer, full health, armour and a fresh
+   You keep your own clothes (change in the locker room's Uniform shop) and get full health, armour and a fresh
    magazine. Police cars around you unlock, and the cops leave you alone.
 2. **Wait for the radio.** Every 45 to 110 seconds dispatch puts out a call:
    a traffic violation, a stolen car, a drunk driver, a wanted fugitive or a
@@ -39,7 +39,9 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 ## Getting started
 
 **Install.** Download **`LeonidaPatrolLauncher.exe`** from the
-[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest) and run it. It does everything:
+[latest release](https://github.com/Zockernext/leonida-patrol/releases/latest), put it in a folder of its own and run it.
+On install it downloads the mod files of its version from this repository into that folder (internet needed the first
+time; every file is checked, and files that are already there are not downloaded again). It does everything:
 it looks for your game runner (LarpCity, VODKA) and VISE, **installs VISE 0.5.2 for you if it is missing or older than 0.5.0**
 (the VISE bundle is inside the launcher), copies the mod into the `scripts` folder, installs the small plugin
 `leonida_native.asi` (uniform and weapon store; restart the game once) and sets three values in `vise.ini`:
@@ -85,7 +87,7 @@ Custom Menus** → **Leonida Patrol: Places** and pick **Add police station here
 Do this once, in this order:
 
 1. **Go on duty.** Drive to the Key Lento Police Department (or a station you
-   added) and use the **GO ON DUTY** prompt. You get the uniform, health, armour
+   added) and use the **GO ON DUTY** prompt. You get health, armour
    and ammo, and $500 duty pay to start with.
 2. **Open the locker room.** On duty, the same prompt at the station now reads
    **LOCKER ROOM**. It sells armour, a first aid kit and ammo, and holds the
@@ -118,7 +120,7 @@ Keyboard keys shown are the defaults; change them in the launcher (Controls page
 | LB + D-pad Down | Alt+P | Go on or off duty (at a station) |
 | D-pad Right | Alt+Y | Take the call dispatch is offering |
 | D-pad Left | Alt+R | Pull over the call's car, or the car in front of you |
-| – | Alt+B | Request backup |
+| Hold D-pad Up | Alt+B | Request backup |
 | LB + D-pad Left | Alt+X | End the current call |
 | RB + D-pad Right | Alt+T | Call prisoner transport |
 | RB + D-pad Down | G (game key) | Siren: the game's own siren key |
@@ -132,8 +134,7 @@ learn this table.
 
 ## On the radio
 
-Dispatch and your officer have their own voices, made with
-[Piper](https://github.com/rhasspy/piper) and run through a radio filter.
+Dispatch and your officer have their own AI-generated voices, run through a radio filter.
 
 | When | Your officer says | Dispatch says |
 | :--- | :--- | :--- |
@@ -195,7 +196,7 @@ These parts are built but haven't been tested in the game. Expect bugs:
 - The driving AI uses commands that aren't verified for game build 1.0.2.1.
   Each group switches itself off after its first error (`driving ai '...' off`
   in `vise.log`).
-- Weapons come from the weapon store (the small plugin `leonida_native.asi` hands them out). There is no taser: the game refuses the Coil Shocker for the player.
+- Weapons are bought once in the weapon store and handed out at the start of every shift (the small plugin `leonida_native.asi` hands them out). The taser (Coil Shocker) has its own slot there.
 - The game gives no plate text or zone names, so tags are made up per stop and
   areas come from a list of named places.
 
@@ -206,13 +207,17 @@ The small plugin `plugins/leonida_native.asi` gives out weapons and builds the u
 ## Credits
 
 - Code: [GPL-3.0](LICENSE).
-- Dispatch voice (`voice\*.opus` except `j_*`): Piper voice
+- Dispatch and other units (`voice\*.opus` except `j_*`): **AI-generated voice**, made with
+  [Chatterbox](https://github.com/resemble-ai/chatterbox) from a reference spoken by the Piper voice
   [en_US-lessac-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/high),
   trained on the Blizzard 2013 Lessac data
   ([license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html)).
 - Officer voice (`voice\j_*.opus`): Piper voice
   [en_US-ryan-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan/high),
   trained on RyanSpeech, **CC BY-NC-SA 4.0**: no commercial use.
+- Jason's and Lucia's radio lines (`voice\jason\`, `voice\lucia\`): **AI-generated voice clones**, made with
+  [Chatterbox](https://github.com/resemble-ai/chatterbox) from short samples of the game's characters. They are not
+  recordings of the actors, and the actors and Rockstar Games have not approved them. Not part of the GPL license.
 - 10-codes: the Florida Highway Patrol list on RadioReference.
 - Built on [VISE](https://github.com/letilav0/VISE) and its UI kit.
 - `plugins/leonida_native.asi` (source in [`plugin-src`](plugin-src), built with the VISE C++ SDK): the weapon hand-out and outfit code are ported from vise-menu (MIT) by the VISE authors.

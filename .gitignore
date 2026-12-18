@@ -7,6 +7,7 @@ __pycache__/
 ROADMAP.md
 tools/
 scripts/leonida_patrol/voice/lengths.txt
+scripts/leonida_patrol/voice/*/lengths.txt
 
 # local dev notes (not for players)
 CLAUDE.md
@@ -17,3 +18,7 @@ LeonidaPatrolLauncher.exe
 
 # VISE bundle embedded in the launcher (built locally)
 installer/vise-bundle.zip
+
+design/
+CODEMAP.md
+checklisten/

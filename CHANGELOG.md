@@ -5,6 +5,50 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 1.1.3 – not released yet
+
+- The launcher is smaller and downloads the mod files itself from this repository into its own folder (internet needed on the first install).
+- Weapon store: your officer now holds the selected weapon and the camera moves in for a close look.
+- Locker room, weapon store and uniform shop: walking, shooting and the weapon wheel are blocked while they are open.
+
+- New dispatch voice: a female voice for dispatch and the other units, clearer radio sound, much louder than before.
+
+- Pursuit backup: units now drive up from around the chase, often ahead of the suspect, and join as the suspect reaches them. A police car that is already driving nearby takes the call before a new one is sent. Units are no longer set down into each other or into standing cars, and switching their lights on no longer makes the game stutter. A unit that fails to show up is tried a second time *(experimental)*.
+
+- Fix for VISE 0.8.0: officers can be spawned again (uniform shop, backup, suspects, hidden driver) when VISE itself refuses *(experimental)*.
+
+- Map: the mod has its own map symbols for stations, suspects, calls, prisoners, your partner, backup, radar hits, the showroom and your parked car *(experimental)*.
+
+- Weapon store: new full-screen look with a card and picture for every weapon.
+- Weapon store: instead of duty kits you now buy single weapons once and keep them. Pick your duty loadout (one sidearm, the taser, one long gun, one melee weapon; the taser is now its own item for $75); it is saved and handed out at the start of every shift; the knife or baton is your melee weapon *(experimental)*.
+
+- Fixed: removing people and cars no longer keeps asking the game about them afterwards, which could crash it.
+
+- Locker room: buying body armour also gives you the game's own Body Armor vest for the item wheel. It stays in your save *(experimental, needs VISE 0.7)*.
+
+- Fleeing suspects now drive like the game's own getaway drivers: slightly slower, no more swerves to spots off the road, and a new escape order only when the car is really stuck *(experimental)*.
+
+- Fixed: pursuit backup could appear right beside or inside your car. It now starts on the road behind you.
+- Pursuit backup keeps up: it drives round traffic, and a unit left behind rejoins behind you *(experimental)*.
+
+- Prisoner transport arrives much faster: it starts closer and goes round traffic instead of queuing *(experimental)*.
+
+- Suspects have personalities: coward, hothead, gambler, cold pro, drunk, loudmouth, runaway, stubborn, maniac or clever. They change how a driver flees and gives up *(experimental)*.
+- Backup menu: hold D-pad Up on duty to pick a unit from pictures at the bottom of the screen. Driving stays yours while it is open *(experimental)*.
+
+- Fixed: backup units could arrive as plain vans or riot vans instead of patrol cars.
+
+- Dispatch calls: every call now has three written wordings. A place far away is also named correctly for traffic accidents.
+- Suspect marker: it now shrinks with distance and its label sits above it, so the car you are chasing stays visible. A far target that is off screen shows as a dot at the screen edge with the distance *(experimental)*.
+- Pointing a gun: raised hands should now show and stay up while you aim. Arrests: a driver is pulled out of the car, an arrest animation plays and the person is handcuffed *(experimental)*.
+- Button hints now follow what you play with: keyboard keys without a controller or after a key press, controller buttons after a button press. This includes the patrol car shop *(experimental)*.
+- Foot chase: if the suspect takes a car, it turns into a vehicle pursuit. Suspects should run instead of walk *(experimental)*.
+- Calls on foot: suspects are now placed at street level, no longer on shop roofs *(experimental)*.
+- Patrol car shop: the short freeze while browsing and buying should be gone, the car's parts are now read over several frames *(experimental)*.
+- **The story pauses while you are on duty** *(experimental)*: the game is told a mission is running, so story calls should not come in. Do not go on duty in the middle of a story mission.
+- **Backup menu (Alt+B or F4) knows the situation** *(experimental)*: send two units after a fleeing car, or have a unit park behind the car you stopped. Up to three units at once. Roadblocks are not available yet. A unit that cannot be sent no longer costs you the cooldown.
+- After an arrest the stop menu now has **Call prisoner transport**: you no longer have to drive the prisoner yourself. A police van drives up, an officer gets out, takes the prisoner to the van and drives off *(experimental)*.
+
 ## 1.1.2 – 2026-12-14
 
 - Launcher: the new "Start as Series S" switch (1.1.1) sat behind the buttons and could not be seen. It now has its own

@@ -180,7 +180,7 @@ return function(M: any)
             V.ev_timer = 120
             return
         end
-        V.event = { def = def, car = c.h, drv = c.drv, t = 0.0, blip = follow_blip(c.h, C.COLOR_YELLOW), re = 6.0 }
+        V.event = { def = def, car = c.h, drv = c.drv, t = 0.0, blip = follow_blip(c.h, C.COLOR_YELLOW, "radar_hit"), re = 6.0 }
         V.plate_of(c.h)
         log(string.format("event: %s started, car %.0f m away", def.id, c.d))
         hint("TRAFFIC EVENT", def.text .. " Pull it over.", 7)

@@ -7,12 +7,9 @@ return function(M: any)
     local C: any, V: any = M.C, M.V
     local log = M.log
     local call = M.call
-    local dist_between = M.dist_between
     local vehicle_of = M.vehicle_of
     local is_dead = M.is_dead
-    local is_cop_quiet = M.is_cop_quiet
     local hint = M.hint
-    local find_officer = M.find_officer
 
     -- ---------------------------------------------------------------------------
     -- Uniform (VISE 0.4.0: VISE::_LOAD_OUTFIT_COLLECTION, luau-cookbook
@@ -23,7 +20,7 @@ return function(M: any)
     -- Off duty: put the own copy back on. The officer copy is kept for the session.
     -- Collection ids survive a script reload (storage), so a hot reload in uniform
     -- can still give the own clothes back later.
-    V.uniform_enabled = vise.storage.get("uniform_on_duty") ~= false
+    V.uniform_enabled = vise.storage.get("uniform_auto") == true -- default: own clothes until the shop is used
     V.uniform_off = false -- an outfit native failed: off until the game restarts
     V.own_coll = vise.storage.get("uniform_own_coll") -- number?: the player's own clothes
     V.cop_coll = vise.storage.get("uniform_head_coll") -- number?: an officer's outfit with the player's own head
@@ -38,6 +35,7 @@ return function(M: any)
     -- the player's own clothes and old collection ids mean nothing any more
     function V.forget_uniform()
         V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
+        V.officers, V.fetch, V.look_want, V.look_t = {}, nil, false, nil
         vise.storage.remove("uniform_custom_coll")
         vise.storage.remove("uniform_own_coll")
         vise.storage.remove("uniform_head_coll")
@@ -50,10 +48,48 @@ return function(M: any)
         log("uniform on duty is on: 'become a station officer' switched off")
     end
     V.dress = nil -- the outfit being loaded: { coll, req, waited, what }
+    -- the department uniforms of the locker: the officer model per sex (kit_asset in Library\library\Uniform-items.csv)
+    C.UNIFORMS = {
+        { name = "Key Lento Patrol",
+            m = "0x48FA43A3052A9F80", -- vise-validate: model-hash
+            f = "0x36CB5213A45139F9" }, -- vise-validate: model-hash
+        { name = "KC Patrol",
+            m = "0x5F3CE8B799B5FDBD", -- vise-validate: model-hash
+            f = "0x3B070EE77EACCE7E" }, -- vise-validate: model-hash
+        { name = "Key Lento Marine",
+            m = "0x22E42094ED6623D4", -- vise-validate: model-hash
+            f = "0x771F3F79D38015C0" }, -- vise-validate: model-hash
+        { name = "Armored SWAT",
+            m = "0xE30935864A8FDB5A" }, -- vise-validate: model-hash
+    }
+    V.uniform_pick = vise.storage.get("uniform_pick") or 1
+    if C.UNIFORMS[V.uniform_pick] == nil then
+        V.uniform_pick = 1
+    end
+    -- Uniform shop rows. slots = the game's item categories (LeonidaNative kCategories), optional = can be left off
+    C.SHOP = {
+        { id = "full", text = "Whole uniform", info = "Changes everything at once." },
+        { id = "hat", text = "Headgear", slots = "9925C067,119F1244", optional = true },
+        { id = "mask", text = "Mask", slots = "7505EF42,B8F8D0AE,BF718B3A", optional = true, only = { 4 } },
+        { id = "eyes", text = "Glasses", slots = "D49A5421,7A4CDFC3", optional = true },
+        { id = "top", text = "Top", slots = "1B3E549C,B7174333,3F50F104,690FFEE0,70D4BE6A,B82D0DBA,E06D30CE,34596CE1" },
+        { id = "vest", text = "Vest", slots = "485EE834,AC641C9A,F8BB65BE,62835DE4", optional = true, only = { 3, 4 } },
+        { id = "legs", text = "Trousers", slots = "1D4C528A,917311A8" },
+        { id = "feet", text = "Shoes", slots = "777EC6EF,D7C6BADD" },
+        { id = "hands", text = "Gloves", slots = "EABE0032", optional = true, only = { 4 } },
+        { id = "belt", text = "Belt", slots = "A6D134C6,44ED15BF,926E2995,CA21928E,DAE98552,CB9390D3,E193801E", optional = true },
+        { id = "badge", text = "Badge and name", slots = "3F7F3587,31F606EB,F964BFB7,5374A87E", optional = true },
+    }
+    for _, row in C.SHOP do
+        row.info = row.info or "Left / right: take this part from another department."
+    end
+    V.pieces = vise.storage.get("uniform_pieces") or {} -- row id -> department number, 0 = left off
+    V.fetch = nil :: any -- { need, n, sex, colls, model, x, y, waited, ped } officers being copied
+    V.officers = {} :: any -- model -> { ped, coll, ours }: copied officers, kept while the shop is open
+    V.look_want = false -- a shop selection still to be put on (only the latest state counts)
+    V.look_t = nil :: number? -- seconds since the latest selection (for the timing log)
     V.uniform_retry = -1.0 -- seconds until the next look for an officer (-1: not looking)
-    V.uniform_tries = 0
     C.UNIFORM_RETRY_S = 15
-    C.UNIFORM_MAX_TRIES = 8
     C.OUTFIT_LOAD_GIVE_UP_S = 6
 
     function V.store_outfit_state()
@@ -102,8 +138,19 @@ return function(M: any)
         return nil
     end
 
+    -- The bought Body Armor goes into every uniform (the uniform takes all other clothes off). The same insert
+    -- native and variant as the plugin's uniform step uses.
+    local function add_vest(coll: number)
+        local ok, added = call("0x702229C7017811F7", "i32,u64->b", coll,
+            string.format("0x44E21C90%08X", V.vest_item :: number))
+        log(string.format("uniform: vest 0x%08X into the outfit: %s", V.vest_item :: number, tostring(ok and added)))
+    end
+
     -- starts loading a collection onto the player; what = "uniform" | "own"
     function V.outfit_put_on(coll: number, what: string): boolean
+        if what == "uniform" and V.vest_item ~= nil then
+            add_vest(coll)
+        end
         local ok, taken = pcall(vise.native.call, "VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", coll)
         if ok and taken == true then
             V.dress = { coll = coll, req = nil, waited = 0, what = what }
@@ -119,67 +166,210 @@ return function(M: any)
     -- Keeping the player's own head: never with MISC::_GET_ELEMENTS_OF_OUTFIT (vise-luau faulted right after it on
     -- 2026-12-11). Our plugin does it (V.make_look below, confirmed in game 2026-12-12).
 
-    function V.same_sex(a: string, b: string): boolean
-        local ok_a, ma = call("PED::IS_PED_MALE", "h->b", a)
-        local ok_b, mb = call("PED::IS_PED_MALE", "h->b", b)
-        local same = not (ok_a and ok_b) or ma == mb
-        log(string.format("uniform: officer male %s, player male %s -> %s",
-            if ok_b then tostring(mb) else "?", if ok_a then tostring(ma) else "?", if same then "take" else "skip"))
-        return same
+    local function sex_of(me: string): string
+        local ok, male = call("PED::IS_PED_MALE", "h->b", me)
+        return if ok and male == false then "f" else "m"
     end
 
-    local function find_cop(me: string): string?
-        -- the nearest officer on foot of the player's sex: first from the game's
-        -- list of people nearby, else from the circle scan the morph uses
-        local cop: string? = nil
-        local best_d = 60.0
-        local peds = V.nearby_peds(me)
-        local officers = 0
-        for _, p in peds do
-            if not is_dead(p) and vehicle_of(p) == nil and is_cop_quiet(p) then
-                officers += 1
-                local d = dist_between(me, p)
-                if d < best_d and V.same_sex(me, p) then
-                    cop, best_d = p, d
+    -- an officer on foot of this model near the player
+    local function find_model(me: string, model: string, x: number?, y: number?): string?
+        for _, p in V.nearby_peds(me) do
+            local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", p)
+            if ok and type(m) == "string" and m:upper() == model:upper() and not is_dead(p) and vehicle_of(p) == nil then
+                if x == nil then
+                    return p
+                end
+                local ok_c, px, py = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", p, true)
+                if ok_c and type(px) == "number" and (px - x) ^ 2 + (py - (y :: number)) ^ 2 < 16 then
+                    return p
                 end
             end
         end
-        log(string.format("uniform: nearby list %d people, %d officers on foot, picked %s", #peds, officers,
-            if cop ~= nil then string.format("one %.1f m away", best_d) else "none"))
-        if cop == nil then
-            V.officer_filter = function(ped: string): boolean
-                return V.same_sex(me, ped)
-            end
-            cop = find_officer(me)
-            V.officer_filter = nil
-        end
-        return cop
+        return nil
     end
 
-    -- The officer's clothes with the player's own head. Our plugin (LeonidaNative, op "uniform") works on `dst`:
-    --   with an officer nearby: dst = copy of the officer; his body parts go out, the player's go in, his clothes are
-    --   written to a file. Without the plugin dst simply stays the plain officer look.
-    --   without one: dst = copy of the player; his clothes go out, the saved uniform goes in (untested in game).
-    -- After C.HEAD_WAIT_S the look is put on.
+    -- The officer's clothes on the player's own body. Our plugin (LeonidaNative, op "uniform") works on a copy of the
+    -- player: their clothes come off, the officer's go on, then the shop's parts from the other officer copies. The items
+    -- only exist while such an officer is loaded, so with none nearby one is spawned, hidden, copied and deleted again
+    -- once the player is dressed.
     C.HEAD_WAIT_S = 1.2 -- the plugin looks at its command file every 0.1 s
-    V.head_job = nil :: any -- { t, sex, saved }
-    local function make_look(me: string, cop: string?): boolean
-        local ok, male = call("PED::IS_PED_MALE", "h->b", me)
-        local sex = if ok and male == false then "f" else "m"
-        if cop == nil and (V.own_coll == nil or vise.storage.get("uniform_saved_" .. sex) ~= true) then
+    C.FETCH_DRESS_S = 1.0 -- a spawned officer needs a moment before he is dressed
+    C.FETCH_GIVE_UP_S = 6
+    V.head_job = nil :: any -- { t }
+
+    local function model_of(dept: number, sex: string): string?
+        local u = C.UNIFORMS[dept]
+        return if u ~= nil then u[sex] else nil
+    end
+
+    local function base_dept(sex: string): number
+        return if model_of(V.uniform_pick, sex) ~= nil then V.uniform_pick else 1
+    end
+
+    local function drop_fetch()
+        V.fetch = nil
+    end
+
+    -- releases every officer copy and deletes the officers we spawned
+    function V.drop_officers()
+        for _, c in V.officers do
+            if c.ours then
+                V.delete_entity(c.ped)
+            end
+            V.outfit_release(c.coll)
+        end
+        V.officers = {}
+    end
+
+    -- the kept officer of this model, if still there (the items only exist while he is loaded)
+    local function kept(model: string): any
+        local c = V.officers[model]
+        if c == nil then
+            return nil
+        end
+        if vise.native.handle_valid(c.ped) then
+            local ok_e, there = call("ENTITY::DOES_ENTITY_EXIST", "h->b", c.ped)
+            if ok_e and there == true then
+                local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", c.ped)
+                if ok and type(m) == "string" and m:upper() == model:upper() then
+                    return c
+                end
+            end
+        end
+        V.outfit_release(c.coll)
+        V.officers[model] = nil
+        return nil
+    end
+
+    -- the officer for the next department in the job: a kept one, one nearby, else a spawned one
+    local function fetch_next(me: string, j: any): boolean
+        local model: string = model_of(j.need[j.n], j.sex) :: string
+        j.model, j.waited, j.x = model, 0.0, nil
+        local c = kept(model)
+        if c ~= nil then
+            j.ped = c.ped
+            j.waited = if c.coll ~= nil then C.FETCH_DRESS_S else 0.0
+            return true
+        end
+        j.ped = find_model(me, model)
+        if j.ped ~= nil then
+            V.officers[model] = { ped = j.ped, ours = false }
+            j.waited = C.FETCH_DRESS_S -- already dressed
+            return true
+        end
+        local ok_c, x, y, z = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", me, true)
+        local ok_f, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
+        if not ok_c or not ok_f or type(x) ~= "number" or type(fx) ~= "number" then
             return false
         end
-        V.cop_coll = V.outfit_copy(cop or me)
-        V.store_outfit_state()
-        if V.cop_coll == nil then
+        j.x, j.y = x - fx * 4, y - fy * 4
+        local ok, taken = pcall(V.create_ped, model, j.x, j.y, z, 0.0)
+        if not ok or taken ~= 1 then
+            log("uniform: officer spawn failed: " .. tostring(taken))
             return false
         end
-        if V.own_coll ~= nil and V.native_uniform ~= nil then
-            V.native_uniform(V.own_coll, V.cop_coll, sex, cop == nil)
-        end
-        V.head_job = { t = 0.0, sex = sex, saved = cop == nil }
         return true
     end
+
+    local function make_look(me: string): boolean
+        local sex = sex_of(me)
+        local need = { base_dept(sex) }
+        for _, dept in V.pieces do
+            if dept > 0 and model_of(dept, sex) ~= nil and table.find(need, dept) == nil then
+                table.insert(need, dept)
+            end
+        end
+        local j = { need = need, n = 1, sex = sex, colls = {} }
+        if not fetch_next(me, j) then
+            return false
+        end
+        V.fetch = j
+        return true
+    end
+
+    -- all copies are there: hand them to the plugin
+    local function put_together(me: string, j: any)
+        if V.look_want then -- the selection moved on: start over with the latest one, the officers are kept
+            drop_fetch()
+            return
+        end
+        if V.look_t ~= nil then
+            log(string.format("uniform: officers copied %.1f s after the selection", V.look_t))
+        end
+        local dst = if V.own_coll ~= nil and V.native_uniform ~= nil then V.outfit_copy(me) else nil
+        if dst == nil then
+            log("uniform: no plugin or no copy of the player, nothing changed")
+            drop_fetch()
+            return
+        end
+        V.outfit_release(V.cop_coll)
+        V.cop_coll = dst
+        V.store_outfit_state()
+        local parts: { string } = {}
+        for _, row in C.SHOP do
+            local dept = V.pieces[row.id]
+            local coll = if dept == 0 then 0 elseif dept ~= nil and dept ~= j.need[1] then j.colls[dept] else nil
+            if coll ~= nil then
+                table.insert(parts, coll .. ":" .. row.slots)
+            end
+        end
+        V.native_uniform(V.own_coll :: number, dst :: number, j.colls[j.need[1]], table.concat(parts, ";"))
+        V.head_job = { t = 0.0 }
+        j.done, j.waited = true, 0.0
+    end
+
+    local function update_fetch(me: string, dt: number)
+        local j = V.fetch
+        if j == nil then
+            return
+        end
+        j.waited += dt
+        if j.done then
+            -- the items only exist while the officers are loaded: keep them until the player is dressed
+            if (V.head_job == nil and V.dress == nil) or j.waited >= 10 then
+                drop_fetch()
+            end
+            return
+        end
+        local coll: number? = nil
+        if j.ped == nil then
+            j.ped = find_model(me, j.model, j.x, j.y)
+            if j.ped ~= nil then
+                V.officers[j.model] = { ped = j.ped, ours = true }
+                log(string.format("uniform: spawned officer found after %.1f s", j.waited))
+                call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", j.ped, true, true)
+                call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", j.ped, false)
+                -- in case the delete does not take: nothing to bump into, and it stays put
+                call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", j.ped, false, false, false)
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.ped, true)
+                j.waited = 0.0
+                return
+            elseif j.waited < C.FETCH_GIVE_UP_S then
+                return
+            end
+            log("uniform: spawned officer not found: " .. j.model)
+        elseif j.waited < C.FETCH_DRESS_S then
+            return
+        else
+            local c = kept(j.model)
+            if c ~= nil then
+                c.coll = c.coll or V.outfit_copy(c.ped)
+                coll = c.coll
+            end
+        end
+        if coll ~= nil then
+            j.colls[j.need[j.n]] = coll
+        elseif j.n == 1 then -- no base uniform: try again later
+            V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
+            drop_fetch()
+            return
+        end
+        j.n += 1
+        if j.need[j.n] == nil or not fetch_next(me, j) then
+            put_together(me, j)
+        end
+    end
+
     local function update_head(dt: number)
         local j = V.head_job
         if j == nil then
@@ -190,11 +380,10 @@ return function(M: any)
             return
         end
         V.head_job = nil
-        if V.cop_coll == nil or not M.on_duty() or V.dress ~= nil or V.uniform_worn then
+        if V.cop_coll == nil or not M.on_duty() or V.dress ~= nil then
             return
         end
         if V.outfit_put_on(V.cop_coll, "uniform") then
-            V.dress.look = j
             return
         end
         V.cop_coll = nil
@@ -202,13 +391,86 @@ return function(M: any)
         V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
     end
 
+    function V.piece_label(id: string): string
+        if id == "full" then
+            return C.UNIFORMS[V.uniform_pick].name
+        end
+        local dept = V.pieces[id]
+        return if dept == nil then "Standard" elseif dept == 0 then "None" else C.UNIFORMS[dept].name
+    end
+
+    -- uniform shop: the next (dir 1) or previous (-1) choice of a row, shown at once, put on by the tick
+    function V.change_piece(me: string, row: any, dir: number)
+        if V.uniform_off or V.story_ped ~= nil or V.morph_enabled then
+            hint("UNIFORM SHOP", "You can't change uniforms right now.", 3)
+            return
+        end
+        local pending = V.look_want or V.fetch ~= nil or V.head_job ~= nil or V.dress ~= nil
+        local sex = sex_of(me)
+        if row.id == "full" and not V.uniform_worn and not pending then
+            -- still in own clothes: first put on the saved pick
+        elseif row.id == "full" then
+            repeat
+                V.uniform_pick = (V.uniform_pick - 1 + dir) % #C.UNIFORMS + 1
+            until model_of(V.uniform_pick, sex) ~= nil
+            V.pieces = {}
+            vise.storage.set("uniform_pick", V.uniform_pick)
+        else
+            -- choices: nil (as the whole uniform), each other department, 0 (left off)
+            local list: { any } = { "std" }
+            for dept = 1, #C.UNIFORMS do
+                if dept ~= base_dept(sex) and model_of(dept, sex) ~= nil
+                    and (row.only == nil or table.find(row.only, dept) ~= nil) then
+                    table.insert(list, dept)
+                end
+            end
+            if row.optional then
+                table.insert(list, 0)
+            end
+            local at = table.find(list, V.pieces[row.id] or "std") or 1
+            local nxt = list[(at - 1 + dir) % #list + 1]
+            V.pieces[row.id] = if nxt == "std" then nil else nxt
+        end
+        vise.storage.set("uniform_pieces", V.pieces)
+        V.look_want, V.look_t = true, 0.0
+    end
+
+    -- true once when a selection is waiting and nothing is at work
+    function V.take_queued(): boolean
+        if not V.look_want or V.fetch ~= nil or V.head_job ~= nil or V.dress ~= nil then
+            return false
+        end
+        V.look_want = false
+        return true
+    end
+
+    local function apply_look(me: string)
+        if V.uniform_off or V.story_ped ~= nil or V.morph_enabled or not M.on_duty() then
+            return
+        end
+        V.outfit_release(V.custom_coll) -- the saved own look would win over the pick
+        V.custom_coll = nil
+        if V.own_coll == nil then
+            V.own_coll = V.outfit_copy(me)
+        end
+        V.store_outfit_state()
+        if not make_look(me) then
+            hint("UNIFORM SHOP", "No uniform to be had right now.", 4)
+        end
+    end
+
     function V.wear_uniform(me: string)
-        if not V.uniform_enabled or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil then
+        if not V.uniform_enabled or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
             return
         end
         if V.own_coll == nil then
             V.own_coll = V.outfit_copy(me)
             V.store_outfit_state()
+        end
+        -- wearing armour already (a vest put on before duty): the uniform keeps it
+        local ok_a, armoured = call("PED::_GET_PED_TOTAL_ARMOUR", "h->f32", me)
+        if ok_a and type(armoured) == "number" and armoured > 0 and C.VEST_ITEM ~= nil then
+            V.vest_item = if sex_of(me) == "f" then C.VEST_ITEM.f else C.VEST_ITEM.m
         end
         if V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
             V.dress.custom = true
@@ -224,24 +486,21 @@ return function(M: any)
         if V.uniform_off or V.morph_broken then
             return
         end
-        if make_look(me, find_cop(me)) then
+        if make_look(me) then
             V.uniform_retry = -1
             return
         end
-        V.uniform_tries += 1
-        if not V.uniform_off then -- keeps looking every 15 s while on duty (no try cap since 2026-12-11)
+        if not V.uniform_off then
             V.uniform_retry = C.UNIFORM_RETRY_S
-            if V.uniform_tries == 1 then
-                hint("UNIFORM", "No officer on foot nearby to take the uniform from. It goes on as soon as one is within 50 m.", 6)
-            end
-        else
-            V.uniform_retry = -1
         end
     end
 
     function V.take_off_uniform()
+        V.vest_item, V.vest_want = nil, false
         V.uniform_retry = -1
-        V.uniform_tries = 0
+        V.look_want, V.look_t = false, nil
+        drop_fetch()
+        V.drop_officers()
         if V.dress ~= nil and V.dress.what == "uniform" then
             V.dress = nil -- still loading: never mind
         end
@@ -251,6 +510,7 @@ return function(M: any)
             V.cop_coll = nil
         end
         if not V.uniform_worn then
+            V.uniform_worn = false
             V.outfit_release(V.own_coll) -- never needed
             V.own_coll = nil
             V.store_outfit_state()
@@ -275,7 +535,41 @@ return function(M: any)
                 end
             end
         end
+        if V.shop_pick ~= nil then
+            local pick = V.shop_pick
+            V.shop_pick = nil
+            V.change_piece(me, pick.row, pick.dir)
+        end
+        if V.look_t ~= nil then
+            V.look_t += dt
+        end
+        update_fetch(me, dt)
         update_head(dt)
+        -- bought on duty: the current look again, this time with the vest
+        if V.vest_want and V.dress == nil and V.head_job == nil and V.fetch == nil then
+            V.vest_want = false
+            if V.own_coll == nil then
+                V.own_coll = V.outfit_copy(me)
+            end
+            local coll = V.outfit_copy(me)
+            if coll ~= nil then
+                if V.outfit_put_on(coll, "uniform") then
+                    V.outfit_release(V.cop_coll)
+                    V.cop_coll = coll
+                else
+                    V.outfit_release(coll)
+                end
+                V.store_outfit_state()
+            end
+        end
+        if V.take_queued() then
+            apply_look(me)
+        end
+        -- officers are only kept for the open shop; otherwise they go once the player is dressed
+        if V.fetch == nil and not V.look_want and next(V.officers) ~= nil
+            and not (V.panel ~= nil and V.panel.id == "shop") then
+            V.drop_officers()
+        end
         if V.forget_look_want then
             V.forget_look_want = false
             V.outfit_release(V.custom_coll)
@@ -315,14 +609,12 @@ return function(M: any)
         V.dress = nil
         if ok and done then
             log(string.format("uniform: %s outfit on after %.1f s", d.what, d.waited))
+            if V.look_t ~= nil and d.what == "uniform" and not V.look_want then
+                log(string.format("uniform: on %.1f s after the selection", V.look_t))
+                V.look_t = nil
+            end
             if d.what == "uniform" then
                 V.uniform_worn = true
-                if d.look ~= nil then
-                    log("uniform: own head, " .. (if d.look.saved then "clothes from the saved file" else "clothes from an officer"))
-                    if not d.look.saved then
-                        vise.storage.set("uniform_saved_" .. d.look.sex, true)
-                    end
-                end
                 hint("UNIFORM", "Uniform on.", 3)
             else
                 V.uniform_worn = false
@@ -366,6 +658,19 @@ return function(M: any)
     -- keeps the officers calm instead. Always switched off here, so a session
     -- that had it on gets it back to normal.
     function V.join_police(me: string, on: boolean)
+        -- Story pause (user-approved unverified MISC::SET_MISSION_FLAG "b->", 2026-12-17): re-set every call on duty;
+        -- cleared only if we set it, there is no getter for a story mission's own flag. An error switches it off.
+        if not V.story_flag_broken and (on or V.story_flag_on) then
+            if call("MISC::SET_MISSION_FLAG", "b->", on) then
+                if V.story_flag_on ~= on then
+                    log("story pause: " .. tostring(on))
+                end
+                V.story_flag_on = on
+            else
+                V.story_flag_broken = true
+                log("story pause: SET_MISSION_FLAG failed, switched off")
+            end
+        end
         -- On duty the police ignore the player (2026-12-12): PLAYER::SET_POLICE_IGNORE_PLAYER "h,b->" (verified, toggles a
         -- bit in the player's wanted data, only police react to it). Unlike SET_EVERYONE_IGNORE_PLAYER it leaves
         -- suspects and civilians alone, so no "can't target" reticle. Switched off again when off duty / on unload.

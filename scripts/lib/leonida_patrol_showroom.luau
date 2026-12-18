@@ -150,7 +150,7 @@ return function(M: any)
             return
         end
         if V.shop_blip == nil then
-            V.shop_blip = M.GameUI.blip({ coords = { x = d.x, y = d.y, z = d.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE })
+            V.shop_blip = M.GameUI.blip({ coords = { x = d.x, y = d.y, z = d.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" })
         end
         local near = (d.x - x) ^ 2 + (d.y - (y :: number)) ^ 2 < C.SHOP_PROMPT_M ^ 2
         if not near or not M.on_duty() or V.show ~= nil or vehicle_of(me) ~= nil then
@@ -333,6 +333,7 @@ return function(M: any)
     -- starts loading the model at s.idx; the car appears a moment later (see load_step)
     local function bring_model(s: any)
         drop_car(s)
+        V.shop_read_job = nil
         s.phase, s.wait, s.note, s.total_s = "load", 0.0, nil, 0
         local own = s.own
         if own ~= nil and valid(own.car) then
@@ -392,6 +393,10 @@ return function(M: any)
                 hide(kept.car, false)
                 call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", kept.car, 2)
             elseif s.wait >= 0.5 then
+                local look = V.shop_looks[short(model)]
+                if look ~= nil and kept.look ~= look and not V.shop_read_step(kept.car) then
+                    return
+                end
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", kept.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
                 if kept.look ~= V.shop_looks[short(model)] then
@@ -446,9 +451,14 @@ return function(M: any)
             end
         elseif not valid(s.car) then
             fail(s, "The car is gone. Try the next one.", "car vanished in phase " .. s.phase)
+        elseif s.phase == "read" then -- A was pressed: the shop opens once the car is read
+            if V.shop_read_step(s.car) then
+                s.phase = "ready"
+                V.shop_start(s, s.car, model)
+            end
         elseif s.phase == "settle" then
-            if s.wait < 0.7 then
-                return -- its parts need a moment, and it drops onto its wheels
+            if s.wait < 0.7 or not V.shop_read_step(s.car) then
+                return -- its parts need a moment and it drops onto its wheels; then they are read
             end
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
@@ -460,6 +470,9 @@ return function(M: any)
                 s.phase = "look"
             end
         elseif s.phase == "look" then
+            if V.shop_looks[short(model)] ~= nil and not V.shop_read_step(s.car) then
+                return
+            end
             V.shop_apply(s.car) -- the look you paid for, if any (a tick of its own: step budget)
             V.shop_pool[short(model)] = { car = s.car, look = V.shop_looks[short(model)] }
             save_pool()
@@ -475,6 +488,7 @@ return function(M: any)
             return
         end
         V.show = nil
+        V.shop_read_job = nil
         if s.shop ~= nil then
             V.shop_revert(s) -- the car stays in the world: nobody paid for these changes
         end
@@ -656,7 +670,7 @@ return function(M: any)
     local function buy(me: string, s: any)
         local model = s.models[s.idx]
         if V.owned_models[model] then
-            V.shop_start(s, s.car, model)
+            s.phase = "read"
             return
         end
         local offer = offer_of(model)
@@ -675,7 +689,7 @@ return function(M: any)
         V.own_model(model)
         V.unlocked[s.car] = true -- own_model forgot all cars; this one stays locked until it is taken
         log("showroom: bought " .. name .. " model " .. model)
-        V.shop_start(s, s.car, model) -- it is yours: straight on to its equipment
+        s.phase = "read" -- it is yours: straight on to its equipment
     end
 
     local function step(me: string, dt: number, s: any)
@@ -773,33 +787,69 @@ return function(M: any)
         local locked = M.xp() < offer.xp
         local UI = V.UI
         local Draw = UI.draw
-        local cx = Draw.width() / 2
-        local top = Draw.height() - 330
-        V.draw_shade("mid", cx - 520, 1040, top - 40, top + 250, 0.7)
-        local kicker = string.format("PATROL CAR SHOP  ·  %d / %d", s.idx, #s.models)
-        local kw = V.draw_chip(kicker, 0, 0, 13, C.HUD_CHIP_BLUE, false, true)
-        V.draw_chip(kicker, cx - kw / 2, top, 13, C.HUD_CHIP_BLUE, false)
-        UI.text(offer.name, cx, top + 54, { size = Draw.cap_size(34, "condensed"),
-            face = "condensed", capline = true, tracking = 1.0, align = "center" })
-        local price = string.format("$%d", offer.price)
-        local rank = "RANK  " .. string.upper(rank_name(offer.xp))
-        local csize = Draw.cap_size(18, "condensed")
-        UI.text(price .. "     ·     " .. rank, cx, top + 112, { size = csize, face = "condensed", capline = true,
-            tracking = 1.4, align = "center", color = if locked then C.HUD_RED else C.HUD_SOFT })
-        local owned = V.owned_models[model] == true
-        local state = if s.own ~= nil and s.own.model == model then "YOUR CAR" elseif owned then "YOURS" elseif locked then "LOCKED" else string.format("YOU HAVE $%d", V.pay)
-        UI.text(state, cx, top + 146, { size = csize, face = "condensed", capline = true, tracking = 1.4,
-            align = "center", color = if locked and not owned then C.HUD_RED else { 120, 220, 150, 1 } })
-        local psize = Draw.cap_size(15, "plain")
-        local keys = if s.phase == "failed" then "LB / RB  next car      B  leave"
-            elseif s.phase ~= "ready" then "The car is on its way...      B  leave"
-            elseif owned then "LB / RB  next car      A  customize      X  take it      B  leave"
-            else "LB / RB  next car      A  buy      B  leave"
-        if s.note ~= nil then
-            UI.text(s.note, cx, top + 232, { size = psize, capline = true, align = "center", color = { 255, 190, 120, 1 } })
+        -- glass design V3 (design/glass/02-05, Showroom): bottom centre, 1080 x 240 at 2560 x 1440, scaled by the screen height
+        local sc = V.gs()
+        local PW, PH = 1080 * sc, 240 * sc
+        local px, py = (Draw.width() - PW) / 2, Draw.height() - 64 * sc - PH
+        local put = function(text: string, tx: number, ty: number, n: number, face: string, col: any, align: string?, mw: number?)
+            V.put(text, tx, ty, n * sc, face, col, align, mw)
         end
-        UI.text(keys, cx, top + 200, { size = psize, capline = true,
-            align = "center", color = C.HUD_SOFT })
+        Draw.round_rect(px, py, PW, PH, 12 * sc, C.G_D)
+        put(string.format("PATROL CAR SHOP   /   %d OF %d", s.idx, #s.models), px + 32 * sc, py + 22 * sc, 13, "plain", C.G_M, nil, 460 * sc)
+        put(offer.name, px + 30 * sc, py + 58 * sc, 30, "bold", C.G_W, nil, 600 * sc)
+        put(string.format("$%d", offer.price), px + PW - 32 * sc, py + 30 * sc, 26, "bold", C.G_W, "right")
+        local owned = V.owned_models[model] == true
+        local state = if s.own ~= nil and s.own.model == model then "YOUR CAR" elseif owned then "YOURS"
+            elseif locked then "RANK " .. string.upper(rank_name(offer.xp)) .. " REQUIRED" else string.format("YOU HAVE $%d", V.pay)
+        local bad = locked and not owned
+        local scol = if bad then C.G_H else C.G_C
+        local rx = px + PW - 32 * sc
+        put(state, rx, py + 91 * sc, 16, "bold", scol, "right", 300 * sc)
+        if bad then -- a padlock: shackle outline over a body, drawn with two round boxes and a block
+            local lw = Draw.measure(state, V.cap(16 * sc, "bold"), "bold")
+            local lx, ly = rx - lw - 34 * sc, py + 87 * sc
+            Draw.round_rect(lx + 3 * sc, ly, 14 * sc, 14 * sc, 6 * sc, C.G_H)
+            Draw.round_rect(lx + 6 * sc, ly + 3 * sc, 8 * sc, 12 * sc, 4 * sc, C.G_D)
+            Draw.round_rect(lx, ly + 8 * sc, 20 * sc, 15 * sc, 3 * sc, C.G_H)
+        end
+        if s.note ~= nil then
+            put(s.note, px + 32 * sc, py + 104 * sc, 14, "plain", C.G_H, nil, 560 * sc)
+        end
+        Draw.rect(px + 32 * sc, py + 143 * sc, PW - 64 * sc, 2 * sc, C.G_T)
+        -- key hints: a dark cap, then what it does
+        local hy = py + 177 * sc
+        local kh = 30 * sc
+        local cx = px + 32 * sc
+        local key = function(control: string)
+            local label = V.label(control)
+            local ks = V.cap(12 * sc, "bold")
+            local kw = math.max(Draw.measure(label, ks, "bold") + 18 * sc, 32 * sc)
+            Draw.round_rect(cx, hy, kw, kh, 5 * sc, C.G_S)
+            put(label, cx + kw / 2, hy + 9 * sc, 12, "bold", C.G_W, "center")
+            cx += kw + 6 * sc
+        end
+        local act = function(label: string, col: any)
+            put(label, cx + 4 * sc, hy + 7 * sc, 15, "bold", col)
+            cx += Draw.measure(label, V.cap(15 * sc, "bold"), "bold") + 8 * sc + 34 * sc
+        end
+        if s.phase ~= "failed" and s.phase ~= "ready" and s.phase ~= "read" then
+            put("The car is on its way...", cx, hy + 7 * sc, 15, "plain", C.G_M)
+            cx += 300 * sc
+        else
+            key("shop_prev")
+            key("shop_next")
+            act("Switch", C.G_W)
+            if s.phase ~= "failed" then
+                key("shop_change")
+                act(if owned then "Customize" else "Buy", if bad then C.G_M else C.G_W)
+                if owned then
+                    key("shop_pay")
+                    act("Take", C.G_W)
+                end
+            end
+        end
+        key("shop_back")
+        act("Leave", C.G_W)
     end
 
     -- plain overlay panel, only when the kit HUD is off
@@ -822,6 +872,7 @@ return function(M: any)
         vise.ui.draw_rect(x0, y0, 520, 110, 0.03, 0.04, 0.055, 0.82, 10)
         vise.ui.draw_text(x0 + 20, y0 + 14, string.format("%s   ·   $%d   ·   rank %s", offer.name, offer.price,
             rank_name(offer.xp)), 0.95, 0.957, 0.969, 1)
-        vise.ui.draw_text(x0 + 20, y0 + 70, "LB / RB next car   ·   A buy / customize   ·   X take yours   ·   B leave", 0.79, 0.81, 0.83, 1)
+        vise.ui.draw_text(x0 + 20, y0 + 70, string.format("%s / %s next car   ·   %s buy / customize   ·   %s take yours   ·   %s leave", V.label("shop_prev"),
+            V.label("shop_next"), V.label("shop_change"), V.label("shop_pay"), V.label("shop_back")), 0.79, 0.81, 0.83, 1)
     end
 end

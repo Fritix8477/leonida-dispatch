@@ -219,13 +219,18 @@ return function(M: any)
 
     V.item_slot_cache = {} :: { [number]: number }
 
-    local function installed(veh: string, label: string): { any }?
+    -- The list in steps: each item is at least one native, a whole car (~150) in one tick hitched 250+ ms (2026-12-17).
+    function V.mods_start(veh: string, label: string): any?
         local items = read_hashes(label, "VEHICLE::_GET_MOD_ITEMS_ON_VEHICLE", "h,buf->", veh)
-        if items == nil then
-            return nil
-        end
-        local list: { any } = {}
-        for _, item in items do
+        return if items == nil then nil else { veh = veh, items = items, at = 1, list = {} }
+    end
+    -- checks up to n items, at least one, no longer than `secs`; true when job.list is complete
+    function V.mods_step(job: any, n: number, secs: number?): boolean
+        local veh, last = job.veh, math.min(#job.items, job.at + n - 1)
+        local till = if secs and vise.time then vise.time.clock() + secs else math.huge
+        job.ticks = (job.ticks or 0) + 1
+        for i = job.at, last do
+            local item = job.items[i]
             -- the slot of an item never changes: ask the game once (halves the natives of every later read, 2026-12-14: the
             -- shop lagged with ~300 native calls in one tick)
             local slot = V.item_slot_cache[item]
@@ -238,10 +243,22 @@ return function(M: any)
             end
             local oki, inst = pcall(vise.native.call, "VEHICLE::_IS_MOD_INSTALLED_ON_VEHICLE", "h,u32->b", veh, item)
             if ok and type(slot) == "number" and oki and inst == true then
-                table.insert(list, { slot, item })
+                table.insert(job.list, { slot, item })
+            end
+            job.at = i + 1
+            if till < math.huge and vise.time.clock() >= till then
+                break
             end
         end
-        return list
+        return job.at > #job.items
+    end
+    local function installed(veh: string, label: string): { any }?
+        local job = V.mods_start(veh, label)
+        if job == nil then
+            return nil
+        end
+        V.mods_step(job, math.huge)
+        return job.list
     end
 
     -- Police parts by slot (the item in a slot may differ per model). Montagne, seen by the user in game 2026-12-12.

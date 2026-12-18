@@ -1,7 +1,8 @@
 -- Leonida Patrol: the locker room at the station (2026-12-11). On duty the
 -- station prompt reads LOCKER ROOM and opens the game's list menu: buy gear
 -- with duty pay (earned with every XP the mod hands out, see add_xp), or go
--- off duty. Weapons come from the weapon store (rank loadouts, 2026-12-12): the
+-- off duty. Weapons come from the weapon store: bought once, kept, and the picked
+-- loadout is handed out every shift (2026-12-18). The
 -- native plugin (lib/leonida_patrol_native.luau) gives them, Luau cannot.
 -- Part of leonida_patrol.luau; the main script calls the returned function once
 -- with the helpers it needs.
@@ -41,10 +42,72 @@ return function(M: any)
         return true
     end
 
-    local function armour(me: string)
-        for zone = 0, 5 do
-            call("PED::_FORCE_SET_PED_ARMOUR_ON_BODY_PART", "h,f32,i32,b->", me, C.ARMOUR_PER_ZONE, zone, false)
+    -- Armour is vital 1. Its maximum stays 0 until the ped has an armour profile (learned from Kerosene, MIT).
+    -- Called by hash: VISE has wrong names for these. User approved 2026-12-17; an error switches armour off.
+    C.ARMOUR_PROFILE_NATIVE = "0x3A50383585BB93AA"
+    C.ARMOUR_PROFILE = 0xA15C4005 -- standard_player_armour
+    C.VITAL_MAX_NATIVE = "0x9B2B5774602469A3"
+    C.VITAL_GET_NATIVE = "0x8A0D044446E8FB87"
+    C.VITAL_SET_NATIVE = "0xC3357AF4A6E5DEC9"
+    C.ARMOUR_VITAL = 1
+    C.ARMOUR_WAIT_S = 0.75 -- between the profile and the fill
+    C.ARMOUR_TRIES = 5 -- one more look each second while there is no maximum
+    C.BOOSTS = { 0x11B52F05, 0x3ADCAB33 } -- Adrenaline, Painkillers
+    C.ITEM_GAP_S = 1.0 -- the plugin has one command slot
+    -- the raw return value, so the log tells "-1" from "nothing came back"
+    local function vital(hash: string, me: string, index: number): any
+        local ok, v = call(hash, "h,i32->f32", me, index)
+        if not ok then
+            V.armour_off = true
         end
+        return v
+    end
+    local function armour(me: string)
+        if V.armour_off then
+            return
+        end
+        if call(C.ARMOUR_PROFILE_NATIVE, "h,u32->", me, C.ARMOUR_PROFILE) then
+            V.armour_wait, V.armour_tries = C.ARMOUR_WAIT_S, C.ARMOUR_TRIES
+        else
+            V.armour_off = true
+            log("locker: armour profile failed, armour is off")
+        end
+    end
+    V.give_armour = armour
+    local function fill_armour(me: string)
+        local max = tonumber(vital(C.VITAL_MAX_NATIVE, me, C.ARMOUR_VITAL)) or 0
+        if max <= 0 and V.armour_tries > 0 and not V.armour_off then
+            V.armour_tries -= 1
+            V.armour_wait = 1
+            return
+        end
+        if max > 0 and not call(C.VITAL_SET_NATIVE, "h,f32,i32->", me, max, C.ARMOUR_VITAL) then
+            V.armour_off = true
+        end
+        local all = {}
+        for i = 0, 5 do
+            table.insert(all, string.format("%d=%s/%s", i, tostring(vital(C.VITAL_GET_NATIVE, me, i)),
+                tostring(vital(C.VITAL_MAX_NATIVE, me, i))))
+        end
+        local _, total = call("PED::_GET_PED_TOTAL_ARMOUR", "h->f32", me)
+        log("locker: vitals " .. table.concat(all, " ") .. ", total armour " .. tostring(total) ..
+            (if V.armour_off then " (off after an error)" else ""))
+        hint("LOCKER ROOM", if max > 0 then string.format("Body armour: %.0f.", max) else "No body armour yet.", 6)
+    end
+    -- The game's own Body Armor (Black) for Jason / Lucia (Kerosene wardrobe catalog). The VISE wardrobe add was
+    -- refused, so the plugin gives it like any item (stays in the save, user agreed 2026-12-17).
+    C.VEST_ITEM = { m = 0x63EEBFA8, f = 0xAA9DECEF }
+    local function queue_item(item: number)
+        if V.item_queue == nil then
+            V.item_queue, V.item_wait = {}, 0
+        end
+        table.insert(V.item_queue, item)
+    end
+    local function give_vest(me: string)
+        local ok_sex, male = call("PED::IS_PED_MALE", "h->b", me)
+        local item = if ok_sex and male == false then C.VEST_ITEM.f else C.VEST_ITEM.m
+        queue_item(item)
+        V.vest_item, V.vest_want = item, true -- worn at once (lib/leonida_patrol_uniform.luau)
     end
 
     local function heal(me: string)
@@ -56,7 +119,23 @@ return function(M: any)
     end
 
     local function ammo(me: string)
+        -- the reserve of every duty weapon carried, then the magazine in the hand (the refill alone did nothing in game)
+        for id, w in C.NATIVE_WEAPONS or {} do
+            if V.native_has ~= nil and V.native_has(me, id) then
+                local ok, kind = call("WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON", "h,u32->u32", me, w.key)
+                if ok and type(kind) == "number" and kind ~= 0 then
+                    call("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", me, kind, w.ammo, 0)
+                end
+            end
+        end
         call("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", me)
+    end
+
+    -- "health 150/200, armour 0", so a purchase shows what it did
+    local function status(me: string): string
+        local _, hp = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", me)
+        local _, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
+        return string.format("health %s/%s", tostring(hp), tostring(max_hp))
     end
 
     -- ---------------------------------------------------------------------
@@ -72,10 +151,7 @@ return function(M: any)
         if V.fav_model ~= nil and V.police_models[V.fav_model] ~= nil then
             return V.fav_model
         end
-        for m in V.police_models do
-            return m
-        end
-        return nil
+        return C.PATROL_CARS[1] -- not V.police_models: it also learns riot vans
     end
 
     local function mark_car(me: string, veh: string)
@@ -87,7 +163,7 @@ return function(M: any)
         if V.car_mark ~= nil then
             GameUI.remove_blip(V.car_mark.blip)
         end
-        local id = GameUI.blip({ coords = { x = x, y = y, z = z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE })
+        local id = GameUI.blip({ coords = { x = x, y = y, z = z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "my_car" })
         V.car_mark = { blip = id, veh = veh, t = 0 }
         hint("LOCKER ROOM", string.format("Your patrol car is parked %s away, marked in white.",
             string.lower(V.fmt_dist(dist_between(me, veh)))), 6)
@@ -237,7 +313,7 @@ return function(M: any)
     -- Refuel: the game's pump does not take police cars (seen 2026-12-11). At a gas
     -- station (V.places kind "gas" within C.FUEL_PLACE_M), the player on foot and the
     -- car they drove last (PLAYER::GET_PLAYERS_LAST_VEHICLE, verified) within
-    -- C.FUEL_CAR_M gets a REFUEL prompt. Filling = VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION (verified as _SET_MIN_FUEL_LEVEL,
+    -- C.FUEL_CAR_M gets a REFUEL prompt while standing at a pump (the game's own prompt). Filling = VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION (verified as _SET_MIN_FUEL_LEVEL,
     -- "h,f32->"; raising the minimum raises the level) to 1,
     -- a moment later back to 0 so the tank empties again as usual.
     -- ---------------------------------------------------------------------
@@ -258,6 +334,37 @@ return function(M: any)
         end
         for _, pl in V.places do
             if pl[5] == "gas" and ((pl[2] - (x :: number)) ^ 2 + (pl[3] - (y :: number)) ^ 2) <= C.FUEL_PLACE_M ^ 2 then
+                return true
+            end
+        end
+        return false
+    end
+
+    -- pump bodies from the research library (OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS, verified)
+    C.PUMP_M = 2.5
+    C.PUMP_MODELS = {
+        "0x6a61e4423a0a6a79", -- vise-validate: model-hash (gaspump)
+        "0x71b4f0705e39aee7", -- vise-validate: model-hash (247)
+        "0x9be05f1d13c82519", -- vise-validate: model-hash (arrow)
+        "0x8333f4b84ae5634e", -- vise-validate: model-hash (ltd)
+        "0xf2556000a1aab612", -- vise-validate: model-hash (ron)
+        "0x7b264d1a2b57ec04", -- vise-validate: model-hash (xero)
+        "0x21cba98b08ac645f", -- vise-validate: model-hash (vintage 01)
+        "0xc3a5c99056006201", -- vise-validate: model-hash (vintage 02)
+        "0x7db8c4d4a2163e56", -- vise-validate: model-hash (marina)
+    }
+
+    local function at_pump(me: string): boolean
+        local x, y, z = pos(me)
+        if x == nil then
+            return false
+        end
+        for _, model in C.PUMP_MODELS do
+            local ok, there = call("OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS", "v3,f32,u64,b->b", x, y, z, C.PUMP_M, model, false)
+            if not ok then
+                return true -- native failed: refuel anywhere at the station, as before
+            end
+            if there == true then
                 return true
             end
         end
@@ -296,16 +403,16 @@ return function(M: any)
         if V.fuel_timer > 0 then
             return
         end
-        V.fuel_timer = 1.0
+        V.fuel_timer = 0.5
         local car: string? = nil
         if vehicle_of(me) == nil then
             local ok, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
             if ok and type(last) == "string" and valid(last) and V.is_police_car(last)
-                and dist_between(me, last) <= C.FUEL_CAR_M and near_gas(me) then
+                and dist_between(me, last) <= C.FUEL_CAR_M and near_gas(me) and at_pump(me) then
                 car = last
             end
         end
-        if car == V.fuel_car and (car == nil or V.fuel_prompt ~= nil) then
+        if car == V.fuel_car and (car == nil or (V.fuel_prompt ~= nil and V.fuel_prompt:exists())) then
             return
         end
         drop_fuel_prompt()
@@ -313,27 +420,47 @@ return function(M: any)
             return
         end
         local target: string = car
-        local pr, err = GameUI.prompt_on(target, string.format("REFUEL  $%d", C.FUEL_PRICE), { x = 0, y = 0, z = 1 }, function()
+        local text = string.format("REFUEL  $%d", C.FUEL_PRICE)
+        local function refuel()
             V.want_refuel = target
-        end)
+        end
+        local pr, err = GameUI.group({ options = { { text = text, on_select = refuel } } })
+        if pr == nil then -- no native groups: the old floating prompt on the car
+            pr, err = GameUI.prompt_on(target, text, { x = 0, y = 0, z = 1 }, refuel)
+        end
         if pr == nil then
             log("fuel prompt: " .. tostring(err))
         end
         V.fuel_prompt, V.fuel_car = pr, target
     end
 
+    local update_loadout: (string, number) -> ()
+
     function V.update_locker(me: string, dt: number)
-        if V.store_busy ~= nil then
-            V.store_busy -= dt
-            if V.store_busy <= 0 then
-                V.store_busy = nil
+        if V.armour_wait ~= nil then
+            V.armour_wait -= dt
+            if V.armour_wait <= 0 then
+                V.armour_wait = nil
+                fill_armour(me)
+            end
+        end
+        if V.item_queue ~= nil and V.native_item ~= nil then
+            V.item_wait -= dt
+            if V.item_wait <= 0 then
+                local item = table.remove(V.item_queue, 1)
+                V.native_item(me, item, if table.find(C.BOOSTS, item) then 1 else nil)
+                V.item_wait = C.ITEM_GAP_S
+                if #V.item_queue == 0 then
+                    V.item_queue = nil
+                end
             end
         end
         if V.store_pick ~= nil then
             local i = V.store_pick
             V.store_pick = nil
-            V.store_buy(me, i)
+            V.armory_pick(i)
         end
+        update_loadout(me, dt)
         update_fuel(me, dt)
         local mk = V.car_mark
         if mk ~= nil then
@@ -391,11 +518,12 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     C.LOCKER_CAR_PRICE = 300
     C.LOCKER = {
-        { id = "armour", text = "Body armour", price = 150, info = "Fills all six armour zones." },
-        { id = "heal", text = "First aid kit", price = 75, info = "Back to full health." },
+        { id = "armour", text = "Body armour", price = 150, info = "Gives you body armour." },
+        { id = "heal", text = "First aid kit", price = 75, info = "Full health, adrenaline and painkillers." },
         { id = "ammo", text = "Ammo for your weapon", price = 50, info = "Reloads the weapon in your hand." },
         { id = "full", text = "Full restock", price = 225, info = "Body armour, first aid and ammo in one go." },
-        { id = "weapons", text = "Weapon store", closes = true, info = "Duty kits for your rank." },
+        { id = "uniform", text = "Uniform shop", closes = true, info = "Put your uniform together, piece by piece." },
+        { id = "weapons", text = "Weapon store", closes = true, info = "Buy weapons and pick your duty loadout." },
         { id = "repair", text = "Repair patrol car", price = 100, info = "Fixes and washes your patrol car outside." },
         { id = "refuel", text = "Refuel patrol car", price = C.FUEL_PRICE, info = "Fills the tank of your patrol car outside." },
         { id = "garage", text = "Bring my car", closes = true, info = "Puts the patrol car you own behind you." },
@@ -406,21 +534,110 @@ return function(M: any)
 
 
     -- ---------------------------------------------------------------------
-    -- Weapon store: duty loadouts by rank (untested in game). Rows stay greyed until the rank is reached.
-    -- The plugin hands the weapons out one after the other, the pistol ends up in hand. No taser: the game refuses the
-    -- Coil Shocker for the player on every route (log 2026-12-12), see zwischenstand.md.
+    -- Weapon store: every weapon is bought once and kept (storage "armory": owned[id], carry[slot] = id). The picked
+    -- loadout is handed out every shift; one sidearm, taser, long gun and melee weapon.
     -- ---------------------------------------------------------------------
-    C.LOADOUTS = {
-        { id = "sidearm", text = "Sidearm kit", info = "Duty pistol.", rank = 1, price = 100, guns = { "pistol" } },
-        { id = "patrol", text = "Patrol kit", info = "Pistol and knife.", rank = 2, price = 200, guns = { "knife", "pistol" } },
-        { id = "shotgun", text = "Traffic kit", info = "Pistol and shotgun.", rank = 3, price = 400, guns = { "shotgun", "pistol" } },
-        { id = "smg", text = "Response kit", info = "Pistol and SMG.", rank = 4, price = 600, guns = { "smg", "pistol" } },
-        { id = "full", text = "Full kit", info = "Pistol, shotgun and SMG.", rank = 5, price = 900, guns = { "shotgun", "smg", "pistol" } },
+    C.ARMORY = { -- order = card order of the design (sidearm, taser, long guns, melee); id = picture name
+        { id = "pistol", text = "Klose K17", slot = "side", rank = 1, price = 100, info = "Standard duty pistol." },
+        { id = "taser", text = "Coil Shocker", slot = "taser", rank = 1, price = 75, info = "Taser. Stops people without killing them." },
+        { id = "shotgun", text = "Girardi AZ1200", slot = "long", rank = 3, price = 300, info = "Patrol shotgun with a pump action." },
+        { id = "smg", text = "Vom Feuer VF5", slot = "long", rank = 4, price = 500, info = "Submachine gun for close calls." },
+        { id = "rifle", text = "Duke 556", slot = "long", rank = 5, price = 900, info = "Rifle for the worst days." },
+        { id = "baton", text = "Baton", slot = "melee", rank = 1, price = 25, info = "Melee. Replaces the knife." },
+        { id = "knife", text = "Combat Knife", slot = "melee", rank = 2, price = 50, info = "Melee. Replaces the baton." },
     }
+    C.LOADOUT_SETTLE_S = 2.0 -- quiet time after a pick or a body switch
+    C.LOADOUT_CLEAR_S = 1.0 -- between taking the old weapons and giving the new ones
+
+    local saved = vise.storage.get("armory")
+    V.armory = if type(saved) == "table" then saved else {}
+    V.armory.owned = V.armory.owned or {}
+    V.armory.carry = V.armory.carry or {}
+
+    V.loadout_gen = 0 -- a newer loadout (or going off duty) stops the older hand-out
+    V.loadout_wait = nil :: number? -- seconds of quiet left; nil = nothing to hand out
+    V.loadout_cleared = false
+
+    function V.request_loadout()
+        V.loadout_gen += 1
+        V.loadout_wait, V.loadout_cleared = C.LOADOUT_SETTLE_S, false
+    end
+
+    local function drop_loadout()
+        V.loadout_gen += 1
+        V.loadout_wait = nil
+    end
+
+    -- the pistol comes after the long gun so it ends up in hand; the taser last and only into a free place, so no
+    -- gun is thrown out
+    local function hand_out(me: string)
+        local guns: { string } = {}
+        for _, slot in { "melee", "long", "side", "taser" } do
+            table.insert(guns, V.armory.carry[slot]) -- an empty slot inserts nothing
+        end
+        if #guns == 0 then
+            return
+        end
+        local gen = V.loadout_gen
+        log("weapon store: loadout " .. table.concat(guns, " "))
+        local function step(i: number)
+            if gen ~= V.loadout_gen then
+                return
+            end
+            if i > #guns then
+                local got: { string } = {}
+                for _, id in guns do
+                    table.insert(got, id .. "=" .. tostring(V.native_has(me, id)))
+                end
+                log("weapon store: on the player now: " .. table.concat(got, " "))
+                if V.armory.carry.side ~= nil then
+                    V.native_arm(me, V.armory.carry.side)
+                end
+                return
+            end
+            local function next_gun()
+                step(i + 1)
+            end
+            if not V.native_give(me, guns[i], { on_done = next_gun, fit = if guns[i] == "taser" then "keep" else nil }) then
+                next_gun()
+            end
+        end
+        step(1)
+    end
+
+    -- every tick on duty. Waits for the officer switch and for the plugin's other work (one command slot):
+    -- weapons given earlier would land on the original, which is then hidden.
+    function update_loadout(me: string, dt: number)
+        if V.loadout_wait == nil then
+            return
+        end
+        if V.post_morph_timer >= 0 or V.return_ped ~= nil or V.item_queue ~= nil or V.vest_want
+            or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
+            V.loadout_wait = math.max(V.loadout_wait, C.LOADOUT_SETTLE_S)
+            return
+        end
+        V.loadout_wait -= dt
+        if V.loadout_wait > 0 then
+            return
+        end
+        if not V.loadout_cleared then
+            V.loadout_cleared = true
+            V.loadout_wait = C.LOADOUT_CLEAR_S
+            if C.CLEAR_ON_DUTY ~= false then
+                V.clear_weapons(me, "loadout")
+            end
+            return
+        end
+        V.loadout_wait = nil
+        if V.native_give ~= nil then
+            hand_out(me)
+        end
+    end
 
     -- Going off duty: the duty weapons are taken away. _REMOVE_ALL_PED_WEAPONS_OF_CATEGORY (verified h,i32,u32->)
     -- with the carry classes 1 to 3 (1.0.2.1 has no REMOVE_ALL_PED_WEAPONS). Switch: C.CONFISCATE ~= false.
     function V.confiscate_weapons(me: string)
+        drop_loadout()
         if C.CONFISCATE == false then
             return
         end
@@ -460,13 +677,10 @@ return function(M: any)
             return
         end
         local rows: { any } = {}
-        for _, l in C.LOADOUTS do
-            local label = string.format("%s: %s  ($%d)", l.text, string.lower(string.sub(l.info, 1, -2)), l.price)
-            if have >= l.rank then
-                table.insert(rows, label)
-            else
-                table.insert(rows, { text = label .. "  [" .. C.RANKS[l.rank].name .. "]", enabled = false })
-            end
+        for _, w in C.ARMORY do
+            local label = w.text .. "  " .. V.armory_state(w)
+            table.insert(rows, if have >= w.rank then label
+                else { text = label .. "  [" .. C.RANKS[w.rank].name .. "]", enabled = false })
         end
         local ok, err = GameUI.menu(rows, {
             on_select = function(index: number)
@@ -485,44 +699,43 @@ return function(M: any)
         end
     end
 
-    function V.store_buy(me: string, index: number)
-        local l = C.LOADOUTS[index]
-        if l == nil or V.native_give == nil then
+    -- the right-hand column of a weapon row
+    function V.armory_state(w: any): string
+        if not V.armory.owned[w.id] then
+            return V.money(w.price)
+        end
+        return if V.armory.carry[w.slot] == w.id then "EQUIPPED" else "OWNED"
+    end
+
+    -- buy (once), else put the weapon into the loadout or take it out
+    function V.armory_pick(index: number)
+        local w = C.ARMORY[index]
+        if w == nil then
             return
         end
-        if rank_index() < l.rank then
-            hint("WEAPON STORE", "You need the rank " .. C.RANKS[l.rank].name .. " for this kit.", 5)
-            return
-        end
-        if V.store_busy ~= nil then
-            hint("WEAPON STORE", "Your last kit is still being handed out.", 4)
-            return
-        end
-        if not charge(l.price, l.text) then
-            return
-        end
-        V.store_busy = 30.0 -- seconds; cleared when the last weapon is out
-        log("weapon store: loadout " .. l.id)
-        local function step(i: number)
-            if i > #l.guns then
-                V.store_busy = nil
-                local got: { string } = {}
-                for _, id in l.guns do
-                    table.insert(got, id .. "=" .. tostring(V.native_has(me, id)))
-                end
-                log("weapon store: on the player now: " .. table.concat(got, " "))
-                V.native_arm(me, "pistol")
-                hint("WEAPON STORE", string.format("%s handed out. $%d left.", l.text, V.pay), 5)
+        local a = V.armory
+        if not a.owned[w.id] then
+            if rank_index() < w.rank then
+                hint("WEAPON STORE", "You need the rank " .. C.RANKS[w.rank].name .. " for this weapon.", 5)
                 return
             end
-            local function next_gun()
-                step(i + 1)
+            if not charge(w.price, w.text) then
+                return
             end
-            if not V.native_give(me, l.guns[i], { on_done = next_gun }) then
-                next_gun()
-            end
+            a.owned[w.id] = true
+            a.carry[w.slot] = w.id
+        elseif a.carry[w.slot] == w.id then
+            a.carry[w.slot] = nil
+        else
+            a.carry[w.slot] = w.id
         end
-        step(1)
+        vise.storage.set("armory", a)
+        if V.panel ~= nil and V.panel.id == "store" then
+            V.closeup_dirty = true -- handing out now would take the shown weapon out of the hand
+        else
+            V.request_loadout()
+        end
+        hint("WEAPON STORE", w.text .. (if a.carry[w.slot] == w.id then " is in your duty loadout." else " stays in the locker."), 5)
     end
 
     function V.open_locker(me: string)
@@ -562,6 +775,12 @@ return function(M: any)
         end
         if item.id == "off" then
             M.go_off_duty()
+            return
+        end
+        if item.id == "uniform" then
+            if not (V.open_panel ~= nil and V.open_panel("shop", 0)) then
+                V.change_piece(me, C.SHOP[1], 1) -- no panels: just the next whole uniform
+            end
             return
         end
         if item.id == "weapons" then
@@ -630,15 +849,21 @@ return function(M: any)
         if not charge(item.price, item.text) then
             return
         end
+        local before = status(me)
         if item.id == "armour" or item.id == "full" then
             armour(me)
+            give_vest(me)
         end
         if item.id == "heal" or item.id == "full" then
             heal(me)
+            for _, item in C.BOOSTS do
+                queue_item(item)
+            end
         end
         if item.id == "ammo" or item.id == "full" then
             ammo(me)
         end
-        hint("LOCKER ROOM", string.format("%s. $%d left.", item.text, V.pay), 4)
+        log("locker: " .. item.id .. ": before " .. before .. " | after " .. status(me))
+        hint("LOCKER ROOM", string.format("%s: %s. $%d left.", item.text, status(me), V.pay), 6)
     end
 end

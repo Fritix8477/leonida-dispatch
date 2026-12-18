@@ -9,6 +9,8 @@
 -- player (TASK_VEHICLE_DRIVE_TO_COORD, the pull-over task) or, in a pursuit, to the
 -- suspect car. On scene it parks with the lights on. It clears when the call ends,
 -- after C.BACKUP_STAY_S on scene, or when the player is far away.
+-- Up to C.BACKUP_MAX units, one per task (V.backups): "assist" (the above), "chase"
+-- (TASK_VEHICLE_CHASE on the fleeing driver) and "lane" (parks behind the stopped car).
 --
 -- Radio: other units talk on the radio now and then (text), and the player can
 -- send short codes from the F4 menu (10-4, Code 4, 10-8, status).
@@ -21,16 +23,331 @@ return function(M: any)
     local driver_of, rand, pick = M.driver_of, M.rand, M.pick
 
     C.BACKUP_SPAWN_M = 70
+    C.BACKUP_FAR_MIN_M, C.BACKUP_FAR_WANT_M, C.BACKUP_FAR_MAX_M = 100, 140, 190 -- the unit starts this far away and drives up
     C.BACKUP_COOLDOWN_S = 90
     C.BACKUP_ARRIVE_M = 22
+    C.CRUISE_M, C.CRUISE_MAX_S = 80, 6 -- a pursuit unit drives unlit until this close to the suspect, or this long
+    C.UNIT_GAP_M = 40 -- two units are never set down closer together than this
+    C.RING_SPEED = 12.0 -- m/s of a unit set ahead, so that the suspect catches it up
+    C.RING_FAR_M = 170 -- never set down farther from you than this (cars 200 m away stood still or fell through)
+    C.RING_MAX_S, C.RING_PASSED_M = 25, 20 -- a unit set ahead waits this long / until the suspect is this far past it
+    -- where a pursuit unit is set down around the suspect: { degrees from their direction, metres }, ahead first
+    C.RING = { { 0, 110 }, { 0, 145 }, { 45, 120 }, { -45, 120 }, { 90, 90 }, { -90, 90 } }
     C.BACKUP_STAY_S = 180
     C.BACKUP_FAR_M = 400
+    C.BACKUP_GROUP_S = 120 -- the officer helps you this long (in your ped group), then goes back to the car
+    C.BACKUP_JOIN = true
     C.BACKUP_GIVE_UP_S = 150 -- not on scene after this: clears
     C.BACKUP_UNITS = { "2-Adam-12", "3-Lincoln-7", "1-Mary-4", "4-Edward-9", "2-Tom-3" }
 
-    V.backup = nil :: any -- { phase, car, ped, model, x, y, z, h, t, unit, blip, task_t }
-    V.backup_ready_at = 0.0
+    C.BACKUP_MAX = 3 -- two for a pursuit, one more
+    C.BACKUP_TASKS = { "assist", "chase", "chase2", "lane" }
+    C.LANE_BEHIND_M, C.LANE_ARRIVE_M = 8, 14 -- parked this far behind the stopped car; snapped there from this close
+    C.LANE_MAX_DRIVE_S = 45 -- not there by then (turning round far away, traffic): parked there directly
+    C.CHASE_GAP_M = 12.0
+    C.RAM_M, C.RAM_SPEED, C.BOOST_M_S = 35, 40.0, 40.0 -- ram only this close (farther: follow); push up to this speed 
+
+    V.backups = {} :: { [string]: any } -- task -> { task, phase, car, ped, model, x, y, z, h, t, unit, blip, task_t }
+    V.backup_ready = {} :: { [string]: number }
     V.want_backup = false
+    V.want_unit = nil :: string?
+
+    function V.is_backup_car(h: string): boolean
+        for _, b in V.backups do
+            if b.car == h then
+                return true
+            end
+        end
+        return false
+    end
+
+    -- a suspect car that stands, whether or not the mod already calls it "stopped" (an ignored pull over leaves it "locate")
+    function V.can_secure(s: any): boolean
+        return s ~= nil and not s.foot and s.stage ~= "pursuit" and s.vehicle ~= nil and M.valid(s.vehicle) and M.speed(s.vehicle) < 1
+    end
+
+    -- why a unit for this task cannot be requested now (nil = it can)
+    function V.unit_refusal(task: string): string?
+        if V.backups[task] ~= nil then
+            return "That unit is already on the way."
+        end
+        local n = 0
+        for _, b in V.backups do
+            n += 1
+            -- one spawn at a time: two units of one model could pick up each other's car
+            if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" then
+                return "Dispatch: stand by, a unit is just being sent."
+            end
+        end
+        if n >= C.BACKUP_MAX then
+            return "Dispatch: three units are already with you."
+        end
+        local wait = (V.backup_ready[task] or 0) - M.clock()
+        if wait > 0 then
+            return string.format("Dispatch: all units are busy. Try again in %d s.", math.ceil(wait))
+        end
+        local s = M.stop()
+        local car_stop = s ~= nil and not s.foot
+        if (task == "chase" or task == "chase2") and not (car_stop and s.stage == "pursuit") then
+            return "No car pursuit to join."
+        end
+        if task == "lane" and not V.can_secure(s) then
+            return "No stopped car to secure."
+        end
+        return nil
+    end
+
+    -- Road points: where the player drove and where traffic was seen. The unit appears at one of them, ~140 m away
+    -- (a point on a real road; a free spot 150 m away could be a roof or a field).
+    local clk: (() -> number)? = nil
+    local vt: any = (vise :: any).time
+    if vt ~= nil and vt.clock ~= nil then
+        clk = vt.clock
+    end
+    local function now_ms(): number
+        return if clk ~= nil then (clk :: any)() * 1000 else 0
+    end
+    -- road points survive a script reload (kept in storage, written now and then while driving)
+    V.road_pts = {} :: { { number } }
+    do
+        local saved = vise.storage.get("road_pts")
+        if type(saved) == "table" then
+            for _, pt in saved do
+                if type(pt) == "table" and type(pt[1]) == "number" and type(pt[2]) == "number" and type(pt[3]) == "number" then
+                    table.insert(V.road_pts, { pt[1], pt[2], pt[3] })
+                end
+            end
+        end
+    end
+    V.road_save_t, V.road_saved_n = 0.0, #V.road_pts
+    V.road_pt_t = 0.0
+    local function add_road_pt(x: number, y: number, z: number)
+        local n = #V.road_pts
+        local last = V.road_pts[n]
+        if last ~= nil and (last[1] - x) ^ 2 + (last[2] - y) ^ 2 < 64 then
+            return
+        end
+        table.insert(V.road_pts, { x, y, z })
+        if n >= 200 then
+            table.remove(V.road_pts, 1)
+        end
+    end
+    local function note_road(me: string, dt: number)
+        V.road_save_t += dt
+        if V.road_save_t >= 20 then
+            V.road_save_t = 0
+            if #V.road_pts ~= V.road_saved_n then
+                V.road_saved_n = #V.road_pts
+                local out = {}
+                for _, pt in V.road_pts do
+                    table.insert(out, { math.floor(pt[1] * 10) / 10, math.floor(pt[2] * 10) / 10, math.floor(pt[3] * 10) / 10 })
+                end
+                vise.storage.set("road_pts", out)
+            end
+        end
+        local mine = vehicle_of(me)
+        if mine ~= nil then
+            local x, y, z = pos(mine)
+            if x ~= nil then
+                add_road_pt(x :: number, y :: number, z :: number)
+            end
+        end
+        V.road_pt_t += dt
+        if V.road_pt_t >= 3 then
+            V.road_pt_t = 0
+            local n = 0
+            for _, v in M.nearby_vehicles(me) do
+                if v ~= mine and n < 3 and M.speed(v) > 3 and driver_of(v) ~= nil and not V.is_cycle(v) then
+                    local x, y, z = pos(v)
+                    if x ~= nil then
+                        add_road_pt(x :: number, y :: number, z :: number)
+                        n += 1
+                    end
+                end
+            end
+        end
+    end
+    local function far_spot(me: string, want: number?, lo: number?, hi: number?): { number }?
+        local x, y = pos(me)
+        if x == nil then
+            return nil
+        end
+        -- first the wanted band, then wider (a short drive still gives a point 70+ m away)
+        for _, band in { { lo or C.BACKUP_FAR_MIN_M, hi or C.BACKUP_FAR_MAX_M }, { 70, 320 } } do
+            local best, best_score = nil, math.huge
+            for _, pt in V.road_pts do
+                local d = math.sqrt((pt[1] - (x :: number)) ^ 2 + (pt[2] - (y :: number)) ^ 2)
+                if d >= band[1] and d <= band[2] then
+                    local sc = math.abs(d - (want or C.BACKUP_FAR_WANT_M))
+                    if sc < best_score then
+                        best, best_score = pt, sc
+                    end
+                end
+            end
+            if best ~= nil then
+                return best
+            end
+        end
+        return nil
+    end
+
+    -- nearest point of the trail 15-45 m away: for on foot or without traffic (the car must be close to be found)
+    function V.trail_spot(x: number, y: number): { number }?
+        local best, best_d = nil, math.huge
+        for _, pt in V.road_pts do
+            local d = math.sqrt((pt[1] - x) ^ 2 + (pt[2] - y) ^ 2)
+            if d >= 15 and d <= 45 and d < best_d then
+                best, best_d = pt, d
+            end
+        end
+        return best
+    end
+
+    V.far_road_spot = far_spot
+
+    -- no other unit there (its car or the point it was just sent to) and no other car standing in the spot
+    -- (MISC::IS_POSITION_OCCUPIED, cells read from the game code: v3, radius, p4, cars, peds, p7, p8, ignore, p10)
+    local function spot_free(x: number, y: number, z: number, own: string?, gap: number?): (boolean, string?)
+        for _, o in V.backups do
+            if own == nil or o.car ~= own then
+                local ox, oy: any = nil, nil
+                if o.car ~= nil then
+                    ox, oy = pos(o.car)
+                end
+                for _, p in { { ox, oy }, o.spot or {} } do
+                    if p[1] ~= nil and (x - p[1]) ^ 2 + (y - p[2]) ^ 2 < (gap or C.UNIT_GAP_M) ^ 2 then
+                        return false, "unit"
+                    end
+                end
+            end
+        end
+        if own ~= nil then
+            local ok, taken = pcall(vise.native.call, "MISC::IS_POSITION_OCCUPIED", "v3,f32,b,b,b,b,b,h,b->b",
+                x, y, z, 6.0, false, true, false, false, false, own, false)
+            if ok and taken == true then
+                return false, "occupied"
+            end
+        end
+        return true
+    end
+
+    -- pursuit units start on the road BEHIND the player (spawned right beside or inside the car before, 2026-12-17);
+    -- never where another unit stands
+    local function chase_spot(me: string, lo: number, want: number, hi: number, own: string?, gap: number?): { number }?
+        local x, y = pos(me)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", vehicle_of(me) or me)
+        if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            return nil
+        end
+        local best, best_score = nil, math.huge
+        for _, pt in V.road_pts do
+            local dx, dy = pt[1] - (x :: number), pt[2] - (y :: number)
+            local d = math.sqrt(dx * dx + dy * dy)
+            local free = d >= lo and d <= hi and dx * (fx :: number) + dy * (fy :: number) < -0.7 * d
+            if free then
+                for _, o in V.backups do
+                    if o.car ~= nil then
+                        local ox, oy = pos(o.car)
+                        if ox ~= nil and (pt[1] - (ox :: number)) ^ 2 + (pt[2] - (oy :: number)) ^ 2 < 144 then
+                            free = false
+                        end
+                    end
+                end
+            end
+            if free and own ~= nil then
+                free = spot_free(pt[1], pt[2], pt[3], own, gap)
+            end
+            if free and math.abs(d - want) < best_score then
+                best, best_score = pt, math.abs(d - want)
+            end
+        end
+        return best
+    end
+
+    -- the road node nearest to a point: { x, y, z, heading in degrees }. The native writes a packed vec3 and the heading
+    -- in radians (VISE natives.hpp); VISE aligns buf arguments to 16 bytes itself.
+    local node_pos, node_head = buffer.create(32), buffer.create(16)
+    local node_logged = false
+    V.node_broken = false
+    local function road_node(x: number, y: number, z: number): { number }?
+        if V.node_broken then
+            return nil
+        end
+        buffer.fill(node_pos, 0, 0)
+        buffer.fill(node_head, 0, 0)
+        local ok, found = pcall(vise.native.call, "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32->b",
+            x, y, z, node_pos, node_head, 1)
+        if not ok then
+            V.node_broken = true
+            log("backup: road nodes off for this session: " .. tostring(found))
+            return nil
+        end
+        if found ~= true then
+            return nil
+        end
+        local nx, ny, nz = buffer.readf32(node_pos, 0), buffer.readf32(node_pos, 4), buffer.readf32(node_pos, 8)
+        local h = math.deg(buffer.readf32(node_head, 0))
+        if not (math.abs(nx - x) < 60 and math.abs(ny - y) < 60 and math.abs(nz - z) < 60 and h == h) then
+            return nil
+        end
+        if not node_logged then
+            node_logged = true
+            log(string.format("backup: road node (%.0f, %.0f, %.1f) heading %.0f", nx, ny, nz, h))
+        end
+        return { nx, ny, nz, h }
+    end
+
+    -- a road point around the suspect, ahead of them first; the unit faces their way. Second result: it is ahead of them
+    local function ring_spot(me: string, suspect: string, own: string): ({ number }?, boolean)
+        local sx, sy, sz = pos(suspect)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", suspect)
+        local px, py = pos(me)
+        if sx == nil or px == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            return nil, false
+        end
+        for _, r in C.RING do
+            local a = math.rad(r[1])
+            local x = (sx :: number) + ((fx :: number) * math.cos(a) - (fy :: number) * math.sin(a)) * r[2]
+            local y = (sy :: number) + ((fx :: number) * math.sin(a) + (fy :: number) * math.cos(a)) * r[2]
+            local pt = road_node(x, y, sz :: number)
+            local free = pt ~= nil and math.abs(pt[3] - (sz :: number)) < 8 -- not the bridge above or the tunnel below
+                and (pt[1] - (px :: number)) ^ 2 + (pt[2] - (py :: number)) ^ 2 >= 3600 -- not popping up next to you
+                and (pt[1] - (px :: number)) ^ 2 + (pt[2] - (py :: number)) ^ 2 <= C.RING_FAR_M ^ 2 -- farther: it stood still
+                and (pt[1] - (sx :: number)) ^ 2 + (pt[2] - (sy :: number)) ^ 2 >= 3600
+            local why: string? = nil
+            if free then
+                free, why = spot_free(pt[1], pt[2], pt[3], own)
+                if not free then
+                    log(string.format("backup: ring point %d/%d skipped: %s", r[1], r[2], tostring(why)))
+                end
+            end
+            if free then
+                local h = math.rad(pt[4])
+                if -math.sin(h) * (fx :: number) + math.cos(h) * (fy :: number) < 0 then
+                    pt[4] += 180
+                end
+                return pt, math.abs(r[1]) <= 45
+            end
+        end
+        return nil, false
+    end
+
+    -- a unit set down behind the player starts rolling at the player's speed, not from a standstill
+    local function roll(car: string, me: string)
+        local v = M.speed(vehicle_of(me) or me)
+        call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", car, math.min(v * 0.8, 35.0), false) -- slower than him: no ramming
+    end
+    -- moves a freshly spawned car to a road point far away (hidden for the jump), facing the player
+    function V.jump_to_far(car: string, far: { number }, me: string): number
+        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", car, false)
+        local px, py = pos(me)
+        local dx, dy = (px or far[1]) - far[1], (py or far[2]) - far[2]
+        local len = math.max(1, math.sqrt(dx * dx + dy * dy))
+        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, far[1], far[2], far[3] + 0.6, false, false, false, 0.0)
+        call("ENTITY::SET_ENTITY_HEADING", "h,f32->", car, far[4] or math.deg(math.atan2(-dx / len, dy / len)))
+        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", car, true)
+        return len
+    end
 
     local function delete(h: string?)
         if h ~= nil and valid(h) then
@@ -40,27 +357,38 @@ return function(M: any)
     end
 
     -- the unit leaves: drives off on its own (DRIVE_WANDER) and is left to the game
-    function V.release_backup(why: string?, gone: boolean?)
-        local b = V.backup
+    function V.release_backup(why: string?, gone: boolean?, b: any?)
         if b == nil then
+            for _, task in C.BACKUP_TASKS do
+                if V.backups[task] ~= nil then
+                    V.release_backup(why, gone, V.backups[task])
+                end
+            end
             return
         end
-        V.backup = nil
+        V.backups[b.task] = nil
+        if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" then
+            V.backup_ready[b.task] = 0 -- nothing came: no cooldown
+        end
+        if b.join == "in" and V.group_ped == b.ped then
+            V.group_release("backup released")
+        end
         remove_blip(b.blip)
         if b.model ~= nil then
             call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.model)
         end
-        if gone then
+        if gone and not b.recruited then -- a car from the area is never deleted
             delete(b.ped)
             delete(b.car)
         else
             if b.ped ~= nil and valid(b.ped) and b.car ~= nil and valid(b.car) then
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", b.car, false)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, false)
                 V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", b.ped, b.car, 12.0, C.STYLE_NORMAL, false)
                 V.keep_driver(b.ped, false)
                 call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(b.ped))
                 call("ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED", "buf->", handle_buf(b.car))
-            else
+            elseif not b.recruited then
                 delete(b.ped)
                 delete(b.car)
             end
@@ -71,30 +399,79 @@ return function(M: any)
         end
     end
 
-    function V.request_backup(me: string)
-        if V.backup ~= nil then
-            hint("RADIO", "Backup is already on the way.", 3)
+    -- the nearest police car already driving around: a cop at the wheel and not one of the mod's own (mission) cars
+    local function cop_nearby(me: string): (string?, string?)
+        local mine = vehicle_of(me)
+        local car, cop_ped, best = nil, nil, math.huge
+        for _, v in M.nearby_vehicles(me) do
+            if v ~= mine and not V.is_backup_car(v) and not V.is_cycle(v) then
+                local drv = driver_of(v)
+                local d = dist_between(me, v)
+                if drv ~= nil and d < best and not is_dead(drv) then
+                    local ok_c, cop = call("PED::_IS_PED_A_COP", "h->b", drv)
+                    if ok_c and cop == true then
+                        local ok_m, ours = call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", v)
+                        if not (ok_m and ours == true) then
+                            car, cop_ped, best = v, drv, d
+                        end
+                    end
+                end
+            end
+        end
+        return car, cop_ped
+    end
+
+    function V.request_backup(me: string, task: string)
+        local no = V.unit_refusal(task)
+        if no ~= nil then
+            log("backup: " .. task .. " refused: " .. no)
+            hint("RADIO", no, 4)
             return
         end
         local now = M.clock()
-        if now < V.backup_ready_at then
-            hint("RADIO", string.format("Dispatch: all units are busy. Try again in %d s.", math.ceil(V.backup_ready_at - now)), 4)
+        local s = M.stop()
+        -- such a car takes the call as it is: nothing is spawned or dressed (no stutter) and nothing is moved
+        local car, cop = cop_nearby(me)
+        if car ~= nil and cop ~= nil then
+            call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
+            call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", cop, true, true)
+            V.keep_driver(cop, true)
+            local nb: any = { task = task, stop_car = if s ~= nil then s.vehicle else nil, phase = "lights", cruised = true,
+                recruited = true, car = car, ped = cop, t = 0, task_t = 99, unit = pick(C.BACKUP_UNITS),
+                blip = follow_blip(car, C.COLOR_WHITE, "backup") }
+            V.backups[task] = nb
+            V.backup_ready[task] = now + C.BACKUP_COOLDOWN_S
+            log(string.format("backup: %s unit is a police car from the area, %.0f m away", task, dist_between(me, car)))
+            hint("RADIO", nb.unit .. ": 10-4, I'm right by you.", 5)
+            V.say({ "j_enroute" })
             return
         end
-        local model: string? = nil
-        for m in V.police_models do
-            model = m
-            break
-        end
+        local model: string? = if task == "chase" then C.PATROL_CARS[1] -- SUV
+            elseif task == "chase2" then C.PATROL_CARS[2] -- sedan
+            else pick(C.PATROL_CARS) -- not V.police_models: it also learns riot vans and other cop vehicles
         local x, y, z = pos(me)
-        if model == nil or x == nil then
-            hint("RADIO", "Dispatch: no unit available (drive near a police car once).", 5)
+        if x == nil then
+            hint("RADIO", "Dispatch: no unit available right now.", 5)
             return
         end
         -- 2026-12-14: 70 m behind the player was out of reach of the game's nearby list ("backup: car not found"); the car
         -- now appears on a road close to the player (V.unit_spot, lib/leonida_patrol_suspect.luau), 70 m behind only as a fallback
+        local t_a = now_ms()
         local bx, by, bz, bh, how = V.unit_spot(me)
+        local t_b = now_ms()
         if bx == nil then
+            local best = V.trail_spot(x :: number, y :: number)
+            if best ~= nil then
+                bx, by, bz, how = best[1], best[2], best[3] + 0.3, "at a road point of your trail"
+                bh = math.atan2(-((x :: number) - best[1]), (y :: number) - best[2])
+            end
+        end
+        if bx == nil then
+            if #V.road_pts < 3 then
+                log("backup: " .. task .. " refused: no road points yet")
+                hint("RADIO", "Dispatch: no unit available. Drive a little first so I know the roads.", 6)
+                return
+            end
             local src = vehicle_of(me) or me
             local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
             if not ok or type(fx) ~= "number" or type(fy) ~= "number" then
@@ -106,7 +483,20 @@ return function(M: any)
             bh = math.atan2(-(fx :: number), fy :: number)
             how = "fallback, " .. tostring(how)
         end
+        if task == "chase" or task == "chase2" then
+            local sp = chase_spot(me, 25, 32, 45, me, 12) -- not into standing traffic -- close enough for the nearby list to find it
+            if sp ~= nil then
+                bx, by, bz, how = sp[1], sp[2], sp[3] + 0.3, "on your trail behind you"
+                bh = math.atan2(-((x :: number) - sp[1]), (y :: number) - sp[2])
+            elseif string.sub(tostring(how), 1, 8) == "fallback" then
+                log("backup: " .. task .. " refused: no road close behind you")
+                hint("RADIO", "Dispatch: no unit behind you yet, keep driving and call again.", 5)
+                return
+            end
+        end
+        local t_c = now_ms()
         call("STREAMING::REQUEST_MODEL", "u64->", model)
+        local t_d = now_ms()
         local known: { [string]: boolean } = {}
         for _, v in M.nearby_vehicles(me) do
             known[v] = true
@@ -114,10 +504,21 @@ return function(M: any)
         for _, p in V.nearby_peds(me) do
             known[p] = true
         end
-        V.backup = { phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
-            h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known }
-        V.backup_ready_at = now + C.BACKUP_COOLDOWN_S
-        log(string.format("backup: requested, model %s at (%.0f, %.0f), %s", model, bx :: number, by :: number, tostring(how)))
+        local t_e = now_ms()
+        if t_e - t_a > 30 then
+            log(string.format("backup: request took %.0f ms (spot %.0f, model request %.0f, lists %.0f)", t_e - t_a, t_b - t_a, t_d - t_c, t_e - t_d))
+        end
+        local nb: any = { task = task, stop_car = if s ~= nil then s.vehicle else nil, phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
+            h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known,
+            far = if task == "chase" or task == "chase2" then nil else far_spot(me) } -- a chase unit starts close, or it is left behind
+        V.backups[task] = nb
+        if nb.far ~= nil then
+            how = how .. ", then moved to a road point ~" .. string.format("%.0f", math.sqrt((nb.far[1] - (x :: number)) ^ 2 + (nb.far[2] - (y :: number)) ^ 2)) .. " m away"
+        else
+            how = how .. ", no road point 70-320 m away yet"
+        end
+        V.backup_ready[task] = now + C.BACKUP_COOLDOWN_S
+        log(string.format("backup: " .. task .. " unit requested, model %s at (%.0f, %.0f), %s", model, bx :: number, by :: number, tostring(how)))
         hint("RADIO", "You: requesting backup at my location.", 4)
         V.say({ "j_enroute" })
     end
@@ -125,7 +526,7 @@ return function(M: any)
     local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
         for _, h in list do
             local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
+            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) and not V.is_backup_car(h) then
                 local hx, hy = pos(h)
                 if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
                     if not want_empty or driver_of(h) == nil then
@@ -137,40 +538,119 @@ return function(M: any)
         return nil
     end
 
+    -- the same calls as the player's own lights and siren job (the state native alone left backup cars dark)
     local function lights_on(car: string)
-        local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
-        if ok and on ~= true then
-            call("VEHICLE::SET_VEHICLE_SIREN", "h,b->", car, true) -- toggle
-        end
-        call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, true)
+        V.engine_start(car) -- a spawned car's engine is off, the bar stays dark (same as the shop cars)
+        call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, false)
+        call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, true) -- siren on, VISE name is wrong
+        call("VEHICLE::SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED", "h,b->", car, true)
     end
 
-    local function drive_to(b: any, tx: number, ty: number, tz: number, fast: boolean)
+    local function park(b: any)
+        call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", b.car, 0.0, false)
+        call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, true)
+        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", b.car, true)
+        b.quiet = nil -- lights and mute are set again for the parked car
+        b.relit = false
+        b.lit_t, b.lit_k = 0, nil
+        lights_on(b.car)
+    end
+
+    local function drive_to(b: any, tx: number, ty: number, tz: number, fast: boolean, chase: boolean?, speed: number?)
         V.ai("pull", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->",
-            b.ped, b.car, tx, ty, tz, if fast then 30.0 else 20.0, 1, 0,
-            if fast then C.STYLE_FLEE else C.STYLE_NORMAL, 6.0, 12.0)
+            b.ped, b.car, tx, ty, tz, speed or if chase then 40.0 elseif fast then 30.0 else 20.0, 1, 0,
+            if fast then C.STYLE_RUSHED else C.STYLE_NORMAL, 6.0, 12.0)
+    end
+
+    -- the place behind the stopped car, in its direction; behind the player's own car when that stands there already
+    local function lane_spot(me: string, car: string): (number?, number?, number?, number?)
+        local x, y, z = pos(car)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", car)
+        if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            return nil
+        end
+        local back = C.LANE_BEHIND_M
+        local mine = vehicle_of(me)
+        if mine == nil then
+            local okv, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
+            mine = if okv and last ~= nil and valid(last) then last else nil
+        end
+        if mine ~= nil and mine ~= car then
+            local mx, my = pos(mine)
+            if mx ~= nil then
+                local dx, dy = (mx :: number) - (x :: number), (my :: number) - (y :: number)
+                local behind = -(dx * (fx :: number) + dy * (fy :: number))
+                if behind > 0 and behind < 30 and math.abs(dx * (fy :: number) - dy * (fx :: number)) < 6 then
+                    back = math.max(back, behind + 7)
+                end
+            end
+        end
+        return (x :: number) - (fx :: number) * back, (y :: number) - (fy :: number) * back, z :: number,
+            math.deg(math.atan2(-(fx :: number), fy :: number))
     end
 
     -- every tick on duty
+    local update_backup_inner
     function V.update_backup(me: string, dt: number)
+        local t0 = now_ms()
+        local ph = if next(V.backups) ~= nil then "active" else "-"
+        update_backup_inner(me, dt)
+        local ms = now_ms() - t0
+        if ms > 30 then
+            log(string.format("backup: tick took %.0f ms (phase %s)", ms, tostring(ph)))
+        end
+    end
+    local step
+    function update_backup_inner(me: string, dt: number)
         if V.want_backup then
             V.want_backup = false
             V.open_backup_menu(me) -- police backup, ambulance or tow truck (lib/leonida_patrol_scene.luau)
         end
-        if V.want_police_backup then
-            V.want_police_backup = false
-            V.request_backup(me)
+        if V.want_unit ~= nil then
+            local task = V.want_unit
+            V.want_unit = nil
+            if task == "chase" then -- a pursuit gets two units, the second once the first one is there
+                if V.backups.chase ~= nil then
+                    task = "chase2"
+                else
+                    V.want_second = true
+                end
+            end
+            V.request_backup(me, task)
         end
-        local b = V.backup
-        if b == nil then
-            return
+        if V.want_second then
+            local c = V.backups.chase
+            if c == nil then
+                V.want_second = false
+            elseif c.phase ~= "load" and c.phase ~= "find_car" and c.phase ~= "find_ped" then
+                V.want_second = false
+                V.request_backup(me, "chase2")
+            end
         end
+        note_road(me, dt)
+        for _, task in C.BACKUP_TASKS do
+            if V.backups[task] ~= nil then
+                step(me, dt, V.backups[task])
+            end
+        end
+    end
+
+    function step(me: string, dt: number, b: any)
         b.t += dt
         if b.phase == "load" then
             local ok_l, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", b.model)
             if ok_l and loaded == true then
+                if not b.asked and (b.task == "chase" or b.task == "chase2") then
+                    local sp = chase_spot(me, 25, 32, 45, me, 12) -- not into standing traffic
+                    local px, py = pos(me)
+                    if sp ~= nil and px ~= nil then
+                        b.x, b.y, b.z = sp[1], sp[2], sp[3] + 0.3
+                        b.h = math.atan2(-((px :: number) - sp[1]), (py :: number) - sp[2])
+                    end
+                end
+                b.asked = true
                 local ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", b.model, b.x, b.y, b.z, b.h)
-                if ok and taken == 0 then
+                if ok and taken == 0 and b.t < 6 then -- the game's create queue is busy
                     return
                 end
                 if ok and taken == 1 then
@@ -180,8 +660,10 @@ return function(M: any)
                 log("backup: car refused: " .. tostring(taken))
             elseif b.t < 6 then
                 return
+            else
+                log("backup: model not loaded after 6 s")
             end
-            V.release_backup(nil, true)
+            V.release_backup(nil, true, b)
             hint("RADIO", "Dispatch: no unit available right now.", 4)
             return
         end
@@ -190,17 +672,39 @@ return function(M: any)
             if car ~= nil then
                 b.car = car
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", C.GHOST_MODEL, b.x + 2.5, b.y, b.z, 0.0)
+                if b.task == "chase" or b.task == "chase2" then
+                    call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", car, false) -- until it stands far behind (phase "lights")
+                end
+                local cx, cy, cz = pos(car)
+                if cx ~= nil then
+                    b.x, b.y, b.z = cx :: number, cy :: number, cz :: number
+                end
+                local ok, taken = pcall(V.create_ped, C.GHOST_MODEL, b.x + 2.5, b.y, b.z, 0.0)
+                -- only now: the officer must appear near you, the nearby lists reach 50-66 m
+                if b.far ~= nil then
+                    local len = V.jump_to_far(car, b.far, me)
+                    b.jumped = true
+                    log(string.format("backup: car moved to a road point %.0f m away", len))
+                end
                 if ok and taken == 1 then
                     b.phase, b.t = "find_ped", 0
                 else
                     log("backup: officer refused: " .. tostring(taken))
-                    V.release_backup(nil, true)
+                    V.release_backup(nil, true, b)
                     hint("RADIO", "Dispatch: no unit available right now.", 4)
                 end
             elseif b.t > 6 then
                 log(string.format("backup: car not found within 30 m of (%.0f, %.0f) after %.0f s", b.x, b.y, b.t))
-                V.release_backup(nil, true)
+                if not b.retried_car then
+                    local rx, ry, rz, rh = V.unit_spot(me)
+                    if rx ~= nil then
+                        b.retried_car, b.asked, b.phase, b.t = true, true, "load", 0
+                        b.x, b.y, b.z, b.h = rx, ry, rz, rh
+                        log("backup: trying again at another spot")
+                        return
+                    end
+                end
+                V.release_backup(nil, true, b)
                 hint("RADIO", "Dispatch: no unit available right now.", 4)
             end
             return
@@ -211,35 +715,259 @@ return function(M: any)
                 b.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
                 call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+                call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
                 V.keep_driver(ped, true)
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, b.car, -1)
                 call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", b.car, true, true, false)
-                b.blip = follow_blip(b.car, C.COLOR_WHITE)
+                if b.task ~= "chase" and b.task ~= "chase2" then -- a pursuit unit shows up only when it is far away
+                    call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, true)
+                    b.blip = follow_blip(b.car, C.COLOR_WHITE, "backup")
+                end
+                -- a spawned car is an ordinary one of its model: it gets the police parts (livery, light bar) first
                 b.phase, b.t, b.task_t = "lights", 0, 99
+                V.shop_touched[b.car] = true
+                local okd, job = pcall(V.shop_dress_fast, b.car, b.model)
+                if okd and job ~= nil then
+                    b.dress, b.phase, b.t = job, "dress", 0
+                    log(string.format("backup: dressing the car, %d parts", #job.ops))
+                else
+                    log("backup: police parts not available: " .. tostring(job))
+                end
                 log("backup: officer at the wheel")
                 hint("RADIO", b.unit .. ": 10-4, en route to your location.", 5)
             elseif b.t > 6 then
                 log("backup: officer not found")
-                V.release_backup(nil, true)
+                if not b.retried_ped then
+                    b.retried_ped, b.t = true, 0
+                    local ok, taken = pcall(V.create_ped, C.GHOST_MODEL, b.x + 2.5, b.y, b.z, 0.0)
+                    if ok and taken == 1 then
+                        log("backup: officer asked again")
+                        return
+                    end
+                end
+                V.release_backup(nil, true, b)
                 hint("RADIO", "Dispatch: no unit available right now.", 4)
             end
             return
         end
         if b.ped == nil or b.car == nil or not valid(b.ped) or not valid(b.car) or is_dead(b.ped) then
-            V.release_backup(nil, true)
+            V.release_backup(nil, true, b)
+            return
+        end
+        if b.phase == "dress" then
+            local okd, done = pcall(V.shop_dress_fast_step, b.dress, 1)
+            if not okd or done == true or b.t > 30 then
+                if not okd then
+                    log("backup: dressing failed: " .. tostring(done))
+                end
+                b.phase, b.t, b.dress = "lights", 0, nil
+            end
+            return
+        end
+        if b.phase == "lights" and (b.task == "chase" or b.task == "chase2") and not b.cruised then
+            -- user 2026-12-17: it starts far behind and drives like a normal patrol before it joins
+            b.cruised = true
+            local s = M.stop()
+            local sp: { number }? = nil
+            if s ~= nil and s.stage == "pursuit" and not s.foot and s.vehicle ~= nil and valid(s.vehicle) then
+                sp, b.ahead = ring_spot(me, s.vehicle, b.car)
+            end
+            b.ring = sp ~= nil
+            b.ring_z = if sp ~= nil then sp[3] else nil
+            sp = sp or chase_spot(me, 100, 140, 190, b.car) or chase_spot(me, 60, 100, 320, b.car)
+            b.spot = if sp ~= nil then { sp[1], sp[2] } else nil
+            if sp ~= nil then
+                V.jump_to_far(b.car, sp, me)
+                b.phase, b.t, b.task_t = "cruise", 0, 99
+                log(string.format("backup: %s unit patrols %.0f m %s", b.task, dist_between(me, b.car),
+                    if not b.ring then "behind" elseif b.ahead then "away, ahead of the suspect" else "away, beside the suspect"))
+            else
+                call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", b.car, true)
+                log("backup: no road point far behind, unit joins from here")
+            end
+            call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", b.ped, true)
+            return
+        end
+        if b.phase == "cruise" then
+            local s = M.stop()
+            local target = if s ~= nil and s.stage == "pursuit" and not s.foot then s.vehicle else me
+            local tx, ty, tz = pos(target)
+            local cx, cy, cz = pos(b.car)
+            local fx, fy, passed = 0, 0, false
+            if b.ring and target ~= me and tx ~= nil and cx ~= nil then
+                local ok, vx, vy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", target)
+                if ok and type(vx) == "number" and type(vy) == "number" then
+                    fx, fy = vx :: number, vy :: number
+                    passed = ((cx :: number) - (tx :: number)) * fx + ((cy :: number) - (ty :: number)) * fy < -C.RING_PASSED_M
+                end
+            end
+            -- a unit set ahead waits to be passed: by distance it joined after 2 s, hardly having driven (in game 2026-12-18)
+            local ahead = b.ring and b.ahead and target ~= me
+            if passed or b.t >= (if b.ring then C.RING_MAX_S else C.CRUISE_MAX_S) or (not ahead and dist_between(target, b.car) < C.CRUISE_M) then
+                log(string.format("backup: %s unit joining the pursuit after %.0f s, %.0f m", b.task, b.t, dist_between(target, b.car)))
+                b.phase, b.task_t, b.spot = "lights", 99, nil
+                return
+            end
+            if cx ~= nil then
+                call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", cx, cy, cz)
+            end
+            if b.ring_z ~= nil and cz ~= nil and (cz :: number) < b.ring_z - 8 then
+                local back = chase_spot(me, 25, 32, 45, b.car) or chase_spot(me, 60, 100, 170, b.car)
+                if back ~= nil then
+                    V.jump_to_far(b.car, back, me)
+                    b.ring, b.ring_z, b.t = false, nil, 0
+                    log("backup: the ground was not loaded at the far point, unit put behind you")
+                end
+            end
+            b.task_t += dt
+            if b.task_t >= 3 then
+                b.task_t = 0
+                if tx ~= nil then
+                    if b.ahead and b.ring then -- drive their way, so nobody has to turn round
+                        tx, ty = (tx :: number) + fx * 250, (ty :: number) + fy * 250
+                    end
+                    drive_to(b, tx :: number, ty :: number, tz :: number, false, false, if ahead then C.RING_SPEED else nil)
+                end
+            end
             return
         end
         if b.phase == "lights" then
             lights_on(b.car) -- a frame after the seat change
+            if b.task == "chase" or b.task == "chase2" then
+                if M.speed(b.car) < 3 and not b.ring and not b.recruited then -- no sudden speed in among traffic
+                    roll(b.car, me) -- only now: without a driver it rolled into the player
+                end
+                if b.blip == nil then
+                    b.blip = follow_blip(b.car, C.COLOR_WHITE, "backup")
+                end
+            end
             b.phase = "drive"
             return
         end
         local d = dist_between(me, b.car)
-        if d > C.BACKUP_FAR_M then
-            V.release_backup("far away", true)
+        local chasing = M.stop() ~= nil and M.stop().stage == "pursuit" and (b.task == "chase" or b.task == "chase2")
+        if chasing and M.stop().vehicle ~= nil then
+            d = math.min(d, dist_between(M.stop().vehicle, b.car)) -- near the suspect is near enough
+        end
+        if d > C.BACKUP_FAR_M and b.join ~= "in" then
+            V.release_backup("far away", true, b)
             return
         end
+        -- lights and siren in the order that works on the player's own car (main, "siren job"): pattern off, off, on,
+        -- pattern. A plain "on" left backup cars dark and silent (2026-12-17).
+        if not b.relit then
+            b.lit_t = (b.lit_t or 0) + dt
+            local k = b.lit_k or 1
+            if b.lit_t >= 0.7 + 0.3 * k then
+                b.lit_k = k + 1
+                if k == 1 then
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", b.car, 0, 0, 0)
+                elseif k == 2 then
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", b.car, false)
+                elseif k == 3 then
+                    V.engine_start(b.car)
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", b.car, b.phase == "scene")
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", b.car, true) -- siren on, VISE name is wrong
+                else
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", b.car, 1, 0, 0)
+                    b.relit, b.lit_k, b.keep_t = true, nil, 0
+                    local _, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", b.car)
+                    local _, sound = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", b.car)
+                    log("backup: " .. b.task .. " lights set (" .. (if b.recruited then "area car" else tostring(b.model))
+                        .. "), car says lights=" .. tostring(on) .. " sound=" .. tostring(sound))
+                end
+            end
+        elseif b.phase == "drive" then
+            b.keep_t = (b.keep_t or 0) + dt -- the drive tasks may switch the bar off again
+            if b.keep_t >= 4 and not b.second then
+                b.second, b.relit, b.lit_t, b.lit_k = true, false, 0, nil -- once more: the game fits parts through a queue
+            elseif b.keep_t >= 4 then
+                b.keep_t = 0
+                local ok_on, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", b.car)
+                if ok_on and on == false then -- the drive task switched them off: the state call alone does not relight
+                    log("backup: " .. b.task .. " lights went off, switching them on again")
+                    b.relit, b.lit_t, b.lit_k = false, 0, nil
+                else
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", b.car, false)
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", b.car, 1, 0, 0)
+                end
+            end
+        end
+        local quiet = b.phase == "scene"
+        if b.quiet ~= quiet then
+            b.quiet = quiet
+            call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", b.car, quiet)
+        end
         local s = M.stop()
+        if b.phase == "drive" and b.jumped and b.t < 6 and not b.checked then
+            -- the ground 100+ m away may not be loaded: a car that fell through comes back next to the player
+            local _, _, cz = pos(b.car)
+            if cz ~= nil and (cz :: number) < b.far[3] - 8 then
+                b.checked = true
+                call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", b.car, b.x, b.y, b.z + 0.3, false, false, false, 0.0)
+                log("backup: the ground was not loaded at the far point, car put back near you")
+            end
+        end
+        -- in game 2026-12-17: cars put 140-200 m away stood still and never arrived
+        if b.phase == "drive" and d > 40 and b.task ~= "chase" and b.task ~= "chase2" and not b.recruited then
+            local cx, cy, cz = pos(b.car)
+            local v = M.speed(b.car)
+            if cx ~= nil then
+                call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", cx, cy, cz)
+            end
+            b.log_t = (b.log_t or 0) + dt
+            if b.log_t >= 10 then
+                b.log_t = 0
+                log(string.format("backup: %s unit %.0f m away, speed %.1f m/s", b.task, d, v))
+            end
+            b.stand = if v < 1 then (b.stand or 0) + dt else 0
+            if b.stand > 12 then
+                b.stand, b.task_t = 0, 99
+                local nearer = V.far_road_spot(me, d * 0.6, 40, d - 30)
+                if nearer ~= nil and (b.hops or 0) < 2 then
+                    b.hops = (b.hops or 0) + 1
+                    V.jump_to_far(b.car, nearer, me)
+                    log(string.format("backup: standing %.0f m away, moved to a nearer road point", d))
+                else
+                    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", b.car, b.x, b.y, b.z + 0.3, false, false, false, 0.0)
+                    log(string.format("backup: standing %.0f m away, put at the first spot", d))
+                end
+                return
+            end
+        end
+        if b.task == "lane" then
+            if s == nil or s.stage == "pursuit" or s.vehicle ~= b.stop_car then
+                V.release_backup("done", false, b)
+                return
+            end
+            if b.phase == "drive" then
+                local tx, ty, tz, th = lane_spot(me, s.vehicle)
+                local cx, cy = pos(b.car)
+                if tx == nil or cx == nil then
+                    return
+                end
+                if ((cx :: number) - (tx :: number)) ^ 2 + ((cy :: number) - (ty :: number)) ^ 2 <= C.LANE_ARRIVE_M ^ 2 or b.t > C.LANE_MAX_DRIVE_S then
+                    call("VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", b.car, 2.0, 2, false, false)
+                    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", b.car, tx, ty, tz, false, false, false, 0.0)
+                    call("ENTITY::SET_ENTITY_HEADING", "h,f32->", b.car, th)
+                    park(b)
+                    log(string.format("backup: lane secured after %.0f s%s", b.t, if b.t > C.LANE_MAX_DRIVE_S then " (placed there)" else ""))
+                    b.phase, b.t = "scene", 0
+                    hint("RADIO", b.unit .. ": I've got the lane, you're covered.", 4)
+                    return
+                end
+                if b.t > C.BACKUP_GIVE_UP_S then
+                    V.release_backup("could not reach you", false, b)
+                    return
+                end
+                b.task_t += dt
+                if b.task_t >= 5 then
+                    b.task_t = 0
+                    drive_to(b, tx :: number, ty :: number, tz :: number, d > 60)
+                end
+            end
+            return
+        end
         if b.phase == "drive" then
             -- target: the suspect car in a pursuit, else the player
             local target = me
@@ -250,36 +978,123 @@ return function(M: any)
             local td = dist_between(target, b.car)
             if not chase and td <= C.BACKUP_ARRIVE_M then
                 call("VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", b.car, 8.0, 5, false, false)
-                call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, true)
+                park(b)
                 b.phase, b.t = "scene", 0
                 log(string.format("backup: on scene after %.0f m drive", td))
                 hint("RADIO", b.unit .. ": on scene.", 4)
                 return
             end
-            if b.t > C.BACKUP_GIVE_UP_S then
-                V.release_backup("could not reach you", false)
-                return
+            b.drive_t = if chase then 0 else (b.drive_t or 0) + dt -- no giving up during a chase
+            -- user-approved 2026-12-17; signatures read from the game code (h,h,i32 and h,f32)
+            local hunt = chase and (b.task == "chase" or b.task == "chase2") and not V.ai_off.chase and s.driver ~= nil and valid(s.driver)
+            local near = hunt and td < C.RAM_M
+            if b.hunting ~= hunt or b.near ~= near then
+                b.near = near
+                b.task_t = 99 -- switch at once (the chase task would go on into a stopped car)
+            end
+            b.hunting = hunt
+            -- the game's drivers are too slow: a small push twice a second while far behind the suspect, only with all
+            -- four wheels on the road (bigger pushes every frame flung cars around)
+            b.push_t = (b.push_t or 0) + dt
+            if hunt and b.push_t >= 0.5 and td > 100 then
+                b.push_t = 0
+                local v = M.speed(b.car)
+                local ok_w, grounded = call("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS", "h->b", b.car)
+                if ok_w and grounded == true and v > 5 and v < math.min(M.speed(s.vehicle) + 8, C.BOOST_M_S) then
+                    call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", b.car, v + 3, false)
+                end
             end
             b.task_t += dt
-            if b.task_t >= (if chase then 2 else 5) then
+            if b.task_t >= (if chase then 4 else 5) then
                 b.task_t = 0
-                local tx, ty, tz = pos(target)
-                if tx ~= nil then
-                    drive_to(b, tx :: number, ty :: number, tz :: number, chase or d > 150)
+                if hunt then
+                    -- the flee task's native with mission 2 (ram): the unit's goal is to stop the suspect, not to follow
+                    local rams = dist_between(s.vehicle, b.car) < C.RAM_M and V.ai("ram", "TASK::TASK_VEHICLE_MISSION_PED_TARGET", "h,h,h,i32,f32,u32,f32,f32,b->",
+                        b.ped, b.car, s.driver, 2, C.RAM_SPEED, C.STYLE_RUSHED, -1.0, -1.0, true)
+                    if rams or V.ai("chase", "TASK::TASK_VEHICLE_CHASE", "h,h,i32->", b.ped, s.driver, 0) then
+                        log("backup: chase task given")
+                        -- user-approved 2026-12-17 (names and addresses agree with the Library): better AI drivers
+                        if not b.skilled and V.ai("skill", "PED::SET_DRIVER_ABILITY", "h,f32->", b.ped, 1.0)
+                            and V.ai("skill", "PED::SET_DRIVER_AGGRESSIVENESS", "h,f32->", b.ped, 0.0) then
+                            b.skilled = true
+                            log("backup: driver skill set")
+                            b.relit, b.lit_t, b.lit_k = false, 0, nil -- the chase task had just been given: lights again
+                        end
+                    end
+                else
+                    local tx, ty, tz = pos(target)
+                    if tx ~= nil then
+                        drive_to(b, tx :: number, ty :: number, tz :: number, chase or d > 60, chase)
+                    end
                 end
             end
             return
         end
         if b.phase == "scene" then
+            -- the officer gets out and helps for a while (in the player's ped group), then goes back to the car
+            if b.join == nil then
+                b.join = "try"
+            end
+            if b.join == "try" and b.t > 1 then
+                b.join = "no"
+                if C.BACKUP_JOIN and b.task == "assist" and V.group_test == nil and V.partner == nil and not V.ai_off.group and not is_dead(b.ped) then
+                    V.keep_driver(b.ped, false)
+                    local okj, started = pcall(V.group_start, me, b.ped, function(why: string)
+                        b.group_over = why
+                    end)
+                    if okj and started == true then
+                        b.join, b.join_t = "in", 0
+                        hint("RADIO", b.unit .. ": I'll stay with you for a while.", 5)
+                        log("backup: officer joins your group for " .. C.BACKUP_GROUP_S .. " s")
+                    else
+                        log("backup: officer could not join the group: " .. tostring(started))
+                    end
+                end
+            elseif b.join == "in" then
+                b.join_t += dt
+                if b.join_t > 4 and not b.out and vehicle_of(b.ped) == b.car and dist_between(me, b.car) < 40 and vehicle_of(me) == nil then
+                    b.out = true -- the group AI did not take him out of the car
+                    call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", b.ped)
+                    log("backup: officer put out of the car")
+                end
+                if b.group_over ~= nil or b.join_t > C.BACKUP_GROUP_S then
+                    if b.group_over == nil then
+                        V.group_release("backup leaves")
+                    end
+                    b.join, b.leave_t = "leave", 0
+                    hint("RADIO", b.unit .. ": Code 4, heading back.", 4)
+                    if dist_between(b.ped, b.car) <= 60 then
+                        call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", b.ped, b.car, 10000, -1, 2.0, 1)
+                    end
+                end
+                return
+            elseif b.join == "leave" then
+                b.leave_t += dt
+                local inside = vehicle_of(b.ped) == b.car
+                if inside or b.leave_t > 14 or dist_between(b.ped, b.car) > 60 then
+                    if not inside and dist_between(b.ped, b.car) <= 60 then
+                        call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", b.ped, b.car, -1)
+                        inside = true
+                    end
+                    if inside then
+                        V.keep_driver(b.ped, true)
+                        V.release_backup("done", false, b)
+                    else
+                        V.release_backup("done, left behind", true, b)
+                    end
+                end
+                return
+            end
             -- back on the road for a chase; else clear after a while or when the call ends
             if s ~= nil and s.stage == "pursuit" and not s.foot then
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", b.car, false)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, false)
-                b.phase, b.t, b.task_t = "drive", 0, 99
+                b.phase, b.t, b.task_t, b.drive_t = "drive", 0, 99, 0
                 hint("RADIO", b.unit .. ": joining the pursuit.", 4)
                 return
             end
             if b.t > C.BACKUP_STAY_S or (s == nil and b.t > 20 and vehicle_of(me) ~= nil) then
-                V.release_backup("done", false)
+                V.release_backup("done", false, b)
             end
         end
     end
@@ -353,7 +1168,7 @@ return function(M: any)
         if c.voice ~= nil then
             V.say(c.voice)
         end
-        if id == "code4" and V.backup ~= nil then
+        if id == "code4" and next(V.backups) ~= nil then
             V.release_backup("code 4", false)
         elseif id == "status" then
             local s = M.stop()

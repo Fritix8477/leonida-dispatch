@@ -89,36 +89,53 @@ return function(M: any)
         end
         local I = input()
         local n = #p.rows
-        if I.pressed("up") then
+        V.block_controls() -- locker panels: no walking, shooting, weapon wheel
+        if p.id == "store" then
+            V.closeup(p.rows[p.sel].id)
+        end
+        if I.pressed("up") or (p.id == "store" and I.pressed("left")) then
             p.sel = if p.sel > 1 then p.sel - 1 else n
             p.said = nil
-        elseif I.pressed("down") then
+        elseif I.pressed("down") or (p.id == "store" and I.pressed("right")) then
             p.sel = if p.sel < n then p.sel + 1 else 1
             p.said = nil
+        elseif p.id == "shop" and (I.pressed("left") or I.pressed("right")) then
+            V.shop_pick = { row = p.rows[p.sel], dir = if I.pressed("left") then -1 else 1 }
+            p.said = nil
+        elseif p.id == "store" and I.pressed("alt") then
+            if V.open_modify ~= nil and V.open_modify(p.rows[p.sel], p.sel, p.rank) then
+                return true -- the modify panel took this one's place
+            end
         elseif I.pressed("back") then
-            if p.id == "store" then
+            if p.id ~= "locker" then
                 V.open_panel("locker", 0)
                 return true -- the locker took this one's place
             end
             return false
         elseif I.pressed("accept") then
             local item, locked = store_item(p)
-            if locked or (item.price ~= nil and V.pay < item.price) then
+            if p.id == "shop" then
+                V.shop_pick = { row = item, dir = 1 }
+                return true
+            end
+            local owned = p.id == "store" and V.armory.owned[item.id]
+            locked = locked and not owned
+            if locked or (not owned and item.price ~= nil and V.pay < item.price) then
                 p.shake = M.clock_s()
             end
             if p.id == "store" then
                 V.store_pick = p.sel
-                -- close, so the player sees the weapons arrive
-                return locked or V.pay < item.price or V.store_busy ~= nil
+                p.said = nil
+                return true
             end
             V.locker_pick = p.sel
             -- the store opens on top of this panel; everything else that leads away closes it
-            return item.id == "weapons" or item.id == "controls" or not item.closes
+            return item.id == "weapons" or item.id == "controls" or item.id == "uniform" or not item.closes
         end
         -- what the shop code answered (it uses the normal messages)
         local t = toasts[1]
         if t ~= nil and (t.born or 0) >= p.born and t ~= p.said_t
-            and (t.title == "LOCKER ROOM" or t.title == "WEAPON STORE" or t.title == "GARAGE") then
+            and (t.title == "LOCKER ROOM" or t.title == "WEAPON STORE" or t.title == "GARAGE" or t.title == "UNIFORM SHOP") then
             t.panel = p
             p.said_t, p.said = t, table.concat(t.lines, " ")
         end
@@ -135,70 +152,242 @@ return function(M: any)
         Draw.set_alpha(a)
         local x = (a - 1) * 24
         Draw.rect(x, 0, W, H, C.UI_PANEL)
-        Draw.rect(x, 0, W, 8, C.UI_BLUE)
+        Draw.rect(x, 0, W, 4, C.UI_BLUE)
         local ix = x + 56
         V.put(p.title, ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
         V.put(p.sub, ix, 130, 15, "plain", C.UI_SOFT, nil, 448)
         local ry = 184
+        local step = math.min(60, 600 // #p.rows) -- the text below has to fit
         for i, item in p.rows do
             local on = i == p.sel
-            local locked = p.id == "store" and p.rank < item.rank
-            local y = ry + (i - 1) * 60
-            local ink = if on then C.UI_INK elseif locked then C.UI_DIM else WHITE
+            local y = ry + (i - 1) * step
+            local ink = if on then C.UI_INK else WHITE
             if on then
-                Draw.round_rect(x + 36, y, 488, 54, 6, WHITE)
+                Draw.round_rect(x + 36, y, 488, step - 6, 7, C.G_P) -- focus row: pink, dark ink
             else
-                Draw.rect(x + 36, y, 488, 54, { 38, 42, 59, 1 })
+                Draw.round_rect(x + 36, y, 488, step - 6, 7, C.G_S)
             end
             local right: string? = nil
             local rcol = if on then C.UI_INK else C.UI_SOFT
-            if locked then
-                right = string.upper(C.RANKS[item.rank].name)
-                rcol = if on then C.UI_INK else C.UI_DIM
-            elseif item.price ~= nil then
+            if item.price ~= nil then
                 right = V.money(item.price)
                 if V.pay < item.price then
                     rcol = if on then C.UI_RED else C.UI_HOT
                 end
             end
-            V.put(item.text, x + 56, y + 18, 18, "condensed", ink)
+            if p.id == "shop" then
+                right = V.piece_label(item.id)
+            end
+            local ty = y + (step - 24) // 2
+            V.put(item.text, x + 56, ty, 18, "condensed", ink)
             if right ~= nil then
-                V.put(right, x + 504, y + 18, 18, "condensed", rcol, "right")
+                V.put(right, x + 504, ty, 18, "condensed", rcol, "right")
             elseif item.closes then
-                Draw.shape("chevron_right", x + 486, y + 17, 20, 20, ink)
+                Draw.shape("chevron_right", x + 486, ty - 1, 20, 20, ink)
             end
         end
-        local y = ry + #p.rows * 60 + 22
-        local item, locked = store_item(p)
-        local text = p.said
-        if text == nil then
-            text = item.info
-            if locked then
-                text = item.info .. " You need the rank " .. C.RANKS[item.rank].name .. "."
-            elseif V.store_busy ~= nil and p.id == "store" then
-                text = "Your last kit is still being handed out."
-            end
-        end
+        local y = ry + #p.rows * step + 22
+        local item = p.rows[p.sel]
+        local text = p.said or item.info
         Draw.text(text, ix, y, { size = V.cap(15, "plain"), capline = true, wrap = 448, line_gap = 4,
             color = if p.said ~= nil then WHITE else C.UI_SOFT })
         Draw.rect(ix, 866, 448, 2, C.UI_LINE)
         V.put("DUTY PAY", ix, 892, 14, "condensed", C.UI_DIM)
         local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
         V.put(V.money(V.pay), ix, 920, 32, "condensed", if short then C.UI_HOT else WHITE)
-        local pw = V.draw_prompt({ key = "ui_ok", label = if item.price ~= nil then "Buy" else "Select" }, ix, 992, 30)
-        V.draw_prompt({ key = "ui_back", label = if p.id == "store" then "Back" else "Leave" }, ix + pw + 34, 992, 30)
+        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then "Next" elseif item.price ~= nil then "Buy" else "Select" }, ix, 992, 30)
+        V.draw_prompt({ key = "ui_back", label = if p.id == "locker" then "Leave" else "Back" }, ix + pw + 34, 992, 30)
         Draw.set_alpha(1)
     end
+
+    -- ---------------------------------------------------------------------
+    -- Weapon store: full screen, design "Weapon-Store-v2" (ChatGPT, 2560 x 1440). The kit draws on 1920 x 1080, so
+    -- every number of the design goes through at() (x 0.75, centred on wider screens). The silhouettes and state
+    -- icons are our own PNGs, drawn in on_hud like the backup menu's pictures.
+    -- ---------------------------------------------------------------------
+    local CARD_W, PITCH = 227, 241 -- seven cards in the design's row
+    local SLOTS = {
+        { id = "side", text = "SIDEARM", x = 90, w = CARD_W },
+        { id = "taser", text = "TASER", x = 90 + PITCH, w = CARD_W },
+        { id = "long", text = "LONG GUN", x = 90 + 2 * PITCH, w = CARD_W + 2 * PITCH },
+        { id = "melee", text = "MELEE", x = 90 + 5 * PITCH, w = CARD_W + PITCH },
+    }
+    -- width of the big picture's 2:1 file, design px (the shotgun has its own coloured drawing)
+    local BIG_W = { pistol = 1200, smg = 1440, rifle = 1440, baton = 1320, knife = 1320 }
+
+    local function at(x: number, y: number): (number, number)
+        return (V.UI.draw.width() - 1920) / 2 + x * 0.75, y * 0.75
+    end
+
+    local function box(x: number, y: number, w: number, h: number, c: any, r: number?)
+        local Draw = V.UI.draw
+        local bx, by = at(x, y)
+        if r == nil then
+            Draw.rect(bx, by, w * 0.75, h * 0.75, c)
+        else
+            Draw.round_rect(bx, by, w * 0.75, h * 0.75, r * 0.75, c)
+        end
+    end
+
+    -- y = top of the capitals, cap = their height, both in design px
+    local function write(text: string, x: number, y: number, cap: number, c: any, align: string?, face: string?)
+        local wx, wy = at(x, y)
+        V.put(text, wx, wy, cap * 0.75, face or "condensed", c, align)
+    end
+
+    -- "locked", "price", "poor", "owned", "equipped"
+    local function card_state(p: any, w: any): string
+        if V.armory.owned[w.id] then
+            return if V.armory.carry[w.slot] == w.id then "equipped" else "owned"
+        end
+        return if p.rank < w.rank then "locked" elseif V.pay < w.price then "poor" else "price"
+    end
+
+    local function store_paint(p: any, is_top: boolean)
+        if not is_top then
+            return
+        end
+        local Draw = V.UI.draw
+        Draw.set_alpha(math.clamp(p.t / 0.14, 0, 1))
+        if V.closeup_live then -- a window between header and name: the weapon in the hand shows through
+            local _, top = at(0, 228)
+            local _, bottom = at(0, 815)
+            Draw.rect(0, 0, Draw.width(), top, C.G_D)
+            Draw.rect(0, bottom, Draw.width(), Draw.height() - bottom, C.G_D)
+        else
+            Draw.rect(0, 0, Draw.width(), Draw.height(), C.G_D)
+        end
+        local item = p.rows[p.sel]
+        local state = card_state(p, item)
+
+        box(90, 84, 9, 124, C.G_C)
+        write("WEAPON STORE", 127, 88, 54, C.G_W)
+        write("RANK " .. tostring(p.rank), 128, 174, 32, C.G_C)
+        local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
+        write("DUTY PAY", 2470, 77, 28, C.G_M, "right")
+        write(V.money(V.pay), 2470, 128, 62, if short then C.G_H else C.G_C, "right")
+
+        write(string.upper(item.text), 90, 840, 55, C.G_W)
+        write(string.format("%02d / %02d", p.sel, #p.rows), 1770, 866, 28, C.G_M, "right")
+        for _, sl in SLOTS do
+            local on = sl.id == item.slot
+            write(sl.text, sl.x, 958, 25, if on then C.G_C else C.G_M)
+            box(sl.x, 1000, sl.w, 3, if on then C.G_C else C.G_T)
+        end
+
+        for i, w in p.rows do
+            local on = i == p.sel
+            local st = card_state(p, w)
+            local x = 90 + PITCH * (i - 1)
+            box(x, 1022, CARD_W, 204, if on then C.G_P else C.G_S, 14)
+            local ink = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
+            write(w.text, x + CARD_W / 2, 1131, 21, ink, "center")
+            local icon = st == "locked" or st == "poor"
+            local text = if st == "equipped" then "EQUIPPED" elseif st == "owned" then "OWNED"
+                elseif st == "locked" then "RANK " .. tostring(w.rank) else V.money(w.price)
+            local col = if on then C.G_INK elseif icon then C.G_H elseif st == "equipped" then C.G_C
+                elseif st == "owned" then C.G_M else C.G_W
+            write(text, x + CARD_W / 2 + (if icon then 14 else 0), 1180, 21, col, "center")
+        end
+
+        box(1830, 932, 640, 294, C.G_S, 18)
+        local slot_text = ""
+        for _, sl in SLOTS do
+            if sl.id == item.slot then
+                slot_text = sl.text
+            end
+        end
+        write(slot_text, 1872, 980, 26, C.G_C)
+        write(V.money(item.price), 2428, 969, 42, C.G_W, "right")
+        box(1872, 1048, 556, 2, C.G_T)
+        local text = p.said
+        if text == nil then
+            text = if state == "locked" then item.info .. " You need rank " .. tostring(item.rank) .. "."
+                else item.info
+        end
+        local tx, ty = at(1872, 1092)
+        Draw.text(text, tx, ty, { size = V.cap(21, "plain"), capline = true, wrap = 417, line_gap = 6, color = C.G_W })
+
+        box(90, 1276, 2380, 2, C.G_T)
+        local label = if state == "equipped" then "Put away" elseif state == "owned" then "Equip" else "Buy"
+        local back = { key = "ui_back", label = "Back" }
+        local rx, ry = at(2420, 1316)
+        local bx = rx - V.draw_prompt(back, 0, ry - 16, 32, true)
+        V.draw_prompt(back, bx, ry - 16, 32)
+        if state ~= "locked" and state ~= "poor" then
+            local accept = { key = "ui_ok", label = label }
+            bx -= 40 + V.draw_prompt(accept, 0, ry - 16, 32, true)
+            V.draw_prompt(accept, bx, ry - 16, 32)
+        end
+        if state == "owned" or state == "equipped" then
+            if not V.mods_off and C.WEAPON_MODS ~= nil and C.WEAPON_MODS[item.id] ~= nil then
+                local modify = { key = "ui_alt", label = "Modify" }
+                V.draw_prompt(modify, bx - 40 - V.draw_prompt(modify, 0, ry - 16, 32, true), ry - 16, 32)
+            end
+        end
+        Draw.set_alpha(1)
+    end
+
+    local function store_pictures(p: any)
+        local Draw = V.UI.draw
+        local sw, sh = M.screen()
+        local kx, ky = sw / Draw.width(), sh / Draw.height()
+        local a = math.clamp(p.t / 0.14, 0, 1)
+        local function image(name: string, x: number, y: number, w: number, h: number, c: any)
+            local ix, iy = at(x, y)
+            vise.ui.draw_image("leonida_patrol/weapons/" .. name .. ".png", ix * kx, iy * ky, w * 0.75 * kx,
+                h * 0.75 * ky, c[1] / 255, c[2] / 255, c[3] / 255, a)
+        end
+        local item = p.rows[p.sel]
+        if V.closeup_live then -- the real one is behind the window
+        elseif item.id == "taser" then -- no picture of it yet: the bolt stands in
+            image("bolt", 1280 - 150, 578 - 150, 300, 300, C.G_C)
+        elseif item.id == "shotgun" then
+            image("shotgun_big", 505, 455, 1550, 245, WHITE)
+        else
+            local w = BIG_W[item.id]
+            image(item.id, 1280 - w / 2, 578 - w / 4, w, w / 2, C.G_W)
+        end
+        for i, w in p.rows do
+            local on = i == p.sel
+            local st = card_state(p, w)
+            local x = 90 + PITCH * (i - 1)
+            local tint = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
+            if w.id == "taser" then
+                image("bolt", x + CARD_W / 2 - 40, 1036, 80, 80, tint)
+            else
+                image(w.id, x + CARD_W / 2 - 120, 1017, 240, 120, tint)
+            end
+            if st == "locked" or st == "poor" then
+                image(if st == "locked" then "lock" else "warn", x + 20, 1173, 36, 36, if on then C.G_INK else C.G_H)
+            end
+        end
+    end
+
+    -- render thread (on_hud): our pictures over the weapon store
+    function V.draw_store_images()
+        local p = V.panel
+        if p ~= nil and (p.id == "store" or p.id == "modify") and not p.dead and V.ui_ready then
+            local ok, err = pcall(if p.id == "store" then store_pictures else V.draw_mod_images, p)
+            if not ok then
+                p.dead, V.panel_off = true, true
+                log("weapon store pictures failed, old menus from now on: " .. tostring(err))
+            end
+        end
+    end
+
+    -- for lib/leonida_patrol_modify.luau: the same guarded panel and the design's coordinates
+    V.panel_open, V.store_at, V.store_box, V.store_write = open, at, box, write
 
     -- which = "locker" or "store"; false when the old list menu has to do it
     function V.open_panel(which: string, rank: number): boolean
         if not ready() or (V.panel == nil and V.UI.busy()) then
             return false
         end
-        local rows = if which == "store" then C.LOADOUTS else C.LOCKER
+        local rows = if which == "store" then C.ARMORY elseif which == "shop" then C.SHOP else C.LOCKER
         local sel = 1
         if which == "locker" and V.panel ~= nil then -- back from the store or the controls
-            local from = if V.panel.id == "controls" then "controls" else "weapons"
+            local from = if V.panel.id == "controls" then "controls" elseif V.panel.id == "shop" then "uniform" else "weapons"
             for i, item in rows do
                 if item.id == from then
                     sel = i
@@ -206,9 +395,9 @@ return function(M: any)
             end
         end
         return open({
-            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = list_paint,
-            title = if which == "store" then "WEAPON STORE" else "LOCKER ROOM",
-            sub = if which == "store" then "Your rank: " .. C.RANKS[rank].name else "Gear up before you head out.",
+            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = if which == "store" then store_paint else list_paint,
+            title = if which == "store" then "WEAPON STORE" elseif which == "shop" then "UNIFORM SHOP" else "LOCKER ROOM",
+            sub = if which == "store" then "Your rank: " .. C.RANKS[rank].name elseif which == "shop" then "Police uniforms only." else "Gear up before you head out.",
         })
     end
 
@@ -235,6 +424,9 @@ return function(M: any)
             id = "controls",
             step = function(p: any, dt: number): boolean
                 p.t += dt
+                if from then
+                    V.block_controls()
+                end
                 if input().pressed("back") then
                     if from and M.on_duty() then
                         V.open_panel("locker", 0)
@@ -253,7 +445,7 @@ return function(M: any)
                 Draw.set_alpha(a)
                 local x = (a - 1) * 24
                 Draw.rect(x, 0, 560, Draw.height(), C.UI_PANEL)
-                Draw.rect(x, 0, 560, 8, C.UI_BLUE)
+                Draw.rect(x, 0, 560, 4, C.UI_BLUE)
                 local ix = x + 56
                 V.put("CONTROLS", ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
                 local y = 136
@@ -263,7 +455,7 @@ return function(M: any)
                         V.put(row[1], ix, y, 13, "condensed", C.UI_DIM)
                         y += 30
                     else
-                        Draw.rect(x + 36, y, 488, 50, { 38, 42, 59, 1 })
+                        Draw.round_rect(x + 36, y, 488, 50, 7, C.G_S)
                         V.put(row[1], ix, y + 18, 14, "plain")
                         local w = V.draw_prompt({ key = row[2], label = "" }, 0, 0, 28, true) - 28 * 0.4
                         V.draw_prompt({ key = row[2], label = "" }, x + 504 - w, y + 11, 28)

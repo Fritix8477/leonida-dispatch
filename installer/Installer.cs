@@ -10,6 +10,8 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -515,11 +517,12 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        string target = null, icon = null; bool un = false;
+        string target = null, icon = null, inst = null; bool un = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i].Equals("-Target", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) target = args[++i];
             else if (args[i].Equals("-Uninstall", StringComparison.OrdinalIgnoreCase)) un = true;
+            else if (args[i].Equals("--install", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) inst = args[++i];
             else if (args[i].Equals("--make-icon", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) icon = args[++i];
         }
         if (icon != null) { Theme.MakeIcon(icon); return; }
@@ -528,6 +531,7 @@ static class Program
             var f = new MainForm();
             Environment.Exit(f.RunSilent(target, un));
         }
+        MainForm.PendingInstall = inst;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new MainForm());
@@ -537,6 +541,7 @@ static class Program
 class MainForm : Form
 {
     const string Version = "@VERSION@";
+    public static string PendingInstall;
     const int HeroH = 170, SideW = 208, PageW = 752, WinW = 960, WinH = 680;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
@@ -544,7 +549,7 @@ class MainForm : Form
 
     ComboBox folders = new ComboBox();
     PBtn btnSearch = new PBtn(), btnBrowse = new PBtn(), btnInstall = new PBtn(), btnRemove = new PBtn(),
-        btnStart = new PBtn(), btnLog = new PBtn();
+        btnStart = new PBtn(), btnLog = new PBtn(), btnCheck = new PBtn();
     Chip chip = new Chip();
     PBar bar = new PBar();
     TextBox log = new TextBox();
@@ -584,7 +589,7 @@ class MainForm : Form
         new[] { "stop", "Pull over / stop", "Alt+R", "D-pad Left" },
         new[] { "finish", "End the call", "Alt+X", "LB + D-pad Left" },
         new[] { "transport", "Prisoner transport", "Alt+T", "RB + D-pad Right" },
-        new[] { "backup", "Request backup", "Alt+B", "F4 menu" },
+        new[] { "backup", "Request backup", "Alt+B", "Hold D-pad Up" },
         new[] { "command", "Command (gun pointed)", "Alt+G", "X" },
         new[] { "hud", "Show / hide the HUD", "Alt+H", "F4 menu" },
         new[] { "lights", "Light bar on / off", "Q", "L3, RB + D-pad Up" },
@@ -632,7 +637,20 @@ class MainForm : Form
 
         anim.Interval = 33;
         anim.Tick += (s, e) => { if (page == 0 && WindowState != FormWindowState.Minimized) pages[0].Invalidate(new Rectangle(0, 0, PageW, HeroH)); };
-        Shown += (s, e) => { anim.Start(); Say("Looking for your game runner (LarpCity, VODKA) and VISE on your drives ..."); StartSearch(); };
+        Shown += (s, e) =>
+        {
+            anim.Start();
+            if (PendingInstall != null)
+            {
+                folders.Text = PendingInstall; PendingInstall = null;
+                Say("Launcher updated to " + Version + ". Installing the new version ...");
+                Install();
+                return;
+            }
+            Say("Looking for your game runner (LarpCity, VODKA) and VISE on your drives ...");
+            StartSearch();
+            StartUpdateCheck();
+        };
         UpdateState();
     }
 
@@ -676,6 +694,7 @@ class MainForm : Form
 
         chip.Font = fPill; chip.SetBounds(32, 258, 220, 26);
         btnLog.Text = "SHOW vise.log"; btnLog.Font = fBtn; btnLog.SetBounds(570, 254, 150, 34);
+        btnCheck.Text = "CHECK FOR UPDATES"; btnCheck.Font = fBtn; btnCheck.SetBounds(374, 254, 186, 34);
         bar.SetBounds(32, 298, 688, 6);
 
         btnInstall.Kind = PBtn.K.Primary; btnInstall.Text = "INSTALL"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(32, 316, 310, 54);
@@ -694,11 +713,11 @@ class MainForm : Form
         log.HandleCreated += (s, e) => { try { SetWindowTheme(log.Handle, "DarkMode_Explorer", null); } catch { } };
         logBox.Controls.Add(log);
 
-        p.Controls.AddRange(new Control[] { lbl, holder, btnBrowse, btnSearch, chip, bar, btnInstall, btnRemove, btnStart, btnLog, logBox });
+        p.Controls.AddRange(new Control[] { lbl, holder, btnBrowse, btnSearch, chip, bar, btnInstall, btnRemove, btnStart, btnLog, btnCheck, logBox });
         AddChrome(p);
         btnSearch.Click += (s, e) => StartSearch();
         btnBrowse.Click += (s, e) => Browse();
-        btnInstall.Click += (s, e) => Install();
+        btnInstall.Click += (s, e) => { if (updTag != null) SelfUpdate(); else Install(); };
         btnRemove.Click += (s, e) => Remove();
         btnStart.Click += (s, e) => StartGame();
         rowSeriesS.Title = "Start as Series S"; rowSeriesS.Desc = "LarpCity only (VODKA has its own launcher). Off = Series X, slow on weaker PCs.";
@@ -706,6 +725,7 @@ class MainForm : Form
         rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
         p.Controls.Add(rowSeriesS);
         btnLog.Click += (s, e) => ShowLog();
+        btnCheck.Click += (s, e) => StartUpdateCheck(true);
         folders.TextChanged += (s, e) => UpdateState();
     }
 
@@ -763,6 +783,7 @@ class MainForm : Form
         btnKeyDef.Click += (s, e) => { foreach (var r in keyRows) r.Binding = r.Default; CheckConflicts(); foreach (var r in keyRows) r.Invalidate(); };
     }
 
+
     PBtn btnHelpLog = new PBtn(), btnHelpFolder = new PBtn(), btnHelpData = new PBtn();
     void BuildHelp(DPanel p)
     {
@@ -786,6 +807,10 @@ class MainForm : Form
             };
             using (var b = new SolidBrush(Theme.Muted)) { float y = 170; foreach (var l in lines) { e.Graphics.DrawString(l, fSub, b, 33, y); y += 24; } }
         };
+        var rowUpd = new SettingRow { Title = "Check for launcher updates", Desc = "Asks GitHub for the newest version when the launcher starts. Nothing else is sent.", On = CheckUpdates };
+        rowUpd.SetBounds(32, 400, 688, 42);
+        rowUpd.Changed += (s, e) => SetCheckUpdates(rowUpd.On);
+        p.Controls.Add(rowUpd);
         AddChrome(p);
         btnHelpLog.Click += (s, e) => ShowLog();
         btnHelpFolder.Click += (s, e) => OpenPath(Target, false);
@@ -919,10 +944,12 @@ class MainForm : Form
     public int RunSilent(string target, bool uninstall)
     {
         folders.Text = target;
+        FixBuildFolder();
         if (!IsVise(Target) && !IsRunner(Target)) return 1;
+        silent = true;
         if (uninstall) Remove(); else Install();
         try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "leonida-installer.log"), log.Text); } catch { }
-        return log.Text.Contains("failed") ? 1 : 0;
+        return log.Text.Contains("failed: ") || log.Text.Contains("Pick ") ? 1 : 0;
     }
 
     void Say(string t) { log.AppendText(t + "\r\n"); }
@@ -1044,7 +1071,7 @@ class MainForm : Form
 
     void UpdateState()
     {
-        if (searching) return;
+        if (searching || busy) return;
         bool vise = IsVise(Target), runner = IsRunner(Target), ok = vise || runner;
         bool installed = vise && File.Exists(Path.Combine(Target, "scripts", "leonida_patrol.luau"));
         btnInstall.Enabled = btnRemove.Enabled = ok;
@@ -1057,6 +1084,11 @@ class MainForm : Form
         else if (installed) SetChip("MOD INSTALLED", Theme.Green);
         else SetChip("READY TO INSTALL", Theme.Pink);
         btnInstall.Text = installed ? "UPDATE" : "INSTALL";
+        if (updTag != null)
+        {
+            btnInstall.Text = "UPDATE TO " + updTag; btnInstall.Enabled = true;
+            if (ok) SetChip("NEW VERSION " + updTag + " AVAILABLE", Theme.Blue);
+        }
         btnInstall.Invalidate();
     }
 
@@ -1166,36 +1198,200 @@ class MainForm : Form
         return true;
     }
 
-    void Install()
+    // a Rust/VODKA build folder: the game starts from the folder above "deps", so that is where VISE belongs
+    void FixBuildFolder()
     {
         try
         {
+            string t = Target.TrimEnd('\\', '/');
+            if (t.Length == 0) return;
+            string name = Path.GetFileName(t).ToLowerInvariant();
+            string parent = Path.GetDirectoryName(Path.GetFullPath(t));
+            if ((name == "deps" || name == "incremental" || name == "build") && parent != null && IsRunner(parent))
+            {
+                Say("\"" + Path.GetFileName(t) + "\" holds build leftovers; the game starts from " + parent + ". Using that folder.");
+                folders.Text = parent;
+            }
+        }
+        catch { }
+    }
+
+    // false (with an explanation) when this is not a place the game can load VISE from
+    bool CheckFolder()
+    {
+        FixBuildFolder();
+        string t = Path.GetFullPath(Target);
+        if (File.Exists(Path.Combine(t, "Install-VISE.cmd")) && !IsRunner(t))
+        {
+            Say("This is the VISE download folder, not your game. Pick the folder with your game runner (vodka.exe, larp.exe ...).");
+            return false;
+        }
+        if (!IsRunner(t))
+        {
+            if (!IsVise(t)) { Say("No game runner (vodka.exe, larp.exe ...) and no VISE in this folder. Pick the folder you start the game from."); return false; }
+            Say("Note: no known game runner found in this folder. If F4 shows no VISE menu in game, you picked the wrong folder: it must be the one with your game's exe.");
+        }
+        return true;
+    }
+
+    // VISE's own uninstaller (from the bundle inside this exe): deletes only what VISE installed
+    void RemoveVise(string target)
+    {
+        string tmp = Path.Combine(Path.GetTempPath(), "lp-vise-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
+            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
+            {
+                if (res == null) { Say("No VISE bundle inside this launcher; remove VISE by hand (Install-VISE.cmd /uninstall)."); return; }
+                using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
+                    foreach (var e in zip.Entries)
+                    {
+                        if (e.FullName.EndsWith("/")) continue;
+                        string rel = e.FullName.Replace('/', '\\');
+                        int cut = rel.IndexOf('\\');
+                        if (cut >= 0) rel = rel.Substring(cut + 1);
+                        string dest = Path.GetFullPath(Path.Combine(tmp, rel));
+                        if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                        e.ExtractToFile(dest, true);
+                    }
+            }
+            string cmd = Path.Combine(tmp, "Install-VISE.cmd");
+            var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\" /uninstall \"" + target + "\"\"")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp };
+            var output = new StringBuilder();
+            using (var pr = Process.Start(psi))
+            {
+                pr.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+                pr.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+                pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
+                bool done = false;
+                for (int i = 0; i < 600 && !done; i++) { done = pr.WaitForExit(100); Application.DoEvents(); }
+                if (!done) { try { pr.Kill(); } catch { } Say("The VISE uninstaller took too long and was stopped."); return; }
+                pr.WaitForExit();
+                string[] lines; lock (output) lines = output.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var l in lines.Skip(Math.Max(0, lines.Length - 5))) Say("  " + l.Trim());
+                Say(pr.ExitCode == 0 ? "VISE removed from this folder." : "The VISE uninstaller reported exit code " + pr.ExitCode + ".");
+            }
+        }
+        catch (Exception ex) { Say("VISE removal failed: " + ex.Message); }
+        finally { try { Directory.Delete(tmp, true); } catch { } }
+        UpdateState();
+    }
+
+    // ---- mod files: next to this exe, fetched from the repo when missing ---------------------------
+    const string FilesUrl = "@FILESURL@"; // the repo at this version's tag
+    static string ExeDir { get { return Path.GetDirectoryName(Application.ExecutablePath); } }
+    bool busy; // Download() pumps window messages, so a second click must not start a second run
+
+    static string Sha(string file)
+    {
+        using (var sh = SHA256.Create()) using (var fs = File.OpenRead(file)) return BitConverter.ToString(sh.ComputeHash(fs)).Replace("-", "");
+    }
+
+    void Download(string url, string file, Action<float> progress)
+    {
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+        bool done = false; Exception err = null;
+        using (var wc = new WebClient())
+        {
+            wc.Headers["User-Agent"] = "LeonidaPatrolLauncher";
+            if (progress != null) wc.DownloadProgressChanged += (s, e) => { progress(e.ProgressPercentage / 100f); };
+            wc.DownloadFileCompleted += (s, e) => { err = e.Error; done = true; };
+            wc.DownloadFileAsync(new Uri(url), file);
+            while (!done)
+            {
+                Application.DoEvents(); Thread.Sleep(5);
+                if (IsDisposed) Environment.Exit(1); // window closed: only .part files exist, the next start replaces them
+            }
+        }
+        if (err != null) throw new Exception(err.InnerException != null ? err.Message + " " + err.InnerException.Message : err.Message);
+    }
+
+    // Returns the mod files (paths below scripts\) in the folder of this exe. Missing or changed ones are downloaded and
+    // only moved into place when every checksum matches. files.txt (sha256|size|path) is written by build-installer.ps1.
+    List<string> GetModFiles()
+    {
+        string dir = ExeDir, scripts = Path.Combine(dir, "scripts");
+        // the developer's repo or a test package brings its own files: never overwrite them
+        if (Directory.Exists(Path.Combine(dir, ".git")) || File.Exists(Path.Combine(dir, "local-files.txt")))
+        {
+            Say("Using the mod files in " + scripts);
+            return Directory.GetFiles(scripts, "*", SearchOption.AllDirectories)
+                .Where(f => !f.EndsWith("lengths.txt") && !f.Contains("__pycache__")).Select(f => f.Substring(scripts.Length + 1)).ToList();
+        }
+        string list;
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("files.txt"))
+        using (var r = new StreamReader(s)) list = r.ReadToEnd();
+        var rows = list.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('|')).ToList();
+        Func<string[], string> local = r => Path.Combine(dir, r[2].Replace('/', '\\'));
+        var todo = rows.Where(r => { var f = local(r); return !File.Exists(f) || new FileInfo(f).Length != long.Parse(r[1]) || Sha(f) != r[0]; }).ToList();
+        if (todo.Count > 0) Say("Downloading " + todo.Count + " mod files to " + dir + " ...");
+        try
+        {
+            for (int i = 0; i < todo.Count; i++)
+            {
+                string[] r = todo[i];
+                string part = local(r) + ".part";
+                Say("  " + (i + 1) + "/" + todo.Count + "  " + r[2]);
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(part));
+                    Download(FilesUrl + r[2], part, null);
+                }
+                catch (Exception ex) { throw new Exception("could not download " + r[2] + " (no internet, or the folder is not writable?). " + ex.Message); }
+                if (Sha(part) != r[0]) throw new Exception(r[2] + " does not match its checksum and is not used.");
+                bar.Value = 0.02f + 0.5f * (i + 1) / todo.Count;
+            }
+            foreach (var r in todo)
+            {
+                string f = local(r);
+                if (File.Exists(f)) File.Delete(f);
+                File.Move(f + ".part", f);
+            }
+        }
+        finally
+        {
+            foreach (var r in todo) { try { File.Delete(local(r) + ".part"); } catch { } }
+        }
+        return rows.Select(r => r[2].Substring("scripts/".Length).Replace('/', '\\')).ToList();
+    }
+
+    void Install()
+    {
+        if (busy) return;
+        busy = true;
+        btnInstall.Enabled = btnRemove.Enabled = false;
+        try
+        {
             bar.Value = 0.02f;
+            if (!CheckFolder()) { bar.Value = 0; return; }
             string target = Path.GetFullPath(Target), scripts = Path.Combine(target, "scripts");
-            if (!EnsureVise(target)) { bar.Value = 0; Say("Install failed: VISE is missing."); UpdateState(); return; }
-            bar.Value = 0.1f;
+            var files = GetModFiles(); // before anything in the game folder changes
+            if (!EnsureVise(target)) { bar.Value = 0; Say("Install failed: VISE is missing."); return; }
+            bar.Value = 0.55f;
             Directory.CreateDirectory(scripts);
             if (!File.Exists(Path.Combine(scripts, "lib", "ui_kit.luau")))
                 Say("Warning: scripts\\lib\\ui_kit.luau is missing. The mod needs VISE 0.4.0 or newer.");
-            DeleteModFiles(scripts); // also clears modules of older versions
-            int count = 0;
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
-            using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
+            string source = Path.Combine(ExeDir, "scripts");
+            // launcher inside the game folder: the files are already where they belong, deleting would destroy them
+            if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(scripts), StringComparison.OrdinalIgnoreCase))
+                Say("The mod files are already in " + scripts);
+            else
             {
-                string root = Path.GetFullPath(scripts) + Path.DirectorySeparatorChar;
-                int total = zip.Entries.Count;
-                foreach (var e in zip.Entries)
+                DeleteModFiles(scripts); // also clears modules of older versions
+                int count = 0;
+                foreach (var rel in files)
                 {
-                    if (e.FullName.EndsWith("/")) continue;
-                    string dest = Path.GetFullPath(Path.Combine(scripts, e.FullName.Replace('/', '\\')));
-                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                    string dest = Path.Combine(scripts, rel);
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                    e.ExtractToFile(dest, true);
-                    count++;
-                    if (count % 6 == 0) { bar.Value = 0.05f + 0.85f * count / Math.Max(1, total); bar.Update(); }
+                    File.Copy(Path.Combine(source, rel), dest, true);
+                    if (++count % 6 == 0) { bar.Value = 0.55f + 0.4f * count / files.Count; bar.Update(); }
                 }
+                Say("Installed " + count + " files in " + scripts);
             }
-            Say("Installed " + count + " files in " + scripts);
             if (SetPlugin(target, true))
                 Say("Plugin leonida_native installed. Restart the game if it is running.");
             SetIni(Path.Combine(target, "vise.ini"));
@@ -1204,18 +1400,25 @@ class MainForm : Form
             Say("Look for 'leonida_patrol: loaded' in " + Path.Combine(target, "vise.log"));
         }
         catch (Exception ex) { bar.Value = 0; Say("Install failed: " + ex.Message); }
-        UpdateState();
+        finally { busy = false; UpdateState(); }
     }
 
+    bool silent;
     void Remove()
     {
+        if (busy) return;
         try
         {
+            FixBuildFolder();
             string scripts = Path.Combine(Path.GetFullPath(Target), "scripts");
             DeleteModFiles(scripts);
             SetPlugin(Path.GetFullPath(Target), false);
             bar.Value = 0;
             Say("Leonida Patrol removed. Your saved data in scripts\\.data is kept.");
+            if (!silent && File.Exists(Path.Combine(Path.GetFullPath(Target), "vise_core.dll"))
+                && MessageBox.Show(this, "Also remove VISE from this folder?\r\n\r\nOnly do this if you put VISE here by mistake. Other mods that use VISE would stop working. VISE's own uninstaller is used: it deletes only what it installed.",
+                    "Remove VISE too?", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                RemoveVise(Path.GetFullPath(Target));
         }
         catch (Exception ex) { Say("Remove failed: " + ex.Message); }
         UpdateState();
@@ -1277,6 +1480,105 @@ class MainForm : Form
             }
         }
         catch (Exception ex) { Say("Could not open the folder: " + ex.Message); }
+    }
+
+    // ---- update from GitHub ------------------------------------------------------------------------
+    const string Repo = "Zockernext/leonida-patrol";
+    string updTag, updUrl, updSha;
+    static string CfgDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher"); } }
+    // config.txt holds one key=value per line; writing one key keeps the others
+    static string CfgGet(string key, string def)
+    {
+        try
+        {
+            string f = Path.Combine(CfgDir, "config.txt");
+            if (!File.Exists(f)) return def;
+            foreach (var l in File.ReadAllLines(f))
+                if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
+        }
+        catch { }
+        return def;
+    }
+    static void CfgSet(string key, string val)
+    {
+        try
+        {
+            Directory.CreateDirectory(CfgDir);
+            string f = Path.Combine(CfgDir, "config.txt");
+            var lines = new List<string>();
+            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
+            lines.Add(key + "=" + val);
+            File.WriteAllLines(f, lines.ToArray());
+        }
+        catch { }
+    }
+    static bool CheckUpdates { get { return CfgGet("check_updates", "1") != "0"; } }
+    static void SetCheckUpdates(bool on) { CfgSet("check_updates", on ? "1" : "0"); }
+    // LarpCity starts as a Series X unless launch.ps1 gets -SeriesS (what series-s.cmd does); a Series S PC needs this
+    static bool StartAsSeriesS { get { return CfgGet("series_s", "0") == "1"; } }
+
+    // asks GitHub for the latest release in the background; any failure is silent
+    void StartUpdateCheck(bool manual = false)
+    {
+        if (!manual && !CheckUpdates) return;
+        if (manual) { Say("Checking for updates ..."); btnCheck.Enabled = false; }
+        var t = new Thread(() =>
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/" + Repo + "/releases/latest");
+                req.UserAgent = "LeonidaPatrolLauncher"; req.Timeout = 8000;
+                string body;
+                using (var resp = req.GetResponse()) using (var rd = new StreamReader(resp.GetResponseStream())) body = rd.ReadToEnd();
+                var tag = Regex.Match(body, "\"tag_name\"\\s*:\\s*\"v?([0-9]+\\.[0-9]+\\.[0-9]+)\"");
+                var url = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+/LeonidaPatrolLauncher\\.exe)\"");
+                var sha = Regex.Match(body, "SHA256[: ]+([0-9a-fA-F]{64})");
+                if (!tag.Success || !url.Success || CompareVersion(tag.Groups[1].Value, Version) <= 0)
+                {
+                    if (manual) BeginInvoke(new Action(() => { Say("You have the newest version (" + Version + ")."); btnCheck.Enabled = true; }));
+                    return;
+                }
+                string nt = tag.Groups[1].Value, nu = url.Groups[1].Value, ns = sha.Success ? sha.Groups[1].Value : null;
+                BeginInvoke(new Action(() => { updTag = nt; updUrl = nu; updSha = ns; btnCheck.Enabled = true; Say("A newer version is available: " + nt + " (you have " + Version + "). Press UPDATE."); UpdateState(); }));
+            }
+            catch (Exception ex)
+            {
+                if (manual) BeginInvoke(new Action(() => { Say("Could not check for updates: " + ex.Message); btnCheck.Enabled = true; }));
+            }
+        });
+        t.IsBackground = true; t.Start();
+    }
+
+    // downloads the new launcher, checks its SHA256 from the release text, swaps it in and starts it (it then installs the mod)
+    void SelfUpdate()
+    {
+        if (busy) return;
+        try
+        {
+            if (updSha == null) { Say("This release has no checksum, so the launcher will not install it by itself. Download it from the release page."); return; }
+            string me = Application.ExecutablePath, dir = Path.GetDirectoryName(me);
+            string probe = Path.Combine(dir, ".lp-write-test");
+            try { File.WriteAllText(probe, "x"); File.Delete(probe); }
+            catch { Say("The launcher cannot replace itself in " + dir + ". Move it to a normal folder (Desktop) or download the new one by hand."); return; }
+            btnInstall.Enabled = false;
+            Say("Downloading Leonida Patrol " + updTag + " ...");
+            string tmp = Path.Combine(Path.GetTempPath(), "LeonidaPatrolLauncher-" + updTag + ".exe");
+            Download(updUrl, tmp, p => bar.Value = p * 0.9f);
+            string hex = Sha(tmp);
+            if (!hex.Equals(updSha, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(tmp); } catch { }
+                bar.Value = 0; Say("The download does not match the checksum of the release. Nothing was changed."); UpdateState(); return;
+            }
+            Say("Checksum ok. Restarting with the new launcher ...");
+            bool ok = IsVise(Target) || IsRunner(Target);
+            string args = ok ? " --install \"" + Path.GetFullPath(Target) + "\"" : "";
+            string inner = "ping -n 4 127.0.0.1 >nul & move /y \"" + tmp + "\" \"" + me + "\" >nul & start \"\" \"" + me + "\"" + args;
+            Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + inner + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir });
+            Environment.Exit(0);
+        }
+        catch (Exception ex) { bar.Value = 0; Say("Update failed: " + ex.Message); UpdateState(); }
     }
 
     // ---- settings + controls (saved data of the mod, vise.ini) --------------------------------------
@@ -1434,36 +1736,6 @@ class MainForm : Form
         }
         catch (Exception ex) { SetNote(keyNote, "Could not save: " + ex.Message, Theme.Red); }
     }
-
-    // config.txt (in %APPDATA%\LeonidaPatrolLauncher) holds one key=value per line; writing one key keeps the others
-    static string CfgDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher"); } }
-    static string CfgGet(string key, string def)
-    {
-        try
-        {
-            string f = Path.Combine(CfgDir, "config.txt");
-            if (!File.Exists(f)) return def;
-            foreach (var l in File.ReadAllLines(f))
-                if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
-        }
-        catch { }
-        return def;
-    }
-    static void CfgSet(string key, string val)
-    {
-        try
-        {
-            Directory.CreateDirectory(CfgDir);
-            string f = Path.Combine(CfgDir, "config.txt");
-            var lines = new List<string>();
-            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
-            lines.Add(key + "=" + val);
-            File.WriteAllLines(f, lines.ToArray());
-        }
-        catch { }
-    }
-    // LarpCity starts as a Series X unless launch.ps1 gets -SeriesS (what series-s.cmd does)
-    static bool StartAsSeriesS { get { return CfgGet("series_s", "0") == "1"; } }
 
     void StartGame()
     {

@@ -1,6 +1,6 @@
 -- Leonida Patrol: own suspects (user wish 2026-12-13). A call no longer picks a random car out of the traffic or a
 -- person standing around: dispatch makes its own suspect (VISE::_CREATE_VEHICLE / _CREATE_PED, as the backup unit),
--- a civilian car with a driver (sporty ones for speed calls) on the road near the call, or a person at the place of a
+-- a civilian car with a driver (sporty ones for speed calls) on the road near the call (made on arrival), or a person at the place of a
 -- call on foot. When anything fails (model, spawn, entity not found) the old search of the traffic takes over, so a
 -- call never dies because of this module. Untested in game. Log prefix: "suspect:".
 --   V.spawn_suspect(me, kind, place) -> true when a job was started (false: use the old search)
@@ -13,13 +13,19 @@ return function(M: any)
     local rand, pick, nearby_vehicles, speed = M.rand, M.pick, M.nearby_vehicles, M.speed
 
     C.SUSPECT_OWN = vise.storage.get("own_suspects") ~= false -- F4 switch, on by default
-    C.SPAWN_AHEAD_M = 60 -- a car spawns this far behind an anchor car / the player
+    C.SPAWN_BEHIND_M = 22 -- a car spawns this far behind a moving car of the traffic
     C.SPAWN_ANCHOR_MIN_M, C.SPAWN_ANCHOR_MAX_M = 35, 110
+    C.SPAWN_PARKED_MIN_M = 15 -- a parked car this close to the officer is left alone
     C.SPAWN_FOOT_AHEAD_M = 45 -- a person without a place spawns this far ahead of the officer
-    C.SPAWN_PREP_M = 130 -- a call on the map: the suspect is made at the place when the officer gets this close and waits there
+    C.SPAWN_PREP_M = 130 -- a call on foot: the person is made at the place when the officer gets this close and waits there
     C.PRE_SNAP_M = 70 -- a waiting suspect hangs frozen until the officer is this close (ground loaded), then it is put on the ground
-    C.SPAWN_GROUND_TOL_M = 1.5 -- a spot whose ground is this near the height of the place is taken at once
-    C.SPAWN_GROUND_MAX_M = 5 -- ... and none whose ground is further off (a roof, a ledge, a bridge)
+    C.SPAWN_GROUND_MAX_M = 5 -- a person spawning ahead of the officer: ground at most this far from the officer's height
+    -- a person at a place (2026-12-17: the catalog z of Leroy's is roof height, 8.0; roof 5.46, street 2.2): the street is
+    -- the LOWEST ground two probes agree on, never the ground nearest the catalog z
+    C.SPAWN_GROUND_SAME_M = 0.6 -- two grounds this close are the same level
+    C.SPAWN_GROUND_ABOVE_M = 1.5 -- the street is at most this far above the catalog z
+    C.SPAWN_GROUND_BELOW_M = 20 -- ... and at most this far below (the catalog z was seen 17 m off)
+    C.SPAWN_GROUND_MIN_Z = 0.2 -- shortcut: below this is taken for sea bed; lift it if a place really lies under sea level
     C.SPAWN_LOAD_S = 8
     C.SPAWN_FIND_S = 6
     C.SPAWN_FIND_R_M = 60 -- the spawned car is looked for this far around the spot (traffic snaps it to a lane)
@@ -172,66 +178,134 @@ return function(M: any)
         return nil
     end
 
-    -- where a car appears: behind a moving car of the traffic (same lane, same direction, so it is on a road), the one
-    -- nearest to the place; else behind the officer's own car
-    local function car_spot(me: string, place: any?): (number?, number?, number?, number?)
-        local px, py, pz = pos(me)
-        if px == nil then
-            return nil
+    -- an empty car of nobody: not the officer's, not a police car, not one of the mod's own
+    local function free_parked(veh: string, last: any): boolean
+        if driver_of(veh) ~= nil or speed(veh) > 0.5 or veh == last then
+            return false
         end
-        local best, best_score = nil, math.huge
+        if V.is_backup_car(veh) or (V.ghost ~= nil and V.ghost.veh == veh) then
+            return false
+        end
+        for _, sv in V.services or {} do
+            for _, u in sv.units do
+                if u.car == veh then
+                    return false
+                end
+            end
+        end
+        local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
+        return ok and type(m) == "string" and not V.police_models[m] and not V.police_models[string.upper(m)]
+    end
+
+    -- where a car starts, the candidate nearest to the place: behind a moving car of the traffic (same lane, so it is on a
+    -- road), or a parked empty car (parking lot, roadside) that the suspect takes: then the 5th value is that car. Neither:
+    -- no spot, the old search of the traffic takes over (a guessed point could be off the road)
+    local function car_spot(me: string, place: any?): (number?, number?, number?, number?, string?)
+        local ok_l, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
+        local best, parked, best_score = nil, false, math.huge
         for _, veh in nearby_vehicles(me) do
             local d = dist_between(me, veh)
-            if veh ~= vehicle_of(me) and not V.is_cycle(veh) and d >= C.SPAWN_ANCHOR_MIN_M and d <= C.SPAWN_ANCHOR_MAX_M and speed(veh) > 3 and driver_of(veh) ~= nil then
+            local moving = d >= C.SPAWN_ANCHOR_MIN_M and speed(veh) > 3 and driver_of(veh) ~= nil
+            local standing = not moving and d >= C.SPAWN_PARKED_MIN_M and free_parked(veh, if ok_l then last else nil)
+            if veh ~= vehicle_of(me) and not V.is_cycle(veh) and d <= C.SPAWN_ANCHOR_MAX_M and (moving or standing) then
                 local vx, vy = pos(veh)
                 if vx ~= nil then
                     local sc = if place ~= nil then math.sqrt(((vx :: number) - place.x) ^ 2 + ((vy :: number) - place.y) ^ 2) else math.abs(d - 70)
                     if sc < best_score then
-                        best, best_score = veh, sc
+                        best, parked, best_score = veh, standing, sc
                     end
                 end
             end
         end
-        local src = best
-        local back = 22
-        if src == nil then
-            src = vehicle_of(me)
-            back = C.SPAWN_AHEAD_M
-        end
-        if src == nil then
+        if best == nil then
             return nil
         end
-        local x, y, z = pos(src)
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", src)
+        local x, y, z = pos(best)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", best)
         if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
             return nil
         end
-        log(string.format("suspect: car spot %s, %.0f m behind it", if best ~= nil then "behind a traffic car" else "behind the officer", back))
-        return (x :: number) - (fx :: number) * back, (y :: number) - (fy :: number) * back, (z :: number) + 0.5,
+        if parked then
+            log("suspect: car spot is a parked car")
+            return x, y, z, 0.0, best
+        end
+        log("suspect: car spot behind a traffic car")
+        return (x :: number) - (fx :: number) * C.SPAWN_BEHIND_M, (y :: number) - (fy :: number) * C.SPAWN_BEHIND_M, (z :: number) + 0.5,
             math.atan2(-(fx :: number), fy :: number)
+    end
+
+    -- samples = { { x, y, z = ground } }. The lowest one whose level a second probe confirms; nil = none (only a single
+    -- low outlier, roofs above the officer, sea bed, nothing known). `ceil`: nothing higher than this is the street
+    function V.pick_street(samples: { any }, zref: number, ceil: number?): any?
+        local top = math.min(zref + C.SPAWN_GROUND_ABOVE_M, ceil or math.huge)
+        local low = {}
+        for _, p in samples do
+            if p.z >= C.SPAWN_GROUND_MIN_Z and p.z >= zref - C.SPAWN_GROUND_BELOW_M and p.z <= top then
+                table.insert(low, p)
+            end
+        end
+        table.sort(low, function(a, b)
+            return a.z < b.z
+        end)
+        for i = 1, #low - 1 do
+            if low[i + 1].z - low[i].z <= C.SPAWN_GROUND_SAME_M then
+                return low[i]
+            end
+        end
+        return nil
+    end
+
+    -- street level around a place: probes on a widening spiral (the place point is inside the building, a few metres
+    -- around it is still roof). x, y, ground z, or nil (not loaded, or no street found). The officer's height caps it
+    V.street_at = {} :: { [any]: number }
+    function V.street_spot(me: string, place: any): (number?, number?, number?)
+        local samples = {}
+        local turn = rand() * 6.2832
+        for i = 1, 16 do
+            local a, r = turn + i * 2.4, 2.0 + i * 0.75
+            local x, y = place.x + math.cos(a) * r, place.y + math.sin(a) * r
+            local gz = V.ground_z(x, y, place.z)
+            if gz ~= nil then
+                table.insert(samples, { x = x, y = y, z = gz })
+            end
+        end
+        local _, _, mz = pos(me)
+        local cap = if mz ~= nil then (mz :: number) + 1.5 else math.huge
+        local best = V.pick_street(samples, place.z, cap)
+        if best == nil then
+            log(string.format("suspect: no street level found (%d grounds, place z %.1f, officer cap %.1f)", #samples, place.z, cap))
+            return nil
+        end
+        V.street_at[place] = best.z
+        log(string.format("suspect: street level z %.2f (place z %.1f, officer cap %.1f, %d grounds)", best.z, place.z, cap, #samples))
+        return best.x, best.y, best.z
+    end
+
+    -- test menu "in front of me": 6 m (else 4 m) ahead, facing the officer, only on ground at about the officer's level
+    -- shortcut: walls, fences and parked cars are not checked, needs a verified line-of-sight native if people land in them
+    local function ahead_spot(me: string): (number?, number?, number?, number?)
+        local px, py, pz = pos(me)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
+        if px == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            return nil
+        end
+        for _, d in { 6, 4 } do
+            local x, y = (px :: number) + (fx :: number) * d, (py :: number) + (fy :: number) * d
+            local gz = V.ground_z(x, y, pz :: number)
+            if gz ~= nil and math.abs(gz - (pz :: number)) <= C.SPAWN_GROUND_MAX_M then
+                return x, y, gz + 1.0, math.atan2(fx :: number, -(fy :: number))
+            end
+        end
+        return nil
     end
 
     local function foot_spot(me: string, place: any?): (number?, number?, number?, number?)
         if place ~= nil then
-            -- several tries around the place: the first with known ground near the height of the place (a roof or a
-            -- ledge is further off); ground not loaded yet (waiting suspect, far away): the place itself, snapped later
-            local bx, by, bz, bdiff = nil, nil, nil, math.huge
-            for i = 1, 8 do
-                local a, r = rand() * 6.2832, 1.0 + i * 0.35
-                local x, y = place.x + math.cos(a) * r, place.y + math.sin(a) * r
-                local gz = V.ground_z(x, y, place.z)
-                if gz ~= nil and math.abs(gz - place.z) < bdiff then
-                    bx, by, bz, bdiff = x, y, gz, math.abs(gz - place.z)
-                    if bdiff <= C.SPAWN_GROUND_TOL_M then
-                        break
-                    end
-                end
+            local x, y, gz = V.street_spot(me, place)
+            if x == nil then
+                return nil -- never at the catalog z (roof / in the air): the old search picks a person who is there
             end
-            if bx ~= nil and bdiff <= C.SPAWN_GROUND_MAX_M then
-                log(string.format("suspect: person spot on the ground, %.1f m from the height of the place", bdiff))
-                return bx, by, (bz :: number) + 1.0, rand() * 6.28
-            end
-            return place.x + (rand() - 0.5) * 3, place.y + (rand() - 0.5) * 3, place.z + 0.4, rand() * 6.28
+            return x, y, (gz :: number) + 1.0, rand() * 6.28
         end
         local px, py, pz = pos(me)
         if px == nil then
@@ -275,13 +349,19 @@ return function(M: any)
 
     local function fail(me: string, j: any, why: string)
         release_models(j)
-        for _, h in { j.ped, j.car } do -- nothing of a failed try stays in the world
+        for _, h in { j.ped, if j.parked then nil else j.car } do -- nothing of a failed try stays in the world (a parked car was there before)
             if h ~= nil and valid(h) then
                 V.keep_driver(h, false)
                 V.delete_entity(h)
             end
         end
         V.sp = nil
+        if j.ahead then -- a test person: no old search, it would hand over some other person
+            log("suspect: spawn failed (" .. why .. "), test dropped")
+            V.force_mood = nil
+            M.fail_call()
+            return
+        end
         if j.wait then
             -- made ahead of time at the place: nothing to take over now; on arrival the normal hunt runs
             log("suspect: spawn at the place failed (" .. why .. "), the hunt runs on arrival")
@@ -295,25 +375,23 @@ return function(M: any)
     end
 
     -- wait: made at the place ahead of the officer's arrival; it stands there (V.pre) until V.use_pre_suspect
-    function V.spawn_suspect(me: string, kind: any, place: any?, wait: boolean?): boolean
+    function V.spawn_suspect(me: string, kind: any, place: any?, wait: boolean?, ahead: boolean?): boolean
         if not C.SUSPECT_OWN or pool == nil or V.sp ~= nil or V.spawn_broken then
             return false
         end
         local foot = kind.on_foot == true
-        local x, y, z, h
-        if foot then
+        local x, y, z, h, parked
+        if ahead then
+            x, y, z, h = ahead_spot(me)
+        elseif foot then
             x, y, z, h = foot_spot(me, place)
-        elseif wait and place ~= nil then
-            x, y, h = place.x + (rand() - 0.5) * 4, place.y + (rand() - 0.5) * 4, rand() * 6.28
-            local gz = V.ground_z(x :: number, y :: number, place.z)
-            z = if gz ~= nil and math.abs(gz - place.z) <= C.SPAWN_GROUND_MAX_M then gz + 0.8 else place.z + 0.8
         else
-            x, y, z, h = car_spot(me, place)
+            x, y, z, h, parked = car_spot(me, place)
         end
         V.pre_failed = false
         local ped_model = pick_ped()
-        local model = if foot then nil else pick_car(kind)
-        if x == nil or ped_model == nil or (not foot and model == nil) then
+        local model = if foot or parked ~= nil then nil else pick_car(kind)
+        if x == nil or ped_model == nil or (not foot and parked == nil and model == nil) then
             log("suspect: no spot or model, old search")
             return false
         end
@@ -322,8 +400,9 @@ return function(M: any)
             call("STREAMING::REQUEST_MODEL", "u64->", model)
         end
         V.sp = { kind = kind, place = place, foot = foot, model = model, ped_model = ped_model, x = x, y = y, z = z, h = h,
-            phase = "load", t = 0.0, known = {}, wait = wait == true }
-        log(string.format("suspect: spawning %s%s at (%.0f, %.0f)", if foot then "a person" else "a car ", tostring(model or ""), x :: number, y :: number))
+            phase = "load", t = 0.0, known = {}, wait = wait == true, ahead = ahead == true,
+            car = parked, parked = parked ~= nil }
+        log(string.format("suspect: spawning %s%s at (%.0f, %.0f)", if foot then "a person" else "a car ", if parked ~= nil then "(parked)" else tostring(model or ""), x :: number, y :: number))
         return true
     end
 
@@ -348,8 +427,15 @@ return function(M: any)
                     j.known[p] = true
                 end
                 local ok, taken
-                if j.foot then
-                    ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x, j.y, j.z, j.h)
+                if j.parked then
+                    if not valid(j.car) or driver_of(j.car) ~= nil then
+                        fail(me, j, "the parked car is gone or taken")
+                        return
+                    end
+                    ok, taken = pcall(V.create_ped, j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
+                    j.phase = "find_ped"
+                elseif j.foot then
+                    ok, taken = pcall(V.create_ped, j.ped_model, j.x, j.y, j.z, j.h)
                     j.phase = "find_ped"
                 else
                     ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", j.model, j.x, j.y, j.z, j.h)
@@ -381,7 +467,7 @@ return function(M: any)
                 if cx ~= nil then
                     j.x, j.y, j.z = cx :: number, cy :: number, cz :: number
                 end
-                local ok, taken = pcall(vise.native.call, "VISE::_CREATE_PED", "u64,v3,f32->i32", j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
+                local ok, taken = pcall(V.create_ped, j.ped_model, j.x + 2.5, j.y, j.z + 0.3, 0.0)
                 if ok and taken == 1 then
                     j.phase, j.t = "find_ped", 0.0
                 else
@@ -406,7 +492,7 @@ return function(M: any)
                     release_models(j)
                     V.sp = nil
                     if j.wait then
-                        V.pre = { kind = j.kind, foot = true, ped = ped, zref = if j.place ~= nil then j.place.z else j.z }
+                        V.pre = { kind = j.kind, ped = ped, zref = j.z - 1.0 } -- j.z is 1 m above the probed ground
                         call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true) -- no fall through unloaded ground
                         log("suspect: person waits at the place")
                         return
@@ -420,6 +506,9 @@ return function(M: any)
                     return
                 end
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
+                if j.parked then
+                    call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", j.car, true, true)
+                end
                 make_visible(ped, false)
                 V.keep_driver(ped, true)
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, j.car, -1)
@@ -441,20 +530,11 @@ return function(M: any)
                 fail(me, j, "driver did not get in")
                 return
             end
-            if j.wait then
-                call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", j.car, true)
-                release_models(j)
-                V.sp = nil
-                V.pre = { kind = j.kind, foot = false, car = j.car, ped = j.ped, zref = if j.place ~= nil then j.place.z else j.z }
-                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.car, true)
-                log(string.format("suspect: car waits at the place, model %s", tostring(j.model)))
-                return
-            end
             local sporty = C.SPAWN_SPORTY[j.kind.id] == true
             V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", j.ped, j.car, if sporty then 30.0 else 17.0, C.STYLE_NORMAL, false)
             release_models(j)
             V.sp = nil
-            log(string.format("suspect: car ready, model %s", tostring(j.model)))
+            log(string.format("suspect: car ready, model %s", if j.parked then "(parked car)" else tostring(j.model)))
             M.found(me, j.kind, j.car, j.ped)
         end
     end
@@ -466,7 +546,7 @@ return function(M: any)
         if p == nil or p.snapped then
             return
         end
-        local e = p.car or p.ped
+        local e = p.ped
         if e == nil or not valid(e) then
             return
         end
@@ -479,31 +559,24 @@ return function(M: any)
         if not force and math.sqrt(((x :: number) - (mx :: number)) ^ 2 + ((y :: number) - (my :: number)) ^ 2) > C.PRE_SNAP_M then
             return
         end
-        -- the ground under the waiting suspect, looked for from the height of the place (not from the roof / the tree top above):
-        -- not known yet = keep it frozen and ask again next tick (the officer is still on the way), unless the officer is there
+        -- the ground under the waiting suspect, probed from the street level it was made for (not from the roof / the tree
+        -- top above): not known yet = keep it frozen and ask again next tick, unless the officer is there. Anything else
+        -- than that level: the person is put at the street level
         local zref = p.zref or (z :: number)
         local gz = V.ground_z(x :: number, y :: number, zref)
         if gz == nil and not force then
             return
         end
-        if gz ~= nil and math.abs(gz - zref) <= C.SPAWN_GROUND_MAX_M then
-            local off = if p.car ~= nil then 0.6 else 1.0
-            call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", p.car or p.ped, x, y, gz + off, false, false, false, 0.0)
-            log(string.format("suspect: waiting suspect moved to the ground (was %.1f m %s)", math.abs((z :: number) - gz),
-                if (z :: number) > gz then "above it" else "below it"))
-        else
-            log(string.format("suspect: ground at the waiting suspect is %s (place height %.1f), it stays where it is",
+        if gz == nil or math.abs(gz - zref) > C.FOOT_LEVEL_M then
+            log(string.format("suspect: ground at the waiting suspect is %s, street level %.1f used",
                 if gz == nil then "unknown" else string.format("%.1f", gz), zref))
+            gz = zref
         end
+        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", e, x, y, (gz :: number) + 1.0, false, false, false, 0.0)
+        log(string.format("suspect: waiting suspect set on the ground at z %.2f (was %.2f)", gz :: number, z :: number))
         p.snapped = true
-        if p.car ~= nil then
-            call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", p.car, false)
-            call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", p.car, false, 0, false)
-            call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", p.car, true)
-        else
-            call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", p.ped, false)
-            call("ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", p.ped, false)
-        end
+        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", e, false)
+        call("ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", e, false)
         log("suspect: waiting suspect put on the ground")
     end
 
@@ -520,17 +593,7 @@ return function(M: any)
         if p.ped == nil or not valid(p.ped) or is_dead(p.ped) then
             return false
         end
-        if p.foot then
-            V.foot_found(me, kind, p.ped)
-            return true
-        end
-        if p.car == nil or not valid(p.car) or vehicle_of(p.ped) ~= p.car then
-            return false
-        end
-        call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", p.car, false)
-        local sporty = C.SPAWN_SPORTY[kind.id] == true
-        V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", p.ped, p.car, if sporty then 30.0 else 17.0, C.STYLE_NORMAL, false)
-        M.found(me, kind, p.car, p.ped)
+        V.foot_found(me, kind, p.ped)
         return true
     end
 
@@ -539,11 +602,9 @@ return function(M: any)
         local p = V.pre
         V.pre, V.pre_failed = nil, false
         if p ~= nil then
-            for _, h in { p.ped, p.car } do
-                if h ~= nil and valid(h) then
-                    V.keep_driver(h, false)
-                    V.delete_entity(h)
-                end
+            if p.ped ~= nil and valid(p.ped) then
+                V.keep_driver(p.ped, false)
+                V.delete_entity(p.ped)
             end
         end
     end
@@ -554,6 +615,9 @@ return function(M: any)
         if j ~= nil then
             release_models(j)
             V.sp = nil
+            if j.ahead then
+                V.force_mood = nil
+            end
         end
         V.drop_pre_suspect()
     end
