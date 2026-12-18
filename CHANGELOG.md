@@ -5,6 +5,18 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## 1.1.5 – 2026-12-18
+
+Hotfix on top of 1.1.4.
+
+### Fixed
+- **HUD gone after calling prisoner transport, a tow truck or an ambulance** (bug in 1.1.4): the mod stopped running, so you could no longer talk to anyone or pull anyone over.
+- **Stutter after an arrest:** when the game refuses the handcuffs object, the mod now gives up after a few seconds instead of retrying every 2 seconds. In that case the suspect wears no visible handcuffs.
+- **Stop menu:** the selection no longer jumps back to the first entry after each action.
+
+### Changed
+- The measurement log for testers now shows which part of the mod takes time.
+
 ## 1.1.4 – 2026-12-18
 
 Hotfix on top of 1.1.3 (tag `v1.1.3`).

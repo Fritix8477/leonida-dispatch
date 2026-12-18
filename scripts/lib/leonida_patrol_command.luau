@@ -330,6 +330,11 @@ return function(M: any)
                 if not ok then
                     log("cuffs: prop failed: " .. tostring(err))
                     V.cuff_props[ped] = nil
+                elseif not c.gave_up and c.prop.obj == nil and c.t > C.CUFF_WAIT_S + 5 then
+                    -- a refused spawn is asked again every 2 s for ever, each time a 16-40 ms hitch
+                    c.gave_up = true
+                    c.prop:give_up()
+                    log("cuffs: the game does not take the object, no visible handcuffs")
                 end
             end
         end

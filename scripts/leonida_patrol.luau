@@ -2248,6 +2248,9 @@ function V.stop_rows(s: Stop, questions: any, tickets: any): { any }
         end))
     end
     table.insert(rows, let_go)
+    for _, row in rows do
+        row.id = row.label -- without an id the kit jumps back to the first row after every action
+    end
     return rows
 end
 
@@ -4821,6 +4824,7 @@ V.ui_go = nil :: number? -- set by the main tick, taken by the UI kit tick
 V.ui_missed = 0
 MT.install() -- measurement only: wraps the functions above, once
 V.tick_body = function(dt: number)
+    MT.lap() -- measurement only: MT.lap(name) books the time since the last lap under that name
     local step = if dt > 0 and dt < 0.5 then dt else (1 / 60)
     clock_s += step
     -- the HUD draws nothing on loading screens / fades (the overlay's fonts are
@@ -4868,6 +4872,7 @@ V.tick_body = function(dt: number)
             log("cheat failed: " .. tostring(err))
         end
     end
+    MT.lap("menu")
     -- keys work even before natives are ready; they only queue work
     if key_duty() or pad_chord("DPAD_DOWN") then want_duty = true end
     -- a pending dispatch call is taken with a single D-pad Right press
@@ -4925,7 +4930,9 @@ V.tick_body = function(dt: number)
         V.first_native_logged = true
         log("first tick: natives available, GameUI.update")
     end
+    MT.lap("keys")
     GameUI.update()
+    MT.lap("gameui")
 
     local me = player_ped()
     V.tick_me = me -- the key block above reads it one tick late (fine for a key press)
@@ -4964,6 +4971,7 @@ V.tick_body = function(dt: number)
     if V.UI ~= nil and not V.kit_hud_on then
         V.kit_hud_on = pcall(V.UI.hud, V.kit_hud)
     end
+    MT.lap("kit_state")
     V.update_screens(me, step)
     V.update_closeup(me, step) -- before the off-duty return: it has to put the camera back
     V.update_intro(me, step)
@@ -5028,6 +5036,7 @@ V.tick_body = function(dt: number)
         V.screen_check_t = 0.0
         read_screen_size()
     end
+    MT.lap("screens_blips")
     update_return()
     V.update_shop_place(me, step)
     V.update_places(me)
@@ -5044,6 +5053,7 @@ V.tick_body = function(dt: number)
             end
         end
     end
+    MT.lap("places_shop")
     V.update_uniform(me, step)
     if V.post_morph_timer >= 0 then
         V.post_morph_timer -= step
@@ -5092,6 +5102,7 @@ V.tick_body = function(dt: number)
             end
         end
     end
+    MT.lap("uniform_lights")
     V.update_emergency(me, step)
     if V.pattern_later ~= nil then
         local pl = V.pattern_later
@@ -5309,6 +5320,7 @@ V.tick_body = function(dt: number)
         toggle_duty(me)
     end
 
+    MT.lap("siren_stations")
     if on_duty then
         if V.test ~= nil then
             V.run_test(me)
@@ -5392,6 +5404,7 @@ V.tick_body = function(dt: number)
             V.suspended_until = clock_s + C.SUSPEND_S
             set_duty(me, false)
             end
+        MT.lap("input_actions")
         V.update_respond(me, step)
         V.update_locker(me, step)
         V.update_backup(me, step)
@@ -5402,6 +5415,7 @@ V.tick_body = function(dt: number)
         V.update_radar(me, step)
         V.update_events(me, step)
         V.shop_me, V.shop_dt = me, step -- done by the shop's own handler below
+        MT.lap("modules")
         V.update_chatter(step)
         V.shift_tick(step)
         V.work_timer -= step
@@ -5409,6 +5423,7 @@ V.tick_body = function(dt: number)
             V.work_timer = C.WORK_SAVE_S
             V.save_work()
         end
+        MT.lap("chatter_save")
         MT.timed("search", update_search, me) -- measurement only: MT.timed returns the same result as the call
         if V.update_spawn_suspect ~= nil then
             V.update_spawn_suspect(me, step)
@@ -5432,25 +5447,33 @@ V.tick_body = function(dt: number)
         want_accept, want_stop, want_end, want_transport, want_callout_now = false, false, false, false, false
     end
 
+    MT.lap("stop_group")
     V.update_voice(step)
     V.update_drive_on(step)
 
+    MT.lap("voice")
     hud_accum += step
     if hud_accum > 0.25 then
         hud_accum = 0
         update_station_prompts(me)
         update_hud(me)
     end
+    MT.lap("station_hud")
     blip_check_accum += step
     if blip_check_accum > 10 then
         blip_check_accum = 0
         check_station_blips()
     end
+    MT.lap("blip_check")
     -- every tick, so the icons stay pinned to the stations while the camera turns
     update_station_icons(me, step)
+    MT.lap("station_icons")
     V.update_animal_filter(on_duty)
+    MT.lap("animal_filter")
     update_targets(me, step)
+    MT.lap("targets")
     MT.timed("police_cars", update_police_cars, me, step)
+    MT.lap("police_cars")
 end
 
 -- UI kit tick: its own handler, registered before the main one. VISE gives every handler 20000 steps per tick; sharing
@@ -5464,7 +5487,7 @@ vise.on_tick(function(_dt: number)
     if V.UI == nil then
         return
     end
-    local ok_ui, err_ui = pcall(V.UI.tick, step)
+    local ok_ui, err_ui = pcall(MT.timed, "uikit_draw", V.UI.tick, step)
     if not ok_ui then
         log("ui kit tick failed, plain menus from now on: " .. tostring(err_ui))
         V.UI = nil

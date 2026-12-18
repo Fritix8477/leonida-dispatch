@@ -56,15 +56,37 @@ return function(M)
         end
     end
 
-    -- a tick function: timed, same result and same errors as before
-    function MT.timed(name: string, f: any, ...: any): any
+    -- books the time and hands on EVERY return value (keeping only the first broke V.unit_spot: tick handler dead)
+    local function done(name: string, t0: number, ...: any): ...any
+        add(name, t0, 0, true)
+        return ...
+    end
+
+    -- a tick function: timed, same results and same errors as before
+    function MT.timed(name: string, f: any, ...: any): ...any
         if not on then
             return f(...)
         end
-        local t0 = now()
-        local r = f(...)
-        add(name, t0, 0, true)
-        return r
+        return done(name, now(), f(...))
+    end
+
+    -- the whole tick in blocks, so no code stays unmeasured: lap() starts, lap(name) books the time since the last one
+    local lap_t = 0.0
+    local lap_sum = 0.0
+    local lap_top, lap_top_ms = "", 0.0
+    function MT.lap(name: string?)
+        if not on then
+            return
+        end
+        if name ~= nil then
+            local ms = (now() - lap_t) * 1000
+            add("block." .. name, lap_t, 0, false)
+            lap_sum += ms
+            if ms > lap_top_ms then
+                lap_top, lap_top_ms = name, ms
+            end
+        end
+        lap_t = now()
     end
 
     -- a nearby list: its length and its cost (not added to the tick sum, the caller is timed already)
@@ -98,11 +120,8 @@ return function(M)
         for _, name in TICK_FUNCS do
             local f = V[name]
             if type(f) == "function" then
-                V[name] = function(...: any): any
-                    local t0 = now()
-                    local r = f(...)
-                    add(name, t0, 0, true)
-                    return r
+                V[name] = function(...: any): ...any
+                    return done(name, now(), f(...))
                 end
             end
         end
@@ -138,13 +157,15 @@ return function(M)
         end
         local who = table.concat(parts, ", ")
 
-        if since_spike >= 0.5 and (tick_sum >= 4 or dt > 0.04) then
+        if since_spike >= 0.5 and (tick_sum >= 4 or lap_sum >= 4 or dt > 0.04) then
             since_spike = 0
-            out(string.format("SPIKE t=%.1f s frame=%.1f ms ours=%.1f ms top: %s", run_s, dt * 1000, tick_sum, who))
+            out(string.format("SPIKE t=%.1f s frame=%.1f ms ours=%.1f ms top: %s | whole tick %.1f ms, block %s %.1f", run_s, dt * 1000,
+                tick_sum, who, lap_sum, lap_top, lap_top_ms))
         end
 
         tick_acc = {}
         tick_sum = 0.0
+        lap_sum, lap_top, lap_top_ms = 0.0, "", 0.0
 
         if since_flush >= 30 then
             local avg = if ticks > 0 then tick_total / ticks else 0
@@ -160,6 +181,14 @@ return function(M)
                 out(string.format("  %s n=%d avg=%.3f max=%.2f sum=%.1f items avg=%.1f",
                     name, a.n, a.sum / math.max(a.n, 1), a.max, a.sum, a.items / math.max(a.n, 1)))
             end
+            local top_blocks = {} -- also into vise.log: the file needs the plugin
+            for _, name in names do
+                if #top_blocks < 6 and string.sub(name, 1, 6) == "block." then
+                    local a = acc[name]
+                    table.insert(top_blocks, string.format("%s avg=%.2f max=%.1f", string.sub(name, 7), a.sum / math.max(a.n, 1), a.max))
+                end
+            end
+            log("measure blocks (ms): " .. table.concat(top_blocks, ", "))
             acc = {}
             since_flush = 0
             ticks = 0
