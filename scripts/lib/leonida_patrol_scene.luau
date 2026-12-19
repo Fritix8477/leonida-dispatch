@@ -34,10 +34,14 @@ return function(M: any)
     C.VAN_SEAT = 1 -- rear seat
     C.VAN_MODEL = "0x6D2E53BDC0867BE1" -- vise-validate: model-hash; '98 Declasse Burrito
     -- Library Vehicle-options.csv: factory configuration 67 of the Burrito (police livery), slot and part
-    C.VAN_PARTS = { { 0x3F7F3587, 0x5264ED3A }, { 0xD418625E, 0x05387FDE }, { 0xE6190438, 0x00D34C67 }, { 0x5FBD8E4D, 0x080175B2 },
+    -- first: white base paint (PAINT1; item read from a car in game), else the game picks a colour
+C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418625E, 0x05387FDE }, { 0xE6190438, 0x00D34C67 }, { 0x5FBD8E4D, 0x080175B2 },
         { 0x85BE39BE, 0x56544852 }, { 0xA239AC32, 0x65BFE5E1 }, { 0xC98DBEA6, 0x84D34F89 }, { 0x814A6407, 0xABAFCCFF },
         { 0xE2F7859B, 0xB980334C }, { 0x805D8F10, 0x8CBAE860 }, { 0x07BE9004, 0x05DDEC30 }, { 0xDDB76582, 0x4EA635DB } }
-    -- vise-validate: model-hash (vehicle catalog of vise-menu: Declasse Ambulance, '80 Interstate Yankee tow truck)
+    -- the '80 Yankee gets a random body (a box truck in game). Library Vehicle-options.csv: factory configuration 1, truck bed,
+-- footboard and side guard. Which bed is the wrecker is not named there: not confirmed in game yet.
+C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA14FC, 0xCA4EF52A } }
+-- vise-validate: model-hash (vehicle catalog of vise-menu: Declasse Ambulance, '80 Interstate Yankee tow truck)
     C.EMS_MODEL = "0x3B0670BEA7102573" -- vise-validate: model-hash
     C.TOW_MODEL = "0x3F0D910B190DB6FC" -- vise-validate: model-hash
     C.MEDIC_PED = "0x7462BBDCEB2B8C3B" -- vise-validate: model-hash; s_m_x_aa_medicalstaff_00
@@ -283,7 +287,7 @@ return function(M: any)
         if u.phase == "dress" then
             local okd, done = pcall(V.shop_dress_fast_step, u.dress, 1)
             if not okd then
-                log("transport: fitting the police parts failed: " .. tostring(done))
+                log("scene: " .. u.role .. " unit: fitting the parts failed: " .. tostring(done))
             end
             if not okd or done == true or u.t > 30 then
                 V.shop_dress_cancel(u.dress) -- nothing to do when it is finished
@@ -291,11 +295,11 @@ return function(M: any)
             end
             return
         end
-        if u.phase == "lights" and u.role == "van" and not u.dressed then
+        if u.phase == "lights" and u.role ~= "ems" and not u.dressed then
             u.dressed = true
             V.shop_touched[u.car] = true
             local ops = {}
-            for _, part in C.VAN_PARTS do
+            for _, part in if u.role == "van" then C.VAN_PARTS else C.TOW_PARTS do
                 table.insert(ops, { slot = part[1], item = part[2], replace = true })
             end
             u.dress, u.phase, u.t = { car = u.car, ops = ops, at = 1, fast = true }, "dress", 0
@@ -819,6 +823,7 @@ return function(M: any)
                 target = V.last_arrest_car
             end
             if target == nil then
+                log("service: tow refused, no pulled-over or arrested driver's car")
                 hint("DISPATCH", "No car to tow: pull a driver over, or arrest one first.", 5)
                 return
             end

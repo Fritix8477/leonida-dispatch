@@ -11,8 +11,8 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 | :--- | :--- |
 | **Game** | GTA VI 1.0.2.1, PC |
 | **Needs** | [VISE](https://github.com/letilav0/VISE) 0.8.0 or newer The launcher adds it if it is missing |
-| **Version** | 1.1.5, see the [changelog](CHANGELOG.md) |
-| **State** | 1.1.5. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
+| **Version** | 1.1.6, see the [changelog](CHANGELOG.md) |
+| **State** | 1.1.6. Some parts are still untested, see [Not played through yet](#not-played-through-yet) |
 | **License** | Code GPL-3.0, officer voice CC BY-NC-SA 4.0 ([details](#credits)) |
 | **Fluxer**  | https://fluxer.gg/EOMffVjq |
 | **Discord** | https://discord.com/invite/xcCzTQHZQw
@@ -45,8 +45,8 @@ ticket, arrest or let them go. Get it wrong and it costs you.
 On install it downloads the mod files of its version from this repository into that folder (internet needed the first
 time; every file is checked, and files that are already there are not downloaded again). It does everything:
 it looks for your game runner (LarpCity, VODKA) and VISE, **installs or updates VISE to its newest release**
-(downloaded from the VISE repository and checked against its checksums; without a connection the VISE 0.8.0 inside the launcher is used), copies the mod into the `scripts` folder, installs the small plugin
-`leonida_native.asi` (uniform and weapon store; restart the game once) and sets three values in `vise.ini`:
+(downloaded from the VISE repository and checked against its checksums; without a connection the VISE 0.8.0 inside the launcher is used), copies the mod into the `scripts` folder, installs two plugins,
+`leonida_native.asi` (uniform and weapon store) and `leonida_rs.asi` (backup, locker room, traffic, radio voice and more; restart the game once) and sets three values in `vise.ini`:
 `enable_overlay = true`, `max_source_bytes = 262144` and `tick_hz = 144` (VISE's default of 60 made the on-screen
 display flicker on some runners). Your old `vise.ini` is kept as `vise.ini.leonida-backup`, and your saved progress is never touched.
 If something does not work, press **SHOW vise.log** in the launcher and send that file with your report.

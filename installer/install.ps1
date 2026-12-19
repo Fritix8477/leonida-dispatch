@@ -145,14 +145,15 @@ if (-not (Test-ViseFolder $Target)) {
     exit 1
 }
 $Scripts = Join-Path $Target "scripts"
-$PluginFile = Join-Path $Target "plugins\leonida_native.asi"
+$Plugins = "leonida_native", "leonida_rs"
 
 # The running game locks a loaded plugin: it can be moved, but not overwritten.
-function Move-OldPlugin {
-    if (Test-Path -LiteralPath $PluginFile) {
+function Move-OldPlugin($name) {
+    $file = Join-Path $Target "plugins\$name.asi"
+    if (Test-Path -LiteralPath $file) {
         $old = Join-Path $Target "plugins\.disabled"
         New-Item -ItemType Directory -Force -Path $old | Out-Null
-        Move-Item -LiteralPath $PluginFile -Destination (Join-Path $old ("leonida_native." + (Get-Date).Ticks + ".asi.bak"))
+        Move-Item -LiteralPath $file -Destination (Join-Path $old ("$name." + (Get-Date).Ticks + ".asi.bak"))
     }
 }
 
@@ -161,7 +162,7 @@ if ($Uninstall) {
     foreach ($f in $ModFiles) { $p = Join-Path $Scripts $f; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     foreach ($d in $ModDirs) { $p = Join-Path $Scripts $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
     Get-ChildItem -Path (Join-Path $Scripts "lib") -Filter $LibPattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
-    Move-OldPlugin
+    foreach ($n in $Plugins) { Move-OldPlugin $n }
     Say "Leonida Patrol removed from $Scripts (your saved data in scripts\.data is kept)." "Green"
     exit 0
 }
@@ -181,12 +182,15 @@ foreach ($d in $ModDirs) {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item -Path (Join-Path (Join-Path $Source $d) "*") -Destination $dest -Recurse -Force
 }
-$newPlugin = Join-Path $RepoRoot "plugins\leonida_native.asi"
-if (-not (Test-Path -LiteralPath $PluginFile) -or (Get-FileHash -LiteralPath $PluginFile).Hash -ne (Get-FileHash -LiteralPath $newPlugin).Hash) {
-    Move-OldPlugin
-    New-Item -ItemType Directory -Force -Path (Split-Path $PluginFile) | Out-Null
-    Copy-Item -LiteralPath $newPlugin -Destination $PluginFile
-    Say "Plugin leonida_native installed. Restart the game if it is running."
+foreach ($n in $Plugins) {
+    $file = Join-Path $Target "plugins\$n.asi"
+    $new = Join-Path $RepoRoot "plugins\$n.asi"
+    if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne (Get-FileHash -LiteralPath $new).Hash) {
+        Move-OldPlugin $n
+        New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
+        Copy-Item -LiteralPath $new -Destination $file
+        Say "Plugin $n installed. Restart the game if it is running."
+    }
 }
 $libDest = Join-Path $Scripts "lib"
 New-Item -ItemType Directory -Force -Path $libDest | Out-Null

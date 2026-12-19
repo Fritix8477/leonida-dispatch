@@ -187,9 +187,17 @@ return function(M: any)
         table.sort(found, function(x, y)
             return x[2] < y[2]
         end)
+        local backup: { [string]: boolean } = {} -- a backup unit's officer cannot be taken along
+        for _, b in V.backups do
+            if b.ped ~= nil then
+                backup[b.ped] = true
+            end
+        end
         local list: { string } = {}
-        for i = 1, math.min(#found, C.COP_PROMPT_MAX) do
-            table.insert(list, found[i][1])
+        for _, f in found do
+            if #list < C.COP_PROMPT_MAX and not backup[f[1]] then
+                table.insert(list, f[1])
+            end
         end
         return list
     end
@@ -404,7 +412,7 @@ return function(M: any)
         if p == nil then
             return
         end
-        if not p.joined then
+        if not p.joined and V.group_ready() then
             join(me, p)
             if V.partner ~= p then
                 return

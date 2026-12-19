@@ -116,6 +116,32 @@ return function(M: any)
             (z :: number) + 0.5, math.atan2(-(fx :: number), fy :: number), how
     end
 
+    -- A start point on the player's own way: about 90 m of driving back along the recorded trail, facing the way the player
+    -- drove. By straight distance alone it could be a side street, and the unit had to turn round. nil = no usable trail.
+    function V.trail_back(pts: { { number } }, x: number, y: number): { number }?
+        local n = #pts
+        if n < 2 or (pts[n][1] - x) ^ 2 + (pts[n][2] - y) ^ 2 > 60 * 60 then
+            return nil
+        end
+        local along, found = 0, nil :: { number }?
+        for i = n - 1, 1, -1 do
+            local a, b = pts[i], pts[i + 1]
+            local dx, dy = b[1] - a[1], b[2] - a[2]
+            local seg = math.sqrt(dx * dx + dy * dy)
+            along += seg
+            if seg > 30 or along > 200 then
+                break -- a gap (teleport, reload) or too far back
+            end
+            if (a[1] - x) ^ 2 + (a[2] - y) ^ 2 >= 60 * 60 then
+                found = { a[1], a[2], a[3], math.deg(math.atan2(-dx, dy)) }
+                if along >= 90 then
+                    break
+                end
+            end
+        end
+        return found
+    end
+
     local function hash(key: string): string
         return "0x" .. key
     end

@@ -1207,25 +1207,32 @@ class MainForm : Form
             foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l);
     }
 
+    // both plugins are tried, even when the first one did not change
+    static bool SetPlugins(string target, bool install)
+    {
+        bool native = SetPlugin(target, install, "leonida_native"), rs = SetPlugin(target, install, "leonida_rs");
+        return native || rs;
+    }
+
     // The game keeps a loaded plugin locked: it can be renamed but not overwritten, so the old one moves to
     // plugins\.disabled and the new one loads at the next game start. Returns true when the file changed.
-    static bool SetPlugin(string target, bool install)
+    static bool SetPlugin(string target, bool install, string name)
     {
-        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, "leonida_native.asi");
+        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name + ".asi");
         byte[] fresh = null;
         if (install)
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("leonida_native.asi"))
+            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".asi"))
             using (var ms = new MemoryStream()) { res.CopyTo(ms); fresh = ms.ToArray(); }
         if (File.Exists(file))
         {
             if (install && File.ReadAllBytes(file).SequenceEqual(fresh)) return false;
             string old = Path.Combine(dir, ".disabled");
             Directory.CreateDirectory(old);
-            string bak = Path.Combine(old, "leonida_native.asi.bak");
+            string bak = Path.Combine(old, name + ".asi.bak");
             if (File.Exists(bak))
             {
                 try { File.Delete(bak); }
-                catch (Exception) { bak = Path.Combine(old, "leonida_native." + DateTime.Now.Ticks + ".asi.bak"); }
+                catch (Exception) { bak = Path.Combine(old, name + "." + DateTime.Now.Ticks + ".asi.bak"); }
             }
             File.Move(file, bak);
         }
@@ -1429,8 +1436,8 @@ class MainForm : Form
                 }
                 Say("Installed " + count + " files in " + scripts);
             }
-            if (SetPlugin(target, true))
-                Say("Plugin leonida_native installed. Restart the game if it is running.");
+            if (SetPlugins(target, true))
+                Say("Plugins installed. Restart the game if it is running.");
             SetIni(Path.Combine(target, "vise.ini"));
             bar.Value = 1f;
             Say("Done. Start the game (or keep it running: the script reloads itself).");
@@ -1449,7 +1456,7 @@ class MainForm : Form
             FixBuildFolder();
             string scripts = Path.Combine(Path.GetFullPath(Target), "scripts");
             DeleteModFiles(scripts);
-            SetPlugin(Path.GetFullPath(Target), false);
+            SetPlugins(Path.GetFullPath(Target), false);
             bar.Value = 0;
             Say("Leonida Patrol removed. Your saved data in scripts\\.data is kept.");
             if (!silent && File.Exists(Path.Combine(Path.GetFullPath(Target), "vise_core.dll"))

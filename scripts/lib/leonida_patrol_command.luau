@@ -313,12 +313,24 @@ return function(M: any)
                     V.cuff_props[ped] = nil
                 end
             elseif c.prop == nil then
+                -- c.t is rewound below until the hands hold still behind the back
                 if c.t >= C.CUFF_WAIT_S then
                     local side, forward, height, bone = wrists(ped)
+                    local last = c.last
+                    c.last, c.t = forward, C.CUFF_WAIT_S - 0.5 -- next look in 0.5 s
+                    c.waited = (c.waited or 0) + 0.5
                     if side == nil then
                         log("cuffs: wrists not found, no visible handcuffs")
                         V.cuff_props[ped] = nil
+                    -- body_prop keeps the place as an offset from the hand: measured while the hands
+                    -- are still in front, the cuffs float there for good
+                    elseif forward > -0.05 or last == nil or math.abs(forward - last) > 0.03 then
+                        if c.waited > 10 then
+                            log(string.format("cuffs: hands never behind the back (forward %.2f), no visible handcuffs", forward))
+                            V.cuff_props[ped] = nil
+                        end
                     else
+                        c.t = C.CUFF_WAIT_S
                         log(string.format("cuffs: prop at %.2f %.2f %.2f", side, forward, height))
                         c.prop = BodyProp.new({ models = { C.CUFF_MODEL }, side = side, forward = forward,
                             height = height, bone = bone, looks = 1, place_key = "lp_cuff_place",
@@ -514,16 +526,28 @@ return function(M: any)
         return not (c.car and (th.s == nil or th.s.foot or th.s.driver_out or vehicle_of(th.ped) == nil))
     end
 
+    -- The commands as the game's own group, bottom right. vise.gameui.group is called directly and NEVER polled:
+    -- VISE's group_poll cost 5-90 ms every tick in game (2026-12-19). We read the keys the group shows ourselves.
+    -- The game shows two rows (Shift, Space); the pad keeps X (the next command).
+    local GROUP_KEYS = { 0x10, 0x20 } -- VK: row 1 Shift, row 2 Space
+    local function game_ui(): any
+        local g = (vise :: any).gameui
+        return if type(g) == "table" and type(g.group) == "function" then g else nil
+    end
+
+    local function key_down(vk: number): boolean
+        local ok, down = pcall(vise.input.is_key_down, vk)
+        return ok and down == true
+    end
+
     function V.drop_command_prompt()
-        if V.cmd_group then
-            pcall(function()
-                V.cmd_group:remove()
-            end)
+        local g = game_ui()
+        if V.cmd_group and g ~= nil then
+            pcall(g.group_close, V.cmd_group)
         end
         V.cmd_group, V.cmd_key = nil, nil
     end
 
-    -- the commands as the game's own prompt; Alt+G / X stay as they are
     local function command_prompt_tick(th: any)
         if th == nil or not th.said or not valid(th.ped) or is_dead(th.ped) then
             V.drop_command_prompt()
@@ -531,24 +555,38 @@ return function(M: any)
         end
         local picks: { number } = {}
         for i, c in C.COMMANDS do
-            if fits(c, th) then
+            if #picks < #GROUP_KEYS and fits(c, th) then
                 table.insert(picks, i)
             end
         end
         local key = th.ped .. ":" .. table.concat(picks, ",")
-        -- cmd_group == false: no native groups, do not retry every tick
-        if V.cmd_key == key and (V.cmd_group == false or (V.cmd_group and V.cmd_group:exists())) then
+        if V.cmd_key ~= key then
+            V.drop_command_prompt()
+            local texts: { string } = {}
+            V.cmd_down = {}
+            for row, i in picks do
+                table.insert(texts, C.COMMANDS[i].short or C.COMMANDS[i].label)
+                V.cmd_down[row] = key_down(GROUP_KEYS[row]) -- a key already held does not count
+            end
+            local g = game_ui()
+            local ok, id = false, nil
+            if g ~= nil then
+                local t0 = vise.time.clock()
+                ok, id = pcall(g.group, "", texts)
+                log(string.format("command: group made in %.1f ms", (vise.time.clock() - t0) * 1000))
+            end
+            V.cmd_group, V.cmd_key = ok and type(id) == "number" and id, key
             return
         end
-        V.drop_command_prompt()
-        local options: { any } = {}
-        for _, i in picks do
-            local c = C.COMMANDS[i]
-            table.insert(options, { text = c.short or c.label, on_select = function()
+        for row, i in picks do
+            local down = key_down(GROUP_KEYS[row])
+            if down and not V.cmd_down[row] and V.cmd_group then
                 V.pick_n, V.want_command = i, true
-            end })
+                V.cmd_down[row] = true -- the group stays: making one costs 40 ms
+                return
+            end
+            V.cmd_down[row] = down
         end
-        V.cmd_group, V.cmd_key = GameUI.group({ options = options }) or false, key
     end
 
     local function run_command(me: string)

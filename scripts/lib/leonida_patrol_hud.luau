@@ -275,7 +275,8 @@ return function(M: any)
                 info = table.concat(parts, "  ·  ")
             end
         end
-        local prompt2 = if compact then nil else h.prompt2
+        -- the command line also stays beside a document card
+        local prompt2 = if compact and (h.prompt2 == nil or h.prompt2.key ~= "command") then nil else h.prompt2
         local xp_row = not compact and now - unit.sum_t < C.UNIT_XP_S
 
         -- height first, the card is drawn behind its text

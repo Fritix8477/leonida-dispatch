@@ -403,19 +403,11 @@ return function(M: any)
         if job.rs ~= nil or (rs_ready and job.ops[job.at] ~= nil) then
             return rs_run(job, n)
         end
-        for _ = 1, n do
-            local op = job.ops[job.at]
-            if op == nil then
-                return true
-            end
-            job.at += 1
-            if op.replace then
-                fit(job.car, op.slot, op.item)
-            else
-                add(job.car, op.item)
-            end
+        if job.ops[job.at] ~= nil then
+            log("shop: leonida_rs.asi is not loaded, parts not fitted")
+            job.at = #job.ops + 1
         end
-        return job.ops[job.at] == nil
+        return true
     end
 
     -- The showroom car: the same kit, but chassis, wear and dirt stay, and the parts it gets are noted as "on".

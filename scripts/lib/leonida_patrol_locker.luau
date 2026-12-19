@@ -44,56 +44,56 @@ return function(M: any)
 
     -- Armour is vital 1. Its maximum stays 0 until the ped has an armour profile (learned from Kerosene, MIT).
     -- Called by hash: VISE has wrong names for these. User approved 2026-12-17; an error switches armour off.
-    C.ARMOUR_PROFILE_NATIVE = "0x3A50383585BB93AA"
-    C.ARMOUR_PROFILE = 0xA15C4005 -- standard_player_armour
-    C.VITAL_MAX_NATIVE = "0x9B2B5774602469A3"
-    C.VITAL_GET_NATIVE = "0x8A0D044446E8FB87"
-    C.VITAL_SET_NATIVE = "0xC3357AF4A6E5DEC9"
-    C.ARMOUR_VITAL = 1
-    C.ARMOUR_WAIT_S = 0.75 -- between the profile and the fill
-    C.ARMOUR_TRIES = 5 -- one more look each second while there is no maximum
     C.BOOSTS = { 0x11B52F05, 0x3ADCAB33 } -- Adrenaline, Painkillers
     C.ITEM_GAP_S = 1.0 -- the plugin has one command slot
-    -- the raw return value, so the log tells "-1" from "nothing came back"
-    local function vital(hash: string, me: string, index: number): any
-        local ok, v = call(hash, "h,i32->f32", me, index)
-        if not ok then
-            V.armour_off = true
-        end
-        return v
+    -- The Rust plugin (leonida_rs, "locker" in lp.rs.pong) makes the native calls of this module; without it
+    -- nothing is charged. Money, menus, the choice of car and the weapon hand-out stay here (leonida_native reads VISE
+    -- storage). Answers are queued and handled on the tick (natives only there).
+    local rs_ready, rs_last = false, 0
+    local rs_jobs: { [number]: any } = {} -- job id -> what to do with the answer
+    local rs_answers: { () -> () } = {}
+    local rs_pumped: boolean? = nil
+
+    local function rs_send(what: string, text: string)
+        vise.events.emit("lp.rs.locker." .. what, text)
     end
+    local function rs_job(job: any): number
+        rs_last += 1
+        rs_jobs[rs_last] = job
+        return rs_last
+    end
+    local function rs_answer(text: any, handle: (any, string) -> ())
+        local id, rest = string.match(tostring(text), "^(%d+) (.*)$")
+        local job = rs_jobs[tonumber(id) or 0]
+        if job ~= nil then
+            rs_jobs[tonumber(id) or 0] = nil
+            table.insert(rs_answers, function()
+                handle(job, rest :: string)
+            end)
+        end
+    end
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]locker%f[^%w_]") then
+            rs_ready = true
+            vise.events.emit("lp.rs.locker.reset")
+            log("locker: rust plugin ready")
+        end
+    end)
+    vise.events.on("lp.rs.locker.armour", function(text: any)
+        local max = tonumber(text) or 0
+        table.insert(rs_answers, function()
+            hint("LOCKER ROOM", if max > 0 then string.format("Body armour: %.0f.", max) else "No body armour yet.", 6)
+        end)
+    end)
+    vise.events.on("lp.rs.locker.pumped", function(text: any)
+        rs_pumped = tostring(text) == "1"
+        V.fuel_timer = 0 -- use the answer on the next tick
+    end)
+
     local function armour(me: string)
-        if V.armour_off then
-            return
-        end
-        if call(C.ARMOUR_PROFILE_NATIVE, "h,u32->", me, C.ARMOUR_PROFILE) then
-            V.armour_wait, V.armour_tries = C.ARMOUR_WAIT_S, C.ARMOUR_TRIES
-        else
-            V.armour_off = true
-            log("locker: armour profile failed, armour is off")
-        end
+        rs_send("kit", "0 " .. V.hex(me) .. " 1 0 -")
     end
     V.give_armour = armour
-    local function fill_armour(me: string)
-        local max = tonumber(vital(C.VITAL_MAX_NATIVE, me, C.ARMOUR_VITAL)) or 0
-        if max <= 0 and V.armour_tries > 0 and not V.armour_off then
-            V.armour_tries -= 1
-            V.armour_wait = 1
-            return
-        end
-        if max > 0 and not call(C.VITAL_SET_NATIVE, "h,f32,i32->", me, max, C.ARMOUR_VITAL) then
-            V.armour_off = true
-        end
-        local all = {}
-        for i = 0, 5 do
-            table.insert(all, string.format("%d=%s/%s", i, tostring(vital(C.VITAL_GET_NATIVE, me, i)),
-                tostring(vital(C.VITAL_MAX_NATIVE, me, i))))
-        end
-        local _, total = call("PED::_GET_PED_TOTAL_ARMOUR", "h->f32", me)
-        log("locker: vitals " .. table.concat(all, " ") .. ", total armour " .. tostring(total) ..
-            (if V.armour_off then " (off after an error)" else ""))
-        hint("LOCKER ROOM", if max > 0 then string.format("Body armour: %.0f.", max) else "No body armour yet.", 6)
-    end
     -- The game's own Body Armor (Black) for Jason / Lucia (Kerosene wardrobe catalog). The VISE wardrobe add was
     -- refused, so the plugin gives it like any item (stays in the save, user agreed 2026-12-17).
     C.VEST_ITEM = { m = 0x63EEBFA8, f = 0xAA9DECEF }
@@ -108,27 +108,6 @@ return function(M: any)
         local item = if ok_sex and male == false then C.VEST_ITEM.f else C.VEST_ITEM.m
         queue_item(item)
         V.vest_item, V.vest_want = item, true -- worn at once (lib/leonida_patrol_uniform.luau)
-    end
-
-    local function heal(me: string)
-        local ok_max, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
-        if ok_max and type(max_hp) == "number" and max_hp > 0 then
-            call("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", me, max_hp,
-                "0x0000000000000000", "0x0000000000000000", false, false)
-        end
-    end
-
-    local function ammo(me: string)
-        -- the reserve of every duty weapon carried, then the magazine in the hand (the refill alone did nothing in game)
-        for id, w in C.NATIVE_WEAPONS or {} do
-            if V.native_has ~= nil and V.native_has(me, id) then
-                local ok, kind = call("WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON", "h,u32->u32", me, w.key)
-                if ok and type(kind) == "number" and kind ~= 0 then
-                    call("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", me, kind, w.ammo, 0)
-                end
-            end
-        end
-        call("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", me)
     end
 
     -- "health 150/200, armour 0", so a purchase shows what it did
@@ -176,7 +155,18 @@ return function(M: any)
     -- any parked patrol car has the police look; a spawned one has not) is put 8 m
     -- behind you, unlocked and marked. ENTITY::SET_ENTITY_COORDS_NO_OFFSET
     -- "h,v3,b,b,b,f32->" (verified signature), SET_ENTITY_HEADING "h,f32->" (degrees).
+    local function brought(me: string, car: string)
+        V.my_car = car
+        V.shop_apply(car) -- the look you paid for in the shop
+        log("garage: brought the patrol car")
+        mark_car(me, car)
+    end
+
     function V.bring_car(me: string)
+        if not rs_ready then
+            hint("GARAGE", "Needs leonida_rs.asi, which is not loaded.", 6)
+            return
+        end
         local owned = false
         for _ in V.owned_models do
             owned = true
@@ -211,25 +201,16 @@ return function(M: any)
             hint("GARAGE", "None of your patrol cars is nearby. Go to the station parking lot.", 6)
             return
         end
-        local x, y, z = pos(me)
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
-        if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
-            return
-        end
-        local tx, ty = (x :: number) - fx * 8, (y :: number) - fy * 8
-        call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
-        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, tx, ty, (z :: number) + 0.2, false, false, false, 0.0)
-        call("ENTITY::SET_ENTITY_HEADING", "h,f32->", car, math.deg(math.atan2(-fx, fy)))
-        -- snap it onto the road: a car put on a raised spot (steps, car port) otherwise hangs in the air
-        -- (VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY, verified 5-cell form: veh, false, 0, false)
-        call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", car, false, 0, false)
-        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, false)
-        call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
-        V.my_car = car
-        V.shop_apply(car) -- the look you paid for in the shop
-        log("garage: brought the patrol car")
-        mark_car(me, car)
+        local id = rs_job({ me = me, car = car })
+        rs_send("bring", string.format("%d %s %s", id, V.hex(car :: string), V.hex(me)))
     end
+    vise.events.on("lp.rs.locker.brought", function(text: any)
+        rs_answer(text, function(job, placed)
+            if placed == "1" and valid(job.car) then
+                brought(job.me, job.car)
+            end
+        end)
+    end)
 
     local function find_parked_car(me: string): string?
         local best, best_d = nil, math.huge
@@ -278,15 +259,6 @@ return function(M: any)
         return best
     end
 
-    -- health is 0-1 in this build (in game: 0.87 / 0.82 on a crashed car) and does not
-    -- see dents, so the repair always runs; this only logs the state
-    local function log_health(veh: string, when: string)
-        local _, eng = call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", veh)
-        local _, body = call("VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", veh)
-        log(string.format("locker: repair %s, car %s, engine %s, body %s", when, string.sub(V.hex(veh), 1, 16),
-            tostring(eng), tostring(body)))
-    end
-
     local function order_car(me: string): boolean
         local model = police_model()
         local x, y, z = pos(me)
@@ -324,7 +296,6 @@ return function(M: any)
     V.fuel_car = nil :: string?
     V.fuel_timer = 0.0
     V.want_refuel = nil :: string?
-    V.fuel_reset = nil :: string?
 
     local function near_gas(me: string): boolean
         -- at the station refuelling is a locker item, not a prompt on the car (user 2026-12-13)
@@ -341,34 +312,18 @@ return function(M: any)
     end
 
     -- pump bodies from the research library (OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS, verified)
-    C.PUMP_M = 2.5
-    C.PUMP_MODELS = {
-        "0x6a61e4423a0a6a79", -- vise-validate: model-hash (gaspump)
-        "0x71b4f0705e39aee7", -- vise-validate: model-hash (247)
-        "0x9be05f1d13c82519", -- vise-validate: model-hash (arrow)
-        "0x8333f4b84ae5634e", -- vise-validate: model-hash (ltd)
-        "0xf2556000a1aab612", -- vise-validate: model-hash (ron)
-        "0x7b264d1a2b57ec04", -- vise-validate: model-hash (xero)
-        "0x21cba98b08ac645f", -- vise-validate: model-hash (vintage 01)
-        "0xc3a5c99056006201", -- vise-validate: model-hash (vintage 02)
-        "0x7db8c4d4a2163e56", -- vise-validate: model-hash (marina)
-    }
 
-    local function at_pump(me: string): boolean
-        local x, y, z = pos(me)
-        if x == nil then
+    -- nil = the plugin was asked and has not answered yet
+    local function at_pump(me: string): boolean?
+        if not rs_ready then
             return false
         end
-        for _, model in C.PUMP_MODELS do
-            local ok, there = call("OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS", "v3,f32,u64,b->b", x, y, z, C.PUMP_M, model, false)
-            if not ok then
-                return true -- native failed: refuel anywhere at the station, as before
-            end
-            if there == true then
-                return true
-            end
+        local answer = rs_pumped
+        rs_pumped = nil
+        if answer == nil then
+            rs_send("pump", V.hex(me))
         end
-        return false
+        return answer
     end
 
     local function drop_fuel_prompt()
@@ -381,20 +336,16 @@ return function(M: any)
     end
     V.drop_fuel_prompt = drop_fuel_prompt
 
+    local function fill_tank(veh: string)
+        rs_send("fuel", V.hex(veh))
+    end
+
     local function update_fuel(me: string, dt: number)
-        if V.fuel_reset ~= nil then
-            local veh = V.fuel_reset
-            V.fuel_reset = nil
-            if valid(veh) then
-                call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 0.0)
-            end
-        end
         if V.want_refuel ~= nil then
             local veh = V.want_refuel
             V.want_refuel = nil
             if valid(veh) and charge(C.FUEL_PRICE, "Fuel") then
-                call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 1.0)
-                V.fuel_reset = veh
+                fill_tank(veh)
                 log("fuel: patrol car filled up")
                 hint("GAS STATION", string.format("Patrol car filled up. $%d left.", V.pay), 4)
             end
@@ -405,11 +356,21 @@ return function(M: any)
         end
         V.fuel_timer = 0.5
         local car: string? = nil
-        if vehicle_of(me) == nil then
+        if vehicle_of(me) ~= nil then
+            rs_pumped = nil -- an answer from before getting in
+        else
             local ok, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
             if ok and type(last) == "string" and valid(last) and V.is_police_car(last)
-                and dist_between(me, last) <= C.FUEL_CAR_M and near_gas(me) and at_pump(me) then
-                car = last
+                and dist_between(me, last) <= C.FUEL_CAR_M and near_gas(me) then
+                local there = at_pump(me)
+                if there == nil then
+                    return -- the prompt stays as it is until the answer
+                end
+                if there then
+                    car = last
+                end
+            else
+                rs_pumped = nil -- an answer from somewhere else
             end
         end
         if car == V.fuel_car and (car == nil or (V.fuel_prompt ~= nil and V.fuel_prompt:exists())) then
@@ -424,10 +385,7 @@ return function(M: any)
         local function refuel()
             V.want_refuel = target
         end
-        local pr, err = GameUI.group({ options = { { text = text, on_select = refuel } } })
-        if pr == nil then -- no native groups: the old floating prompt on the car
-            pr, err = GameUI.prompt_on(target, text, { x = 0, y = 0, z = 1 }, refuel)
-        end
+        local pr, err = GameUI.prompt_on(target, text, { x = 0, y = 0, z = 1 }, refuel)
         if pr == nil then
             log("fuel prompt: " .. tostring(err))
         end
@@ -437,12 +395,8 @@ return function(M: any)
     local update_loadout: (string, number) -> ()
 
     function V.update_locker(me: string, dt: number)
-        if V.armour_wait ~= nil then
-            V.armour_wait -= dt
-            if V.armour_wait <= 0 then
-                V.armour_wait = nil
-                fill_armour(me)
-            end
+        while #rs_answers > 0 do
+            (table.remove(rs_answers, 1) :: () -> ())()
         end
         if V.item_queue ~= nil and V.native_item ~= nil then
             V.item_wait -= dt
@@ -648,13 +602,9 @@ return function(M: any)
     -- Carry classes 1 to 5 (1 to 3 verified; 4 and 5 for throwables / gadgets are a try, an unknown class just
     -- answers false), then _REMOVE_ALL_PED_AMMO (verified h->). Switch: C.CLEAR_ON_DUTY ~= false.
     function V.clear_weapons(me: string, why: string)
-        local results = {}
-        for cat = 1, 5 do
-            local ok = call("WEAPON::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY", "h,i32,u32->", me, cat, 0)
-            table.insert(results, tostring(ok))
+        if rs_ready then
+            rs_send("clear", V.hex(me) .. " " .. why)
         end
-        local ok_ammo = call("WEAPON::_REMOVE_ALL_PED_AMMO", "h->", me)
-        log(why .. ": weapons cleared (classes 1-5: " .. table.concat(results, ", ") .. "; ammo " .. tostring(ok_ammo) .. ")")
     end
 
     local function rank_index(): number
@@ -769,6 +719,10 @@ return function(M: any)
 
     -- runs on the tick after a pick
     function V.locker_buy(me: string, index: number)
+        if not rs_ready then
+            hint("LOCKER ROOM", "Needs leonida_rs.asi, which is not loaded.", 6)
+            return -- before anything is charged
+        end
         local item = C.LOCKER[index]
         if item == nil or item.disabled then
             return
@@ -824,8 +778,7 @@ return function(M: any)
                 return
             end
             if charge(item.price, item.text) then
-                call("VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION", "h,f32->", veh, 1.0)
-                V.fuel_reset = veh
+                fill_tank(veh)
                 log("fuel: patrol car filled up at the locker")
                 hint("LOCKER ROOM", string.format("Patrol car filled up. $%d left.", V.pay), 5)
             end
@@ -838,10 +791,7 @@ return function(M: any)
                 return
             end
             if charge(item.price, item.text) then
-                log_health(veh, "before")
-                call("VEHICLE::SET_VEHICLE_FIXED", "h->", veh)
-                call("VEHICLE::SET_VEHICLE_DIRT_LEVEL", "h,f32->", veh, 0.0)
-                log_health(veh, "after")
+                rs_send("repair", V.hex(veh))
                 hint("LOCKER ROOM", string.format("The motor pool fixed your patrol car. $%d left.", V.pay), 5)
             end
             return
@@ -850,20 +800,34 @@ return function(M: any)
             return
         end
         local before = status(me)
-        if item.id == "armour" or item.id == "full" then
-            armour(me)
+        local with_armour = item.id == "armour" or item.id == "full"
+        local with_heal = item.id == "heal" or item.id == "full"
+        local with_ammo = item.id == "ammo" or item.id == "full"
+        if with_armour then
             give_vest(me)
         end
-        if item.id == "heal" or item.id == "full" then
-            heal(me)
+        if with_heal then
             for _, item in C.BOOSTS do
                 queue_item(item)
             end
         end
-        if item.id == "ammo" or item.id == "full" then
-            ammo(me)
+        local function report(after: string)
+            log("locker: " .. item.id .. ": before " .. before .. " | after " .. after)
+            hint("LOCKER ROOM", string.format("%s: %s. $%d left.", item.text, after, V.pay), 6)
         end
-        log("locker: " .. item.id .. ": before " .. before .. " | after " .. status(me))
-        hint("LOCKER ROOM", string.format("%s: %s. $%d left.", item.text, status(me), V.pay), 6)
+        local carried: { string } = {}
+        if with_ammo then
+            for _, w in C.NATIVE_WEAPONS or {} do
+                table.insert(carried, string.format("%08X:%d", w.key, w.ammo))
+            end
+        end
+        local id = rs_job({ report = report })
+        rs_send("kit", string.format("%d %s %d %d %s", id, V.hex(me), if with_armour then 1 else 0,
+            if with_heal then 1 else 0, if #carried > 0 then table.concat(carried, ",") else "-"))
     end
+    vise.events.on("lp.rs.locker.healed", function(text: any)
+        rs_answer(text, function(job, health)
+            job.report("health " .. string.gsub(health, " ", "/", 1))
+        end)
+    end)
 end

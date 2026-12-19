@@ -260,6 +260,15 @@ return function(M: any)
         local p = V.partner_in(veh)
         local d = dist_between(me, veh)
         if p == nil then
+            -- test 2026-12-19: with the state light bar no hidden driver, only the engine stays on and the pattern is
+            -- sent again after the exit (the game may darken the bar late). The old siren toggle still needs the driver.
+            if V.bar ~= nil and V.bar.veh == veh and V.bar.pattern > 0 then
+                if V.lights_out_s == 1.0 or V.lights_out_s == 3.0 then
+                    V.engine_on(veh)
+                    V.restart_lights(veh, "no driver")
+                end
+                return
+            end
             update_ghost(me, veh, d)
             return
         end

@@ -4,7 +4,7 @@
 -- Same setup as the vise-menu bodyguards (VISE 0.4.0, trainer.cpp configure_bodyguard) plus two guards against
 -- pulling the player out of the car. One failing native switches the experiment off for the session (V.ai_off.group).
 -- With the Rust plugin (leonida_rs, "group" in lp.rs.pong) the watch step (join check, wheel, boarding help, attack on
--- the player) runs there; setup and release stay here. Without it the Lua watch below does all of it.
+-- the player) runs there; setup and release stay here. Without it nobody joins the group.
 -- Log prefix: "group:". Confirmed in game 2026-12-12 with the test button: got into the passenger side, got out with the
 -- player, fought the armed attacker. Use as the partner is untested.
 
@@ -21,11 +21,6 @@ return function(M: any)
     C.GROUP_REPORT_S = 5
     -- Boarding help: the group AI only gets in when it sees the leader climb in. 2026-12-14: with a car from the patrol shop (the
     -- player is put into the seat) and after "end patrol" + a new partner the officer stood beside the car for good.
-    C.GROUP_BOARD_WAIT_S = 3 -- player at the wheel, car slow, officer still on foot this long: TASK_ENTER_VEHICLE
-    C.GROUP_BOARD_AGAIN_S = 6 -- the order is repeated this often (3 times at most)
-    C.GROUP_BOARD_WARP_S = 18 -- still outside: seated directly (SET_PED_INTO_VEHICLE)
-    C.GROUP_BOARD_MAX_M = 45
-    C.GROUP_SEATS = { 0, 1, 2 } -- front passenger first
     -- Fixed passenger seat. Its native (SET_PED_GROUP_MEMBER_PASSENGER_INDEX h,i32->, 0x139430C3F4224726) is only
     -- "corroborated" and used in no shipped code. User-approved 2026-12-12 for this case only: it switches itself on
     -- (for the session) once an officer took the player's wheel. Own V.ai group: an error only loses the fixed seat.
@@ -68,7 +63,7 @@ return function(M: any)
         V.ai("group", "PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", ped, attr, on)
     end
 
-    -- the plugin: chosen once per officer (g.rs); it runs one watch step for every check we send
+    -- the plugin runs one watch step for every check we send; without it nobody joins the group
     local rs_ready, rs_ping = false, 0.0
     local function rs_reset()
         if rs_ready then
@@ -87,7 +82,7 @@ return function(M: any)
     vise.events.on("lp.rs.group.out", function(text: any)
         local g = V.group_test
         local ped, code = string.match(tostring(text), "(%x+) (%a+)")
-        if g ~= nil and g.rs and ped == V.hex(g.ped) then
+        if g ~= nil and ped == V.hex(g.ped) then
             g.rs_out = code
         end
     end)
@@ -185,7 +180,7 @@ return function(M: any)
     -- Takes `cop` into the player's group. on_end(why): called once when they are out again, whatever the reason
     -- (nil = the F4 test). Returns false when it did not work (on_end is not called then).
     function V.group_start(me: string, cop: string, on_end: ((why: string) -> ())?): boolean
-        if V.ai_off.group then
+        if V.ai_off.group or not rs_ready then
             return false
         end
         if V.group_test ~= nil then
@@ -204,7 +199,6 @@ return function(M: any)
         V.group_ped = cop
         rs_reset()
         V.group_test = {
-            rs = rs_ready,
             ped = cop, leader = me, group = group, old_rel = old_rel, age = 0.0, check_t = 0.0, report_t = 0.0,
             joined = false, held = false, where = "", wheel_car = nil, wheel_t = 99.0, fights = {}, shot = false,
         }
@@ -251,6 +245,11 @@ return function(M: any)
         return true
     end
 
+    -- the partner waits for this before joining (a script reload is faster than the plugin's pong)
+    function V.group_ready(): boolean
+        return rs_ready
+    end
+
     -- the F4 button
     local function start_test(me: string)
         local cop = nearest_officer(me)
@@ -271,7 +270,7 @@ return function(M: any)
         end
     end
 
-    -- why a watch (here or in the plugin) takes the officer out again
+    -- why the plugin's watch takes the officer out again
     local function stop_watch(g: any, code: string)
         if code == "wheel" then
             C.GROUP_FIXED_SEAT = true
@@ -325,104 +324,6 @@ return function(M: any)
             if confirm then 1 else 0, if g.held then 1 else 0, if V.ai_off.board then 0 else 1, g.age, if report then 1 else 0))
     end
 
-    -- what the game makes of it, as log lines
-    local function watch(g: any, me: string)
-        local ped = g.ped
-        local d = dist_between(me, ped)
-
-        if not g.joined and not g.held and g.age >= 1 then
-            g.joined = true
-            if ask("PED::GET_PED_GROUP_INDEX", "h->h", ped) == g.group then
-                log("group: the game confirms the officer is in the group")
-            else
-                stop_watch(g, "notjoined")
-                return
-            end
-        end
-
-        -- the wheel: GET_DRIVER_OF_VEHICLE, because GET_VEHICLE_PED_IS_USING may already count a ped still getting in
-        local my_car = vehicle_of(me)
-        if my_car ~= nil and driver_of(my_car) == me then
-            if g.wheel_car ~= my_car then
-                log(string.format("group: the player is at the wheel, officer %.1f m away", d))
-            end
-            g.wheel_car, g.wheel_t = my_car, 0.0
-        elseif g.wheel_car ~= nil then
-            g.wheel_t += C.GROUP_CHECK_S
-            if valid(g.wheel_car) and driver_of(g.wheel_car) == ped then
-                log(string.format("group: BAD: the officer sits at the wheel %.1f s after the player did", g.wheel_t))
-                stop_watch(g, "wheel")
-                return
-            elseif g.wheel_t > 10 then
-                g.wheel_car = nil
-            end
-        end
-
-        local car = vehicle_of(ped)
-        local where = if car == nil then "on foot" elseif car == my_car then "in the player's car" else "in another car"
-        if where ~= g.where then
-            log(string.format("group: officer %s (%.1f m, %.0f s after the join)", where, d, g.age))
-            g.where = where
-        end
-
-        -- boarding help (see C.GROUP_BOARD_WAIT_S): only the player at the wheel of a slow car, the officer on foot nearby
-        local board = false
-        if my_car ~= nil and driver_of(my_car) == me and car == nil and not g.held and dist_between(ped, my_car) <= C.GROUP_BOARD_MAX_M then
-            local ok_v, mps = call("ENTITY::GET_ENTITY_SPEED", "h->f32", my_car)
-            board = ok_v and type(mps) == "number" and mps < 4
-        end
-        if not board then
-            if (g.board_t or 0) >= C.GROUP_BOARD_WAIT_S and car == my_car and my_car ~= nil then
-                log(string.format("group: boarding help worked after %.0f s (%d orders)", g.board_t, g.board_orders or 0))
-            end
-            g.board_t, g.board_orders, g.board_last, g.board_seat, g.board_noseat, g.board_warped = 0.0, 0, 0.0, nil, false, false
-        else
-            g.board_t = (g.board_t or 0) + C.GROUP_CHECK_S
-            g.board_last = (g.board_last or 0) + C.GROUP_CHECK_S
-            if g.board_t >= C.GROUP_BOARD_WAIT_S and ((g.board_orders or 0) == 0
-                or ((g.board_orders or 0) < 3 and g.board_last >= C.GROUP_BOARD_AGAIN_S)) then
-                local seat = nil
-                for _, st in C.GROUP_SEATS do
-                    local ok_f, free = call(C.SEAT_FREE_NATIVE, "h,i32->b", my_car, st)
-                    if ok_f and free == true then
-                        seat = st
-                        break
-                    end
-                end
-                if seat == nil then
-                    if not g.board_noseat then
-                        g.board_noseat = true
-                        log("group: boarding help: no free passenger seat in the player's car")
-                    end
-                else
-                    g.board_seat, g.board_last, g.board_orders = seat, 0.0, (g.board_orders or 0) + 1
-                    local ok_t = V.ai("board", "TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, my_car, 10000, seat, 2.0, 1)
-                    log(string.format("group: boarding help: officer %.1f m from the car still on foot after %.0f s, enter order %d for seat %d (%s)",
-                        dist_between(ped, my_car), g.board_t, g.board_orders, seat, tostring(ok_t)))
-                end
-            end
-            if g.board_t >= C.GROUP_BOARD_WARP_S and g.board_seat ~= nil and not g.board_warped then
-                g.board_warped = true
-                local ok_w = call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, my_car, g.board_seat)
-                log(string.format("group: boarding help: no entry after %.0f s, officer seated directly in seat %d (%s)", g.board_t, g.board_seat, tostring(ok_w)))
-            end
-        end
-
-        -- fights: against us = stop, against the people we know are fighting = what we hope for
-        if ask("PED::IS_PED_IN_COMBAT", "h,h->b", ped, me) == true then
-            log("group: BAD: the officer attacks the player")
-            call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
-            stop_watch(g, "attack")
-            return
-        end
-        watch_fights(g, ped)
-
-        if g.on_end == nil and g.report_t >= C.GROUP_REPORT_S then
-            g.report_t = 0.0
-            log(string.format("group: officer %s, %.1f m away", where, d))
-        end
-    end
-
     -- every tick, on and off duty
     function V.update_group(me: string, dt: number)
         if not rs_ready then
@@ -468,11 +369,9 @@ return function(M: any)
         elseif dist_between(me, g.ped) > C.GROUP_LOST_M then
             V.group_release("lost")
             test_hint(g, "The officer did not keep up.")
-        elseif g.rs then
+        else
             send_check(g, me)
             watch_fights(g, g.ped)
-        else
-            watch(g, me)
         end
     end
 end

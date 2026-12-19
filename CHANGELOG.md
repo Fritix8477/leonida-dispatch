@@ -7,8 +7,29 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ## Unreleased
 
+## 1.1.6 – 2026-12-19
+
 ### Changed
-- The launcher now installs the newest VISE release every time you install the mod (VISE 0.8.0 or newer). Without a connection it uses the VISE 0.8.0 it carries.
+- **The mod now needs a second plugin, `leonida_rs.asi`.** The launcher installs it; restart the game once. Teleport, partner handling, traffic making room, car parts, backup driving, locker room and radio voice run in it.
+- **Backup** starts behind you on your own road, based on the way you just drove, and pulls up closer to you.
+- **Backup officers** can no longer be taken along as your partner.
+- **"Secure the lane":** the unit parks behind your car, a little out into the lane.
+- **Pursuit units** drive off once the suspect is in handcuffs.
+- **Command prompt** is back as the game's own group at the bottom right.
+- **Prisoner transport** is always white.
+- **Tow truck** has a fixed truck body instead of a random one.
+- The launcher installs the newest VISE release every time you install the mod (VISE 0.8.0 or newer). Without a connection it uses the VISE 0.8.0 it carries.
+
+### Improved
+- Fewer frame drops near suspects and during traffic stops.
+- The car showroom brings your patrol car in a few seconds instead of about 20.
+- You can talk to a suspect as soon as you lower your weapon.
+- "Secure the lane" gets a stuck unit to the scene sooner.
+
+### Fixed
+- The light bar stays on after you leave the car, without a hidden driver.
+- Handcuffs sit on the wrists behind the back instead of in front of the body.
+- The command line stays visible while a document card is open.
 
 ## 1.1.5 – 2026-12-18
 
