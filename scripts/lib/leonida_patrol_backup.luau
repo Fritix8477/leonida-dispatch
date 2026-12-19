@@ -77,9 +77,10 @@ return function(M: any)
         end
     end)
     vise.events.on("lp.rs.backup.off", function(group: any)
-        if table.find(RS_GROUPS, tostring(group)) then
-            V.ai_off[tostring(group)] = true
-            log("driving ai '" .. tostring(group) .. "' off for this session (rust plugin)")
+        local name = string.match(tostring(group), "%a+")
+        if name ~= nil and table.find(RS_GROUPS, name) then
+            V.ai_off[name] = true
+            log("driving ai '" .. name .. "' off for this session (rust plugin)")
         end
     end)
 
@@ -888,7 +889,7 @@ return function(M: any)
         end
         vise.events.emit("lp.rs.backup.step", string.format("%s %s %s %s %s %s %s %s %s %d %.3f %.3f %d", b.task, b.phase,
             V.hex(b.car), V.hex(b.ped), V.hex(me), hex(mine), hex(last), hex(s ~= nil and s.vehicle or nil),
-            hex(s ~= nil and s.driver or nil), flags, b.t, b.rs_dt, off))
+            hex(s ~= nil and s.driver or nil), math.floor(flags), b.t, b.rs_dt, math.floor(off)))
         b.rs_dt, b.rs_retask = 0, nil
     end
 
