@@ -1,10 +1,28 @@
-# Leonida Patrol FR
+# Leonida Patrol FR — Mod police GTA VI sur PC en français
 
 <p align="center">
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.6 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.6).
+**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé par **Fritix** à partir de [Leonida Patrol de Zockernext](https://github.com/Zockernext/leonida-patrol). Devenez agent de patrouille dans l'État de Leonida, répondez aux appels radio en français, contrôlez les conducteurs, poursuivez les suspects et rejoignez les unités SWAT du NOOSE.
+
+[![Dernière version du mod](https://img.shields.io/github/v/release/Fritix8477/leonida-patrol-fr?label=Version&color=3675be)](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest)
+[![Téléchargements des releases](https://img.shields.io/github/downloads/Fritix8477/leonida-patrol-fr/total?label=T%C3%A9l%C3%A9chargements&color=147b88)](https://github.com/Fritix8477/leonida-patrol-fr/releases)
+[![Étoiles GitHub](https://img.shields.io/github/stars/Fritix8477/leonida-patrol-fr?label=%C3%89toiles&color=ba8a32)](https://github.com/Fritix8477/leonida-patrol-fr/stargazers)
+[![Licence GPL-3.0](https://img.shields.io/github/license/Fritix8477/leonida-patrol-fr?label=Licence&color=3675be)](LICENSE)
+
+### [⬇ Télécharger Leonida Patrol FR pour Windows (.exe)](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest)
+
+[Site du projet](https://fritix8477.github.io/leonida-patrol-fr/) · [English overview](https://fritix8477.github.io/leonida-patrol-fr/en/) · [Discussions](https://github.com/Fritix8477/leonida-patrol-fr/discussions) · [Signaler un bug](https://github.com/Fritix8477/leonida-patrol-fr/issues/new/choose)
+
+## Fonctionnalités
+
+- **Simulation de police** avec prise de service, missions du central, contrôle routier, arrestations et progression de carrière.
+- **Radio et interface en français**, avec les voix du central et des agents, les objectifs et les menus traduits.
+- **Patrouille SWAT / NOOSE**, uniformes tactiques, carabine Duke 556, véhicules blindés et missions à haut risque.
+- **Poursuites et interventions variées**, dont douze appels supplémentaires avec fusillades, embuscades et alertes armées.
+- **Garage de police et armurerie**, catalogue de véhicules, livrées, équipements et accessoires avec aperçu sur sélection.
+- **Launcher Windows**, installation, configuration, commandes et recherche de mises à jour.
 
 | | |
 | --- | --- |
@@ -24,6 +42,13 @@ L’installateur reconnaît notamment les exécutables dont le nom commence par 
 Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Paramètres** et **Commandes** permettent de régler les options du mod et les raccourcis clavier.
 
 Le nouveau launcher Fritix regroupe l’installation, le lancement, les paramètres, les commandes, les mises à jour et les outils de diagnostic dans une interface repensée. L’onglet **Mises à jour** compare automatiquement la version du lanceur à la dernière release GitHub de Fritix et affiche ses notes de version. Lorsqu’une nouvelle version est disponible, vous pouvez télécharger son installateur depuis cet onglet, puis l’ouvrir une fois le téléchargement vérifié.
+
+<details>
+<summary>Aperçu du launcher Windows</summary>
+
+![Interface de Leonida Patrol Launcher FR avec installation, paramètres, commandes et mises à jour](docs/assets/launcher-demo.png)
+
+</details>
 
 <details>
 <summary>Installation manuelle</summary>
@@ -117,6 +142,10 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 - Le jeu remplace certains caractères accentués par des `?`. Les textes du mod concernés s’affichent sans accents. Certains libellés secondaires en jeu restent en anglais.
 - Le rendu des véhicules, des armes et les commandes avec une manette physique restent à vérifier en jeu.
 - En cas de problème, ouvrez **Ouvrir vise.log** dans l’installateur. Si vous ouvrez un ticket, indiquez votre runner, votre version de VISE, la mission ou l’action concernée et les lignes pertinentes du journal. [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues).
+
+## Communauté
+
+Aidez Leonida Patrol FR à évoluer en partageant vos retours de jeu, vos idées de missions et vos suggestions pour la simulation de police. Vous pouvez nous retrouver dans les [discussions GitHub](https://github.com/Fritix8477/leonida-patrol-fr/discussions), [signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues/new/choose), contribuer au [code](CONTRIBUTING.md) ou soutenir le projet avec une étoile sur GitHub.
 
 ## Code source
 
