@@ -9,7 +9,7 @@ return function(M)
     if vt ~= nil and vt.clock ~= nil then
         clk = vt.clock
     end
-    local on = clk ~= nil
+    local on = false -- off: its log lines overwrote give/uniform commands in the plugin's single command slot
 
     local MT: any = {}
     local acc: any = {}          -- name -> { n, sum, max, items }
