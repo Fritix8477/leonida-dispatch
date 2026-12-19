@@ -4348,7 +4348,7 @@ end
 require("leonida_patrol_partner")({ C = C, V = V, GameUI = GameUI, pick = pick, log = log, call = call, valid = valid, handle_buf = handle_buf, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, follow_blip = follow_blip, remove_blip = remove_blip, remove_prompt = remove_prompt, task_call = task_call, officer_spots = officer_spots, scan_officers = scan_officers, seat_free = seat_free, stop = function() return stop end })
 
 -- Backup unit and radio traffic: lib/leonida_patrol_backup.luau
--- 2026-12-17: backup tasks, two pursuit units, transport officer, lane at any standing car, backup siren ; 2026-12-19: group, yield and shop dressing run in the Rust plugin (modules reload only when this file changes)
+-- 2026-12-17: backup tasks, two pursuit units, transport officer, lane at any standing car, backup siren ; 2026-12-19: group, yield and shop dressing run in the Rust plugin; showroom without the part scan (modules reload only when this file changes)
 require("leonida_patrol_backup")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf,
     follow_blip = follow_blip, remove_blip = remove_blip, driver_of = driver_of, rand = rand, pick = pick,
