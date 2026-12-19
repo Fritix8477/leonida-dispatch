@@ -199,7 +199,7 @@ return function(M: any)
         V.put("PAIEMENT DES DROITS", ix, 892, 14, "condensed", C.UI_DIM)
         local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
         V.put(V.money(V.pay), ix, 920, 32, "condensed", if short then C.UI_HOT else WHITE)
-        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then "Suivant" elseif item.price ~= nil then "Acheter" else "Selectionnez" }, ix, 992, 30)
+        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then (if item.id == "reapply" then "Equiper" else "Suivant") elseif item.price ~= nil then "Acheter" else "Selectionnez" }, ix, 992, 30)
         V.draw_prompt({ key = "ui_back", label = if p.id == "locker" then "Partir" else "Retour" }, ix + pw + 34, 992, 30)
         Draw.set_alpha(1)
     end
@@ -390,7 +390,7 @@ return function(M: any)
         if not ready() or (V.panel == nil and V.UI.busy()) then
             return false
         end
-        local rows = if which == "store" then (if V.armory_rows ~= nil then V.armory_rows() else C.ARMORY) elseif which == "shop" then C.SHOP else C.LOCKER
+        local rows = if which == "store" then (if V.armory_rows ~= nil then V.armory_rows() else C.ARMORY) elseif which == "shop" then (if V.uniform_rows ~= nil then V.uniform_rows() else C.SHOP) else (if V.locker_rows ~= nil then V.locker_rows() else C.LOCKER)
         local sel = 1
         if which == "store" and V.duty_mode == "swat" then
             for i, item in rows do if item.swat_kit then sel = i; break end end
@@ -406,7 +406,7 @@ return function(M: any)
         return open({
             id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = if which == "store" then store_paint else list_paint,
             title = if which == "store" then "ARMURERIE" elseif which == "shop" then "UNIFORME" else "VESTIAIRE",
-            sub = if which == "store" then "Votre grade : " .. C.RANKS[rank].name elseif which == "shop" then "Uniformes de police." else "Equipez-vous avant de partir.",
+            sub = if which == "store" then "Votre grade : " .. C.RANKS[rank].name elseif which == "shop" then (if V.duty_mode == "swat" then "Tenues tactiques NOOSE." else "Uniformes de police.") else "Equipez-vous avant de partir.",
         })
     end
 

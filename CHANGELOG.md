@@ -5,6 +5,12 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.6-fr.3.21
+
+- Le garage ignore les anciens aperçus retirés ou invalides et attend brièvement si un véhicule réel bloque la sortie.
+- Le réapprovisionnement SWAT recharge les protections, les soins et les munitions sans reconstruire la tenue.
+- Magasin d'uniformes SWAT avec les tenues NOOSE lourde et légère et une action pour rééquiper la tenue.
+
 ## FR 1.1.6-fr.3.20
 
 - Integration de la base officielle 1.1.6, du plugin leonida_rs et des ameliorations des renforts, des commandes et du chargement.

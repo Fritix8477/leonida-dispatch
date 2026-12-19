@@ -59,12 +59,19 @@ return function(M: any)
         { name = "Key Lento Marine",
             m = "0x22E42094ED6623D4", -- vise-validate: model-hash
             f = "0x771F3F79D38015C0" }, -- vise-validate: model-hash
-        { name = "NOOSE SWAT",
+        { name = "NOOSE SWAT - lourd",
             m = "0xE30935864A8FDB5A", -- vise-validate: model-hash
             f = "0xE30935864A8FDB5A" }, -- vise-validate: model-hash
+        -- Both SWAT model hashes are in the VISE 0.9.0 police catalogue.
+        { name = "NOOSE SWAT - leger", swat_only = true,
+            m = "0xF3DE794C9BFD8990", -- vise-validate: model-hash
+            f = "0xF3DE794C9BFD8990" }, -- vise-validate: model-hash
     }
+    local swat_departments = { 4, 5 }
+    V.swat_uniform_pick = vise.storage.get("swat_uniform_pick")
+    if not table.find(swat_departments, V.swat_uniform_pick) then V.swat_uniform_pick = 4 end
     V.uniform_pick = vise.storage.get("uniform_pick") or 1
-    if C.UNIFORMS[V.uniform_pick] == nil then
+    if C.UNIFORMS[V.uniform_pick] == nil or C.UNIFORMS[V.uniform_pick].swat_only then
         V.uniform_pick = 1
     end
     -- Uniform shop rows. slots = the game's item categories (LeonidaNative kCategories), optional = can be left off
@@ -83,6 +90,13 @@ return function(M: any)
     }
     for _, row in C.SHOP do
         row.info = row.info or "Gauche / droite : choisir un autre service."
+    end
+    local swat_shop = {
+        { id = "full", text = "Tenue complete", info = "Choisissez la tenue NOOSE lourde ou legere." },
+        { id = "reapply", text = "Reequiper la tenue", info = "Remet la tenue NOOSE selectionnee, casque et masque inclus." },
+    }
+    function V.uniform_rows(): { any }
+        return if V.duty_mode == "swat" then swat_shop else C.SHOP
     end
     V.pieces = vise.storage.get("uniform_pieces") or {} -- row id -> department number, 0 = left off
     V.fetch = nil :: any -- { need, n, sex, colls, model, x, y, waited, ped } officers being copied
@@ -204,7 +218,7 @@ return function(M: any)
     end
 
     local function base_dept(sex: string): number
-        if V.duty_mode == "swat" then return 4 end
+        if V.duty_mode == "swat" then return V.swat_uniform_pick end
         return if model_of(V.uniform_pick, sex) ~= nil then V.uniform_pick else 1
     end
 
@@ -423,14 +437,26 @@ return function(M: any)
         if id == "full" then
             return C.UNIFORMS[base_dept("m")].name
         end
+        if id == "reapply" and V.duty_mode == "swat" then return "Reequiper" end
         local dept = V.pieces[id]
-        return if dept == nil then "Standard" elseif dept == 0 then "None" else C.UNIFORMS[dept].name
+        return if dept == nil then "Standard" elseif dept == 0 then "Aucun" else C.UNIFORMS[dept].name
     end
 
     -- uniform shop: the next (dir 1) or previous (-1) choice of a row, shown at once, put on by the tick
     function V.change_piece(me: string, row: any, dir: number)
         if V.duty_mode == "swat" then
-            hint("UNIFORME", "Tenue NOOSE du service SWAT.", 3)
+            if V.uniform_off or V.story_ped ~= nil then
+                hint("UNIFORME", "Vous ne pouvez pas changer de tenue pour le moment.", 3)
+                return
+            end
+            if row.id == "full" then
+                local at = table.find(swat_departments, V.swat_uniform_pick) or 1
+                V.swat_uniform_pick = swat_departments[(at - 1 + dir) % #swat_departments + 1]
+                vise.storage.set("swat_uniform_pick", V.swat_uniform_pick)
+            elseif row.id ~= "reapply" then
+                return
+            end
+            V.look_want, V.look_t = true, 0.0
             return
         end
         if V.uniform_off or V.story_ped ~= nil or V.morph_enabled then
@@ -444,14 +470,14 @@ return function(M: any)
         elseif row.id == "full" then
             repeat
                 V.uniform_pick = (V.uniform_pick - 1 + dir) % #C.UNIFORMS + 1
-            until model_of(V.uniform_pick, sex) ~= nil
+            until not C.UNIFORMS[V.uniform_pick].swat_only and model_of(V.uniform_pick, sex) ~= nil
             V.pieces = {}
             vise.storage.set("uniform_pick", V.uniform_pick)
         else
             -- choices: nil (as the whole uniform), each other department, 0 (left off)
             local list: { any } = { "std" }
             for dept = 1, #C.UNIFORMS do
-                if dept ~= base_dept(sex) and model_of(dept, sex) ~= nil
+                if not C.UNIFORMS[dept].swat_only and dept ~= base_dept(sex) and model_of(dept, sex) ~= nil
                     and (row.only == nil or table.find(row.only, dept) ~= nil) then
                     table.insert(list, dept)
                 end
@@ -477,11 +503,14 @@ return function(M: any)
     end
 
     local function apply_look(me: string)
-        if V.uniform_off or V.story_ped ~= nil or V.morph_enabled or not M.on_duty() then
+        local swat = V.duty_mode == "swat"
+        if V.uniform_off or V.story_ped ~= nil or (not swat and V.morph_enabled) or not M.on_duty() then
             return
         end
-        V.outfit_release(V.custom_coll) -- the saved own look would win over the pick
-        V.custom_coll = nil
+        if not swat then
+            V.outfit_release(V.custom_coll) -- the saved own look would win over the pick
+            V.custom_coll = nil
+        end
         if V.own_coll == nil then
             V.own_coll = V.outfit_copy(me)
         end
@@ -506,7 +535,7 @@ return function(M: any)
         end
         -- wearing armour already (a vest put on before duty): the uniform keeps it
         local ok_a, armoured = call("PED::_GET_PED_TOTAL_ARMOUR", "h->f32", me)
-        if ok_a and type(armoured) == "number" and armoured > 0 and C.VEST_ITEM ~= nil then
+        if not swat and ok_a and type(armoured) == "number" and armoured > 0 and C.VEST_ITEM ~= nil then
             V.vest_item = if sex_of(me) == "f" then C.VEST_ITEM.f else C.VEST_ITEM.m
         end
         if not swat and V.custom_coll ~= nil and V.outfit_put_on(V.custom_coll :: number, "uniform") then
@@ -590,6 +619,10 @@ return function(M: any)
         end
         update_fetch(me, dt)
         update_head(dt)
+        -- A tactical uniform must never be rebuilt by copying the protagonist's inventory vest.
+        if V.duty_mode == "swat" then
+            V.vest_item, V.vest_want = nil, false
+        end
         -- bought on duty: the current look again, this time with the vest
         if V.vest_want and V.dress == nil and V.head_job == nil and V.fetch == nil then
             V.vest_want = false

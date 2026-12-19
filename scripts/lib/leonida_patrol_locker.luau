@@ -110,6 +110,29 @@ return function(M: any)
         V.vest_item, V.vest_want = item, true -- worn at once (lib/leonida_patrol_uniform.luau)
     end
 
+    -- A NOOSE appearance is copied from a live officer. Applying story inventory clothing or consumables
+    -- on top of it can make the game rebuild the appearance with missing body parts. Use the same
+    -- vitals and ammo natives as the duty kit, leaving the tactical outfit's inventory untouched.
+    local function swat_heal(me: string)
+        local ok, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
+        if ok and type(max_hp) == "number" and max_hp > 0 then
+            call("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", me, max_hp,
+                "0x0000000000000000", "0x0000000000000000", false, false)
+        end
+    end
+
+    local function swat_refill_ammo(me: string)
+        for id, weapon in C.NATIVE_WEAPONS or {} do
+            if V.native_has ~= nil and V.native_has(me, id) then
+                local ok, kind = call("WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON", "h,u32->u32", me, weapon.key)
+                if ok and type(kind) == "number" and kind ~= 0 then
+                    call("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", me, kind, weapon.ammo, 0)
+                end
+            end
+        end
+        call("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", me)
+    end
+
     -- "health 150/200, armour 0", so a purchase shows what it did
     local function status(me: string): string
         local _, hp = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", me)
@@ -398,6 +421,9 @@ return function(M: any)
         while #rs_answers > 0 do
             (table.remove(rs_answers, 1) :: () -> ())()
         end
+        if V.duty_mode == "swat" then
+            V.item_queue, V.vest_want, V.vest_item = nil, false, nil
+        end
         if V.item_queue ~= nil and V.native_item ~= nil then
             V.item_wait -= dt
             if V.item_wait <= 0 then
@@ -486,6 +512,25 @@ return function(M: any)
         { id = "off", text = "Terminer le service", closes = true, info = "Termine votre service et affiche le rapport de service." },
     }
 
+
+    function V.locker_rows(): { any }
+        if V.duty_mode ~= "swat" then return C.LOCKER end
+        local rows = table.clone(C.LOCKER)
+        local descriptions = {
+            armour = "Recharge la protection de la tenue NOOSE.",
+            heal = "Restaure votre sante sur place.",
+            ammo = "Recharge les armes de service et leurs reserves.",
+            full = "Recharge la protection, la sante et les munitions.",
+            uniform = "Choisissez une tenue NOOSE ou reequipez votre tenue.",
+        }
+        for i, row in rows do
+            if descriptions[row.id] ~= nil then
+                rows[i] = table.clone(row)
+                rows[i].info = descriptions[row.id]
+            end
+        end
+        return rows
+    end
 
     -- ---------------------------------------------------------------------
     -- Weapon store: every weapon is bought once and kept (storage "armory": owned[id], carry[slot] = id). The picked
@@ -757,7 +802,7 @@ return function(M: any)
             return
         end
         local rows: { any } = {}
-        for _, item in C.LOCKER do
+        for _, item in V.locker_rows() do
             local label = if item.price ~= nil then string.format("%s ($%d)", item.text, item.price) else item.text
             table.insert(rows, if item.disabled then { text = label, enabled = false } else label)
         end
@@ -864,6 +909,16 @@ return function(M: any)
         local with_armour = item.id == "armour" or item.id == "full"
         local with_heal = item.id == "heal" or item.id == "full"
         local with_ammo = item.id == "ammo" or item.id == "full"
+        if V.duty_mode == "swat" then
+            -- The Rust armour-only request is also used when starting a SWAT shift. Never grant the
+            -- protagonist's wearable vest or reapply an outfit collection just to restock.
+            if with_armour then armour(me) end
+            if with_heal then swat_heal(me) end
+            if with_ammo then swat_refill_ammo(me) end
+            log("locker: SWAT " .. item.id .. ": before " .. before .. " | after " .. status(me))
+            hint("VESTIAIRE", string.format("%s : reapprovisionnement SWAT. Il reste $%d.", item.text, V.pay), 6)
+            return
+        end
         if with_armour then
             give_vest(me)
         end

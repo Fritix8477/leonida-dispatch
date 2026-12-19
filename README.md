@@ -10,7 +10,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
-| **Version FR** | [v1.1.6-fr.3.20](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.6-fr.3.20) |
+| **Version FR** | [v1.1.6-fr.3.21](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.6-fr.3.21) |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -74,6 +74,8 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 
 - Le Duke 556 tactique et le pistolet de service sont distribués gratuitement au début du service SWAT. La carte **Kit SWAT NOOSE** est sélectionnée à l'ouverture de l'armurerie SWAT, et `A` permet de récupérer l'équipement. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
 - Le garage fournit le Brute Police Riot, le Hauners Brigade Police et le Hauners APC Police lors du service SWAT. Les livrées sont choisies dans le catalogue et mémorisées.
+
+- Le magasin d'uniformes SWAT permet de choisir une tenue NOOSE lourde ou légère et de la rééquiper. Les achats de protection, de soins et de munitions évitent de recharger l'apparence du personnage.
 
 ## Nouveautés de la base 1.1.6
 

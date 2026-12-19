@@ -317,20 +317,15 @@ return function(M: any)
         end
         return false
     end
-    V.shop_is_stashed = is_pooled -- other modules must not take these for parked patrol cars
-
     V.shop_gone = {} :: { [string]: number } -- deleted cars -> seconds until we look whether they are really gone
-    V.shop_stuck = {} :: { [string]: boolean } -- did not go: hidden, and they never block the car spot
-    local function delete_preview(car: string)
-        hide(car, true)
-        local ok, err = V.delete_entity(car)
-        if not ok then
-            log("showroom: delete failed: " .. tostring(err))
-        end
-        V.shop_gone[car] = 3.0 -- checked by V.shop_settle
+    V.shop_stuck = {} :: { [string]: number } -- briefly exclude a hidden preview until its deferred deletion completes
+    function V.shop_is_stashed(car: string): boolean
+        return is_pooled(car) or V.shop_gone[car] ~= nil or V.shop_stuck[car] ~= nil
     end
+
     local closing_spawn: any = nil
     local function near_spot(s: any, veh: string, r: number): boolean
+        if not valid(veh) then return false end
         local x, y, z = pos(veh)
         -- Cached previews sit below the garage, and must not obstruct its surface.
         return x ~= nil and z ~= nil and math.abs(z - s.spot.z) <= 5
@@ -345,9 +340,24 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, x, y, z, false, false, false, 0.0)
         call("ENTITY::SET_ENTITY_HEADING", "h,f32->", car, math.deg(h)) -- degrees, as the garage does
     end
+    -- Retire a preview before asking the engine to delete it. The game may still report the old handle
+    -- in its nearby list for several ticks, even when DELETE_VEHICLE has already succeeded.
+    local function delete_preview(car: string)
+        if not valid(car) then return end
+        V.shop_gone[car] = 3.0
+        hide(car, true)
+        local spot = spot_of()
+        if spot ~= nil then
+            put(car, spot.x, spot.y, spot.z - C.SHOP_STASH_M, spot.h)
+        end
+        local ok, err = V.delete_entity(car)
+        if not ok then
+            log("showroom: delete failed: " .. tostring(err))
+        end
+    end
     local function find_preview(s: any, model: string): string?
         for _, veh in nearby_vehicles(s.me) do
-            if not s.known[veh] and near_spot(s, veh, 6) and model_of(veh) == model and driver_of(veh) == nil then
+            if not s.known[veh] and not V.shop_is_stashed(veh) and near_spot(s, veh, 6) and model_of(veh) == model and driver_of(veh) == nil then
                 return veh
             end
         end
@@ -468,6 +478,7 @@ return function(M: any)
         s.variant = variants_of(offer)[s.variants[model]]
         s.look_key = look_key(model, offer, s.variant)
         s.preset_attempts = 0
+        s.blocked_since = nil
         s.livery_attempts, s.livery_removed = 0, false
         s.phase, s.wait, s.note, s.total_s, s.poll = "load", 0.0, nil, 0, 0.4
         local own = s.own
@@ -563,11 +574,17 @@ return function(M: any)
             s.known = {}
             for _, veh in nearby_vehicles(me) do
                 s.known[veh] = true
-                if near_spot(s, veh, C.SHOP_CLEAR_M) and not V.shop_stuck[veh] and V.shop_gone[veh] == nil and not is_pooled(veh) and not (s.own ~= nil and s.own.car == veh) then
-                    fail(s, "Un vehicule gene la sortie. Deplacez-le, puis revenez.", "spot blocked")
+                if not V.shop_is_stashed(veh) and not (s.own ~= nil and s.own.car == veh)
+                    and near_spot(s, veh, C.SHOP_CLEAR_M) then
+                    -- Give an actual car a brief chance to leave; a retired or invalid preview never blocks.
+                    s.blocked_since = s.blocked_since or s.wait
+                    if s.wait - s.blocked_since >= 0.8 then
+                        fail(s, "Un vehicule gene la sortie. Deplacez-le, puis revenez.", "spot blocked by " .. tostring(model_of(veh)))
+                    end
                     return
                 end
             end
+            s.blocked_since = nil
             local ok, taken = call("VISE::_CREATE_VEHICLE", "u64,v3,f32->i32",
                 model, s.spot.x, s.spot.y, s.spot.z + 0.3, s.spot.h)
             if ok and taken == 0 then
@@ -752,6 +769,9 @@ return function(M: any)
                 end
             end
         end
+        for car, t in V.shop_stuck do
+            V.shop_stuck[car] = if t > dt then t - dt else nil
+        end
         for car, t in V.shop_gone do
             if not valid(car) then
                 V.shop_gone[car] = nil
@@ -759,7 +779,7 @@ return function(M: any)
                 V.shop_gone[car] = t - dt
             else
                 V.shop_gone[car] = nil
-                V.shop_stuck[car] = true
+                V.shop_stuck[car] = 30.0
                 log("showroom: a car could not be deleted, moved away and left to the game")
                 hide(car, true)
                 local spot = spot_of()

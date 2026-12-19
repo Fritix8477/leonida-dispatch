@@ -1101,12 +1101,12 @@ local function nearby_vehicles(me: string): { string }
     local off = 0
     while off + 16 <= size do
         local h = buffer.readstring(mem, off, 16)
-        if not seen[h] and vise.native.handle_valid(h) then
+        if not seen[h] then
             seen[h] = true
-            local ok_e, exists = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", h)
-            if ok_e and exists == true then
+            -- The nearby array can still contain a retired preview's handle after deletion.
+            if not (V.shop_is_stashed ~= nil and V.shop_is_stashed(h)) and valid(h) then
                 local ok_t, kind = pcall(vise.native.call, "ENTITY::GET_ENTITY_TYPE", "h->u32", h)
-                if ok_t and kind == 2 and not (V.shop_is_stashed ~= nil and V.shop_is_stashed(h)) then -- hidden shop cars
+                if ok_t and kind == 2 then
                     table.insert(list, h)
                 end
             end
