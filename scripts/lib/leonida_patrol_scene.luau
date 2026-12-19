@@ -286,6 +286,7 @@ return function(M: any)
                 log("transport: fitting the police parts failed: " .. tostring(done))
             end
             if not okd or done == true or u.t > 30 then
+                V.shop_dress_cancel(u.dress) -- nothing to do when it is finished
                 u.phase, u.t, u.dress = "lights", 0, nil
             end
             return

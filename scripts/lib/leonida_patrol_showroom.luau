@@ -489,6 +489,7 @@ return function(M: any)
         end
         V.show = nil
         V.shop_read_job = nil
+        V.shop_dress_cancel(s.dress)
         if s.shop ~= nil then
             V.shop_revert(s) -- the car stays in the world: nobody paid for these changes
         end

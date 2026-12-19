@@ -476,7 +476,61 @@ return function(M: any)
         end
         return { car = car, ops = ops, at = 1, fast = true }
     end
+    -- The Rust plugin (leonida_rs, "shop" in lp.rs.pong) makes the part calls once it has answered: the rest of a job
+    -- goes to it in one message, at the same rate per tick. Planning and checking the car stay here.
+    local rs_ready, rs_last = false, 0
+    local rs_open: { [number]: boolean } = {} -- job id -> not finished yet
+
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]shop%f[^%w_]") then
+            rs_ready = true
+            vise.events.emit("lp.rs.shop.reset")
+            log("shop: rust plugin ready")
+        end
+    end)
+    vise.events.on("lp.rs.shop.done", function(id: any)
+        rs_open[tonumber(id) or 0] = nil
+    end)
+
+    function V.shop_dress_cancel(job: any?)
+        if job ~= nil and job.rs ~= nil and rs_open[job.rs] then
+            rs_open[job.rs] = nil
+            vise.events.emit("lp.rs.shop.cancel", tostring(job.rs))
+        end
+    end
+
+    local function op_text(op: any): string
+        if op.replace then
+            return "f:" .. hex(op.slot) .. ":" .. hex(op.item)
+        elseif op.slot ~= nil then
+            return "a:" .. hex(op.item)
+        end
+        return (if op[1] then "a:" else "r:") .. hex(op[2])
+    end
+
+    -- true once the plugin is through job.ops (from job.at on)
+    local function rs_run(job: any, per_tick: number): boolean
+        if job.rs == nil then
+            local out: { string } = {}
+            for i = job.at, #job.ops do
+                table.insert(out, op_text(job.ops[i]))
+            end
+            rs_last += 1
+            job.rs, rs_open[rs_last] = rs_last, true
+            vise.events.emit("lp.rs.shop.dress", string.format("%d %s %d %s", rs_last, V.hex(job.car), per_tick, table.concat(out, " ")))
+            return false
+        end
+        if rs_open[job.rs] then
+            return false
+        end
+        job.at = #job.ops + 1
+        return true
+    end
+
     function V.shop_dress_fast_step(job: any, n: number): boolean
+        if job.rs ~= nil or (rs_ready and job.ops[job.at] ~= nil) then
+            return rs_run(job, n)
+        end
         for _ = 1, n do
             local op = job.ops[job.at]
             if op == nil then
@@ -493,6 +547,12 @@ return function(M: any)
     end
 
     function V.shop_dress_step(job: any): boolean
+        if (job.rs ~= nil or rs_ready) and job.ops[job.at] ~= nil then
+            V.shop_list_cache = nil -- out of date from here on
+            if not rs_run(job, C.SHOP_DRESS_PER_TICK) then
+                return false
+            end
+        end
         for _ = 1, C.SHOP_DRESS_PER_TICK do
             local op = job.ops[job.at]
             if op == nil then
@@ -550,7 +610,7 @@ return function(M: any)
         if #again == 0 or job.pass >= 2 then
             return true
         end
-        job.ops, job.at, job.pass = again, 1, 2
+        job.ops, job.at, job.pass, job.rs = again, 1, 2, nil
         return false
     end
 

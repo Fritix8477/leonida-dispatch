@@ -760,6 +760,7 @@ return function(M: any)
                 if not okd then
                     log("backup: dressing failed: " .. tostring(done))
                 end
+                V.shop_dress_cancel(b.dress) -- nothing to do when it is finished
                 b.phase, b.t, b.dress = "lights", 0, nil
             end
             return
