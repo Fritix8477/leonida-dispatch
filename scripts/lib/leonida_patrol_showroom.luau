@@ -354,8 +354,7 @@ return function(M: any)
         return nil
     end
     local function drop_car(s: any)
-        V.shop_read_job = nil
-        V.shop_list_cache = nil
+        if s.dress ~= nil then V.shop_dress_cancel(s.dress) end
         local car = s.car
         s.car = nil
         if car ~= nil and valid(car) and not (s.own ~= nil and s.own.car == car) then
@@ -529,10 +528,6 @@ return function(M: any)
                 hide(kept.car, false)
                 call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", kept.car, 2)
             elseif s.wait >= 0.5 then
-                local look = V.shop_looks[s.look_key]
-                if look ~= nil and kept.look ~= look and not V.shop_read_step(kept.car) then
-                    return
-                end
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", kept.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
                 preview_serial += 1
@@ -605,7 +600,6 @@ return function(M: any)
         elseif not valid(s.car) then
             fail(s, "Le vehicule a disparu. Essayez le suivant.", "car vanished in phase " .. s.phase)
         elseif s.phase == "read" then
-            if not V.shop_read_step(s.car) then return end
             s.phase = "ready"
             V.shop_start(s, s.car, model)
         elseif s.phase == "preset" then
@@ -619,8 +613,8 @@ return function(M: any)
             end
             s.phase, s.wait = "settle", 0
         elseif s.phase == "settle" then
-            if s.wait < 0.7 or not V.shop_read_step(s.car) then
-                return -- its parts need a moment and it drops onto its wheels; then they are read
+            if s.wait < 0.7 then
+                return -- its parts need a moment and it drops onto its wheels
             end
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
@@ -650,8 +644,11 @@ return function(M: any)
                 end
                 s.phase = "look_start"
             else
-                s.dress = V.shop_dress(s.car, model)
-                s.phase = "dress"
+                s.dress = V.shop_dress_show(s.car, model)
+                s.phase, s.wait = "dress", 0
+                if s.dress == nil then
+                    s.note, s.phase = "Equipement police inconnu. Passez pres d'un vehicule de ce modele.", "look_start"
+                end
             end
         elseif s.phase == "swat_livery" then
             if s.wait < 0.3 then
@@ -682,12 +679,13 @@ return function(M: any)
             end
             s.phase = "ready"
         elseif s.phase == "dress" then
-            if V.shop_dress_step(s.dress) then
-                s.note = s.dress.note
+            if V.shop_dress_fast_step(s.dress, C.SHOP_DRESS_PER_TICK) then
+                s.dress = nil
                 s.phase = "look_start"
+            elseif s.wait > 30 then
+                fail(s, "Equipement trop long a charger. Reessayez.", "part job timed out")
             end
         elseif s.phase == "look_start" then
-            if V.shop_looks[s.look_key] ~= nil and not V.shop_read_step(s.car) then return end
             s.look_job = V.shop_look_job(s.car, model, s.look_key)
             s.phase = "look"
         elseif s.phase == "look" and (s.look_job == nil or V.shop_look_step(s.look_job)) then
@@ -705,7 +703,6 @@ return function(M: any)
             return
         end
         V.show = nil
-        V.shop_read_job = nil
         if s.shop ~= nil then
             V.shop_revert(s) -- the car stays in the world: nobody paid for these changes
         end

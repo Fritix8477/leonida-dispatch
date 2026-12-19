@@ -478,7 +478,6 @@ return function(M: any)
     V.voice_enabled = vise.storage.get("dispatch_voice") ~= false
     V.voice_queue = {} :: { string }
     V.voice_wait = 0.0
-    V.voice_broken = false
 
     -- clip id for the area around a world point
     function V.voice_place(x: number, y: number): string
@@ -520,18 +519,15 @@ return function(M: any)
         end
     end
 
-    -- character clips that would not play: the default one is used from then on
-    V.voice_missing = {} :: { [string]: boolean }
-
     -- the character's own clip length, nil = use the default clip
     local function own_len(id: string): number?
         local set = C.VOICE_LEN_CHAR[V.voice_char]
-        return if set ~= nil and not V.voice_missing[V.voice_char .. "/" .. id] then set[id] else nil
+        return if set ~= nil then set[id] else nil
     end
 
     -- replace whatever is being said with these clips (append = after it)
     function V.say(ids_in: { string }, append: boolean?)
-        if not V.voice_enabled or V.voice_broken or type(vise.audio) ~= "table" then
+        if not V.voice_enabled then
             return
         end
         -- only clips that exist (a new call without its "kind_" clip must not
@@ -625,7 +621,7 @@ return function(M: any)
         end
         local ask = V.voice_pick("j_id", 4)
         local wait = 3.0
-        if V.voice_enabled and not V.voice_broken and C.VOICE_LEN[ask] ~= nil then
+        if V.voice_enabled and C.VOICE_LEN[ask] ~= nil then
             wait = (own_len(ask) or C.VOICE_LEN[ask]) + C.VOICE_GAP_S + 0.4
             V.say({ ask, reply })
         end
@@ -633,8 +629,29 @@ return function(M: any)
         log("radio id: " .. (if r.warrant then "wanted" else "clear/license") .. ", clips " .. ask .. " + " .. reply)
     end
 
+    -- The Rust plugin ("voice" in lp.rs.pong) plays the clips on a worker thread: vise.audio.play stalled the tick
+    -- 4-20 ms per clip.
+    local rs_voice, rs_ping = false, 0.0
+    local events: any = (vise :: any).events
+    events.on("lp.rs.pong", function(ready: any)
+        if not rs_voice and string.find(tostring(ready), "%f[%w_]voice%f[^%w_]") then
+            rs_voice = true
+            log("dispatch voice: rust plugin plays the clips")
+        end
+    end)
+    events.on("lp.rs.voice.failed", function(path: any)
+        log("dispatch voice: plugin could not play " .. tostring(path))
+    end)
+
     -- every tick
     function V.update_voice(dt: number)
+        if not rs_voice then
+            rs_ping -= dt
+            if rs_ping <= 0 then
+                rs_ping = 5.0
+                events.emit("lp.rs.ping")
+            end
+        end
         watch_char(dt)
         local pending = V.id_reply
         if pending ~= nil then
@@ -648,27 +665,13 @@ return function(M: any)
             return
         end
         V.voice_wait -= dt
-        if V.voice_wait > 0 then
-            return
+        if V.voice_wait > 0 or not rs_voice then
+            return -- queued until the plugin has answered
         end
         local id = table.remove(V.voice_queue, 1)
         local len = own_len(id)
-        if len ~= nil then
-            local ok_own, played_own = pcall(vise.audio.play, C.VOICE_DIR .. V.voice_char .. "/" .. id .. ".opus")
-            if ok_own and played_own == true then
-                V.voice_wait = len + C.VOICE_GAP_S
-                return
-            end
-            V.voice_missing[V.voice_char .. "/" .. id] = true
-            log("dispatch voice: no " .. V.voice_char .. " clip " .. id .. " (" .. tostring(played_own) .. "), default used")
-        end
-        local ok, played = pcall(vise.audio.play, C.VOICE_DIR .. id .. ".opus")
-        if not ok or played ~= true then
-            log("dispatch voice: could not play " .. id .. " (" .. tostring(played) .. "), voice off until reload")
-            V.voice_broken = true
-            V.voice_queue = {}
-            return
-        end
-        V.voice_wait = (C.VOICE_LEN[id] or 1.5) + C.VOICE_GAP_S
+        local own = if len ~= nil then V.voice_char .. "/" else ""
+        events.emit("lp.rs.voice.play", C.VOICE_DIR .. own .. id .. ".opus")
+        V.voice_wait = (len or C.VOICE_LEN[id] or 1.5) + C.VOICE_GAP_S
     end
 end

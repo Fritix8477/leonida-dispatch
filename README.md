@@ -4,13 +4,13 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.5 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.5).
+Leonida Patrol FR est l’édition française communautaire développée par **Fritix**. Incarnez un agent de patrouille dans GTA VI, prenez votre service, répondez au central, contrôlez les conducteurs et décidez de la suite des interventions. Le mod est basé sur [Leonida Patrol v1.1.6 de Zockernext](https://github.com/Zockernext/leonida-patrol/tree/v1.1.6).
 
 | | |
 | --- | --- |
 | **Jeu** | GTA VI sur PC, build `1.0.2.1` |
 | **Dépendance** | [VISE](https://github.com/letilav0/VISE) `0.8.0` ou plus récent |
-| **Version FR** | [v1.1.5-fr.3.19](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.5-fr.3.19) |
+| **Version FR** | [v1.1.6-fr.3.20](https://github.com/Fritix8477/leonida-patrol-fr/releases/tag/v1.1.6-fr.3.20) |
 | **Licence du code** | [GPL-3.0](LICENSE) |
 
 ## Installation
@@ -19,7 +19,7 @@ Leonida Patrol FR est l’édition française communautaire développée par **F
 2. Lancez l’installateur. Si votre dossier n’est pas proposé, sélectionnez celui qui contient l’exécutable de votre runner ou celui où VISE est déjà installé (`vise_core.dll`).
 3. Cliquez sur **Installer le mod** ou **Mettre à jour le mod**, puis sur **Lancer le jeu**.
 
-L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il installe VISE `0.8.0` si nécessaire. Le mod est copié dans `scripts/` et ses deux plugins `leonida_native.asi` et `leonida_fr_swat.asi` dans `plugins/`.
+L’installateur reconnaît notamment les exécutables dont le nom commence par `larp`, `vodka`, `minixs`, `jaxe`, `dilih`, `sousa` ou `aura`. Il recherche la dernière version de VISE (0.8.0 ou plus récente), vérifie son empreinte et utilise VISE 0.8.0 hors ligne si nécessaire. Le mod est copié dans `scripts/` et ses trois plugins `leonida_native.asi`, `leonida_rs.asi` et `leonida_fr_swat.asi` dans `plugins/`.
 
 Le lanceur ajuste `vise.ini` pour activer l’interface et sauvegarde le fichier d’origine dans `vise.ini.leonida-backup`. Les onglets **Paramètres** et **Commandes** permettent de régler les options du mod et les raccourcis clavier.
 
@@ -29,7 +29,7 @@ Le nouveau launcher Fritix regroupe l’installation, le lancement, les paramèt
 <summary>Installation manuelle</summary>
 
 1. Installez VISE pour votre runner avec `Install-VISE.cmd` du [VISE Runner Bundle](https://github.com/letilav0/VISE/releases).
-2. Copiez le contenu du dossier [`scripts/`](scripts) dans le dossier `scripts/` de VISE. Copiez également [`leonida_native.asi`](plugins/leonida_native.asi) et [`leonida_fr_swat.asi`](plugins/leonida_fr_swat.asi) dans `plugins/` pour les fonctions liées à l’armurerie, aux uniformes et aux accessoires du kit SWAT.
+2. Copiez le contenu du dossier [`scripts/`](scripts) dans le dossier `scripts/` de VISE. Copiez également [`leonida_native.asi`](plugins/leonida_native.asi), [`leonida_rs.asi`](plugins/leonida_rs.asi) et [`leonida_fr_swat.asi`](plugins/leonida_fr_swat.asi) dans `plugins/` pour les fonctionnalités natives, l’armurerie, la radio, les renforts et les accessoires SWAT.
 3. Dans la section `[vise]` de `vise.ini`, activez `enable_overlay = true` et utilisez au moins `max_source_bytes = 262144` et `tick_hz = 144`.
 4. Lancez le jeu. La ligne `leonida_patrol: loaded` dans `vise.log` confirme le chargement du mod.
 
@@ -74,6 +74,14 @@ Au vestiaire, utilisez la croix directionnelle pour naviguer, `A` pour valider e
 
 - Le Duke 556 tactique et le pistolet de service sont distribués gratuitement au début du service SWAT. La carte **Kit SWAT NOOSE** est sélectionnée à l'ouverture de l'armurerie SWAT, et `A` permet de récupérer l'équipement. Le plugin monte les accessoires disponibles et vérifie leur présence dans l'inventaire.
 - Le garage fournit le Brute Police Riot, le Hauners Brigade Police et le Hauners APC Police lors du service SWAT. Les livrées sont choisies dans le catalogue et mémorisées.
+
+## Nouveautés de la base 1.1.6
+
+- Plugin natif supplémentaire pour les renforts, la circulation, la téléportation, les voix radio, le vestiaire et les pièces de véhicules.
+- Renforts plus réactifs, meilleur placement sur route et départ des unités de poursuite après arrestation.
+- Interactions et menottes améliorées, gyrophares conservés à la sortie du véhicule.
+- Chargement accéléré du garage et réduction des ralentissements lors des contrôles.
+- Les mesures de performances sont accessibles dans vise.log.
 
 ## Correctifs 1.1.4 et 1.1.5
 
@@ -126,7 +134,7 @@ Pour compiler l’installateur sous Windows, placez l’archive **VISE Runner Bu
 
 ## Crédits et licences
 
-- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.5/README.md#credits).
+- **Zockernext et les contributeurs de Leonida Patrol** pour le mod d’origine, les visuels et les données de patrouille. [README et crédits du projet d’origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.6/README.md#credits).
 - **Les auteurs de VISE** pour le moteur de scripts, son interface et les portions de `vise-menu` reprises dans le plugin natif. [Projet VISE](https://github.com/letilav0/VISE).
 - **Kerosene et GTA VI Explorer** pour leurs catalogues de véhicules et de livrées. [Kerosene](https://github.com/ACDevkit/Kerosene), [GTA VI Explorer](https://six.mics.dev/vehicle-mods).
 - **Kerosene (ACDevkit et Maxello1)** pour la documentation des accessoires et l'ajout d'objets à l'inventaire. Les licences MIT de Kerosene et VISE figurent dans [les mentions de tiers](scripts/leonida_patrol/third_party_notices.txt).

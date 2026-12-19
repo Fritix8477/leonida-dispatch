@@ -5,12 +5,43 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.6-fr.3.20
+
+- Integration de la base officielle 1.1.6, du plugin leonida_rs et des ameliorations des renforts, des commandes et du chargement.
+- Conservation du launcher Fritix, du garage par categories, des livrees, du SWAT et des interventions FR.
+- Le journal de performance facultatif ecrit maintenant dans vise.log.
+
 ## FR 1.1.5-fr.3.19
 
 - Intégration des correctifs officiels 1.1.4 et 1.1.5, dont le HUD de retour après les services de secours, les tentatives de menottes limitées et la sélection du menu de contrôle conservée.
 - Nouveau launcher Fritix avec tableau de bord, paramètres en deux colonnes, raccourcis clavier, suivi des versions et diagnostic.
 - Journal de performances facultatif, désactivé par défaut pour les patrouilles normales, accessible depuis les paramètres.
 - Garage FR, équipement NOOSE, interventions supplémentaires et commandes préservés.
+## Unreleased
+
+## 1.1.6 – 2026-12-19
+
+### Changed
+- **The mod now needs a second plugin, `leonida_rs.asi`.** The launcher installs it; restart the game once. Teleport, partner handling, traffic making room, car parts, backup driving, locker room and radio voice run in it.
+- **Backup** starts behind you on your own road, based on the way you just drove, and pulls up closer to you.
+- **Backup officers** can no longer be taken along as your partner.
+- **"Secure the lane":** the unit parks behind your car, a little out into the lane.
+- **Pursuit units** drive off once the suspect is in handcuffs.
+- **Command prompt** is back as the game's own group at the bottom right.
+- **Prisoner transport** is always white.
+- **Tow truck** has a fixed truck body instead of a random one.
+- The launcher installs the newest VISE release every time you install the mod (VISE 0.8.0 or newer). Without a connection it uses the VISE 0.8.0 it carries.
+
+### Improved
+- Fewer frame drops near suspects and during traffic stops.
+- The car showroom brings your patrol car in a few seconds instead of about 20.
+- You can talk to a suspect as soon as you lower your weapon.
+- "Secure the lane" gets a stuck unit to the scene sooner.
+
+### Fixed
+- The light bar stays on after you leave the car, without a hidden driver.
+- Handcuffs sit on the wrists behind the back instead of in front of the body.
+- The command line stays visible while a document card is open.
 
 ## 1.1.5 – 2026-12-18
 

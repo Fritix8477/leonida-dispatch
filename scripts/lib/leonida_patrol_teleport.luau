@@ -66,7 +66,6 @@ return function(M: any)
     V.tp_slots = 0
     V.tp_labels = {} :: { [number]: string }
     V.tp_accum = 0.0
-    V.tp_job = nil :: any
 
     local function label_for(i: number): string
         local list = M.get_stations()
@@ -95,7 +94,7 @@ return function(M: any)
             local i = V.tp_slots
             local text = label_for(i)
             V.tp_labels[i] = text
-            V.tp_page:add_action("tp_" .. tostring(i), text, "Jumps to this station, with your car if you sit in one.", function()
+            V.tp_page:add_action("tp_" .. tostring(i), text, "Rejoindre ce commissariat, avec votre vehicule si vous etes dedans.", function()
                 V.tp_want = i -- done in the tick (menu_bridge swallows errors in callbacks)
                 log("teleport: menu click, slot " .. tostring(i))
             end)
@@ -114,19 +113,37 @@ return function(M: any)
         end
     end
 
+    -- The Rust plugin (plugins/leonida_rs.asi) does the jump. This module also says once when it does not answer.
+    local rs_ready, rs_ping, rs_waited = false, 0.0, 0.0
+    local rs_job: any = nil
+    -- the pong carries the names of the plugin's ready modules
+    vise.events.on("lp.rs.pong", function(ready: any)
+        if not rs_ready and string.find(tostring(ready), "%f[%w_]teleport%f[^%w_]") then
+            rs_ready = true
+            log("teleport: rust plugin ready")
+        end
+    end)
+
     function V.update_teleport(me: string, dt: number)
-        local job = V.tp_job
-        if job ~= nil then
-            job.t += dt
-            if valid(job.ent) then
-                call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", job.x, job.y, job.z)
+        if not rs_ready then
+            rs_waited += dt
+            if rs_waited >= 15 and rs_waited - dt < 15 then
+                log("rust plugin not answering: plugins\\leonida_rs.asi is missing or was not loaded")
+                hint("LEONIDA PATROL", "Plugin leonida_rs.asi indisponible. Reinstallez le mod et relancez le jeu.", 10)
             end
-            if job.t >= C.TP_FREEZE_S or not valid(job.ent) then
-                if valid(job.ent) then
-                    call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", job.ent, false)
-                end
-                log("teleport: arrived at " .. job.name)
-                V.tp_job = nil
+            rs_ping -= dt
+            if rs_ping <= 0 then
+                rs_ping = 5.0
+                vise.events.emit("lp.rs.ping")
+            end
+        end
+        if rs_job ~= nil then
+            rs_job.t += dt
+            if not valid(rs_job.ent) then
+                vise.events.emit("lp.rs.tp.cancel")
+                rs_job = nil
+            elseif rs_job.t >= C.TP_FREEZE_S then
+                rs_job = nil
             end
             return
         end
@@ -143,14 +160,13 @@ return function(M: any)
         end
         local ent = vehicle_of(me) or me
         local x, y, z = s.x, s.y, s.z + C.TP_LIFT_M
-        call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z)
-        local ok = call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ent, x, y, z, false, false, false, 0.0)
-        if not ok then
-            log("teleport: the jump failed")
+        if not rs_ready then
+            hint("TELEPORTATION", "Plugin leonida_rs.asi indisponible. Relancez le jeu.", 4)
             return
         end
-        call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, true)
-        V.tp_job = { ent = ent, x = x, y = y, z = z, t = 0.0, name = M.station_name(s) }
-        log(string.format("teleport: to %s (%.1f, %.1f, %.1f)%s", V.tp_job.name, x, y, z, if ent ~= me then " in the car" else ""))
+        vise.events.emit("lp.rs.tp", string.format("%s %.2f %.2f %.2f %d", V.hex(ent), x, y, z, math.floor(C.TP_FREEZE_S * 1000)))
+        rs_job = { ent = ent, t = 0.0 }
+        log("teleport: to " .. M.station_name(s))
+
     end
 end

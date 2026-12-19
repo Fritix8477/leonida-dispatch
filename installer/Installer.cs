@@ -1139,7 +1139,7 @@ class MainForm : Form
         }
         var diagnostics = Card(p, 32, 354, 852, 176);
         PlaceLabel(diagnostics, "Diagnostic du jeu", fBtnBig, Theme.Text, 18, 12, 816, 28);
-        PlaceLabel(diagnostics, "Pour un signalement, joignez vise.log et le nom de votre runner. Le journal de performances s'active dans Paramètres.", fSub, Theme.Muted, 18, 48, 816, 38);
+        PlaceLabel(diagnostics, "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.", fSub, Theme.Muted, 18, 48, 816, 38);
         btnHelpLog.Kind = PBtn.K.Primary; btnHelpLog.Text = "Ouvrir vise.log"; btnHelpLog.Glyph = "\uE8A5"; btnHelpLog.Font = fBtn; btnHelpLog.SetBounds(18, 100, 198, 44);
         btnHelpFolder.Text = "Dossier du jeu"; btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(225, 100, 194, 44);
         btnHelpData.Text = "Données de carrière"; btnHelpData.Font = fBtn; btnHelpData.SetBounds(428, 100, 194, 44);
@@ -1164,10 +1164,10 @@ class MainForm : Form
 
     void OpenMeasurementLog()
     {
-        string file = Path.Combine(Target, "logs", "leonida_patrol_measure.log");
+        string file = Path.Combine(Target, "vise.log");
         if (Target.Length == 0 || !File.Exists(file))
         {
-            MessageBox.Show(this, "Activez le journal de performances dans Paramètres, puis lancez une patrouille pour générer le fichier.", "Journal de performances", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Activez le journal de performances dans Paramètres, puis lancez une patrouille. Les mesures figurent dans vise.log avec le préfixe measure:.", "Journal de performances", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
@@ -1268,8 +1268,59 @@ class MainForm : Form
     void Say(string t) { log.AppendText(t + "\r\n"); }
     string Target { get { return folders.Text.Trim().Trim('"'); } }
 
-    // The VISE bundle inside this exe (resource vise_bundle.zip). The mod is tested with this version; older than MinVise is updated.
+    // Every install fetches the newest VISE release from GitHub. The bundle inside this exe (resource vise_bundle.zip) is
+    // only the fallback without a connection; older than MinVise does not work with our plugin.
     const string BundledVise = "0.8.0", MinVise = "0.8.0";
+    const string ViseLatest = "https://api.github.com/repos/letilav0/VISE/releases/latest";
+
+    static string Sha(string file)
+    {
+        using (var sha = SHA256.Create())
+        using (var input = File.OpenRead(file)) return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
+    }
+
+    void Download(string url, string file, Action<float> progress)
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        var req = (HttpWebRequest)WebRequest.Create(url);
+        req.UserAgent = "LeonidaPatrolFR-Fritix";
+        req.Timeout = 15000; req.ReadWriteTimeout = 30000;
+        using (var response = req.GetResponse())
+        using (var input = response.GetResponseStream())
+        using (var output = File.Create(file))
+        {
+            var bytes = new byte[65536]; long total = 0; int size;
+            while ((size = input.Read(bytes, 0, bytes.Length)) > 0)
+            {
+                output.Write(bytes, 0, size); total += size;
+                if (progress != null && response.ContentLength > 0) progress(Math.Min(1f, (float)total / response.ContentLength));
+                Application.DoEvents();
+            }
+        }
+    }
+
+    // Downloads the Runner Bundle of the newest VISE release into tmp and checks it against the release's SHA256SUMS.txt.
+    // Returns null when "installed" is already that new; throws when the release cannot be fetched or does not match.
+    string FetchNewestVise(string tmp, string installed, out string version)
+    {
+        string json = Path.Combine(tmp, "release.json"), sums = Path.Combine(tmp, "SHA256SUMS.release"), zip = Path.Combine(tmp, "bundle.zip");
+        Download(ViseLatest, json, null);
+        string body = File.ReadAllText(json);
+        var tag = Regex.Match(body, "\"tag_name\"\\s*:\\s*\"v?([0-9]+\\.[0-9]+\\.[0-9]+)\"");
+        var url = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://github.com/letilav0/VISE/releases/download/[^\"]+/(VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip))\"");
+        var list = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+/SHA256SUMS\\.txt)\"");
+        if (!tag.Success || !url.Success || !list.Success) throw new Exception("La release ne contient pas de bundle Windows avec somme de contrôle.");
+        version = tag.Groups[1].Value;
+        if (CompareVersion(version, MinVise) < 0) throw new Exception("Version de VISE incompatible.");
+        if (installed != null && CompareVersion(installed, version) >= 0) return null;
+        Say("Téléchargement de VISE " + version + " ...");
+        Download(list.Groups[1].Value, sums, null);
+        Download(url.Groups[1].Value, zip, p => bar.Value = 0.05f + p * 0.4f);
+        var want = Regex.Match(File.ReadAllText(sums), "([0-9a-fA-F]{64})\\s+\\*?" + Regex.Escape(url.Groups[2].Value));
+        if (!want.Success || !Sha(zip).Equals(want.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Empreinte du téléchargement incorrecte.");
+        return zip;
+    }
 
     // a folder that holds a game runner (VISE goes here when it is missing)
     static string RunnerExecutable(string d)
@@ -1314,24 +1365,37 @@ class MainForm : Form
         return 0;
     }
 
-    // Makes sure VISE is there: installs the bundled one with its own Install-VISE.cmd (non-interactive mode) when it is missing or older than MinVise.
+    // Makes sure the newest VISE is there: installs it with its own Install-VISE.cmd (non-interactive mode) when it is missing or older.
     bool EnsureVise(string target)
     {
         bool has = File.Exists(Path.Combine(target, "vise_core.dll"));
         string ver = has ? ViseVersion(target) : null;
-        if (has && ver != null && CompareVersion(ver, MinVise) >= 0) { Say("VISE " + ver + " found."); return true; }
+        bool usable = has && ver != null && CompareVersion(ver, MinVise) >= 0;
         if (!IsRunner(target))
         {
+            if (usable) { Say("VISE " + ver + " détecté."); return true; }
             Say("Aucun runner reconnu dans ce dossier. Sélectionnez le dossier de GTA VI pour installer VISE.");
             return false;
         }
-        Say(has ? "VISE " + (ver ?? "(version inconnue)") + " est trop ancien. Mise à jour vers " + BundledVise + " ..." : "VISE absent. Installation de VISE " + BundledVise + " ...");
         string tmp = Path.Combine(Path.GetTempPath(), "lp-vise-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
             Directory.CreateDirectory(tmp);
             string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
+            string newest = BundledVise, downloaded = null;
+            try
+            {
+                downloaded = FetchNewestVise(tmp, ver, out newest);
+                if (downloaded == null) { Say("VISE " + ver + " détecté (à jour)."); return true; }
+            }
+            catch (Exception ex)
+            {
+                newest = BundledVise;
+                Say("Impossible de récupérer la dernière version de VISE : " + ex.Message);
+                if (usable) { Say("Conservation de VISE " + ver + "."); return true; }
+            }
+            Say("Installation de VISE " + newest + " ...");
+            using (var res = downloaded != null ? File.OpenRead(downloaded) : Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
             {
                 if (res == null) { Say("L’archive VISE intégrée est absente. Installez VISE avec Install-VISE.cmd."); return false; }
                 using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
@@ -1369,7 +1433,7 @@ class MainForm : Form
                     return false;
                 }
             }
-            Say("VISE " + BundledVise + " installé.");
+            Say("VISE " + newest + " installé.");
             return true;
         }
         catch (Exception ex) { Say("Échec de l’installation de VISE : " + ex.Message); return false; }
@@ -1499,32 +1563,33 @@ class MainForm : Form
             foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l);
     }
 
-    // The game keeps a loaded plugin locked: it can be renamed but not overwritten, so the old one moves to
-    // plugins\.disabled and the new one loads at the next game start. Returns true when the file changed.
-    static bool SetPlugin(string target, bool install)
+    // Install or remove each of the three plugins independently.
+    static bool SetPlugins(string target, bool install)
     {
-        bool official = SetPluginFile(target, install, "leonida_native.asi");
-        bool swat = SetPluginFile(target, install, "leonida_fr_swat.asi");
-        return official || swat;
+        bool native = SetPlugin(target, install, "leonida_native"), rs = SetPlugin(target, install, "leonida_rs");
+        bool swat = SetPlugin(target, install, "leonida_fr_swat");
+        return native || rs || swat;
     }
 
-    static bool SetPluginFile(string target, bool install, string name)
+    // The game keeps a loaded plugin locked: it can be renamed but not overwritten, so the old one moves to
+    // plugins\.disabled and the new one loads at the next game start. Returns true when the file changed.
+    static bool SetPlugin(string target, bool install, string name)
     {
-        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name);
+        string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name + ".asi");
         byte[] fresh = null;
         if (install)
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".asi"))
             using (var ms = new MemoryStream()) { res.CopyTo(ms); fresh = ms.ToArray(); }
         if (File.Exists(file))
         {
             if (install && File.ReadAllBytes(file).SequenceEqual(fresh)) return false;
             string old = Path.Combine(dir, ".disabled");
             Directory.CreateDirectory(old);
-            string bak = Path.Combine(old, name + ".bak");
+            string bak = Path.Combine(old, name + ".asi.bak");
             if (File.Exists(bak))
             {
                 try { File.Delete(bak); }
-                catch (Exception) { bak = Path.Combine(old, name + "." + DateTime.Now.Ticks + ".bak"); }
+                catch (Exception) { bak = Path.Combine(old, name + "." + DateTime.Now.Ticks + ".asi.bak"); }
             }
             File.Move(file, bak);
         }
@@ -1569,8 +1634,8 @@ class MainForm : Form
                 }
             }
             Say(count + " fichiers installés dans " + scripts);
-            if (SetPlugin(target, true))
-                Say("Plugin leonida_native installé.");
+            if (SetPlugins(target, true))
+                Say("Plugins installés. Redémarrez GTA VI si nécessaire.");
             SetIni(Path.Combine(target, "vise.ini"));
             File.WriteAllText(VersionMarker(target), Version, new UTF8Encoding(false));
             if (!silent) CfgSet("game_folder", target);
@@ -1591,7 +1656,7 @@ class MainForm : Form
         {
             string scripts = Path.Combine(Path.GetFullPath(Target), "scripts");
             DeleteModFiles(scripts);
-            SetPlugin(Path.GetFullPath(Target), false);
+            SetPlugins(Path.GetFullPath(Target), false);
             bar.Value = 0;
             Say("Leonida Patrol FR désinstallé. Vos données de carrière sont conservées.");
         }
