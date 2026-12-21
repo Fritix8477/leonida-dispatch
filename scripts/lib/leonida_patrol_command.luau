@@ -549,6 +549,10 @@ return function(M: any)
     end
 
     local function command_prompt_tick(th: any)
+        if V.panel ~= nil or (V.radio_active ~= nil and V.radio_active()) then
+            V.drop_command_prompt()
+            return
+        end
         if th == nil or not th.said or not valid(th.ped) or is_dead(th.ped) then
             V.drop_command_prompt()
             return
@@ -595,8 +599,13 @@ return function(M: any)
             return
         end
         -- skip a command that does not fit (leaving a car when nobody is in one)
-        local n = V.pick_n or th.n
+        local picked = V.pick_n
+        local n = picked or th.n
         V.pick_n = nil
+        if picked ~= nil and (C.COMMANDS[picked] == nil or not fits(C.COMMANDS[picked], th)) then
+            hint("COMMANDE", "Cet ordre n'est plus disponible.", 3)
+            return
+        end
         local tries = 0
         while tries < #C.COMMANDS do
             local c = C.COMMANDS[n]
@@ -633,8 +642,10 @@ return function(M: any)
             V.hands_drop(th)
             V.threat, th = nil, nil
         end
+        local radio_target = th ~= nil and th.said and V.radio_holds_target ~= nil and V.radio_holds_target()
+            and valid(th.ped) and not is_dead(th.ped) and dist_between(me, th.ped) <= C.AIM_RANGE_M
         local aimed: any = nil
-        if officer_armed(me) and aim_active() then
+        if not radio_target and officer_armed(me) and aim_active() then
             for _, cnd in candidates() do
                 if dist_between(me, cnd.ped) <= C.AIM_RANGE_M then
                     local f, dot = facing(me, cnd.ped)
@@ -666,7 +677,7 @@ return function(M: any)
                 scared(th, me)
             end
         elseif th ~= nil then
-            th.lost += dt
+            if not radio_target then th.lost += dt end
             if th.lost > C.AIM_LOSE_S or not valid(th.ped) or is_dead(th.ped) then
                 V.hands_drop(th)
                 V.threat = nil

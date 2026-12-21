@@ -13,10 +13,9 @@ return function(M: any)
     local pos = M.pos
 
     -- ---------------------------------------------------------------------------
-    -- Dispatch voice: radio clips (Piper voice en_US-lessac-high + ffmpeg radio
-    -- effect, made by tools/make_dispatch_voice.py) in leonida_patrol/voice/.
-    -- vise.audio.play plays one sound at a time (a new call cuts the old one), so
-    -- the clips of a message are queued and started one after another by length.
+    -- Pre-rendered radio clips in leonida_patrol/voice/. Each language pack has
+    -- its own measured durations. The original clips also serve as a fallback
+    -- for installations that are missing a language pack.
     -- ---------------------------------------------------------------------------
     C.VOICE_DIR = "leonida_patrol/voice/"
     C.VOICE_GAP_S = 0.06
@@ -453,6 +452,8 @@ return function(M: any)
         plate_stolen = 4.337,
         pursuit = 4.558,
     }
+    local pack_ok, packs = pcall(require, "leonida_patrol_voice_packs")
+    if not pack_ok then packs = {} end
     -- area names with points (districts from vise-menu's world POI catalog plus the
     -- impound places); the nearest point names the area
     C.VOICE_PLACES = {
@@ -519,10 +520,32 @@ return function(M: any)
         end
     end
 
-    -- the character's own clip length, nil = use the default clip
-    local function own_len(id: string): number?
+    -- Resolve the language and protagonist together. A missing localized line
+    -- can still use an existing recording without disabling the whole radio.
+    local function resolve_clip(id: string): (string?, number?)
+        local locale = V.locale
+        local language = if locale ~= nil then locale.current() else nil
+        local pack = if language ~= nil then packs[language] else nil
+        if pack ~= nil then
+            local character = pack[V.voice_char]
+            local len = if character ~= nil then character[id] else nil
+            if len ~= nil then
+                return C.VOICE_DIR .. language .. "/" .. V.voice_char .. "_" .. id .. ".opus", len
+            end
+            if pack.dispatch[id] ~= nil then
+                return C.VOICE_DIR .. language .. "/" .. id .. ".opus", pack.dispatch[id]
+            end
+        end
         local set = C.VOICE_LEN_CHAR[V.voice_char]
-        return if set ~= nil then set[id] else nil
+        local len = if set ~= nil then set[id] else nil
+        if len ~= nil then return C.VOICE_DIR .. V.voice_char .. "/" .. id .. ".opus", len end
+        if C.VOICE_LEN[id] ~= nil then return C.VOICE_DIR .. id .. ".opus", C.VOICE_LEN[id] end
+        return nil, nil
+    end
+
+    function V.voice_has(id: string): boolean
+        local path = resolve_clip(id)
+        return path ~= nil
     end
 
     -- replace whatever is being said with these clips (append = after it)
@@ -534,7 +557,7 @@ return function(M: any)
         -- switch the voice off for the session)
         local ids: { string } = {}
         for _, id in ids_in do
-            if C.VOICE_LEN[id] ~= nil then
+            if V.voice_has(id) then
                 table.insert(ids, id)
             end
         end
@@ -621,8 +644,9 @@ return function(M: any)
         end
         local ask = V.voice_pick("j_id", 4)
         local wait = 3.0
-        if V.voice_enabled and C.VOICE_LEN[ask] ~= nil then
-            wait = (own_len(ask) or C.VOICE_LEN[ask]) + C.VOICE_GAP_S + 0.4
+        local _, len = resolve_clip(ask)
+        if V.voice_enabled and len ~= nil then
+            wait = len + C.VOICE_GAP_S + 0.4
             V.say({ ask, reply })
         end
         V.id_reply = { wait = wait, text = text }
@@ -669,9 +693,10 @@ return function(M: any)
             return -- queued until the plugin has answered
         end
         local id = table.remove(V.voice_queue, 1)
-        local len = own_len(id)
-        local own = if len ~= nil then V.voice_char .. "/" else ""
-        events.emit("lp.rs.voice.play", C.VOICE_DIR .. own .. id .. ".opus")
-        V.voice_wait = (len or C.VOICE_LEN[id] or 1.5) + C.VOICE_GAP_S
+        local path, len = resolve_clip(id)
+        if path ~= nil and len ~= nil then
+            events.emit("lp.rs.voice.play", path)
+            V.voice_wait = len + C.VOICE_GAP_S
+        end
     end
 end

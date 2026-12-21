@@ -4,7 +4,7 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**. Développé par **Fritix** à partir de Leonida Patrol, il vous permet d'incarner un policier dans l'État de Leonida et de vivre des patrouilles au rythme des interventions du central.
+**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**. Développé par **Fritix** à partir de Leonida Patrol, il vous permet d'incarner un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
 
 Prenez votre service, équipez-vous au commissariat, partez en patrouille et gérez les incidents selon la situation. Vous pouvez également intégrer une unité SWAT du NOOSE pour les interventions les plus dangereuses.
 
@@ -17,6 +17,15 @@ Prenez votre service, équipez-vous au commissariat, partez en patrouille et gé
 [Site du mod](https://fritix8477.github.io/leonida-patrol-fr/) · [English overview](https://fritix8477.github.io/leonida-patrol-fr/en/) · [Communauté](https://github.com/Fritix8477/leonida-patrol-fr/discussions)
 
 ## Fonctionnalités
+
+### Radio interactive
+
+Ouvrez la radio avec **F6** au clavier ou **LB + croix bas** à la manette. Retrouvez au même endroit le central, les interactions avec les citoyens, les renforts, le service, les commandes du véhicule et les paramètres.
+
+- Acceptez ou refusez un appel, choisissez une mission compatible avec votre service et transmettez des codes radio.
+- Consultez le menu du contrôle directement sur la radio pendant une intervention. Le compte rendu et les documents restent visibles pendant la sélection de l'action suivante.
+- Demandez une unité de police, une ambulance, une dépanneuse ou un transport de détenus.
+- Modifiez les raccourcis clavier directement en jeu, avec des profils AZERTY et QWERTY.
 
 ### Patrouille et carrière policière
 
@@ -35,7 +44,7 @@ Recevez des appels radio tout au long de votre service. Les situations vont des 
 - Alertes armées dans des commerces, stations-service et banques.
 - Fusillades avec plusieurs suspects, vagues de renforts ennemis et sécurisation de la zone.
 
-Vous pouvez également choisir directement une intervention depuis le menu **F4**, dans **Extensions & Custom Menus → Leonida Patrol : Tester une mission**.
+Vous pouvez également choisir directement une intervention dans **Radio → Central et missions → Choisir une mission**.
 
 ### Contrôles routiers et arrestations
 
@@ -65,9 +74,9 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 
 Demandez des patrouilles de police, des renforts pour les poursuites, un transport de détenus, une ambulance ou un dépanneur directement pendant vos interventions.
 
-### Immersion en français
+### Immersion multilingue
 
-Les menus, notifications, objectifs, interactions et appels du central sont traduits. Le central, votre agent et les autres unités disposent de voix radio françaises.
+Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol et chinois simplifié. Le central, votre agent et les autres unités disposent de voix radio préenregistrées dans chaque langue.
 
 ## Installation
 
@@ -77,7 +86,7 @@ Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://gi
 2. Ouvrez le launcher et sélectionnez votre dossier de jeu ou de runner.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
-Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod.
+Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Les utilisateurs de 6Mods peuvent installer l'archive de fichiers du mod, qui contient les dossiers `scripts/` et `plugins/`, puis utiliser la radio en jeu pour les réglages.
 
 ![Launcher de Leonida Patrol FR développé par Fritix](docs/assets/launcher-demo.png)
 
@@ -85,7 +94,7 @@ Le launcher permet également de personnaliser les paramètres, modifier les com
 
 ## Premiers pas en jeu
 
-1. Rejoignez le commissariat de **Key Lento** et prenez votre service.
+1. Rejoignez le commissariat de **Key Lento**, ouvrez la radio et choisissez **Service et équipement → Prendre son service**.
 2. Choisissez votre type de patrouille, votre uniforme, vos armes et votre véhicule.
 3. Patrouillez dans Leonida et acceptez un appel du central.
 4. Suivez le repère sur la carte, gérez l'intervention et demandez des renforts si nécessaire.
@@ -95,21 +104,34 @@ Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extension
 
 ## Commandes
 
+La radio centralise les commandes. Ouvrez-la avec **F6** ou **LB + croix bas**, naviguez avec les flèches ou la croix directionnelle, validez avec Entrée / **A**, et revenez avec Retour arrière / **B**.
+
+Les raccourcis suivants restent disponibles pour les joueurs qui souhaitent accéder directement à certaines actions.
+
 | Action | Manette | Clavier |
 | --- | --- | --- |
-| Prendre ou quitter le service | LB + croix bas (au commissariat) | Alt + P |
+| Ouvrir la radio | LB + croix bas | F6 |
+| Prendre ou quitter le service | Radio → Service | Alt + P |
 | Accepter un appel | Croix droite ou LB + croix droite | Alt + Y |
+| Refuser un appel | LB + croix gauche (appel en attente) | Alt + N |
 | Faire ranger un véhicule / interagir | Croix gauche ou LB + croix haut | Alt + R |
-| Demander des renforts | LB + croix bas (en patrouille) | Alt + B |
-| Quitter une intervention | LB + croix gauche | Alt + X |
+| Parler directement à une personne à proximité | Y (à pied) | Alt + R |
+| Demander des renforts | Radio → Renforts | Alt + B |
+| Quitter une intervention | LB + croix gauche (hors appel en attente) | Alt + X |
 | Demander un transport de détenu | RB + croix droite | Alt + T |
-| Gyrophares | RB + croix haut | Q |
+| Gyrophares | RB + croix haut ou L3 | A (AZERTY) / Q (QWERTY) |
 | Sirène | RB + croix bas | G |
 | Donner un ordre en visant | X | Alt + G |
 
 Pour naviguer dans les menus à la manette, utilisez la croix directionnelle, **A** pour valider et **B** pour revenir. Dans le garage, utilisez **LB/RB** ou gauche/droite pour changer de catégorie, **X** pour choisir la livrée et **A** pour afficher le véhicule sélectionné.
 
-Les raccourcis clavier sont personnalisables depuis l'onglet **Commandes** du launcher.
+Les raccourcis clavier sont personnalisables dans **Radio → Paramètres → Raccourcis clavier**, ou depuis le launcher.
+
+## Langues
+
+Le français est utilisé par défaut. L'anglais, l'espagnol et le chinois simplifié sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le sélecteur du launcher. Les menus, messages et voix de la radio suivent la langue choisie. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
+
+Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de traduction](locales/README.md).
 
 ## Communauté et assistance
 
@@ -118,7 +140,7 @@ Les raccourcis clavier sont personnalisables depuis l'onglet **Commandes** du la
 - [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues/new/choose).
 - [Contribuer au projet](CONTRIBUTING.md).
 
-En cas de problème, précisez votre runner et les versions du mod et de VISE. Certains textes peuvent apparaître sans accents et quelques libellés secondaires restent en anglais.
+En cas de problème, précisez votre runner et les versions du mod et de VISE. Le journal `vise.log` permet de vérifier le chargement du mod. L'avertissement `host DLL: outside the host policy, refused dll="rpcrt4.dll"` provient de la couche HLE de LARP. Il apparaît également dans des [rapports de parties fonctionnelles](https://github.com/larpcity/larp/issues/4242). Les trois plugins Leonida Patrol n'importent pas directement cette DLL. Si le jeu bloque, joignez le journal complet `play.log` de LARP, `vise.log`, les versions de LARP et de VISE, et précisez si le même blocage survient lors du lancement du runner sans le mod. Conservez les fichiers système et la politique de chargement officielle du runner. Certains textes peuvent apparaître sans accents et quelques libellés secondaires restent en anglais.
 
 Si vous appréciez le mod, n'hésitez pas à lui laisser une étoile sur GitHub !
 

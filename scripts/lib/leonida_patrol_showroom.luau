@@ -221,6 +221,7 @@ return function(M: any)
             drop_prompt()
         elseif V.shop_prompt == nil or not V.shop_prompt:exists() then
             local pr, err = M.GameUI.prompt_at(d.x, d.y, d.z, "GARAGE DE POLICE", function()
+                if V.panel ~= nil or (V.radio_active ~= nil and V.radio_active()) then return end
                 V.want_showroom = true
             end)
             if pr == nil then

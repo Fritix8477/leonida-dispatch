@@ -134,7 +134,8 @@ return function(M: any)
             end)
         end
         table.insert(rows, "Peu importe")
-        local ok, err = GameUI.menu(rows, {
+        local opts = {
+            valid = function() return valid(cop) and not is_dead(cop) end,
             on_select = function(index: number)
                 V.cop_menu_open = false
                 local a = acts[index]
@@ -145,7 +146,10 @@ return function(M: any)
             on_cancel = function()
                 V.cop_menu_open = false
             end,
-        })
+        }
+        local ok, err
+        if V.radio_dialog ~= nil then ok, err = V.radio_dialog("PARTENAIRE DE PATROUILLE", rows, opts)
+        else ok, err = GameUI.menu(rows, opts) end
         if ok then
             V.cop_menu_open = true
         else

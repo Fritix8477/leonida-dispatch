@@ -435,13 +435,19 @@ return function(M: any)
         return "Non, rien." .. tell
     end
 
+    local function dialog(title: string, rows: { any }, opts: any): (boolean, string?)
+        if V.radio_dialog ~= nil then return V.radio_dialog(title, rows, opts) end
+        return GameUI.menu(rows, opts)
+    end
+
     function V.foot_questions_menu(s: Stop)
         if M.stop() ~= s or V.talk_open then
             return
         end
         local rows: { any } = table.clone(C.FOOT_QUESTIONS)
         table.insert(rows, "Retour")
-        local ok, err = GameUI.menu(rows, {
+        local ok, err = dialog("QUESTIONS", rows, {
+            valid = function() return M.stop() == s and s.stage == "stopped" end,
             on_select = function(index: number)
                 V.talk_open = false
                 if M.stop() ~= s then
@@ -481,7 +487,8 @@ return function(M: any)
             table.insert(rows, string.format("%s ($%d)", o.text, o.fine))
         end
         table.insert(rows, "Retour")
-        local ok, err = GameUI.menu(rows, {
+        local ok, err = dialog("CONTRAVENTION", rows, {
+            valid = function() return M.stop() == s and s.stage == "stopped" end,
             on_select = function(index: number)
                 V.talk_open = false
                 if M.stop() ~= s then
@@ -570,7 +577,9 @@ return function(M: any)
         for _, a in actions do
             table.insert(rows, a[1])
         end
-        local ok, err = GameUI.menu(rows, {
+        local ok, err = dialog("CONTROLE CITOYEN", rows, {
+            valid = function() return M.stop() == s and s.stage == "stopped" end,
+            reopen = function() V.open_foot_menu(s) end,
             on_select = function(index: number)
                 V.talk_open = false
                 if M.stop() ~= s then

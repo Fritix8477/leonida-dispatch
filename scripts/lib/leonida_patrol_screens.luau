@@ -414,8 +414,10 @@ return function(M: any)
     -- Controls: every button of the mod, for the device in use
     -- ---------------------------------------------------------------------
     C.CONTROL_ROWS = {
+        { "RADIO DE SERVICE" },
+        { "Ouvrir la radio", "radio" },
         { "EN SERVICE" },
-        { "Entrer en/hors service", "duty" }, { "Accepter un appel", "accept" }, { "Arretez-vous, parlez", "stop" },
+        { "Entrer en/hors service", "duty" }, { "Accepter un appel", "accept" }, { "Refuser un appel", "decline" }, { "Arretez-vous, parlez", "stop" },
         { "Terminer l'intervention ou le controle", "finish" }, { "Levez les mains (visez d'abord)", "command" },
         { "Transport de prisonniers", "transport" }, { "Appel de secours", "backup" },
         { "DANS LA VOITURE" },
@@ -464,11 +466,11 @@ return function(M: any)
                         V.put(row[1], ix, y, 13, "condensed", C.UI_DIM)
                         y += 30
                     else
-                        Draw.round_rect(x + 36, y, 488, 50, 7, C.G_S)
-                        V.put(row[1], ix, y + 18, 14, "plain")
+                        Draw.round_rect(x + 36, y, 488, 44, 7, C.G_S)
+                        V.put(row[1], ix, y + 15, 14, "plain")
                         local w = V.draw_prompt({ key = row[2], label = "" }, 0, 0, 28, true) - 28 * 0.4
-                        V.draw_prompt({ key = row[2], label = "" }, x + 504 - w, y + 11, 28)
-                        y += 55
+                        V.draw_prompt({ key = row[2], label = "" }, x + 504 - w, y + 8, 28)
+                        y += 49
                     end
                 end
                 V.draw_prompt({ key = "ui_back", label = "Retour" }, ix, 992, 30)

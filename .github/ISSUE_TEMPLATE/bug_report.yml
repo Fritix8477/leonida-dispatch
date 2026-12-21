@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Version de Leonida Patrol FR
-      placeholder: "v1.1.6-fr.3.21"
+      placeholder: "v1.1.6-fr.3.27"
     validations:
       required: true
   - type: input

@@ -2,9 +2,9 @@
 # Needs only the .NET Framework compiler that ships with Windows.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "lp-installer-build"
-if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-New-Item -ItemType Directory $tmp | Out-Null
+$tmpRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+$tmp = Join-Path $tmpRoot ("lp-installer-build-" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $tmp | Out-Null
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Drawing
 
 # mod files
@@ -49,19 +49,21 @@ $out = Join-Path $root "LeonidaPatrolLauncher.exe"
 $refs = @("/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll", "/r:System.Web.Extensions.dll")
 $viseZip = Join-Path $PSScriptRoot "vise-bundle.zip"
 if (-not (Test-Path $viseZip)) { throw "installer\vise-bundle.zip is missing (the VISE Runner Bundle zip, see zwischenstand)" }
-$res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi", "/resource:$(Join-Path $root 'plugins\leonida_fr_swat.asi'),leonida_fr_swat.asi", "/resource:$(Join-Path $root 'plugins\leonida_rs.asi'),leonida_rs.asi")
+$res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$iconPng,icon.png", "/resource:$(Join-Path $PSScriptRoot 'launcher-locales.json'),launcher_locales.json", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi", "/resource:$(Join-Path $root 'plugins\leonida_fr_swat.asi'),leonida_fr_swat.asi", "/resource:$(Join-Path $root 'plugins\leonida_rs.asi'),leonida_rs.asi")
 
 # pass 1: plain build, only used to draw the icon (same drawing code as the program)
 $probe = Join-Path $tmp "probe.exe"
-& $csc /nologo /target:winexe /optimize+ "/out:$probe" @res @refs $csPath
+& $csc /nologo /target:winexe /optimize+ "/out:$probe" @res @refs $csPath (Join-Path $PSScriptRoot "LauncherLanguages.cs")
 if ($LASTEXITCODE -ne 0) { throw "csc failed" }
-$ico = Join-Path $PSScriptRoot "icon.ico"
-if (Test-Path $ico) { Remove-Item $ico }
-Start-Process $probe -ArgumentList "--make-icon", "`"$ico`"" -Wait
+$ico = Join-Path $tmp "icon.ico"
+Start-Process $probe -ArgumentList "--make-icon", "`"$ico`"" -WindowStyle Hidden -Wait
 if (-not (Test-Path $ico)) { throw "icon was not written" }
 
 # pass 2: the real exe with the icon
-& $csc /nologo /target:winexe /optimize+ "/win32icon:$ico" "/out:$out" @res @refs $csPath
+& $csc /nologo /target:winexe /optimize+ "/win32icon:$ico" "/out:$out" @res @refs $csPath (Join-Path $PSScriptRoot "LauncherLanguages.cs")
 if ($LASTEXITCODE -ne 0) { throw "csc failed" }
-Remove-Item $tmp -Recurse -Force
+$checkedTemp = (Resolve-Path -LiteralPath $tmp).Path
+if ($checkedTemp -eq $tmp -and $checkedTemp.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    Remove-Item -LiteralPath $checkedTemp -Recurse -Force
+}
 "Built $out ($([math]::Round((Get-Item $out).Length / 1KB)) KB, version $version)"

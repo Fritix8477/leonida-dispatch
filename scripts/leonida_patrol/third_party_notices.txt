@@ -45,3 +45,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Localized radio recordings (pre-rendered audio; no synthesis models are bundled)
+
+Qwen3-TTS 0.6B CustomVoice: Alibaba Qwen Team, Apache License 2.0.
+https://github.com/QwenLM/Qwen3-TTS
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+
+Piper voice models, Rhasspy / Open Home Foundation Voice:
+https://huggingface.co/rhasspy/piper-voices
+French UPMC Jessica and Pierre data: CC BY-SA 4.0, MaryTTS.
+https://github.com/marytts/upmc-jessica-data
+https://github.com/marytts/upmc-pierre-data
+English Joe data: CC0, OHF Voice Datasets.
+https://github.com/OHF-Voice/voice-datasets
+English Hi-Fi TTS reader 92 (Cori Samuel): Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation, CC BY 4.0.
+https://www.openslr.org/109/
+Spanish SHARVARD data: CC BY 3.0, University of Edinburgh.
+https://datashare.ed.ac.uk/handle/10283/574
+
+Kokoro-82M and Kokoro-82M-v1.1-zh: Hexgrad, Apache License 2.0, Mandarin training data provided by LongMaoData.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh

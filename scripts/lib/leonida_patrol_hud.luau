@@ -27,7 +27,7 @@ return function(M: any)
     C.HUD_CHIP_BLUE = { 47, 95, 208, 1 }
     C.HUD_CHIP_RED = { 198, 40, 40, 1 }
     C.PAD_ICON = {
-        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x", A = "btn_a", B = "btn_b",
+        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x", Y = "btn_y", A = "btn_a", B = "btn_b",
         ["D-pad Left"] = "btn_dpad_left", ["D-pad Right"] = "btn_dpad_right",
         ["D-pad Up"] = "btn_dpad_up", ["D-pad Down"] = "btn_dpad_down",
     }
@@ -400,7 +400,7 @@ return function(M: any)
     function V.wrap_lines(t: any, text: string, size: number, room: number): { string }
         local Draw = V.UI.draw
         local font = Draw.font_source()
-        if t.lines_out == nil or t.lines_font ~= font or t.lines_size ~= size or t.lines_room ~= room then
+        if t.lines_out == nil or t.lines_font ~= font or t.lines_size ~= size or t.lines_room ~= room or t.lines_input ~= text then
             local out: { string } = {}
             local line, width = "", 0
             local space = Draw.measure(" ", size, "plain")
@@ -418,7 +418,7 @@ return function(M: any)
             if line ~= "" then
                 table.insert(out, line)
             end
-            t.lines_out, t.lines_font, t.lines_size, t.lines_room = out, font, size, room
+            t.lines_out, t.lines_font, t.lines_size, t.lines_room, t.lines_input = out, font, size, room, text
         end
         return t.lines_out
     end
@@ -473,14 +473,22 @@ return function(M: any)
         local lines = toast_lines(t, V.cap(14, "plain"), W - 40)
         local H = 34 + 20 + (if head ~= nil then 22 else 0) + (if #lines > 0 then (if head ~= nil then 16 else 0)
             + (#lines - 1) * 27 + 14 else 0) + 20
+        local secondary = if t.prompt ~= nil then t.prompt.secondary else nil
         local pw = if t.prompt ~= nil then V.draw_prompt(t.prompt, 0, 0, 28, true) else 0
+        if secondary ~= nil then H += 39 end
         local a = toast_alpha(t)
         local x = (Draw.width() - W) / 2
         local y = Draw.height() - 62 - H + (1 - a) * 8
         Draw.set_alpha(a)
         V.card_box(x, y, W, H, 34, if red then C.UI_RED else C.UI_BLUE, C.UI_CARD)
         V.put(V.display_toast_title(kicker), x + 20, y + 10, 14, "condensed")
-        if t.prompt ~= nil then
+        if secondary ~= nil then
+            local sw = V.draw_prompt(secondary, 0, 0, 26, true)
+            local ay = y + H - 37
+            V.draw_prompt(t.prompt, x + 20, ay, 26)
+            V.draw_prompt(secondary, x + W - 20 - sw, ay, 26)
+            pw = 0
+        elseif t.prompt ~= nil then
             V.draw_prompt(t.prompt, x + W - 20 - pw, y + 34 + 16, 28)
         end
         local ly = y + 34 + 20
@@ -492,6 +500,27 @@ return function(M: any)
             V.put(ln, x + 20, ly + (i - 1) * 27, 14, "plain", C.UI_SOFT)
         end
         Draw.set_alpha(1)
+    end
+
+    -- Same card as the regular HUD. An interaction result must never wait
+    -- behind radio chatter or an unrelated pending call while the radio is open.
+    function V.draw_radio_toast(preferred: any?)
+        local now = M.clock_s()
+        if preferred ~= nil and preferred.expires ~= nil and preferred.expires > now then
+            draw_message(preferred)
+            return
+        end
+        local pending = V.offer_toast
+        if pending ~= nil and pending.expires > now then
+            draw_message(pending)
+            return
+        end
+        for _, toast in toasts do
+            if toast.expires > now then
+                draw_message(toast)
+                return
+            end
+        end
     end
 
     function V.draw_toast()

@@ -97,15 +97,16 @@ return function(M: any)
     -- wraps an answer in the person's manner
     local function style(r: Record, text: string): string
         local P = C.PERSONAS[persona_of(r)]
-        local out = pick(P.pre) .. text
+        local tr = if V.locale ~= nil then V.locale.text else function(value) return value end
+        local out = tr(pick(P.pre)) .. tr(text)
         if P.tail ~= nil then
-            out ..= pick(P.tail)
+            out ..= tr(pick(P.tail))
         end
         local tell = pick(P.tell)
         if tell == "" and r.nervous and rand() < 0.5 then
             tell = " (avoids eye contact)"
         end
-        return out .. tell
+        return out .. tr(tell)
     end
 
     -- what the person said before about `key`; an honest person repeats it, a liar
@@ -227,7 +228,7 @@ return function(M: any)
         if q ~= 8 then
             r.last_q = q
         end
-        return style(r, text) .. (if slip then SLIP else "")
+        return style(r, text) .. (if slip then (if V.locale ~= nil then V.locale.text(SLIP) else SLIP) else "")
     end
 
     -- ---------------------------------------------------------------------
@@ -326,7 +327,7 @@ return function(M: any)
         if q ~= 7 then
             r.last_q = q
         end
-        return style(r, text) .. (if slip then SLIP else "")
+        return style(r, text) .. (if slip then (if V.locale ~= nil then V.locale.text(SLIP) else SLIP) else "")
     end
 
     -- the first words of a person on foot who stops for the officer

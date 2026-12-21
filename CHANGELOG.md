@@ -5,6 +5,47 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.6-fr.3.27
+
+- Doublage radio préenregistré en français, anglais, espagnol et chinois simplifié, sélectionné automatiquement avec la langue du jeu.
+- Voix distinctes pour le central, les protagonistes et les unités de renfort, avec les variantes de tous les appels et les indicatifs de plaque.
+- Durées audio mesurées pour chaque langue et repli sur les enregistrements précédents lorsqu'une réplique localisée est absente du catalogue.
+
+## FR 1.1.6-fr.3.26
+
+- Rotation persistante des interventions et des lieux, aléatoire indépendant du reste du gameplay.
+- Poursuites, interventions armées et accidents favorisés, avec pénalisation des types récemment proposés.
+- Sélection des destinations compatibles et évitement des lieux récemment proposés, y compris après un redémarrage.
+- Documentation du diagnostic LARP et de l'avertissement rpcrt4.dll.
+
+## FR 1.1.6-fr.3.25
+
+- Radio compacte avec rendu allégé et notifications d'origine en bas au centre.
+- Raccourci Y pour parler directement à un citoyen ou à un agent à pied.
+- Protection contre l'indice de recherche réappliquée tout au long du service, avec restauration des paramètres d'origine en fin de service.
+
+## FR 1.1.6-fr.3.24
+
+- Interface de patrouille multilingue : français (par défaut), anglais, espagnol et chinois simplifié.
+- Sélecteur de langue dans la radio, le menu F4 et le lanceur.
+- Catalogues de textes indépendants, affichage Unicode avec atlas de glyphes sous licence OFL.
+- Conservation de la progression, des commandes et des identifiants de mission.
+
+## FR 1.1.6-fr.3.23
+
+- Radio persistante pendant les actions et les dialogues, avec conservation du choix et du compte rendu.
+- Les documents, resultats des controles et reponses des citoyens sont affiches dans un panneau independant.
+- Acceptation et refus directs des appels au clavier et a la manette, egalement disponibles dans le menu du central.
+- Rendu de la radio allege et suppression d'appels de blocage des commandes redondants.
+
+## FR 1.1.6-fr.3.22
+
+- Radio de service interactive avec navigation à la manette et au clavier : central, interactions citoyennes, renforts, équipement, véhicule et paramètres.
+- Le contrôle routier, les dialogues à pied et les enquêtes utilisent une sélection d'action indépendante. Les comptes rendus, les documents et la ligne sélectionnée sont conservés.
+- Acceptation ou refus des appels, choix d'une mission depuis la radio et ordres explicites au suspect.
+- Raccourcis modifiables en jeu et profils AZERTY / QWERTY, enregistrés dans la sauvegarde de paramètres existante.
+- Archive de fichiers pour l'installation manuelle et les gestionnaires de mods, sans exécutable de launcher obligatoire.
+
 ## FR 1.1.6-fr.3.21
 
 - Le garage ignore les anciens aperçus retirés ou invalides et attend brièvement si un véhicule réel bloque la sortie.

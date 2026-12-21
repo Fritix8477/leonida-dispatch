@@ -5,7 +5,9 @@ __pycache__/
 
 # not needed to play the mod (kept locally only)
 ROADMAP.md
-tools/
+tools/*
+!tools/build-locales.py
+!tools/build-voices.py
 scripts/leonida_patrol/voice/lengths.txt
 scripts/leonida_patrol/voice/*/lengths.txt
 

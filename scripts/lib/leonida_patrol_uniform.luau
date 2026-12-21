@@ -745,6 +745,24 @@ return function(M: any)
     -- the game's "can't target" reticle after the COP group was gone; V.calm_cops
     -- keeps the officers calm instead. Always switched off here, so a session
     -- that had it on gets it back to normal.
+    -- The game can reset both the wanted cap and its police-ignore bit without
+    -- changing the player ped. Reapply the verified protections periodically
+    -- throughout an active shift, including when a focused menu is open.
+    function V.keep_duty_protection(me: string, dt: number, force: boolean?)
+        V.protection_t = (V.protection_t or 0) - dt
+        if not force and V.protection_ped == me and V.protection_t > 0 then return end
+        V.protection_t, V.protection_ped = 0.30, me
+        call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
+        if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true) then
+            V.police_ignore_on, V.police_ignore_ped = true, me
+        end
+        call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
+    end
+
+    function V.reset_duty_protection()
+        V.protection_t, V.protection_ped = 0, nil
+    end
+
     function V.join_police(me: string, on: boolean)
         -- Story pause (user-approved unverified MISC::SET_MISSION_FLAG "b->", 2026-12-17): re-set every call on duty;
         -- cleared only if we set it, there is no getter for a story mission's own flag. An error switches it off.

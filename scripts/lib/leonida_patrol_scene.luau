@@ -711,6 +711,11 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         return text
     end
 
+    local function dialog(title: string, rows: { any }, opts: any): (boolean, string?)
+        if V.radio_dialog ~= nil then return V.radio_dialog(title, rows, opts) end
+        return GameUI.menu(rows, opts)
+    end
+
     local function open_scene_menu(i: number)
         local sc = V.scene
         if sc == nil or V.talk_open then
@@ -730,7 +735,9 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             { text = "Arreter pour conduite en etat d'ivresse", enabled = a.rec.bac >= C.LEGAL_BAC and not a.arrested },
             "Cloturer l'intervention",
         }
-        local ok, err = GameUI.menu(rows, {
+        local ok, err = dialog("ENQUETE SUR LA SCENE", rows, {
+            valid = function() return V.scene == sc and a.ped ~= nil end,
+            reopen = function() open_scene_menu(i) end,
             on_select = function(index: number)
                 V.talk_open = false
                 local cur = V.scene
@@ -923,9 +930,11 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
 
     -- Alt+B, LB + D-pad Down in the field, or the F4 service menu.
     function V.open_backup_menu(me: string)
-        if V.talk_open or GameUI.is_menu_open() or V.open_backup_panel() then
+        if V.talk_open or GameUI.is_menu_open() then
             return
         end
+        if V.open_radio ~= nil and V.open_radio("support") then return end
+        if V.open_backup_panel() then return end
         local s = M.stop()
         local car_stop = s ~= nil and not s.foot
         local ok, err = GameUI.menu({
@@ -1004,7 +1013,7 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         if V.scene_near ~= nil then
             local near: any = V.scene_near
             h.status = "Parlez a " .. near.rec.name
-            h.prompt = { key = "stop", label = "Parler au conducteur" }
+            h.prompt = { key = if V.pad then "talk" else "stop", label = "Parler au conducteur" }
         else
             h.status = "Approchez-vous des conducteurs a cote des voitures"
         end

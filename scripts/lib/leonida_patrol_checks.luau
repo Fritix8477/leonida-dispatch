@@ -143,13 +143,13 @@ return function(M: any)
     end
 
     -- the document card in the glass look: head (icon, title, status chip), rows, footer. Same data as the old card.
-    local function draw_doc_glass()
+    local function draw_doc_glass(left: number?, top: number?)
         local c = V.card
         local Draw = V.UI.draw
         local s = V.gs()
         local W = 512 * s
         local pad = 24 * s
-        local x, y = Draw.width() - W - 52, (V.unit_bottom or 28) + 12
+        local x, y = left or (Draw.width() - W - 52), top or ((V.unit_bottom or 28) + 12)
         local put = function(text: string, tx: number, ty: number, n: number, face: string, col: any, align: string?, mw: number?)
             V.put(text, tx, ty, n * s, face, col, align, mw)
         end
@@ -214,7 +214,7 @@ return function(M: any)
     end
 
     -- draws V.card top right with the UI kit (game font; called from V.kit_hud)
-    local function draw_doc_classic()
+    local function draw_doc_classic(left: number?, top: number?)
         local c = V.card
         if c == nil then
             return
@@ -226,7 +226,7 @@ return function(M: any)
         local band_h, foot_h = 40, 38
         local body_h = if c.photo then 174 else 56 + #c.lines * 28
         local H = band_h + body_h + foot_h
-        local x, y = Draw.width() - W - 52, (V.unit_bottom or 28) + 12 -- under the patrol computer
+        local x, y = left or (Draw.width() - W - 52), top or ((V.unit_bottom or 28) + 12) -- under the patrol computer
         Draw.rect(x, y, W, H, { 245, 240, 226, 0.97 })
         Draw.rect(x, y, W, band_h, { 31, 79, 140, 1 })
         Draw.rect(x, y + H - foot_h, W, foot_h, { 227, 220, 202, 0.97 })
@@ -279,14 +279,14 @@ return function(M: any)
         end
     end
 
-    function V.draw_doc()
+    function V.draw_doc(left: number?, top: number?)
         if V.card == nil then
             return
         end
         if C.UI_GLASS then
-            draw_doc_glass()
+            draw_doc_glass(left, top)
         else
-            draw_doc_classic()
+            draw_doc_classic(left, top)
         end
     end
 

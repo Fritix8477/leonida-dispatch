@@ -1,4 +1,4 @@
-// Leonida Patrol Launcher: one self-contained, custom-drawn window.
+﻿// Leonida Patrol Launcher: one self-contained, custom-drawn window.
 // The mod files and the logo are embedded. Finds the VISE folder, installs or
 // removes the mod, sets the vise.ini values it needs and starts the game runner.
 // Silent use: LeonidaPatrolLauncher.exe -Target "D:\Game" [-Uninstall]
@@ -27,6 +27,50 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Leonida Patrol FR")]
 [assembly: AssemblyInformationalVersion("@VERSION@")]
 
+// Localized launcher text is independent from game settings and command IDs.
+static class LauncherLocale
+{
+    public static readonly string[] Codes = LauncherLanguages.Codes;
+    public static readonly string[] Names = LauncherLanguages.Names;
+    public static readonly string Current = ReadLanguage();
+    static readonly Dictionary<string, Dictionary<string, string>> Catalogs = ReadCatalogs();
+    static string ReadLanguage()
+    {
+        try
+        {
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher", "config.txt");
+            if (File.Exists(path))
+                foreach (string line in File.ReadAllLines(path))
+                    if (line.StartsWith("language="))
+                    {
+                        string id = line.Substring("language=".Length).Trim();
+                        if (Array.IndexOf(Codes, id) >= 0) return id;
+                    }
+        }
+        catch { }
+        return "fr";
+    }
+    static Dictionary<string, Dictionary<string, string>> ReadCatalogs()
+    {
+        try
+        {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("launcher_locales.json"))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                return serializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(reader.ReadToEnd());
+            }
+        }
+        catch { return new Dictionary<string, Dictionary<string, string>>(); }
+    }
+    public static string T(string source)
+    {
+        Dictionary<string, string> catalog;
+        string translated;
+        return Catalogs.TryGetValue(Current, out catalog) && catalog.TryGetValue(source, out translated) ? translated : source;
+    }
+    public static string Font(string name) { return Current == "zh-CN" ? "Microsoft YaHei UI" : name; }
+}
 static class Theme
 {
     public static readonly Color Bg = Color.FromArgb(12, 17, 26);
@@ -347,10 +391,10 @@ class SettingRow : Control
         }
         int reserve = IsToggle ? 75 : 125;
         int top = Height > 55 ? 11 : 5;
-        using (var f = new Font("Segoe UI Semibold", 11f))
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f))
             TextRenderer.DrawText(g, Title, f, new Rectangle(14, top, Width - reserve - 14, 23), Enabled ? Theme.Text : Theme.Muted,
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-        using (var f = new Font("Segoe UI", 9f))
+        using (var f = new Font(LauncherLocale.Font("Segoe UI"), 9f))
             TextRenderer.DrawText(g, Desc, f, new Rectangle(14, top + 24, Width - reserve - 14, Math.Max(15, Height - top - 26)), Theme.Muted,
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         if (IsToggle)
@@ -370,7 +414,7 @@ class SettingRow : Control
                 using (var b = new SolidBrush(Color.FromArgb(37, Theme.Blue))) g.FillPath(b, p);
                 using (var pen = new Pen(Color.FromArgb(150, Theme.Blue))) g.DrawPath(pen, p);
             }
-            using (var f = new Font("Segoe UI Semibold", 9f))
+            using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f))
                 TextRenderer.DrawText(g, txt, f, Rectangle.Round(cap), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
     }
@@ -420,9 +464,9 @@ class KeyRow : Control
         Keys key = keyData & Keys.KeyCode, mods = keyData & Keys.Modifiers;
         if (key == Keys.ControlKey || key == Keys.ShiftKey || key == Keys.Menu || key == Keys.LMenu || key == Keys.RMenu) return true; // wait for the real key
         if (key == Keys.Escape) { Listening = false; Note = ""; Invalidate(); return true; }
-        if (key == Keys.F4) { Note = "F4 ouvre le menu VISE"; Invalidate(); return true; }
+        if (key == Keys.F4) { Note = LauncherLocale.T("F4 ouvre le menu VISE"); Invalidate(); return true; }
         string name = KeyName(key);
-        if (name == null) { Note = "Lettre, chiffre ou touche F"; Invalidate(); return true; }
+        if (name == null) { Note = LauncherLocale.T("Lettre, chiffre ou touche F"); Invalidate(); return true; }
         string b = "";
         if ((mods & Keys.Control) != 0) b += "Ctrl+";
         if ((mods & Keys.Shift) != 0) b += "Shift+";
@@ -441,7 +485,7 @@ class KeyRow : Control
             using (var b = new SolidBrush(hot ? Color.FromArgb(29, 42, 59) : Theme.Panel)) g.FillPath(b, p);
             using (var pen = new Pen(Focused && ShowFocusCues ? Theme.Blue : Theme.Border)) g.DrawPath(pen, p);
         }
-        using (var f = new Font("Segoe UI Semibold", 10.5f)) using (var b = new SolidBrush(Theme.Text)) g.DrawString(Title, f, b, 16, 11);
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10.5f)) using (var b = new SolidBrush(Theme.Text)) g.DrawString(Title, f, b, 16, 11);
         var cap = new RectangleF(332, 7, 212, 29);
         Color tone = Listening ? Theme.Pink : Conflict ? Theme.Red : Theme.Blue;
         using (var p = Theme.Round(cap, 8))
@@ -449,8 +493,8 @@ class KeyRow : Control
             using (var b = new SolidBrush(Color.FromArgb(Listening ? 50 : 30, tone))) g.FillPath(b, p);
             using (var pen = new Pen(Color.FromArgb(Listening || Conflict ? 255 : 150, tone), Listening ? 1.6f : 1f)) g.DrawPath(pen, p);
         }
-        string txt = Listening ? (Note.Length > 0 ? Note : "APPUYEZ SUR UNE TOUCHE") : Binding;
-        using (var f = new Font("Segoe UI Semibold", Listening && Note.Length > 0 ? 8f : 10f))
+        string txt = Listening ? (Note.Length > 0 ? Note : LauncherLocale.T("APPUYEZ SUR UNE TOUCHE")) : Binding;
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), Listening && Note.Length > 0 ? 8f : 10f))
         using (var b = new SolidBrush(Listening ? Color.FromArgb(255, 150, 205) : Conflict ? Color.FromArgb(255, 150, 160) : Color.FromArgb(200, 218, 255)))
         {
             var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -459,7 +503,7 @@ class KeyRow : Control
         var pad = new RectangleF(560, 7, Width - 576, 29);
         using (var p = Theme.Round(pad, 7))
         using (var b = new SolidBrush(Color.FromArgb(34, 45, 59))) g.FillPath(b, p);
-        using (var f = new Font("Segoe UI Semibold", 9f))
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f))
             TextRenderer.DrawText(g, Pad, f, Rectangle.Round(pad), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
     }
 }
@@ -563,7 +607,7 @@ public sealed class LauncherRelease
     static int[] Parts(string version)
     {
         var m = Regex.Match(version ?? "", @"^v?(\d+\.\d+\.\d+)(?:-fr(?:\.(\d+(?:\.\d+)*))?)?$", RegexOptions.IgnoreCase);
-        if (!m.Success) throw new FormatException("Version GitHub non reconnue.");
+        if (!m.Success) throw new FormatException(LauncherLocale.T("Version GitHub non reconnue."));
         return (m.Groups[1].Value + (m.Groups[2].Success ? "." + m.Groups[2].Value : "")).Split('.').Select(int.Parse).ToArray();
     }
 
@@ -623,19 +667,19 @@ public sealed class LauncherRelease
                 while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     total += n;
-                    if (total > asset.size) throw new IOException("La taille du fichier ne correspond pas à GitHub.");
+                    if (total > asset.size) throw new IOException(LauncherLocale.T("La taille du fichier ne correspond pas à GitHub."));
                     output.Write(buffer, 0, n);
                     int pct = (int)(100 * total / asset.size);
                     if (pct != previous) { progress(pct); previous = pct; }
                 }
-                if (total != asset.size) throw new IOException("Téléchargement incomplet.");
+                if (total != asset.size) throw new IOException(LauncherLocale.T("Téléchargement incomplet."));
             }
             if (!string.IsNullOrEmpty(asset.digest))
                 using (var sha = SHA256.Create())
                 using (var input = File.OpenRead(tmp))
                 {
                     string digest = "sha256:" + BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
-                    if (!digest.Equals(asset.digest, StringComparison.OrdinalIgnoreCase)) throw new IOException("Empreinte SHA-256 incorrecte.");
+                    if (!digest.Equals(asset.digest, StringComparison.OrdinalIgnoreCase)) throw new IOException(LauncherLocale.T("Empreinte SHA-256 incorrecte."));
                 }
             if (File.Exists(destination)) File.Replace(tmp, destination, null);
             else File.Move(tmp, destination);
@@ -687,7 +731,7 @@ class MainForm : Form
     DPanel[] pages = new DPanel[5];
     PBtn[] navButtons = new PBtn[5];
     int page = 0;
-    static readonly string[] NavNames = { "Accueil", "Paramètres", "Commandes", "Mises à jour", "Aide et journal" };
+    static readonly string[] NavNames = { LauncherLocale.T("Accueil"), LauncherLocale.T("Paramètres"), LauncherLocale.T("Commandes"), LauncherLocale.T("Mises à jour"), LauncherLocale.T("Aide et journal") };
     Label homeUpdate = new Label(), homeLatest = new Label(), gameInfo = new Label(), updateTitle = new Label(), updateDetail = new Label(), downloadDetail = new Label(), latestVersion = new Label();
     PBtn btnHomeUpdate = new PBtn(), btnCheck = new PBtn(), btnDownload = new PBtn(), btnRelease = new PBtn();
     PBar downloadBar = new PBar();
@@ -699,16 +743,16 @@ class MainForm : Form
     // settings page
     struct Def { public string Key, Title, Desc; public bool On; }
     static readonly Def[] BoolDefs = new[] {
-        new Def { Key = "show_hud", Title = "Interface de patrouille", Desc = "Grade, expérience et appels à l'écran.", On = true },
-        new Def { Key = "callouts_enabled", Title = "Appels du central", Desc = "Recevez des interventions aléatoires pendant votre service.", On = true },
-        new Def { Key = "dispatch_voice", Title = "Voix radio", Desc = "Active les voix du central et des agents.", On = true },
-        new Def { Key = "radio_chatter", Title = "Trafic radio", Desc = "Messages des autres unités pendant la patrouille.", On = true },
-        new Def { Key = "yield_traffic", Title = "Priorité de passage", Desc = "Les véhicules se rangent lorsque vos gyrophares sont allumés.", On = true },
-        new Def { Key = "uniform_on_duty", Title = "Uniforme de police", Desc = "Équipe automatiquement la tenue de service.", On = true },
-        new Def { Key = "own_suspects", Title = "Générer les suspects", Desc = "Crée des suspects dédiés aux interventions.", On = true },
-        new Def { Key = "show_station_icons", Title = "Icônes des commissariats", Desc = "Affiche un repère au-dessus de chaque commissariat.", On = true },
-        new Def { Key = "animal_filter", Title = "Filtrer les animaux", Desc = "Empêche les nouvelles apparitions d'animaux en service.", On = false },
-        new Def { Key = "measure_performance", Title = "Journal de performances", Desc = "Mesure les ralentissements pendant une session de diagnostic.", On = false },
+        new Def { Key = "show_hud", Title = LauncherLocale.T("Interface de patrouille"), Desc = LauncherLocale.T("Grade, expérience et appels à l'écran."), On = true },
+        new Def { Key = "callouts_enabled", Title = LauncherLocale.T("Appels du central"), Desc = LauncherLocale.T("Recevez des interventions aléatoires pendant votre service."), On = true },
+        new Def { Key = "dispatch_voice", Title = LauncherLocale.T("Voix radio"), Desc = LauncherLocale.T("Active les voix du central et des agents."), On = true },
+        new Def { Key = "radio_chatter", Title = LauncherLocale.T("Trafic radio"), Desc = LauncherLocale.T("Messages des autres unités pendant la patrouille."), On = true },
+        new Def { Key = "yield_traffic", Title = LauncherLocale.T("Priorité de passage"), Desc = LauncherLocale.T("Les véhicules se rangent lorsque vos gyrophares sont allumés."), On = true },
+        new Def { Key = "uniform_on_duty", Title = LauncherLocale.T("Uniforme de police"), Desc = LauncherLocale.T("Équipe automatiquement la tenue de service."), On = true },
+        new Def { Key = "own_suspects", Title = LauncherLocale.T("Générer les suspects"), Desc = LauncherLocale.T("Crée des suspects dédiés aux interventions."), On = true },
+        new Def { Key = "show_station_icons", Title = LauncherLocale.T("Icônes des commissariats"), Desc = LauncherLocale.T("Affiche un repère au-dessus de chaque commissariat."), On = true },
+        new Def { Key = "animal_filter", Title = LauncherLocale.T("Filtrer les animaux"), Desc = LauncherLocale.T("Empêche les nouvelles apparitions d'animaux en service."), On = false },
+        new Def { Key = "measure_performance", Title = LauncherLocale.T("Journal de performances"), Desc = LauncherLocale.T("Mesure les ralentissements pendant une session de diagnostic."), On = false },
     };
     static readonly string[] ScreenNames = { "Auto", "1920 x 1080", "2560 x 1440", "3840 x 2160" };
     static readonly string[] TickNames = { "144 Hz", "165 Hz", "240 Hz" };
@@ -720,16 +764,18 @@ class MainForm : Form
 
     // controls page: name, title, default key, controller button
     static readonly string[][] KeyDefs = new[] {
-        new[] { "duty", "Service au commissariat", "Alt+P", "LB + croix bas" },
-        new[] { "accept", "Accepter un appel", "Alt+Y", "Croix droite" },
-        new[] { "stop", "Faire ranger / interagir", "Alt+R", "Croix gauche" },
-        new[] { "finish", "Terminer l'intervention", "Alt+X", "LB + croix gauche" },
-        new[] { "transport", "Transport de détenus", "Alt+T", "RB + croix droite" },
-        new[] { "backup", "Renforts en patrouille", "Alt+B", "LB + croix bas" },
-        new[] { "command", "Donner un ordre en visant", "Alt+G", "X" },
-        new[] { "hud", "Afficher / masquer le HUD", "Alt+H", "Menu F4" },
-        new[] { "lights", "Gyrophares", "Q", "L3 / RB + croix haut" },
-        new[] { "pattern", "Changer le mode lumineux", "Shift+Q", "-" },
+        new[] { "radio", LauncherLocale.T("Radio de patrouille"), "F6", LauncherLocale.T("LB + croix bas") },
+        new[] { "duty", LauncherLocale.T("Service au commissariat"), "Alt+P", LauncherLocale.T("Radio → Service") },
+        new[] { "accept", LauncherLocale.T("Accepter un appel"), "Alt+Y", LauncherLocale.T("Croix droite") },
+        new[] { "decline", LauncherLocale.T("Refuser un appel"), "Alt+N", LauncherLocale.T("LB + croix gauche") },
+        new[] { "stop", LauncherLocale.T("Faire ranger / interagir"), "Alt+R", LauncherLocale.T("Croix gauche") + " / Y" },
+        new[] { "finish", LauncherLocale.T("Terminer l'intervention"), "Alt+X", LauncherLocale.T("LB + croix gauche") },
+        new[] { "transport", LauncherLocale.T("Transport de détenus"), "Alt+T", LauncherLocale.T("RB + croix droite") },
+        new[] { "backup", LauncherLocale.T("Renforts en patrouille"), "Alt+B", LauncherLocale.T("Radio → Renforts") },
+        new[] { "command", LauncherLocale.T("Donner un ordre en visant"), "Alt+G", "X" },
+        new[] { "hud", LauncherLocale.T("Afficher / masquer le HUD"), "Alt+H", LauncherLocale.T("Menu F4") },
+        new[] { "lights", LauncherLocale.T("Gyrophares"), "A", LauncherLocale.T("L3 / RB + croix haut") },
+        new[] { "pattern", LauncherLocale.T("Changer le mode lumineux"), "Shift+A", LauncherLocale.T("Radio → Véhicule") },
     };
     KeyRow[] keyRows = new KeyRow[KeyDefs.Length];
 
@@ -742,7 +788,7 @@ class MainForm : Form
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         DoubleBuffered = true;
-        Font = new Font("Segoe UI", 9f);
+        Font = new Font(LauncherLocale.Font("Segoe UI"), 9f);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         try
         {
@@ -752,13 +798,13 @@ class MainForm : Form
         catch { }
         using (var rp = Theme.Round(new RectangleF(0, 0, Width, Height), 16)) Region = new Region(rp);
 
-        fSub = new Font("Segoe UI", 10f);
-        fLabel = new Font("Segoe UI Semibold", 9f);
-        fBtn = new Font("Segoe UI Semibold", 10f);
-        fBtnBig = new Font("Segoe UI Semibold", 12f);
-        fPill = new Font("Segoe UI Semibold", 9f);
-        fTitle = new Font("Segoe UI Semibold", 25f);
-        fNav = new Font("Segoe UI Semibold", 10.5f);
+        fSub = new Font(LauncherLocale.Font("Segoe UI"), 10f);
+        fLabel = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f);
+        fBtn = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10f);
+        fBtnBig = new Font(LauncherLocale.Font("Segoe UI Semibold"), 12f);
+        fPill = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f);
+        fTitle = new Font(LauncherLocale.Font("Segoe UI Semibold"), 25f);
+        fNav = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10.5f);
 
         for (int i = 0; i < pages.Length; i++)
         {
@@ -781,14 +827,57 @@ class MainForm : Form
             button.Click += (s, e) => ShowPage(index);
             navButtons[i] = button; Controls.Add(button);
         }
+        var languageLabel = new Label { Text = LauncherLocale.T("Langue du mod"), ForeColor = Theme.Muted, BackColor = Theme.Bg, Font = fLabel, AutoSize = false };
+        languageLabel.SetBounds(18, 455, SideW - 36, 24);
+        Controls.Add(languageLabel);
+        var languageChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = fSub, ForeColor = Theme.Text, BackColor = Theme.Panel, FlatStyle = FlatStyle.Flat };
+        languageChoice.SetBounds(18, 484, SideW - 36, 34);
+        languageChoice.Items.AddRange(LauncherLocale.Names);
+        languageChoice.SelectedIndex = Math.Max(0, Array.IndexOf(LauncherLocale.Codes, LauncherLocale.Current));
+        languageChoice.SelectionChangeCommitted += (sender, args) =>
+        {
+            if (installing || downloading) { languageChoice.SelectedIndex = Array.IndexOf(LauncherLocale.Codes, LauncherLocale.Current); return; }
+            string id = LauncherLocale.Codes[languageChoice.SelectedIndex];
+            if (IsVise(Target) && GameRunning(Target))
+            {
+                Say(LauncherLocale.T("Fermez le jeu pour appliquer la langue."));
+                languageChoice.SelectedIndex = Array.IndexOf(LauncherLocale.Codes, LauncherLocale.Current);
+                return;
+            }
+            if (IsVise(Target))
+            {
+                try
+                {
+                    var store = StoreFile.Load(StorePath);
+                    if (store == null) throw new InvalidDataException(LauncherLocale.T("Impossible de lire les données enregistrées."));
+                    store.Set("language", new JavaScriptSerializer().Serialize(id));
+                    store.Save(StorePath);
+                }
+                catch (Exception ex) { Say(ex.Message); languageChoice.SelectedIndex = Array.IndexOf(LauncherLocale.Codes, LauncherLocale.Current); return; }
+            }
+            CfgSet("language", id);
+            if (IsRunner(Target) || IsVise(Target)) CfgSet("game_folder", Target);
+            Application.Restart();
+        };
+        Controls.Add(languageChoice);
         string remembered = CfgGet("game_folder", "");
         if (IsVise(remembered) || IsRunner(remembered)) folders.Text = remembered;
+        if (IsVise(Target))
+        {
+            var stored = StoreFile.Load(StorePath);
+            string rawLanguage = stored == null ? null : stored.Get("language");
+            if (rawLanguage != null)
+            {
+                int selected = Array.IndexOf(LauncherLocale.Codes, rawLanguage.Trim('"'));
+                if (selected >= 0) languageChoice.SelectedIndex = selected;
+            }
+        }
         Shown += (s, e) =>
         {
             navButtons[0].Focus();
-            Say("Bienvenue dans Leonida Patrol FR par Fritix.");
+            Say(LauncherLocale.T("Bienvenue dans Leonida Patrol FR par Fritix."));
             if (Target.Length == 0) StartSearch();
-            else Say("Dossier précédent retrouvé.");
+            else Say(LauncherLocale.T("Dossier précédent retrouvé."));
             CheckForUpdates();
         };
         FormClosing += (s, e) => { if (installing || downloading) e.Cancel = true; };
@@ -798,8 +887,8 @@ class MainForm : Form
     // minimise / close buttons: children of each page so they sit on top of what the page draws
     void AddChrome(Control host)
     {
-        var mi = new PBtn { Kind = PBtn.K.Minimize, AccessibleName = "Réduire" }; mi.SetBounds(PageW - 89, 15, 34, 30);
-        var cl = new PBtn { Kind = PBtn.K.Close, AccessibleName = "Fermer" }; cl.SetBounds(PageW - 49, 15, 34, 30);
+        var mi = new PBtn { Kind = PBtn.K.Minimize, AccessibleName = LauncherLocale.T("Réduire") }; mi.SetBounds(PageW - 89, 15, 34, 30);
+        var cl = new PBtn { Kind = PBtn.K.Close, AccessibleName = LauncherLocale.T("Fermer") }; cl.SetBounds(PageW - 49, 15, 34, 30);
         mi.Click += (s, e) => WindowState = FormWindowState.Minimized;
         cl.Click += (s, e) => Close();
         host.Controls.Add(mi); host.Controls.Add(cl);
@@ -841,47 +930,47 @@ class MainForm : Form
 
     void BuildPlay(DPanel p)
     {
-        Heading(p, "Accueil", "Votre centre de contrôle pour Leonida Patrol FR.");
+        Heading(p, LauncherLocale.T("Accueil"), LauncherLocale.T("Votre centre de contrôle pour Leonida Patrol FR."));
         var hero = Card(p, 32, 88, ContentW, HeroH);
         hero.Paint += PaintHero;
 
         var gameCard = Card(p, 32, 316, 548, 230);
-        PlaceLabel(gameCard, "Installation du mod", fBtnBig, Theme.Text, 16, 13, 270, 30);
+        PlaceLabel(gameCard, LauncherLocale.T("Installation du mod"), fBtnBig, Theme.Text, 16, 13, 270, 30);
         chip.Font = fPill; chip.SetBounds(298, 13, 234, 28); chip.BackColor = Theme.Panel;
-        PlaceLabel(gameCard, "Dossier du jeu", fLabel, Theme.Muted, 16, 49, 510, 19);
+        PlaceLabel(gameCard, LauncherLocale.T("Dossier du jeu"), fLabel, Theme.Muted, 16, 49, 510, 19);
         folders.FlatStyle = FlatStyle.Flat; folders.DropDownStyle = ComboBoxStyle.DropDown;
-        folders.BackColor = Theme.Bg; folders.ForeColor = Theme.Text; folders.Font = new Font("Segoe UI", 11f);
+        folders.BackColor = Theme.Bg; folders.ForeColor = Theme.Text; folders.Font = new Font(LauncherLocale.Font("Segoe UI"), 11f);
         folders.SetBounds(16, 72, 516, 33);
-        folders.AccessibleName = "Dossier du runner GTA VI";
-        btnBrowse.Text = "Parcourir"; btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(16, 111, 160, 34);
-        btnSearch.Text = "Détecter"; btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(185, 111, 160, 34);
-        btnRemove.Text = "Désinstaller"; btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(354, 111, 178, 34);
-        PlaceLabel(gameCard, "Sélectionnez un dossier compatible.", fSub, Theme.Muted, 16, 151, 516, 22, gameInfo);
+        folders.AccessibleName = LauncherLocale.T("Dossier du runner GTA VI");
+        btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(16, 111, 160, 34);
+        btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(185, 111, 160, 34);
+        btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(354, 111, 178, 34);
+        PlaceLabel(gameCard, LauncherLocale.T("Sélectionnez un dossier compatible."), fSub, Theme.Muted, 16, 151, 516, 22, gameInfo);
         bar.SetBounds(16, 177, 516, 5);
-        btnInstall.Kind = PBtn.K.Primary; btnInstall.Text = "Installer le mod"; btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtn; btnInstall.SetBounds(16, 187, 256, 34);
-        btnStart.Kind = PBtn.K.Accent; btnStart.Text = "Lancer le jeu"; btnStart.Glyph = "\uE768"; btnStart.Font = fBtnBig; btnStart.SetBounds(281, 187, 251, 34);
+        btnInstall.Kind = PBtn.K.Primary; btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtn; btnInstall.SetBounds(16, 187, 256, 34);
+        btnStart.Kind = PBtn.K.Accent; btnStart.Text = LauncherLocale.T("Lancer le jeu"); btnStart.Glyph = "\uE768"; btnStart.Font = fBtnBig; btnStart.SetBounds(281, 187, 251, 34);
         gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, chip, bar, btnInstall, btnStart, btnRemove });
 
         var updateCard = Card(p, 594, 316, 290, 230);
-        PlaceLabel(updateCard, "Mises à jour", fBtnBig, Theme.Text, 16, 13, 258, 30);
-        PlaceLabel(updateCard, "Votre version", fLabel, Theme.Muted, 16, 48, 258, 20);
+        PlaceLabel(updateCard, LauncherLocale.T("Mises à jour"), fBtnBig, Theme.Text, 16, 13, 258, 30);
+        PlaceLabel(updateCard, LauncherLocale.T("Votre version"), fLabel, Theme.Muted, 16, 48, 258, 20);
         PlaceLabel(updateCard, "v" + Version, fBtnBig, Theme.Text, 16, 68, 258, 27);
-        PlaceLabel(updateCard, "Vérification en cours…", fSub, Theme.Muted, 16, 105, 258, 22, homeLatest);
-        PlaceLabel(updateCard, "Vérification des mises à jour…", fBtn, Theme.Blue, 16, 132, 258, 45, homeUpdate);
-        btnHomeUpdate.Text = "Mises à jour"; btnHomeUpdate.Glyph = "\uE895"; btnHomeUpdate.Font = fBtn; btnHomeUpdate.Kind = PBtn.K.Accent;
+        PlaceLabel(updateCard, LauncherLocale.T("Vérification en cours…"), fSub, Theme.Muted, 16, 105, 258, 22, homeLatest);
+        PlaceLabel(updateCard, LauncherLocale.T("Vérification des mises à jour…"), fBtn, Theme.Blue, 16, 132, 258, 45, homeUpdate);
+        btnHomeUpdate.Text = LauncherLocale.T("Mises à jour"); btnHomeUpdate.Glyph = "\uE895"; btnHomeUpdate.Font = fBtn; btnHomeUpdate.Kind = PBtn.K.Accent;
         btnHomeUpdate.SetBounds(16, 187, 258, 34); updateCard.Controls.Add(btnHomeUpdate);
         btnHomeUpdate.Click += (s, e) => ShowPage(3);
 
-        rowSeriesS.Title = "Mode Series S"; rowSeriesS.Desc = "Pour les runners utilisant launch.ps1. Désactivé = Series X.";
+        rowSeriesS.Title = LauncherLocale.T("Mode Series S"); rowSeriesS.Desc = LauncherLocale.T("Pour les runners utilisant launch.ps1. Désactivé = Series X.");
         rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(32, 558, ContentW, 49);
         rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
         p.Controls.Add(rowSeriesS);
 
         var logBox = Card(p, 32, 619, ContentW, 105);
-        PlaceLabel(logBox, "Activité du lanceur", fBtn, Theme.Text, 16, 8, 460, 28);
+        PlaceLabel(logBox, LauncherLocale.T("Activité du lanceur"), fBtn, Theme.Text, 16, 8, 460, 28);
         btnLog.Text = "Ouvrir vise.log"; btnLog.Glyph = "\uE8A5"; btnLog.Font = fLabel; btnLog.SetBounds(670, 8, 166, 30);
         log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
-        log.BackColor = Theme.Panel; log.ForeColor = Theme.Muted; log.Font = new Font("Consolas", 9f);
+        log.BackColor = Theme.Panel; log.ForeColor = Theme.Muted; log.Font = new Font(LauncherLocale.Font("Consolas"), 9f);
         log.SetBounds(16, 44, 820, 52);
         log.HandleCreated += (s, e) => { try { SetWindowTheme(log.Handle, "DarkMode_Explorer", null); } catch { } };
         logBox.Controls.AddRange(new Control[] { log, btnLog });
@@ -898,9 +987,9 @@ class MainForm : Form
 
     void BuildSettings(DPanel p)
     {
-        Heading(p, "Paramètres", "Personnalisez votre patrouille. Les modifications s'appliquent au prochain lancement.");
-        PlaceLabel(p, "PATROUILLE ET IMMERSION", fLabel, Theme.Pink, 32, 92, 418, 24);
-        PlaceLabel(p, "MONDE, AFFICHAGE ET DIAGNOSTIC", fLabel, Theme.Pink, 466, 92, 418, 24);
+        Heading(p, LauncherLocale.T("Paramètres"), LauncherLocale.T("Personnalisez votre patrouille. Les modifications s'appliquent au prochain lancement."));
+        PlaceLabel(p, LauncherLocale.T("PATROUILLE ET IMMERSION"), fLabel, Theme.Pink, 32, 92, 418, 24);
+        PlaceLabel(p, LauncherLocale.T("MONDE, AFFICHAGE ET DIAGNOSTIC"), fLabel, Theme.Pink, 466, 92, 418, 24);
         for (int i = 0; i < BoolDefs.Length; i++)
         {
             var r = new SettingRow { Title = BoolDefs[i].Title, Desc = BoolDefs[i].Desc, On = BoolDefs[i].On };
@@ -910,45 +999,45 @@ class MainForm : Form
             r.AccessibleName = r.Title; r.AccessibleDescription = r.Desc;
             setRows[i] = r; p.Controls.Add(r);
         }
-        rowScreen.Title = "Résolution des icônes"; rowScreen.Desc = "Corrigez la position des repères sur la carte."; rowScreen.IsToggle = false;
+        rowScreen.Title = LauncherLocale.T("Résolution des icônes"); rowScreen.Desc = LauncherLocale.T("Corrigez la position des repères sur la carte."); rowScreen.IsToggle = false;
         rowScreen.Choices = ScreenNames; rowScreen.SetBounds(466, 456, 418, 76); p.Controls.Add(rowScreen);
-        rowTick.Title = "Fréquence du script"; rowTick.Desc = "Adaptez la fréquence à votre écran."; rowTick.IsToggle = false;
+        rowTick.Title = LauncherLocale.T("Fréquence du script"); rowTick.Desc = LauncherLocale.T("Adaptez la fréquence à votre écran."); rowTick.IsToggle = false;
         rowTick.Choices = TickNames; rowTick.SetBounds(466, 540, 418, 76); p.Controls.Add(rowTick);
 
-        btnSetSave.Kind = PBtn.K.Primary; btnSetSave.Text = "Enregistrer"; btnSetSave.Glyph = "\uE74E"; btnSetSave.Font = fBtn; btnSetSave.SetBounds(32, 660, 200, 46);
-        btnSetDef.Text = "Réinitialiser"; btnSetDef.Font = fBtn; btnSetDef.SetBounds(244, 660, 174, 46);
+        btnSetSave.Kind = PBtn.K.Primary; btnSetSave.Text = LauncherLocale.T("Enregistrer"); btnSetSave.Glyph = "\uE74E"; btnSetSave.Font = fBtn; btnSetSave.SetBounds(32, 660, 200, 46);
+        btnSetDef.Text = LauncherLocale.T("Réinitialiser"); btnSetDef.Font = fBtn; btnSetDef.SetBounds(244, 660, 174, 46);
         setNote.AutoSize = false; setNote.SetBounds(432, 660, 452, 46); setNote.TextAlign = ContentAlignment.MiddleRight;
         setNote.ForeColor = Theme.Muted; setNote.Font = fSub; setNote.BackColor = Theme.Bg;
         p.Controls.AddRange(new Control[] { btnSetSave, btnSetDef, setNote });
         AddChrome(p);
         btnSetSave.Click += (s, e) => SaveSettings();
-        btnSetDef.Click += (s, e) => { LoadSettings(true); setNote.ForeColor = Theme.Muted; setNote.Text = "Valeurs par défaut. Enregistrez pour les appliquer."; };
+        btnSetDef.Click += (s, e) => { LoadSettings(true); setNote.ForeColor = Theme.Muted; setNote.Text = LauncherLocale.T("Valeurs par défaut. Enregistrez pour les appliquer."); };
     }
 
     void BuildControls(DPanel p)
     {
-        Heading(p, "Commandes", "Cliquez sur une touche pour la modifier. Clic droit pour réinitialiser, Échap pour annuler.");
+        Heading(p, LauncherLocale.T("Commandes"), LauncherLocale.T("Cliquez sur une touche pour la modifier. Clic droit pour réinitialiser, Échap pour annuler."));
         p.Paint += (s, e) =>
         {
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             using (var b = new SolidBrush(Theme.Muted))
             {
-                e.Graphics.DrawString("ACTION", fLabel, b, 48, 88);
-                e.Graphics.DrawString("CLAVIER", fLabel, b, 366, 88);
-                e.Graphics.DrawString("MANETTE", fLabel, b, 594, 88);
+                e.Graphics.DrawString(LauncherLocale.T("ACTION"), fLabel, b, 48, 88);
+                e.Graphics.DrawString(LauncherLocale.T("CLAVIER"), fLabel, b, 366, 88);
+                e.Graphics.DrawString(LauncherLocale.T("MANETTE"), fLabel, b, 594, 88);
             }
         };
-        int y = 112;
+        int y = 106;
         for (int i = 0; i < KeyDefs.Length; i++)
         {
             var r = new KeyRow { Title = KeyDefs[i][1], Default = KeyDefs[i][2], Binding = KeyDefs[i][2], Pad = KeyDefs[i][3] };
-            r.SetBounds(32, y, ContentW, 44); y += 48; r.AccessibleName = r.Title; keyRows[i] = r; p.Controls.Add(r);
+            r.SetBounds(32, y, ContentW, 36); y += 40; r.AccessibleName = r.Title; keyRows[i] = r; p.Controls.Add(r);
             r.Changed += (s, e) => CheckConflicts();
         }
         keyNote.AutoSize = false; keyNote.SetBounds(32, 602, ContentW, 42); keyNote.ForeColor = Theme.Muted; keyNote.Font = fSub; keyNote.BackColor = Theme.Bg;
-        keyNote.Text = "LB + croix bas : service au commissariat, renforts en patrouille. Sirène : G ou RB + croix bas.";
-        btnKeySave.Kind = PBtn.K.Primary; btnKeySave.Text = "Enregistrer"; btnKeySave.Font = fBtn; btnKeySave.Glyph = "\uE74E"; btnKeySave.SetBounds(32, 660, 200, 46);
-        btnKeyDef.Text = "Réinitialiser"; btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(244, 660, 174, 46);
+        keyNote.Text = LauncherLocale.T("F6 ou LB + croix bas ouvre la radio. Les touches et le profil AZERTY / QWERTY se règlent aussi en jeu.");
+        btnKeySave.Kind = PBtn.K.Primary; btnKeySave.Text = LauncherLocale.T("Enregistrer"); btnKeySave.Font = fBtn; btnKeySave.Glyph = "\uE74E"; btnKeySave.SetBounds(32, 660, 200, 46);
+        btnKeyDef.Text = LauncherLocale.T("Réinitialiser"); btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(244, 660, 174, 46);
         p.Controls.AddRange(new Control[] { keyNote, btnKeySave, btnKeyDef });
         AddChrome(p);
         btnKeySave.Click += (s, e) => SaveControls();
@@ -957,17 +1046,17 @@ class MainForm : Form
 
     void BuildUpdates(DPanel p)
     {
-        Heading(p, "Mises à jour", "Dernières versions publiques de Leonida Patrol FR sur GitHub.");
+        Heading(p, LauncherLocale.T("Mises à jour"), LauncherLocale.T("Dernières versions publiques de Leonida Patrol FR sur GitHub."));
         var card = Card(p, 32, 90, ContentW, 202);
-        PlaceLabel(card, "VERSION INSTALLÉE DU LANCEUR", fLabel, Theme.Muted, 18, 13, 390, 22);
+        PlaceLabel(card, LauncherLocale.T("VERSION INSTALLÉE DU LANCEUR"), fLabel, Theme.Muted, 18, 13, 390, 22);
         PlaceLabel(card, "v" + Version, fBtnBig, Theme.Text, 18, 37, 390, 30);
-        PlaceLabel(card, "DERNIÈRE VERSION PUBLIQUE", fLabel, Theme.Muted, 435, 13, 394, 22);
-        PlaceLabel(card, "En attente", fBtnBig, Theme.Text, 435, 37, 394, 30, latestVersion);
-        PlaceLabel(card, "Vérification en attente", fTitle, Theme.Text, 16, 76, 816, 45, updateTitle);
-        PlaceLabel(card, "Recherche de la dernière version publique…", fSub, Theme.Muted, 18, 124, 816, 28, updateDetail);
-        btnCheck.Text = "Vérifier maintenant"; btnCheck.Glyph = "\uE72C"; btnCheck.Font = fBtn; btnCheck.Kind = PBtn.K.Accent; btnCheck.SetBounds(18, 157, 235, 34);
-        btnDownload.Text = "Télécharger la mise à jour"; btnDownload.Glyph = "\uE896"; btnDownload.Font = fBtn; btnDownload.Kind = PBtn.K.Primary; btnDownload.Enabled = false; btnDownload.SetBounds(263, 157, 300, 34);
-        btnRelease.Text = "Voir la release"; btnRelease.Glyph = "\uE8A7"; btnRelease.Font = fBtn; btnRelease.SetBounds(573, 157, 261, 34);
+        PlaceLabel(card, LauncherLocale.T("DERNIÈRE VERSION PUBLIQUE"), fLabel, Theme.Muted, 435, 13, 394, 22);
+        PlaceLabel(card, LauncherLocale.T("En attente"), fBtnBig, Theme.Text, 435, 37, 394, 30, latestVersion);
+        PlaceLabel(card, LauncherLocale.T("Vérification en attente"), fTitle, Theme.Text, 16, 76, 816, 45, updateTitle);
+        PlaceLabel(card, LauncherLocale.T("Recherche de la dernière version publique…"), fSub, Theme.Muted, 18, 124, 816, 28, updateDetail);
+        btnCheck.Text = LauncherLocale.T("Vérifier maintenant"); btnCheck.Glyph = "\uE72C"; btnCheck.Font = fBtn; btnCheck.Kind = PBtn.K.Accent; btnCheck.SetBounds(18, 157, 235, 34);
+        btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour"); btnDownload.Glyph = "\uE896"; btnDownload.Font = fBtn; btnDownload.Kind = PBtn.K.Primary; btnDownload.Enabled = false; btnDownload.SetBounds(263, 157, 300, 34);
+        btnRelease.Text = LauncherLocale.T("Voir la release"); btnRelease.Glyph = "\uE8A7"; btnRelease.Font = fBtn; btnRelease.SetBounds(573, 157, 261, 34);
         card.Controls.AddRange(new Control[] { btnCheck, btnDownload, btnRelease });
         btnCheck.Click += (s, e) => CheckForUpdates();
         btnDownload.Click += (s, e) => DownloadUpdate();
@@ -975,12 +1064,12 @@ class MainForm : Form
         downloadBar.SetBounds(32, 302, ContentW, 6); p.Controls.Add(downloadBar);
         PlaceLabel(p, "", fSub, Theme.Muted, 32, 314, ContentW, 26, downloadDetail);
         var notes = Card(p, 32, 346, ContentW, 378);
-        PlaceLabel(notes, "Notes de version", fBtnBig, Theme.Text, 18, 13, 816, 30);
+        PlaceLabel(notes, LauncherLocale.T("Notes de version"), fBtnBig, Theme.Text, 18, 13, 816, 30);
         releaseNotes.ReadOnly = true; releaseNotes.ScrollBars = RichTextBoxScrollBars.Vertical; releaseNotes.DetectUrls = false;
         releaseNotes.BorderStyle = BorderStyle.None; releaseNotes.BackColor = Theme.Panel; releaseNotes.ForeColor = Theme.Muted;
-        releaseNotes.Font = new Font("Segoe UI", 10f); releaseNotes.SetBounds(18, 54, 816, 307);
+        releaseNotes.Font = new Font(LauncherLocale.Font("Segoe UI"), 10f); releaseNotes.SetBounds(18, 54, 816, 307);
         releaseNotes.HandleCreated += (s, e) => { try { SetWindowTheme(releaseNotes.Handle, "DarkMode_Explorer", null); } catch { } };
-        releaseNotes.Text = "Les notes apparaîtront après la vérification des mises à jour.";
+        releaseNotes.Text = LauncherLocale.T("Les notes apparaîtront après la vérification des mises à jour.");
         notes.Controls.Add(releaseNotes);
         AddChrome(p);
     }
@@ -999,9 +1088,9 @@ class MainForm : Form
     void RenderNotes(string markdown)
     {
         releaseNotes.Clear();
-        string text = Regex.Replace(markdown ?? "Aucune note de version.", @"\[([^\]]+)\]\([^\)]+\)", "$1");
-        using (var header = new Font("Segoe UI Semibold", 11f))
-        using (var normal = new Font("Segoe UI", 10f))
+        string text = Regex.Replace(markdown ?? LauncherLocale.T("Aucune note de version."), @"\[([^\]]+)\]\([^\)]+\)", "$1");
+        using (var header = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f))
+        using (var normal = new Font(LauncherLocale.Font("Segoe UI"), 10f))
         {
             foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
             {
@@ -1022,9 +1111,9 @@ class MainForm : Form
         if (checkingUpdate || downloading) return;
         checkingUpdate = true; btnCheck.Enabled = false; btnDownload.Enabled = false;
         downloadedPath = null; downloadBar.Value = 0; downloadDetail.Text = "";
-        btnHomeUpdate.Text = "Mises à jour"; btnDownload.Text = "Télécharger la mise à jour";
-        homeLatest.Text = "Recherche en cours…"; latestVersion.Text = "Recherche en cours…";
-        UpdateMessage("Recherche des mises à jour…", "Connexion au dépôt Fritix8477/leonida-patrol-fr.", Theme.Blue);
+        btnHomeUpdate.Text = LauncherLocale.T("Mises à jour"); btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour");
+        homeLatest.Text = LauncherLocale.T("Recherche en cours…"); latestVersion.Text = LauncherLocale.T("Recherche en cours…");
+        UpdateMessage(LauncherLocale.T("Recherche des mises à jour…"), LauncherLocale.T("Connexion au dépôt Fritix8477/leonida-patrol-fr."), Theme.Blue);
         var worker = new Thread(() =>
         {
             try
@@ -1036,31 +1125,31 @@ class MainForm : Form
                     latestRelease = release;
                     RenderNotes(release.body);
                     latestVersion.Text = release.tag_name;
-                    homeLatest.Text = "Publiée : " + release.tag_name;
+                    homeLatest.Text = LauncherLocale.T("Publiée : ") + release.tag_name;
                     if (comparison > 0)
                     {
-                        UpdateMessage("Votre lanceur n'est pas à jour", "Version " + release.tag_name + " disponible sur GitHub.", Theme.Amber);
-                        btnDownload.Text = "Télécharger la mise à jour";
+                        UpdateMessage(LauncherLocale.T("Votre lanceur n'est pas à jour"), LauncherLocale.T("Version ") + release.tag_name + LauncherLocale.T(" disponible sur GitHub."), Theme.Amber);
+                        btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour");
                         btnDownload.Enabled = release.Installer() != null;
-                        if (!btnDownload.Enabled) downloadDetail.Text = "Consultez la release pour récupérer le nouvel installateur.";
+                        if (!btnDownload.Enabled) downloadDetail.Text = LauncherLocale.T("Consultez la release pour récupérer le nouvel installateur.");
                     }
                     else if (comparison == 0)
-                        UpdateMessage("Votre lanceur est à jour", "Dernière version publique : " + release.tag_name + ".", Theme.Green);
+                        UpdateMessage(LauncherLocale.T("Votre lanceur est à jour"), LauncherLocale.T("Dernière version publique : ") + release.tag_name + ".", Theme.Green);
                     else
-                        UpdateMessage("Votre lanceur est à jour", "Ce lanceur est plus récent que la version publique " + release.tag_name + ".", Theme.Green);
-                    btnHomeUpdate.Text = comparison > 0 ? "Mise à jour disponible" : "Mises à jour";
+                        UpdateMessage(LauncherLocale.T("Votre lanceur est à jour"), LauncherLocale.T("Ce lanceur est plus récent que la version publique ") + release.tag_name + ".", Theme.Green);
+                    btnHomeUpdate.Text = comparison > 0 ? LauncherLocale.T("Mise à jour disponible") : LauncherLocale.T("Mises à jour");
                     checkingUpdate = false; btnCheck.Enabled = true;
-                    Say("GitHub : dernière version " + release.tag_name + ".");
+                    Say(LauncherLocale.T("GitHub : dernière version ") + release.tag_name + ".");
                 });
             }
             catch (Exception ex)
             {
                 RunOnUi(() =>
                 {
-                    UpdateMessage("Vérification indisponible", "Connexion impossible ou réponse GitHub invalide. Réessayez plus tard.", Theme.Amber);
-                    latestVersion.Text = "Indisponible"; homeLatest.Text = "GitHub indisponible";
+                    UpdateMessage(LauncherLocale.T("Vérification indisponible"), LauncherLocale.T("Connexion impossible ou réponse GitHub invalide. Réessayez plus tard."), Theme.Amber);
+                    latestVersion.Text = LauncherLocale.T("Indisponible"); homeLatest.Text = LauncherLocale.T("GitHub indisponible");
                     checkingUpdate = false; btnCheck.Enabled = true; btnDownload.Enabled = false;
-                    Say("Mises à jour : " + ex.Message);
+                    Say(LauncherLocale.T("Mises à jour : ") + ex.Message);
                 });
             }
         });
@@ -1072,41 +1161,41 @@ class MainForm : Form
         if (downloadedPath != null)
         {
             try { Process.Start(new ProcessStartInfo(downloadedPath) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(downloadedPath) }); Close(); }
-            catch (Exception ex) { downloadDetail.Text = "Impossible d'ouvrir le fichier : " + ex.Message; }
+            catch (Exception ex) { downloadDetail.Text = LauncherLocale.T("Impossible d'ouvrir le fichier : ") + ex.Message; }
             return;
         }
         if (downloading || checkingUpdate || latestRelease == null) return;
         var asset = latestRelease.Installer();
         if (asset == null) return;
         string destination;
-        using (var dialog = new SaveFileDialog { Title = "Enregistrer le nouveau lanceur", FileName = asset.name,
+        using (var dialog = new SaveFileDialog { Title = LauncherLocale.T("Enregistrer le nouveau lanceur"), FileName = asset.name,
             Filter = "Application Windows (*.exe)|*.exe", OverwritePrompt = true })
         {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             destination = dialog.FileName;
         }
         if (destination.Equals(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
-        { downloadDetail.Text = "Choisissez un nouveau nom ou un autre dossier."; return; }
+        { downloadDetail.Text = LauncherLocale.T("Choisissez un nouveau nom ou un autre dossier."); return; }
         downloading = true; btnCheck.Enabled = false; btnDownload.Enabled = false; downloadBar.Value = 0;
-        downloadDetail.ForeColor = Theme.Blue; downloadDetail.Text = "Téléchargement en cours…";
+        downloadDetail.ForeColor = Theme.Blue; downloadDetail.Text = LauncherLocale.T("Téléchargement en cours…");
         var worker = new Thread(() =>
         {
             try
             {
                 LauncherRelease.Download(asset, destination, pct => RunOnUi(() =>
-                { downloadBar.Value = pct / 100f; downloadDetail.Text = "Téléchargement : " + pct + " %"; }));
+                { downloadBar.Value = pct / 100f; downloadDetail.Text = LauncherLocale.T("Téléchargement : ") + pct + " %"; }));
                 RunOnUi(() =>
                 {
                     downloadedPath = destination; downloadBar.Value = 1;
-                    downloadDetail.ForeColor = Theme.Green; downloadDetail.Text = "Téléchargement vérifié. Ouvrez le nouveau lanceur pour continuer.";
-                    btnDownload.Text = "Ouvrir le nouveau lanceur"; downloading = false; btnDownload.Enabled = true; btnCheck.Enabled = true;
+                    downloadDetail.ForeColor = Theme.Green; downloadDetail.Text = LauncherLocale.T("Téléchargement vérifié. Ouvrez le nouveau lanceur pour continuer.");
+                    btnDownload.Text = LauncherLocale.T("Ouvrir le nouveau lanceur"); downloading = false; btnDownload.Enabled = true; btnCheck.Enabled = true;
                 });
             }
             catch (Exception ex)
             {
                 RunOnUi(() =>
                 {
-                    downloadDetail.ForeColor = Theme.Red; downloadDetail.Text = "Échec du téléchargement. Réessayez.";
+                    downloadDetail.ForeColor = Theme.Red; downloadDetail.Text = LauncherLocale.T("Échec du téléchargement. Réessayez.");
                     Say(ex.Message); downloadBar.Value = 0; downloading = false; btnDownload.Enabled = true; btnCheck.Enabled = true;
                 });
             }
@@ -1117,20 +1206,20 @@ class MainForm : Form
     void OpenLink(string url)
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { Say("Impossible d'ouvrir le lien : " + ex.Message); }
+        catch (Exception ex) { Say(LauncherLocale.T("Impossible d'ouvrir le lien : ") + ex.Message); }
     }
 
     PBtn btnHelpLog = new PBtn(), btnHelpFolder = new PBtn(), btnHelpData = new PBtn();
     void BuildHelp(DPanel p)
     {
-        Heading(p, "Aide et journal", "Retrouvez le guide d'installation, les fichiers de diagnostic et le dépôt de Fritix.");
+        Heading(p, LauncherLocale.T("Aide et journal"), LauncherLocale.T("Retrouvez le guide d'installation, les fichiers de diagnostic et le dépôt de Fritix."));
         var guide = Card(p, 32, 90, 852, 250);
-        PlaceLabel(guide, "Démarrer une patrouille", fBtnBig, Theme.Text, 19, 15, 814, 30);
+        PlaceLabel(guide, LauncherLocale.T("Démarrer une patrouille"), fBtnBig, Theme.Text, 19, 15, 814, 30);
         string[] titles = { "1. Installer le mod", "2. Prendre son service", "3. Personnaliser la patrouille" };
         string[] details = {
-            "Sélectionnez le dossier GTA VI depuis l'accueil. VISE est installé automatiquement si nécessaire.",
-            "Lancez GTA VI, rejoignez un commissariat et choisissez la patrouille classique ou SWAT.",
-            "Réglez votre expérience de jeu dans Paramètres et vos raccourcis dans Commandes."
+            LauncherLocale.T("Sélectionnez le dossier GTA VI depuis l'accueil. VISE est installé automatiquement si nécessaire."),
+            LauncherLocale.T("Lancez GTA VI, rejoignez un commissariat et choisissez la patrouille classique ou SWAT."),
+            LauncherLocale.T("Réglez votre expérience de jeu dans Paramètres et vos raccourcis dans Commandes.")
         };
         for (int i = 0; i < titles.Length; i++)
         {
@@ -1138,12 +1227,12 @@ class MainForm : Form
             PlaceLabel(guide, details[i], fSub, Theme.Muted, 20, 82 + 60 * i, 808, 30);
         }
         var diagnostics = Card(p, 32, 354, 852, 176);
-        PlaceLabel(diagnostics, "Diagnostic du jeu", fBtnBig, Theme.Text, 18, 12, 816, 28);
-        PlaceLabel(diagnostics, "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.", fSub, Theme.Muted, 18, 48, 816, 38);
+        PlaceLabel(diagnostics, LauncherLocale.T("Diagnostic du jeu"), fBtnBig, Theme.Text, 18, 12, 816, 28);
+        PlaceLabel(diagnostics, LauncherLocale.T("Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres."), fSub, Theme.Muted, 18, 48, 816, 38);
         btnHelpLog.Kind = PBtn.K.Primary; btnHelpLog.Text = "Ouvrir vise.log"; btnHelpLog.Glyph = "\uE8A5"; btnHelpLog.Font = fBtn; btnHelpLog.SetBounds(18, 100, 198, 44);
-        btnHelpFolder.Text = "Dossier du jeu"; btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(225, 100, 194, 44);
-        btnHelpData.Text = "Données de carrière"; btnHelpData.Font = fBtn; btnHelpData.SetBounds(428, 100, 194, 44);
-        var measure = new PBtn { Text = "Performances", Glyph = "\uE9D9", Font = fBtn };
+        btnHelpFolder.Text = LauncherLocale.T("Dossier du jeu"); btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(225, 100, 194, 44);
+        btnHelpData.Text = LauncherLocale.T("Données de carrière"); btnHelpData.Font = fBtn; btnHelpData.SetBounds(428, 100, 194, 44);
+        var measure = new PBtn { Text = LauncherLocale.T("Performances"), Glyph = "\uE9D9", Font = fBtn };
         measure.SetBounds(631, 100, 203, 44);
         measure.Click += (s, e) => OpenMeasurementLog();
         diagnostics.Controls.AddRange(new Control[] { btnHelpLog, btnHelpFolder, btnHelpData, measure });
@@ -1152,11 +1241,11 @@ class MainForm : Form
         btnHelpData.Click += (s, e) => OpenPath(Path.Combine(Target, "scripts", ".data"), true);
 
         var community = Card(p, 32, 544, 852, 180);
-        PlaceLabel(community, "Leonida Patrol FR par Fritix", fBtnBig, Theme.Text, 18, 13, 816, 30);
-        PlaceLabel(community, "Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.", fSub, Theme.Muted, 18, 49, 816, 44);
-        var repo = new PBtn { Text = "Guide sur GitHub", Glyph = "\uE8A7", Font = fBtn, Kind = PBtn.K.Accent };
+        PlaceLabel(community, LauncherLocale.T("Leonida Patrol FR par Fritix"), fBtnBig, Theme.Text, 18, 13, 816, 30);
+        PlaceLabel(community, LauncherLocale.T("Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour."), fSub, Theme.Muted, 18, 49, 816, 44);
+        var repo = new PBtn { Text = LauncherLocale.T("Guide sur GitHub"), Glyph = "\uE8A7", Font = fBtn, Kind = PBtn.K.Accent };
         repo.SetBounds(18, 112, 220, 44); repo.Click += (s, e) => OpenLink(LauncherRelease.Repo);
-        var issues = new PBtn { Text = "Signaler un problème", Font = fBtn };
+        var issues = new PBtn { Text = LauncherLocale.T("Signaler un problème"), Font = fBtn };
         issues.SetBounds(250, 112, 230, 44); issues.Click += (s, e) => OpenLink(LauncherRelease.Repo + "/issues");
         community.Controls.AddRange(new Control[] { repo, issues });
         AddChrome(p);
@@ -1167,24 +1256,24 @@ class MainForm : Form
         string file = Path.Combine(Target, "vise.log");
         if (Target.Length == 0 || !File.Exists(file))
         {
-            MessageBox.Show(this, "Activez le journal de performances dans Paramètres, puis lancez une patrouille. Les mesures figurent dans vise.log avec le préfixe measure:.", "Journal de performances", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, LauncherLocale.T("Activez le journal de performances dans Paramètres, puis lancez une patrouille. Les mesures figurent dans vise.log avec le préfixe measure:."), LauncherLocale.T("Journal de performances"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Journal de performances"); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, LauncherLocale.T("Journal de performances")); }
     }
 
     void OpenPath(string dir, bool create)
     {
         try
         {
-            if (Target.Length == 0) { Say("Sélectionnez d'abord le dossier du jeu."); return; }
+            if (Target.Length == 0) { Say(LauncherLocale.T("Sélectionnez d'abord le dossier du jeu.")); return; }
             string d = Path.GetFullPath(dir);
             if (create && !Directory.Exists(d) && IsVise(Target)) Directory.CreateDirectory(d);
-            if (!Directory.Exists(d)) { Say("Ce dossier n’existe pas encore : " + d); return; }
+            if (!Directory.Exists(d)) { Say(LauncherLocale.T("Ce dossier n’existe pas encore : ") + d); return; }
             Process.Start(new ProcessStartInfo("explorer.exe", "\"" + d + "\"") { UseShellExecute = true });
         }
-        catch (Exception ex) { Say("Impossible d’ouvrir le dossier : " + ex.Message); }
+        catch (Exception ex) { Say(LauncherLocale.T("Impossible d’ouvrir le dossier : ") + ex.Message); }
     }
 
     // ---- navigation + sidebar --------------------------------------------------------------------
@@ -1218,21 +1307,21 @@ class MainForm : Form
         using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, SideW - 1, 0, SideW - 1, Height);
         using (var b = new LinearGradientBrush(new Rectangle(0, 0, SideW, 3), Theme.Pink, Theme.Blue, 0f)) g.FillRectangle(b, 0, 0, SideW, 3);
         using (var bmp = Theme.TileBitmap(48)) g.DrawImage(bmp, 19, 24, 48, 48);
-        using (var f = new Font("Bahnschrift SemiBold", 15f))
+        using (var f = new Font(LauncherLocale.Font("Bahnschrift SemiBold"), 15f))
         {
             using (var b = new SolidBrush(Theme.Text)) g.DrawString("LEONIDA", f, b, 76, 22);
             using (var b = new SolidBrush(Theme.Pink)) g.DrawString("PATROL FR", f, b, 76, 43);
         }
-        using (var b = new SolidBrush(Theme.Muted)) g.DrawString("ÉDITION FRANÇAISE", fLabel, b, 20, 89);
-        using (var f = new Font("Bahnschrift SemiBold", 16f))
+        using (var b = new SolidBrush(Theme.Muted)) g.DrawString(LauncherLocale.T("ÉDITION FRANÇAISE"), fLabel, b, 20, 89);
+        using (var f = new Font(LauncherLocale.Font("Bahnschrift SemiBold"), 16f))
         using (var b = new SolidBrush(Theme.Text)) g.DrawString("FRITIX", f, b, 18, 106);
         using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, 18, Height - 100, SideW - 18, Height - 100);
         using (var b = new SolidBrush(Theme.Muted))
         {
-            g.DrawString("VERSION DU LANCEUR", fLabel, b, 19, Height - 87);
+            g.DrawString(LauncherLocale.T("VERSION DU LANCEUR"), fLabel, b, 19, Height - 87);
             g.DrawString("GTA VI  ·  VISE " + BundledVise, fSub, b, 19, Height - 34);
         }
-        using (var f = new Font("Segoe UI Semibold", 11f))
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f))
         using (var b = new SolidBrush(Theme.Text)) g.DrawString("v" + Version, f, b, 18, Height - 65);
         using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), 16)) using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
     }
@@ -1270,7 +1359,7 @@ class MainForm : Form
 
     // Every install fetches the newest VISE release from GitHub. The bundle inside this exe (resource vise_bundle.zip) is
     // only the fallback without a connection; older than MinVise does not work with our plugin.
-    const string BundledVise = "0.8.0", MinVise = "0.8.0";
+    const string BundledVise = "0.9.0", MinVise = "0.8.0";
     const string ViseLatest = "https://api.github.com/repos/letilav0/VISE/releases/latest";
 
     static string Sha(string file)
@@ -1309,16 +1398,16 @@ class MainForm : Form
         var tag = Regex.Match(body, "\"tag_name\"\\s*:\\s*\"v?([0-9]+\\.[0-9]+\\.[0-9]+)\"");
         var url = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://github.com/letilav0/VISE/releases/download/[^\"]+/(VISE-Runner-Bundle-[0-9.]+-windows-x64\\.zip))\"");
         var list = Regex.Match(body, "\"browser_download_url\"\\s*:\\s*\"(https://[^\"]+/SHA256SUMS\\.txt)\"");
-        if (!tag.Success || !url.Success || !list.Success) throw new Exception("La release ne contient pas de bundle Windows avec somme de contrôle.");
+        if (!tag.Success || !url.Success || !list.Success) throw new Exception(LauncherLocale.T("La release ne contient pas de bundle Windows avec somme de contrôle."));
         version = tag.Groups[1].Value;
-        if (CompareVersion(version, MinVise) < 0) throw new Exception("Version de VISE incompatible.");
+        if (CompareVersion(version, MinVise) < 0) throw new Exception(LauncherLocale.T("Version de VISE incompatible."));
         if (installed != null && CompareVersion(installed, version) >= 0) return null;
-        Say("Téléchargement de VISE " + version + " ...");
+        Say(LauncherLocale.T("Téléchargement de VISE ") + version + " ...");
         Download(list.Groups[1].Value, sums, null);
         Download(url.Groups[1].Value, zip, p => bar.Value = 0.05f + p * 0.4f);
         var want = Regex.Match(File.ReadAllText(sums), "([0-9a-fA-F]{64})\\s+\\*?" + Regex.Escape(url.Groups[2].Value));
         if (!want.Success || !Sha(zip).Equals(want.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Empreinte du téléchargement incorrecte.");
+            throw new Exception(LauncherLocale.T("Empreinte du téléchargement incorrecte."));
         return zip;
     }
 
@@ -1373,8 +1462,8 @@ class MainForm : Form
         bool usable = has && ver != null && CompareVersion(ver, MinVise) >= 0;
         if (!IsRunner(target))
         {
-            if (usable) { Say("VISE " + ver + " détecté."); return true; }
-            Say("Aucun runner reconnu dans ce dossier. Sélectionnez le dossier de GTA VI pour installer VISE.");
+            if (usable) { Say("VISE " + ver + LauncherLocale.T(" détecté.")); return true; }
+            Say(LauncherLocale.T("Aucun runner reconnu dans ce dossier. Sélectionnez le dossier de GTA VI pour installer VISE."));
             return false;
         }
         string tmp = Path.Combine(Path.GetTempPath(), "lp-vise-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -1386,18 +1475,18 @@ class MainForm : Form
             try
             {
                 downloaded = FetchNewestVise(tmp, ver, out newest);
-                if (downloaded == null) { Say("VISE " + ver + " détecté (à jour)."); return true; }
+                if (downloaded == null) { Say("VISE " + ver + LauncherLocale.T(" détecté (à jour).")); return true; }
             }
             catch (Exception ex)
             {
                 newest = BundledVise;
-                Say("Impossible de récupérer la dernière version de VISE : " + ex.Message);
-                if (usable) { Say("Conservation de VISE " + ver + "."); return true; }
+                Say(LauncherLocale.T("Impossible de récupérer la dernière version de VISE : ") + ex.Message);
+                if (usable) { Say(LauncherLocale.T("Conservation de VISE ") + ver + "."); return true; }
             }
-            Say("Installation de VISE " + newest + " ...");
+            Say(LauncherLocale.T("Installation de VISE ") + newest + " ...");
             using (var res = downloaded != null ? File.OpenRead(downloaded) : Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
             {
-                if (res == null) { Say("L’archive VISE intégrée est absente. Installez VISE avec Install-VISE.cmd."); return false; }
+                if (res == null) { Say(LauncherLocale.T("L’archive VISE intégrée est absente. Installez VISE avec Install-VISE.cmd.")); return false; }
                 using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
                     foreach (var e in zip.Entries)
                     {
@@ -1412,7 +1501,7 @@ class MainForm : Form
                     }
             }
             string cmd = Path.Combine(tmp, "Install-VISE.cmd");
-            if (!File.Exists(cmd)) { Say("L’archive VISE est incomplète (Install-VISE.cmd absent)."); return false; }
+            if (!File.Exists(cmd)) { Say(LauncherLocale.T("L’archive VISE est incomplète (Install-VISE.cmd absent).")); return false; }
             var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\" /install \"" + target + "\"\"")
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp };
             var output = new StringBuilder();
@@ -1423,20 +1512,20 @@ class MainForm : Form
                 pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
                 bool done = false;
                 for (int i = 0; i < 1200 && !done; i++) { done = pr.WaitForExit(100); Application.DoEvents(); }
-                if (!done) { try { pr.Kill(); } catch { } Say("L’installation de VISE a dépassé le délai prévu."); return false; }
+                if (!done) { try { pr.Kill(); } catch { } Say(LauncherLocale.T("L’installation de VISE a dépassé le délai prévu.")); return false; }
                 pr.WaitForExit();
                 string[] lines; lock (output) lines = output.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var l in lines.Skip(Math.Max(0, lines.Length - 6))) Say("  " + l.Trim());
                 if (pr.ExitCode != 0 || !File.Exists(Path.Combine(target, "vise_core.dll")))
                 {
-                    Say("Installation de VISE impossible (code " + pr.ExitCode + "). Installez-le avec Install-VISE.cmd du VISE Runner Bundle.");
+                    Say(LauncherLocale.T("Installation de VISE impossible (code ") + pr.ExitCode + LauncherLocale.T("). Installez-le avec Install-VISE.cmd du VISE Runner Bundle."));
                     return false;
                 }
             }
-            Say("VISE " + newest + " installé.");
+            Say("VISE " + newest + LauncherLocale.T(" installé."));
             return true;
         }
-        catch (Exception ex) { Say("Échec de l’installation de VISE : " + ex.Message); return false; }
+        catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); return false; }
         finally { try { Directory.Delete(tmp, true); } catch { } }
     }
 
@@ -1462,12 +1551,12 @@ class MainForm : Form
         rowSeriesS.Enabled = ok && File.Exists(Path.Combine(Target, "launch.ps1")); rowSeriesS.Invalidate();
         btnStart.Enabled = !installing && ok && (runner || File.Exists(Path.Combine(Target, "launch.ps1")));
         string version = installed ? InstalledVersion(Target) : null;
-        if (Target.Length == 0) { SetChip("Dossier à sélectionner", Theme.Muted); gameInfo.Text = "Parcourez ou détectez votre installation de GTA VI."; }
-        else if (!ok) { SetChip("Dossier non reconnu", Theme.Red); gameInfo.Text = "Sélectionnez le dossier contenant le runner GTA VI."; }
-        else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip("VISE à installer", Theme.Blue); gameInfo.Text = "VISE et le mod seront installés automatiquement."; }
-        else if (installed) { SetChip(version == Version ? "Mod prêt à jouer" : "Mod à mettre à jour", version == Version ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? "détecté") + "  ·  Mod " + (version ?? "version non identifiée"); }
-        else { SetChip("Prêt à installer", Theme.Pink); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? "détecté") + "  ·  Mod absent"; }
-        btnInstall.Text = installed ? (version == Version ? "Réinstaller le mod" : "Mettre à jour le mod") : "Installer le mod";
+        if (Target.Length == 0) { SetChip(LauncherLocale.T("Dossier à sélectionner"), Theme.Muted); gameInfo.Text = LauncherLocale.T("Parcourez ou détectez votre installation de GTA VI."); }
+        else if (!ok) { SetChip(LauncherLocale.T("Dossier non reconnu"), Theme.Red); gameInfo.Text = LauncherLocale.T("Sélectionnez le dossier contenant le runner GTA VI."); }
+        else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Blue); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
+        else if (installed) { SetChip(version == Version ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), version == Version ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
+        else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Pink); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
+        btnInstall.Text = installed ? (version == Version ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
         bool ready = installed && version == Version;
         btnInstall.Kind = ready ? PBtn.K.Accent : PBtn.K.Primary;
         btnStart.Kind = ready ? PBtn.K.Primary : PBtn.K.Secondary;
@@ -1488,8 +1577,8 @@ class MainForm : Form
         if (searching) return;
         searching = true;
         btnSearch.Enabled = btnInstall.Enabled = btnRemove.Enabled = false;
-        SetChip("Recherche en cours…", Theme.Blue);
-        Say("Recherche des dossiers de GTA VI en cours…");
+        SetChip(LauncherLocale.T("Recherche en cours…"), Theme.Blue);
+        Say(LauncherLocale.T("Recherche des dossiers de GTA VI en cours…"));
         var t = new Thread(() =>
         {
             var found = new List<string>();
@@ -1513,7 +1602,7 @@ class MainForm : Form
                     folders.Items.Clear();
                     foreach (var f in found) folders.Items.Add(f);
                     if (found.Count > 0 && Target.Length == 0) folders.Text = found[0];
-                    Say(found.Count == 0 ? "Aucun dossier trouvé. Utilisez Parcourir." : found.Count + " dossier(s) détecté(s).");
+                    Say(found.Count == 0 ? LauncherLocale.T("Aucun dossier trouvé. Utilisez Parcourir.") : found.Count + LauncherLocale.T(" dossier(s) détecté(s)."));
                     UpdateState();
                 }));
             }
@@ -1542,7 +1631,7 @@ class MainForm : Form
     {
         using (var dlg = new FolderBrowserDialog())
         {
-            dlg.Description = "Choisissez le dossier contenant votre runner GTA VI ou vise_core.dll.";
+            dlg.Description = LauncherLocale.T("Choisissez le dossier contenant votre runner GTA VI ou vise_core.dll.");
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 folders.Text = dlg.SelectedPath;
@@ -1603,14 +1692,14 @@ class MainForm : Form
     {
         if (installing) return;
         operationFailed = false;
-        if (GameRunning(Target)) { operationFailed = true; Say("Fermez le jeu avant d'installer ou de mettre à jour le mod."); return; }
+        if (GameRunning(Target)) { operationFailed = true; Say(LauncherLocale.T("Fermez le jeu avant d'installer ou de mettre à jour le mod.")); return; }
         installing = true; UpdateState();
         try
         {
             bar.Value = 0.02f;
             string target = Path.GetFullPath(Target), scripts = Path.Combine(target, "scripts");
-            if (!EnsureVise(target)) { bar.Value = 0; operationFailed = true; Say("Échec de l'installation : VISE est indisponible."); return; }
-            SetChip("Installation en cours…", Theme.Blue);
+            if (!EnsureVise(target)) { bar.Value = 0; operationFailed = true; Say(LauncherLocale.T("Échec de l'installation : VISE est indisponible.")); return; }
+            SetChip(LauncherLocale.T("Installation en cours…"), Theme.Blue);
             bar.Value = 0.1f;
             Directory.CreateDirectory(scripts);
             if (!File.Exists(Path.Combine(scripts, "lib", "ui_kit.luau")))
@@ -1633,16 +1722,30 @@ class MainForm : Form
                     if (count % 6 == 0) { bar.Value = 0.05f + 0.85f * count / Math.Max(1, total); bar.Update(); }
                 }
             }
-            Say(count + " fichiers installés dans " + scripts);
+            Say(count + LauncherLocale.T(" fichiers installés dans ") + scripts);
             if (SetPlugins(target, true))
-                Say("Plugins installés. Redémarrez GTA VI si nécessaire.");
+                Say(LauncherLocale.T("Plugins installés. Redémarrez GTA VI si nécessaire."));
             SetIni(Path.Combine(target, "vise.ini"));
             File.WriteAllText(VersionMarker(target), Version, new UTF8Encoding(false));
-            if (!silent) CfgSet("game_folder", target);
+            if (!silent)
+            {
+                CfgSet("game_folder", target);
+                // Existing saves keep their selected game language during updates.
+                if (LauncherLocale.Current != "fr")
+                {
+                    string dataPath = Path.Combine(target, "scripts", ".data", "leonida_patrol.json");
+                    var store = StoreFile.Load(dataPath);
+                    if (store != null && store.Get("language") == null)
+                    {
+                        store.Set("language", new JavaScriptSerializer().Serialize(LauncherLocale.Current));
+                        store.Save(dataPath);
+                    }
+                }
+            }
             bar.Value = 1f;
-            Say("Leonida Patrol FR est prêt. Vous pouvez lancer le jeu.");
+            Say(LauncherLocale.T("Leonida Patrol FR est prêt. Vous pouvez lancer le jeu."));
         }
-        catch (Exception ex) { operationFailed = true; bar.Value = 0; Say("Échec de l'installation : " + ex.Message); }
+        catch (Exception ex) { operationFailed = true; bar.Value = 0; Say(LauncherLocale.T("Échec de l'installation : ") + ex.Message); }
         finally { installing = false; UpdateState(); }
     }
 
@@ -1650,7 +1753,7 @@ class MainForm : Form
     {
         if (installing) return;
         operationFailed = false;
-        if (GameRunning(Target)) { operationFailed = true; Say("Fermez le jeu avant de désinstaller le mod."); return; }
+        if (GameRunning(Target)) { operationFailed = true; Say(LauncherLocale.T("Fermez le jeu avant de désinstaller le mod.")); return; }
         installing = true; UpdateState();
         try
         {
@@ -1658,9 +1761,9 @@ class MainForm : Form
             DeleteModFiles(scripts);
             SetPlugins(Path.GetFullPath(Target), false);
             bar.Value = 0;
-            Say("Leonida Patrol FR désinstallé. Vos données de carrière sont conservées.");
+            Say(LauncherLocale.T("Leonida Patrol FR désinstallé. Vos données de carrière sont conservées."));
         }
-        catch (Exception ex) { operationFailed = true; Say("Échec de la désinstallation : " + ex.Message); }
+        catch (Exception ex) { operationFailed = true; Say(LauncherLocale.T("Échec de la désinstallation : ") + ex.Message); }
         finally { installing = false; UpdateState(); }
     }
 
@@ -1696,9 +1799,9 @@ class MainForm : Form
         if (changed.Count > 0)
         {
             File.WriteAllLines(ini, lines.ToArray(), Encoding.ASCII);
-            Say("vise.ini: " + string.Join(", ", changed.ToArray()));
+            Say(LauncherLocale.T("vise.ini: ") + string.Join(", ", changed.ToArray()));
         }
-        else Say("vise.ini : déjà configuré");
+        else Say(LauncherLocale.T("vise.ini : déjà configuré"));
     }
 
     // opens Explorer with vise.log selected (or the folder when the game has not run yet): players send this file with a bug report
@@ -1710,16 +1813,16 @@ class MainForm : Form
             if (File.Exists(file))
             {
                 Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + file + "\"") { UseShellExecute = true });
-                Say("vise.log: " + file);
-                Say("Joignez ce fichier à votre signalement après avoir reproduit le problème.");
+                Say(LauncherLocale.T("vise.log: ") + file);
+                Say(LauncherLocale.T("Joignez ce fichier à votre signalement après avoir reproduit le problème."));
             }
             else
             {
                 Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true });
-                Say("Aucun vise.log. Lancez le jeu une première fois et rejoignez le monde.");
+                Say(LauncherLocale.T("Aucun vise.log. Lancez le jeu une première fois et rejoignez le monde."));
             }
         }
-        catch (Exception ex) { Say("Impossible d’ouvrir le dossier : " + ex.Message); }
+        catch (Exception ex) { Say(LauncherLocale.T("Impossible d’ouvrir le dossier : ") + ex.Message); }
     }
 
     // ---- settings + controls (saved data of the mod, vise.ini) --------------------------------------
@@ -1816,7 +1919,7 @@ class MainForm : Form
         btnSetSave.Enabled = ok;
         loadedFor = Target;
         CheckConflicts();
-        if (!ok) { SetNote(setNote, "Sélectionnez le dossier du jeu dans l’accueil.", Theme.Muted); SetNote(keyNote, "Sélectionnez le dossier du jeu dans l’accueil.", Theme.Muted); }
+        if (!ok) { SetNote(setNote, LauncherLocale.T("Sélectionnez le dossier du jeu dans l’accueil."), Theme.Muted); SetNote(keyNote, LauncherLocale.T("Sélectionnez le dossier du jeu dans l’accueil."), Theme.Muted); }
         else SetNote(setNote, "", Theme.Muted);
     }
 
@@ -1831,38 +1934,38 @@ class MainForm : Form
             r.Invalidate();
         }
         btnKeySave.Enabled = !any && IsVise(Target);
-        if (any) SetNote(keyNote, "Deux actions utilisent le même raccourci. Modifiez l’une d’elles.", Theme.Red);
-        else SetNote(keyNote, "LB + croix bas : service au commissariat, renforts en patrouille. Sirène : G ou RB + croix bas.", Theme.Muted);
+        if (any) SetNote(keyNote, LauncherLocale.T("Deux actions utilisent le même raccourci. Modifiez l’une d’elles."), Theme.Red);
+        else SetNote(keyNote, LauncherLocale.T("LB + croix bas : service au commissariat, renforts en patrouille. Sirène : G ou RB + croix bas."), Theme.Muted);
     }
 
     void SaveSettings()
     {
         try
         {
-            if (!IsVise(Target)) { SetNote(setNote, "Sélectionnez d’abord le dossier du jeu.", Theme.Red); return; }
-            if (GameRunning(Target)) { SetNote(setNote, "Fermez le jeu avant d’enregistrer.", Theme.Red); return; }
+            if (!IsVise(Target)) { SetNote(setNote, LauncherLocale.T("Sélectionnez d’abord le dossier du jeu."), Theme.Red); return; }
+            if (GameRunning(Target)) { SetNote(setNote, LauncherLocale.T("Fermez le jeu avant d’enregistrer."), Theme.Red); return; }
             var st = StoreFile.Load(StorePath);
-            if (st == null) { SetNote(setNote, "Impossible de lire les données enregistrées.", Theme.Red); return; }
+            if (st == null) { SetNote(setNote, LauncherLocale.T("Impossible de lire les données enregistrées."), Theme.Red); return; }
             for (int i = 0; i < BoolDefs.Length; i++) st.Set(BoolDefs[i].Key, setRows[i].On ? "true" : "false");
             if (setRows[5].On && st.Get("morph_on_duty") == "true") st.Set("morph_on_duty", "false"); // uniform and officer takeover exclude each other
             st.Set("icon_screen_preset", (rowScreen.Idx + 1).ToString());
             st.Save(StorePath);
             string ini = Path.Combine(Path.GetFullPath(Target), "vise.ini");
             if (File.Exists(ini)) IniSetExact(ini, "tick_hz", TickVals[rowTick.Idx].ToString());
-            SetNote(setNote, "Enregistré. Actif au prochain lancement.", Theme.Green);
-            Say("Paramètres enregistrés.");
+            SetNote(setNote, LauncherLocale.T("Enregistré. Actif au prochain lancement."), Theme.Green);
+            Say(LauncherLocale.T("Paramètres enregistrés."));
         }
-        catch (Exception ex) { SetNote(setNote, "Impossible d’enregistrer : " + ex.Message, Theme.Red); }
+        catch (Exception ex) { SetNote(setNote, LauncherLocale.T("Impossible d’enregistrer : ") + ex.Message, Theme.Red); }
     }
 
     void SaveControls()
     {
         try
         {
-            if (!IsVise(Target)) { SetNote(keyNote, "Sélectionnez d’abord le dossier du jeu.", Theme.Red); return; }
-            if (GameRunning(Target)) { SetNote(keyNote, "Fermez le jeu avant d’enregistrer.", Theme.Red); return; }
+            if (!IsVise(Target)) { SetNote(keyNote, LauncherLocale.T("Sélectionnez d’abord le dossier du jeu."), Theme.Red); return; }
+            if (GameRunning(Target)) { SetNote(keyNote, LauncherLocale.T("Fermez le jeu avant d’enregistrer."), Theme.Red); return; }
             var st = StoreFile.Load(StorePath);
-            if (st == null) { SetNote(keyNote, "Impossible de lire les données enregistrées.", Theme.Red); return; }
+            if (st == null) { SetNote(keyNote, LauncherLocale.T("Impossible de lire les données enregistrées."), Theme.Red); return; }
             var sb = new StringBuilder("{");
             for (int i = 0; i < keyRows.Length; i++)
             {
@@ -1872,10 +1975,10 @@ class MainForm : Form
             sb.Append('}');
             st.Set("keybinds", sb.ToString());
             st.Save(StorePath);
-            SetNote(keyNote, "Commandes enregistrées. Actives au prochain lancement.", Theme.Green);
-            Say("Commandes enregistrées.");
+            SetNote(keyNote, LauncherLocale.T("Commandes enregistrées. Actives au prochain lancement."), Theme.Green);
+            Say(LauncherLocale.T("Commandes enregistrées."));
         }
-        catch (Exception ex) { SetNote(keyNote, "Impossible d’enregistrer : " + ex.Message, Theme.Red); }
+        catch (Exception ex) { SetNote(keyNote, LauncherLocale.T("Impossible d’enregistrer : ") + ex.Message, Theme.Red); }
     }
 
     // config.txt (in %APPDATA%\LeonidaPatrolLauncher) holds one key=value per line; writing one key keeps the others
@@ -1912,23 +2015,23 @@ class MainForm : Form
     {
         try
         {
-            if (GameRunning(Target)) { Say("Votre jeu est déjà lancé."); return; }
+            if (GameRunning(Target)) { Say(LauncherLocale.T("Votre jeu est déjà lancé.")); return; }
             string launch = Path.Combine(Path.GetFullPath(Target), "launch.ps1");
             if (!File.Exists(launch))
             {
                 string runner = RunnerExecutable(Target);
-                if (runner == null) { Say("Aucun exécutable de runner détecté dans ce dossier."); return; }
+                if (runner == null) { Say(LauncherLocale.T("Aucun exécutable de runner détecté dans ce dossier.")); return; }
                 Process.Start(new ProcessStartInfo(runner) { WorkingDirectory = Path.GetDirectoryName(runner), UseShellExecute = true });
-                Say("Runner lancé : " + Path.GetFileName(runner));
+                Say(LauncherLocale.T("Runner lancé : ") + Path.GetFileName(runner));
                 CfgSet("game_folder", Target);
                 return;
             }
             Process.Start(new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -File \"" + launch + "\"" + (StartAsSeriesS ? " -SeriesS" : ""))
+                "-NoProfile -ExecutionPolicy Bypass -File \"" + launch + "\"" + (StartAsSeriesS ? LauncherLocale.T(" -SeriesS") : ""))
                 { WorkingDirectory = Path.GetDirectoryName(launch), UseShellExecute = true });
             CfgSet("game_folder", Target);
-            Say("Runner lancé en mode " + (StartAsSeriesS ? "Series S." : "Series X."));
+            Say(LauncherLocale.T("Runner lancé en mode ") + (StartAsSeriesS ? LauncherLocale.T("Series S.") : LauncherLocale.T("Series X.")));
         }
-        catch (Exception ex) { Say("Impossible de lancer le jeu : " + ex.Message); }
+        catch (Exception ex) { Say(LauncherLocale.T("Impossible de lancer le jeu : ") + ex.Message); }
     }
 }

@@ -10,14 +10,15 @@
 -- around you. Only natives with verified 1.0.2.1 signatures are called.
 --
 -- Keyboard (hold Alt)          Controller (hold LB)
---   Alt+P  go on / off duty      LB + D-pad Down at a station
---   Alt+B  open backup menu      LB + D-pad Down while on patrol
+--   F6     police radio          LB + D-pad Down
+--   Alt+P  go on / off duty      radio > Service
+--   Alt+B  open backup menu      radio > Renforts
 --   Alt+Y  accept a callout      LB + D-pad Right
 --   Alt+R  pull over / stop      LB + D-pad Up
 --   Alt+X  end current callout   LB + D-pad Left
 --   Alt+T  call prisoner transport   RB + D-pad Right
---   Q      emergency lights          L3 once in a car (or RB + D-pad Up)
---   Shift+Q next light pattern       G = the game's own siren key
+--   A      emergency lights (AZERTY) L3 once in a car (or RB + D-pad Up)
+--   Shift+A next light pattern       G = the game's own siren key
 --   Alt+H  show / hide the HUD       (F4 menu; RB + D-pad Left opens it)
 -- At a stopped car or a suspect, walk up and use the game's interact button on
 -- the "PARLER" prompt. Everything is also in F4 -> Extensions & Custom Menus.
@@ -31,7 +32,8 @@ local V: any = {}
 -- took the player's seat (2026-12-12).
 C.SEAT_FREE_NATIVE = "0x355B131B1FAD3E4E"
 
-local GameUI = require("game_ui")
+V.locale = require("leonida_patrol_locale")
+local GameUI = V.locale.game_ui(require("game_ui"))
 -- Every map blip of this mod is kept in storage "our_blips" when it is made or
 -- removed. Blips left over from an older version (a reload that did not remove
 -- them, e.g. the locker's car mark) are removed on the first tick of the same
@@ -114,6 +116,7 @@ local MenuBridge = require("menu_bridge")
 do
     local ok, kit = pcall(require, "ui_kit")
     V.UI = if ok then kit else nil
+    if ok then V.locale.install_kit(kit) end
     if not ok then
         vise.log("leonida_patrol: ui_kit not available, plain stop menu: " .. tostring(kit))
     end
@@ -334,7 +337,7 @@ end
 -- Messages: small notices drawn by our own HUD (the game's hint box covers half
 -- the screen). Newest on top, at most 3, each for `seconds`.
 -- born: when it appeared (fade in); prompt: { key = C.CONTROLS name, label = "..." } shown under it
-type Toast = { title: string, lines: { string }, expires: number, born: number?, prompt: any? }
+type Toast = { title: string, body: string?, lines: { string }, expires: number, born: number?, prompt: any? }
 local toasts: { Toast } = {}
 local clock_s = 0.0 -- seconds since the script started, advanced on the tick
 C.TOAST_WRAP = 58 -- characters per line
@@ -367,12 +370,16 @@ C.CONTROLS = {
     shop_next = { "Right", "RB" },
     ui_ok = { "Enter", "A" },
     ui_back = { "Backspace", "B" },
+    radio = { "F6", "LB + D-pad Down" },
     duty = { "Alt+P", "LB + D-pad Down" },
     accept = { "Alt+Y", "D-pad Right" },
+    decline = { "Alt+N", "LB + D-pad Left" },
     stop = { "Alt+R", "D-pad Left" },
+    talk = { "Alt+R", "Y" },
     finish = { "Alt+X", "LB + D-pad Left" },
     transport = { "Alt+T", "RB + D-pad Right" },
-    lights = { "Q", "L3" },
+    lights = { "A", "L3" },
+    pattern = { "Shift+A", "RB + D-pad Up" },
     siren = { "G", "L3 twice" },
     command = { "Alt+G", "X" },
     backup = { "Alt+B", "LB + D-pad Down" },
@@ -414,7 +421,7 @@ end
 -- (4-9 s by its length); `prompt` shows the button that answers it.
 local function hint(title: string, body: string, seconds: number?, prompt: any?): Toast
     local _, words = string.gsub(title .. " " .. body, "%S+", "")
-    local t: Toast = { title = title, lines = wrap(body, C.TOAST_WRAP), born = clock_s, prompt = prompt,
+    local t: Toast = { title = title, body = body, lines = V.locale.wrap(V.locale.text(body), C.TOAST_WRAP), born = clock_s, prompt = prompt,
         expires = clock_s + (seconds or math.clamp(2.5 + words / 3.5, 4, 9)) }
     table.insert(toasts, 1, t)
     while #toasts > 3 do
@@ -423,6 +430,7 @@ local function hint(title: string, body: string, seconds: number?, prompt: any?)
         table.remove(toasts, if toasts[last] == V.offer_toast then last - 1 else last)
     end
     log(title .. ": " .. body)
+    if V.radio_message ~= nil then V.radio_message(t) end
     return t
 end
 
@@ -712,7 +720,7 @@ function V.same_session(): boolean
     return same
 end
 V.resuming = false -- set while going back on duty after a reload
-local saved_max_wanted = 5 -- the game's own cap, read again when the shift starts
+local saved_max_wanted = tonumber(vise.storage.get("duty_max_wanted")) or 5 -- restored at the end of a shift
 local stop: Stop? = nil
 local prisoners: { Prisoner } = {}
 
@@ -1700,6 +1708,7 @@ local function clear_stop(release: boolean)
         if V.stop_page ~= nil then
             V.close_stop_page()
         else
+            if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
             GameUI.close_menu()
         end
         V.talk_open = false
@@ -1972,9 +1981,7 @@ local function open_talk_menu()
         V.open_foot_menu(s)
         return
     end
-    if V.use_stop_page and V.open_stop_page(s) then
-        return
-    end
+    -- Driver controls use the handheld radio; vehicle and foot actions retain their original callbacks.
     local r = s.record
     local rows = {
         "Demander le permis et les papiers",
@@ -1992,7 +1999,9 @@ local function open_talk_menu()
     if s.cuffed then
         table.insert(rows, "Demander un transport de detenus")
     end
-    local ok, err = GameUI.menu(rows, {
+    local ok, err = V.radio_dialog("CONTROLE ROUTIER", rows, {
+        valid = function() return stop == s and s.stage == "stopped" end,
+        reopen = open_talk_menu,
         on_select = function(index: number)
             V.talk_open = false
             local cur = stop
@@ -2351,7 +2360,8 @@ function V.questions_menu(s: Stop)
     end
     local rows: { any } = table.clone(C.QUESTIONS)
     table.insert(rows, "Retour")
-    local ok, err = GameUI.menu(rows, {
+    local ok, err = V.radio_dialog("QUESTIONS", rows, {
+        valid = function() return stop == s and s.stage == "stopped" end,
         on_select = function(index: number)
             V.talk_open = false
             if stop ~= s then
@@ -2387,7 +2397,8 @@ function V.citation_menu(s: Stop)
         table.insert(rows, string.format("%s ($%d)", o.text, o.fine))
     end
     table.insert(rows, "Retour")
-    local ok, err = GameUI.menu(rows, {
+    local ok, err = V.radio_dialog("CONTRAVENTION", rows, {
+        valid = function() return stop == s and s.stage == "stopped" end,
         on_select = function(index: number)
             V.talk_open = false
             if stop ~= s then
@@ -2453,22 +2464,11 @@ function V.kind_weight(k: any, night: boolean): number
     return w
 end
 
-function V.pick_kind(): any
+function V.pick_kind(me: string?): (any, any)
     local kinds = if V.duty_mode == "swat" then C.SWAT_CALLOUTS else C.CALLOUTS
     local ok_h, hour = call("CLOCK::GET_CLOCK_HOURS", "->i32")
     local night = ok_h and type(hour) == "number" and (hour >= 21 or hour < 5)
-    local total = 0
-    for _, k in kinds do
-        total += V.kind_weight(k, night) * V.rep_weight(k)
-    end
-    local r = rand() * total
-    for _, k in kinds do
-        r -= V.kind_weight(k, night) * V.rep_weight(k)
-        if r <= 0 then
-            return k
-        end
-    end
-    return kinds[1]
+    return V.dispatch_rotation.choose(me, kinds, night)
 end
 
 -- A call can change on the way (kind.twists: { chance, after, text, record,
@@ -2678,10 +2678,12 @@ end
 
 local function accept_offer(me: string)
     local kind = offer
-    if kind == nil or (search ~= nil or V.sp ~= nil) then
+    if kind == nil or stop ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil then
         return
     end
     offer = nil
+    log("call accepted: " .. kind.id)
+    if V.offer_toast ~= nil then V.offer_toast.expires = clock_s; V.offer_toast = nil end
     local place = V.offer_place
     V.offer_place = nil
     if place ~= nil then
@@ -2745,32 +2747,20 @@ function V.fmt_dist(m: number): string
     return string.format(if ft < 5280 then "%.2f MI" else "%.1f MI", ft / 5280)
 end
 
+V.dispatch_rotation = require("leonida_patrol_dispatch_rotation")({
+    places = V.places, position = pos, min_distance = C.CALL_MIN_M, max_distance = C.CALL_MAX_M,
+    weight = function(k, night) return V.kind_weight(k, night) * V.rep_weight(k) end,
+    load = function() return vise.storage.get("dispatch_rotation") end,
+    save = function(state) vise.storage.set("dispatch_rotation", state) end,
+    entropy = function()
+        local ok, seconds = pcall(vise.time.clock)
+        local clock_entropy = if ok and type(seconds) == "number" then math.floor(seconds * 1000000) else 0
+        return clock_entropy + math.random(1, 2147483646)
+    end,
+})
+
 function V.pick_call_place(me: string?, kinds: { string }?, allow_nearby: boolean?): any
-    if me == nil or #V.places == 0 then
-        return nil
-    end
-    local px, py = pos(me)
-    if px == nil then
-        return nil
-    end
-    local fits = {}
-    local nearby, nearby_d = nil, math.huge
-    for _, pl in V.places do
-        if kinds == nil or table.find(kinds, pl[5]) ~= nil then
-            local dx, dy = pl[2] - (px :: number), pl[3] - (py :: number)
-            local d = dx * dx + dy * dy
-            if d >= C.CALL_MIN_M ^ 2 and d <= C.CALL_MAX_M ^ 2 then
-                table.insert(fits, pl)
-            elseif allow_nearby and d >= 25 ^ 2 and d < C.CALL_MIN_M ^ 2 and d < nearby_d then
-                nearby, nearby_d = pl, d
-            end
-        end
-    end
-    local pl = if #fits > 0 then pick(fits) else nearby
-    if pl == nil then
-        return nil
-    end
-    return { name = pl[1], x = pl[2], y = pl[3], z = pl[4] }
+    return V.dispatch_rotation.place(me, kinds, allow_nearby)
 end
 
 function V.place_dist(me: string, pl: any): number
@@ -3336,6 +3326,13 @@ local function set_duty(me: string, on: boolean)
     if on == on_duty then
         return
     end
+    if on then
+        local ok_max, max_level = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+        if ok_max and type(max_level) == "number" and max_level > 0 then
+            saved_max_wanted = max_level
+        end
+        vise.storage.set("duty_max_wanted", saved_max_wanted)
+    end
     on_duty = on
     vise.storage.set("on_duty_saved", on)
     vise.storage.set("duty_mode", if on then V.duty_mode else "patrol")
@@ -3374,19 +3371,17 @@ local function set_duty(me: string, on: boolean)
         end
         pcall(V.confiscate_weapons, me)
     end
-    call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, on)
     V.join_police(me, on)
     if on then
-        local ok_max, max_level = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
-        if ok_max and type(max_level) == "number" and max_level > 0 then
-            saved_max_wanted = max_level
-        end
-        call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
+        local current = player_ped() or me
+        V.keep_duty_protection(current, 0, true)
     else
+        V.reset_duty_protection()
+        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", saved_max_wanted)
+        vise.storage.remove("duty_max_wanted")
     end
     if on then
-        call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
         if C.CLEAR_ON_DUTY ~= false and not V.resuming then
             -- the officer body may be a new ped: take the current one
             local cur = player_ped()
@@ -3474,8 +3469,10 @@ local function toggle_duty(me: string, mode: string?)
     elseif mode ~= nil then
         V.duty_mode = mode
         set_duty(me, true)
-    elseif not V.talk_open and V.panel == nil and not V.ui_busy and not GameUI.is_menu_open() then
-        local ok, err = GameUI.menu({ "Patrouille classique", "Patrouille SWAT" }, {
+    elseif not V.talk_open and (V.radio_may_open_dialog() or (V.panel == nil and not V.ui_busy and not GameUI.is_menu_open())) then
+        local ok, err = V.radio_dialog("PRISE DE SERVICE", { "Patrouille classique", "Patrouille SWAT" }, {
+            return_to = "duty",
+            valid = function() return not on_duty and near_station(me) end,
             on_select = function(index: number)
                 V.duty_menu_open, V.talk_open = false, false
                 V.duty_mode_pick = if index == 2 then "swat" else "patrol"
@@ -3594,48 +3591,12 @@ require("leonida_patrol_menu")({ C = C, V = V, log = log, MenuBridge = MenuBridg
         end
     end })
 
--- Keyboard bindings: defaults below, overridden by the "keybinds" table in storage (the launcher writes it while
--- the game is closed). A binding is text like "Alt+P", "Shift+Q" or "F6"; changes apply at the next game start.
-C.KEYBIND_DEFAULTS = { duty = "Alt+P", accept = "Alt+Y", stop = "Alt+R", finish = "Alt+X", transport = "Alt+T",
-    hud = "Alt+H", backup = "Alt+B", command = "Alt+G", lights = "Q", pattern = "Shift+Q" }
-function V.parse_bind(text: any): ({ key: string, alt: boolean, ctrl: boolean, shift: boolean })?
-    if type(text) ~= "string" then return nil end
-    local b = { key = "", alt = false, ctrl = false, shift = false }
-    for part in string.gmatch(text, "[^+]+") do
-        local u = string.upper(part)
-        if u == "ALT" then b.alt = true
-        elseif u == "CTRL" then b.ctrl = true
-        elseif u == "SHIFT" then b.shift = true
-        else b.key = u end
-    end
-    if b.key == "" then return nil end
-    return b
-end
-do
-    local saved = vise.storage.get("keybinds")
-    V.binds = {}
-    for name, def in C.KEYBIND_DEFAULTS do
-        local text = if type(saved) == "table" and type(saved[name]) == "string" then saved[name] else def
-        local b = V.parse_bind(text)
-        if b == nil then text, b = def, V.parse_bind(def) end
-        V.binds[name] = b
-        if C.CONTROLS[name] ~= nil then
-            C.CONTROLS[name][1] = text
-        end
-    end
-end
+-- Keyboard bindings are shared by the radio and the Windows launcher.
 local function now_s(): number
     local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
--- rising-edge check with exact modifiers; Shift counts for 0.3 s after release (it may be let go before the key is seen)
-function V.bind_hit(name: string): boolean
-    local b = V.binds[name]
-    if b == nil or not vise.input.just_pressed(b.key) then return false end
-    if b.alt ~= vise.input.is_down("ALT") or b.ctrl ~= vise.input.is_down("CTRL") then return false end
-    local shift = vise.input.is_down("SHIFT") or now_s() - (V.shift_t or -10) < 0.3
-    return b.shift == shift
-end
+require("leonida_patrol_controls")({ C = C, V = V, now_s = now_s })
 local function key_duty(): boolean return V.bind_hit("duty") end
 local function key_accept(): boolean return V.bind_hit("accept") end
 local function key_stop(): boolean return V.bind_hit("stop") end
@@ -3644,9 +3605,6 @@ local function key_transport(): boolean return V.bind_hit("transport") end
 local function key_hud(): boolean return V.bind_hit("hud") end
 -- Alt alone (tap and release without another key) = siren; see the tick below
 C.ALT_SIREN = true
-C.CHORD_KEYS = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U",
-    "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F1", "F2", "F3", "F4", "F5", "F6", "F7",
-    "F8", "F9", "F10", "F11", "F12" }
 V.alt_held, V.alt_used, V.alt_time = false, false, 0.0
 local function alt_tapped(): boolean
     local down = vise.input.is_down("ALT")
@@ -3699,6 +3657,7 @@ local function update_station_prompts(me: string)
             if type(p) ~= "table" or not p:exists() then
                 remove_prompt(p)
                 station_prompts[i] = GameUI.prompt_at(s.x, s.y, s.z, text, function()
+                    if V.radio_active() or V.panel ~= nil then return end
                     if on_duty then
                         V.want_locker = true
                     else
@@ -4518,25 +4477,29 @@ local function update_dispatch(dt: number)
         end
         return
     end
-    if covered or stop ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil or not callouts_enabled then
+    local requested = V.radio_force_dispatch == true
+    V.radio_force_dispatch = false
+    if (covered and not requested) or stop ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil or (not callouts_enabled and not requested) then
         return
     end
     next_callout -= dt
     if next_callout <= 0 then
-        local kind = V.pick_kind()
         local me = player_ped()
-        local place = if kind.far == false then nil else V.pick_call_place(me, kind.places, kind.require_place)
-        if kind.require_place and place == nil then
+        local kind, place = V.pick_kind(me)
+        if kind == nil or (kind.require_place and place == nil) then
             next_callout = 8
+            if requested then hint("CENTRAL", "Aucun lieu adapte a proximite. Demandez un autre appel.", 5) end
             return
         end
         offer = kind
         offer_timer = C.CALLOUT_ACCEPT_S
         V.offer_place = place
+        V.dispatch_rotation.record(kind, place)
+        log("dispatch rotation: " .. kind.id .. " at " .. (if place ~= nil then place.name else "local"))
         local kind_clip = V.voice_pick("kind_" .. offer.id, 1 + #(offer.more or {}))
         local variant = tonumber(string.match(kind_clip, "%d+$")) or 1
         local brief = if variant == 1 then offer.brief else offer.more[variant - 1]
-        if C.VOICE_LEN[kind_clip] == nil then
+        if not V.voice_has(kind_clip) then
             kind_clip = "kind_" .. offer.id
         end
         local where = V.area_of(me)
@@ -4549,7 +4512,7 @@ local function update_dispatch(dt: number)
         end
         -- stays until the call is taken or runs out (update_hud closes it)
         V.offer_toast = hint("DISPATCH: " .. string.upper(offer.title), brief, C.CALLOUT_ACCEPT_S,
-            { key = "accept", label = "Accepter l'appel" })
+            { key = "accept", label = "Accepter", secondary = { key = "decline", label = "Refuser" } })
         V.say({ V.voice_pick("intro"), kind_clip, "place_" .. where, V.voice_pick("ask") })
     end
 end
@@ -4602,6 +4565,106 @@ require("leonida_patrol_backupmenu")({ C = C, V = V, log = log, stop = function(
 require("leonida_patrol_screens")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end,
     on_duty = function() return on_duty end, vehicle_of = vehicle_of, get_xp = function() return xp end,
     screen = function() return screen_w, screen_h end })
+
+-- Unified police radio: all actions use the existing gameplay state and requests.
+require("leonida_patrol_radio")({ C = C, V = V, log = log, GameUI = GameUI,
+    vehicle_of = vehicle_of, valid = valid, distance = dist_between,
+    latest_message = function(): any return toasts[1] end,
+    offer_message = function(): any return V.offer_toast end,
+    available = function(me: string): boolean
+        return V.screen_shown ~= false and not is_dead(me)
+    end,
+    context = function(): any
+        local me = V.tick_me
+        local s = stop
+        local in_car = me ~= nil and vehicle_of(me) ~= nil
+        local interaction = if s ~= nil and s.stage == "stopped" then (if s.foot then "Parler a la personne" else "Parler au conducteur")
+            elseif V.scene_near ~= nil then "Parler au conducteur"
+            elseif V.shootout ~= nil and V.shootout.phase == "search" then "Securiser la scene / saisir les armes"
+            elseif not in_car and V.cop_near ~= nil then "Parler a l'agent"
+            else "Faire ranger le vehicule"
+        return {
+            duty = on_duty, swat = V.duty_mode == "swat", suspended = clock_s < V.suspended_until,
+            station = me ~= nil and near_station(me), in_car = in_car,
+            offer = offer ~= nil, offer_title = if offer ~= nil then offer.title else nil,
+            busy = s ~= nil or search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil,
+            pursuit = s ~= nil and not s.foot and s.stage == "pursuit", secure = V.can_secure(s),
+            partner = V.partner ~= nil, prisoners = #prisoners,
+            threat = V.threat ~= nil and V.threat.said,
+            threat_car = V.threat ~= nil and V.threat.s ~= nil and not V.threat.s.foot and not V.threat.s.driver_out,
+            interaction = interaction, callouts = callouts_enabled, hud = show_hud, icons = show_icons,
+            performance = vise.storage.get("measure_performance") == true,
+        }
+    end,
+    action = function(id: string, value: any, me: string): string?
+        if id == "duty" then want_duty = true
+        elseif id == "accept" then want_accept = true
+        elseif id == "decline" then V.want_decline = true
+        elseif id == "callout" then want_callout_now = true
+        elseif id == "mission" then V.test = { kind = value, label = value, dispatch = true }
+        elseif id == "end" then want_end = true
+        elseif id == "stop" then want_stop = true
+        elseif id == "command" then V.pick_n, V.want_command = value, true
+        elseif id == "transport" then want_transport = true
+        elseif id == "unit" then V.want_unit = value
+        elseif id == "service" then V.want_service = value
+        elseif id == "code" then V.radio_want = value
+        elseif id == "partner" and V.partner ~= nil then V.open_cop_menu(V.partner.ped)
+        elseif id == "dismiss" then V.want_dismiss = true
+        elseif id == "locker" then V.want_locker = true
+        elseif id == "armory" then V.open_store(me)
+        elseif id == "garage" then V.want_showroom = true
+        elseif id == "suspension" then V.want_clear_suspension = true
+        elseif id == "lights" then V.want_lights = true
+        elseif id == "siren" then V.want_siren = true
+        elseif id == "pattern" then V.want_pattern = true
+        elseif id == "help" then V.controls_want = true
+        elseif id == "language" then
+            V.want_language = value
+            return "Langue appliquee."
+        elseif id == "preset" then return V.binding_layout(value)
+        elseif id == "reset" then return V.reset_bindings()
+        elseif id == "toggle" then
+            if value == "callouts" then
+                callouts_enabled = not callouts_enabled
+                vise.storage.set("callouts_enabled", callouts_enabled)
+            elseif value == "voice" then
+                V.voice_enabled = not V.voice_enabled
+                vise.storage.set("dispatch_voice", V.voice_enabled)
+                if not V.voice_enabled then V.voice_queue = {} end
+            elseif value == "chatter" then
+                V.radio_chatter = not V.radio_chatter
+                vise.storage.set("radio_chatter", V.radio_chatter)
+            elseif value == "hud" then
+                show_hud = not show_hud
+                vise.storage.set("show_hud", show_hud)
+            elseif value == "yield" then
+                C.YIELD_ON = not C.YIELD_ON
+                vise.storage.set("yield_traffic", C.YIELD_ON)
+            elseif value == "uniform" then
+                V.uniform_enabled = not V.uniform_enabled
+                vise.storage.set("uniform_on_duty", V.uniform_enabled)
+                if V.uniform_enabled and V.morph_enabled then
+                    V.morph_enabled = false
+                    vise.storage.set("morph_on_duty", false)
+                end
+            elseif value == "suspects" then
+                C.SUSPECT_OWN = not C.SUSPECT_OWN
+                vise.storage.set("own_suspects", C.SUSPECT_OWN)
+            elseif value == "icons" then
+                show_icons = not show_icons
+                vise.storage.set("show_station_icons", show_icons)
+            elseif value == "animals" then
+                V.animal_filter = not V.animal_filter
+                vise.storage.set("animal_filter", V.animal_filter)
+            elseif value == "performance" then
+                vise.storage.set("measure_performance", vise.storage.get("measure_performance") ~= true)
+                return "Journal de performances : applique au prochain lancement."
+            end
+            return "Parametre enregistre."
+        end
+        return nil
+    end })
 
 -- First tasks for new players: lib/leonida_patrol_intro.luau
 require("leonida_patrol_intro")({ C = C, V = V, log = log, hint = hint, on_duty = function() return on_duty end,
@@ -4665,7 +4728,7 @@ local function update_hud(me: string)
             h.alert_text = if h.alert then "PURSUIT" else nil
             if s.stage == "stopped" then
                 -- the game's TALK prompt is out of reach on tall cars (trucks): the stop key talks too
-                h.prompt = { key = "stop", label = if s.foot then "Parler a la personne" else "Parler au conducteur" }
+                h.prompt = { key = if V.pad and vehicle_of(me) == nil then "talk" else "stop", label = if s.foot then "Parler a la personne" else "Parler au conducteur" }
                 h.prompt2 = V.command_prompt() or { key = "finish", label = "Terminer le controle" }
             else
                 h.prompt = { key = "finish", label = "Terminer le controle" }
@@ -4713,16 +4776,16 @@ local function update_hud(me: string)
             end
             h.alert = true
             h.alert_text = string.format("APPEL EN ATTENTE  %d S", math.ceil(offer_timer))
-            h.prompt = { key = "accept", label = "Accepter l'appel" }
+            h.prompt = { key = "accept", label = "Accepter" }
         else
             table.insert(lines, "Patrouille. " .. ctl("stop") .. " arrete la voiture devant vous.")
             h.head = if V.duty_mode == "swat" then "PATROUILLE SWAT" else "EN PATROUILLE"
             if V.cop_near ~= nil then
                 h.status = "Un agent se trouve a proximite"
-                h.prompt = { key = "stop", label = "Parler a l'agent" }
+                h.prompt = { key = if V.pad then "talk" else "stop", label = "Parler a l'agent" }
             else
                 h.status = "Faites ranger le vehicule devant vous"
-                h.prompt = { key = "stop", label = "Faire ranger" }
+                h.prompt = { key = "radio", label = "Ouvrir la radio" }
             end
         end
         if #prisoners > 0 then
@@ -4759,6 +4822,7 @@ function V.run_test(me: string)
     if t.dispatch or t.mood == "far" or kind.require_place then
         local place = V.pick_call_place(me, kind.places, kind.require_place)
         if place ~= nil then
+            V.dispatch_rotation.record(kind, place)
             V.begin_respond(me, kind, place)
             return
         end
@@ -5016,6 +5080,24 @@ V.tick_body = function(dt: number)
         V.close_showroom(false, true)
     end
 
+    if V.want_language ~= nil then
+        local id = V.want_language
+        V.want_language = nil
+        if V.locale.select(id) then
+            V.locale_changed = true
+            for _, prompt in station_prompts do remove_prompt(prompt) end
+            station_prompts = {}
+            if stop ~= nil and stop.prompt then remove_prompt(stop.prompt); stop.prompt = nil end
+            for _, toast in toasts do
+                if toast.body ~= nil then
+                    toast.lines = V.locale.wrap(V.locale.text(toast.body), C.TOAST_WRAP)
+                    local cached: any = toast
+                    cached.lines_text, cached.wrap_key = nil, nil
+                end
+            end
+            hint("RADIO", "Langue appliquee.", 5)
+        end
+    end
     if V.menu_build() then
         return -- a menu page was built: that is enough work for one tick
     end
@@ -5041,54 +5123,61 @@ V.tick_body = function(dt: number)
         end
     end
     MT.lap("menu")
-    -- keys work even before natives are ready; they only queue work
-    if key_duty() then want_duty = true end
-    if pad_chord("DPAD_DOWN") then V.want_pad_duty = true end
-    -- a pending dispatch call is taken with a single D-pad Right press
-    -- (only while one is waiting, so the game keeps D-pad Right otherwise)
-    local plain_right = offer ~= nil and V.show == nil and not vise.input.pad_is_down("LB")
-        and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("DPAD_RIGHT")
-    if key_accept() or pad_chord("DPAD_RIGHT") or plain_right then want_accept = true end
-    -- pull over: D-pad Left alone while on duty. LB + D-pad Up still works.
-    -- a menu the game closed by itself leaves talk_open set: that must not block the key for good
-    local menu_really_open = V.talk_open and (GameUI.is_menu_open() or V.cop_menu_open)
-    V.backup_menu_keys(on_duty)
-    local plain_left = on_duty and V.show == nil and not menu_really_open and not vise.input.pad_is_down("LB")
-        and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("DPAD_LEFT")
-    if V.up_held(on_duty and V.show == nil and V.panel == nil and not menu_really_open)
-        and not V.ui_busy and not GameUI.is_menu_open() then
-        V.want_backup = true
+    -- A focused menu owns its input. In particular a radio direction/validation must never also invoke a gameplay shortcut.
+    local menu_busy = V.radio_active() or V.panel ~= nil or V.show ~= nil or V.bk ~= nil
+        or V.ui_busy or GameUI.is_menu_open()
+    local radio_key = V.bind_hit("radio")
+    local radio_pad = pad_chord("DPAD_DOWN")
+    if on_duty and offer ~= nil and (not menu_busy or V.radio_shortcuts()) then
+        local plain_right = not vise.input.pad_is_down("LB") and not vise.input.pad_is_down("RB")
+            and vise.input.pad_just_pressed("DPAD_RIGHT")
+        if V.bind_hit("decline") or pad_chord("DPAD_LEFT") then
+            V.want_decline = true
+        elseif key_accept() or pad_chord("DPAD_RIGHT") or plain_right then
+            want_accept = true
+        end
     end
-    if key_stop() or pad_chord("DPAD_UP") or plain_left then want_stop = true end
-    if key_end() or pad_chord("DPAD_LEFT") then want_end = true end
-    if key_transport() or pad_chord_rb("DPAD_RIGHT") then want_transport = true end
-    if V.key_backup() and on_duty then V.want_backup = true end
-    -- command button: X on the pad (only while a gun is pointed at somebody), Alt+G on the keyboard
-    if on_duty and V.show == nil and (key_command() or (V.threat ~= nil and not vise.input.pad_is_down("LB")
-            and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("X"))) then
-        V.want_command = true
-    end
-    -- Q = lights only, Alt tapped alone = siren (both only inside a vehicle, so on foot they do nothing)
-    local siren_tap = alt_tapped()
-    if vise.input.is_down("SHIFT") then V.shift_t = now_s() end
-    local in_car = V.tick_me ~= nil and vehicle_of(V.tick_me) ~= nil
-    if in_car then
-        if V.bind_hit("pattern") then V.want_pattern = true
-        elseif V.bind_hit("lights") then V.want_lights = true end
-    end
-    if pad_chord_rb("DPAD_UP") then V.want_lights = true end
-    -- Alt tap = siren (see V.siren_job below: flag toggle + light pattern in sequence, to start the game's siren audio)
-    if (C.ALT_SIREN and siren_tap and (V.tick_me ~= nil and vehicle_of(V.tick_me) ~= nil)) or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
-    if V.panel ~= nil or V.bk ~= nil then -- a full panel or the backup menu is open: its buttons are not ours
-        want_accept, want_stop, want_end, want_transport = false, false, false, false
-        V.want_backup, V.want_lights, V.want_siren, V.want_command, V.want_pattern = false, false, false, false, false
-    elseif vise.input.pad_just_pressed("L3") then
-        V.l3_taps += 1
-        V.l3_timer = C.DOUBLE_TAP_S
-    end
-    if key_hud() then
-        show_hud = not show_hud
-        vise.storage.set("show_hud", show_hud)
+    if not menu_busy and (radio_key or radio_pad) then
+        V.radio_request = true
+        V.radio_request_pad = radio_pad
+    elseif not menu_busy then
+        if key_duty() then want_duty = true end
+        local plain_left = on_duty and not vise.input.pad_is_down("LB")
+            and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("DPAD_LEFT")
+        if V.up_held(on_duty) then V.want_backup = true end
+        if key_stop() or pad_chord("DPAD_UP") or plain_left then want_stop = true end
+        if on_duty and not vise.input.pad_is_down("LB") and not vise.input.pad_is_down("RB")
+            and vise.input.pad_just_pressed("Y") then
+            V.want_talk_y = true
+        end
+        if key_end() or (offer == nil and pad_chord("DPAD_LEFT")) then want_end = true end
+        if key_transport() or pad_chord_rb("DPAD_RIGHT") then want_transport = true end
+        if V.key_backup() and on_duty then V.want_backup = true end
+        if on_duty and (key_command() or (V.threat ~= nil and not vise.input.pad_is_down("LB")
+                and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("X"))) then
+            V.want_command = true
+        end
+        local siren_tap = alt_tapped()
+        if vise.input.is_down("SHIFT") then V.shift_t = now_s() end
+        local in_car = V.tick_me ~= nil and vehicle_of(V.tick_me) ~= nil
+        if in_car then
+            if V.bind_hit("pattern") then V.want_pattern = true
+            elseif V.bind_hit("lights") then V.want_lights = true end
+        end
+        if pad_chord_rb("DPAD_UP") then V.want_lights = true end
+        if (C.ALT_SIREN and siren_tap and in_car) or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
+        if vise.input.pad_just_pressed("L3") then
+            V.l3_taps += 1
+            V.l3_timer = C.DOUBLE_TAP_S
+        end
+        if key_hud() then
+            show_hud = not show_hud
+            vise.storage.set("show_hud", show_hud)
+        end
+    else
+        V.alt_held, V.alt_used = vise.input.is_down("ALT"), true
+        V.up_held(false)
+        V.backup_menu_keys(on_duty)
     end
 
     if not vise.native.available() then
@@ -5108,6 +5197,7 @@ V.tick_body = function(dt: number)
     if me == nil then
         return
     end
+    if on_duty then V.keep_duty_protection(me, step) end
     V.update_teleport(me, step) -- works on and off duty (the menu click is handled here)
     V.update_group(me, step) -- the partner (or the F4 test officer) in the player's ped group
 
@@ -5142,6 +5232,16 @@ V.tick_body = function(dt: number)
     end
     MT.lap("kit_state")
     V.update_screens(me, step)
+    V.radio_tick(me, step)
+    if V.radio_request then
+        V.radio_request = false
+        local from_pad = V.radio_request_pad
+        V.radio_request_pad = false
+        if not V.open_radio() then
+            if from_pad then V.want_pad_duty = true
+            else hint("RADIO", "Radio indisponible pour le moment. Fermez les autres menus.", 3) end
+        end
+    end
     V.update_closeup(me, step) -- before the off-duty return: it has to put the camera back
     V.update_intro(me, step)
     if V.card_error ~= nil then
@@ -5149,14 +5249,20 @@ V.tick_body = function(dt: number)
         V.card_error = nil
     end
     if V.card ~= nil and (stop == nil or stop.record ~= V.card.rec) then
-        V.card = nil
+        local scene_card = false
+        if V.scene ~= nil then
+            for _, actor in V.scene.actors do
+                if actor.rec == V.card.rec then scene_card = true; break end
+            end
+        end
+        if not scene_card then V.card = nil end
     end
     if V.stop_page ~= nil and not V.ui_busy then
         V.stop_page = nil -- closed by the kit (B on the main page)
         V.talk_open = false
     end
 
-    if V.menu_next ~= nil and not GameUI.is_menu_open() then
+    if V.menu_next ~= nil and V.panel == nil and not GameUI.is_menu_open() then
         local open_next = V.menu_next
         V.menu_next = nil
         open_next()
@@ -5230,8 +5336,7 @@ V.tick_body = function(dt: number)
     if V.post_morph_timer >= 0 then
         V.post_morph_timer -= step
         if V.post_morph_timer < 0 and on_duty then
-            call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true)
-            call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
+            V.keep_duty_protection(me, 0, true)
             issue_duty_kit(me)
         end
     end
@@ -5506,7 +5611,7 @@ V.tick_body = function(dt: number)
             end
         end
     end
-    if V.duty_menu_open and not GameUI.is_menu_open() then
+    if V.duty_menu_open and not V.radio_active() and not GameUI.is_menu_open() then
         V.duty_menu_open, V.talk_open = false, false
     end
     if V.duty_mode_pick ~= nil then
@@ -5522,6 +5627,12 @@ V.tick_body = function(dt: number)
 
     MT.lap("siren_stations")
     if on_duty then
+        if V.want_talk_y then
+            V.want_talk_y = false
+            if V.radio_quick_talk(me, stop, V.scene_near, V.cop_near) then
+                call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, 0xCEFD9220, false)
+            end
+        end
         if V.test ~= nil then
             V.run_test(me)
         end
@@ -5529,9 +5640,20 @@ V.tick_body = function(dt: number)
             want_callout_now = false
             if stop == nil and offer == nil then
                 next_callout = 0
+                V.radio_force_dispatch = V.radio_active()
             end
         end
-        if want_accept then
+        if V.want_decline then
+            V.want_decline, want_accept = false, false
+            if offer ~= nil then
+                offer, V.offer_place = nil, nil
+                offer_timer = 0
+                next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+                if V.offer_toast ~= nil then V.offer_toast.expires = clock_s; V.offer_toast = nil end
+                hint("CENTRAL", "10-4, appel reaffecte a une autre unite.", 4)
+                V.say({ V.voice_pick("gone") })
+            end
+        elseif want_accept then
             want_accept = false
             accept_offer(me)
         end
@@ -5542,7 +5664,7 @@ V.tick_body = function(dt: number)
                 -- the game's TALK prompt hangs over the driver and is out of reach in tall
                 -- cars (trucks, 2026-12-11), so the stop key opens the talk menu as well
                 -- a menu the game closed by itself leaves talk_open behind: heal it
-                if V.talk_open and not GameUI.is_menu_open() and not V.cop_menu_open then
+                if V.talk_open and not V.radio_active() and not GameUI.is_menu_open() and not V.cop_menu_open then
                     log("talk menu: flag was stuck, menu not open; reset")
                     V.talk_open = false
                 end
@@ -5583,6 +5705,11 @@ V.tick_body = function(dt: number)
                 next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
             elseif V.shootout ~= nil then
                 V.clear_shootout(me, "Vous avez quitte l'intervention.")
+            elseif search ~= nil or V.sp ~= nil then
+                search = nil
+                V.cancel_spawn_suspect()
+                next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
+                hint("CENTRAL", "Recherche annulee.", 4)
             end
         end
         if want_transport then
@@ -5594,8 +5721,7 @@ V.tick_body = function(dt: number)
         slow_accum += step
         if slow_accum > 2 then
             slow_accum = 0
-            call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
-            V.join_police(me, true) -- again after a morph, respawn or reload
+            V.join_police(me, true) -- restore relationship and story flags after a morph or reload
         end
 
         -- lethal force check: remember when the player last fired
@@ -5649,6 +5775,7 @@ V.tick_body = function(dt: number)
             hint("PATROUILLE", "Vous n'etes pas en service. Prenez d'abord votre service (" .. ctl("duty") .. ").", 4)
         end
         want_accept, want_stop, want_end, want_transport, want_callout_now = false, false, false, false, false
+        V.want_decline, V.radio_force_dispatch, V.want_talk_y = false, false, false
     end
 
     V.update_shootout(me, step)
@@ -5756,11 +5883,13 @@ vise.ui.on_hud(function()
     if V.screen_shown == false or V.hud_frames > 90 then -- 0.5.0 ticks come in bursts (33-45 Hz, stalls): 20 frames hid the HUD between ticks
         return
     end
+    V.locale.flush_overlay()
     if V.show ~= nil then
         V.draw_showroom() -- only the fallback renderer draws here; the kit owns its own frame
         return
     end
     V.draw_store_images() -- before ui_busy: the full-screen store is a focused kit panel
+    if V.radio_draw_panel(screen_w, screen_h) then return end
     if V.ui_busy then
         return -- the stop page covers the screen; its card shows the results
     end
@@ -5773,7 +5902,7 @@ vise.ui.on_hud(function()
         if not kit then
             local text_w = #icon.label * 7
             vise.ui.draw_rect(icon.x - text_w / 2 - 5, icon.y + 2, text_w + 10, 18, 0.03, 0.06, 0.16, 0.7, 4.0)
-            vise.ui.draw_text(icon.x - text_w / 2, icon.y + 3, icon.label, 1, 1, 1, 1)
+            V.locale.overlay.draw_text(icon.x - text_w / 2, icon.y + 3, icon.label, 1, 1, 1, 1)
         end
     end
 
@@ -5784,7 +5913,7 @@ vise.ui.on_hud(function()
         vise.ui.draw_rect(sd.x - 4, sd.y - 17, 8, 8, 1, 1, 1, 0.95, 2.0)
         local w = #sd.label * 7
         vise.ui.draw_rect(sd.x - w / 2 - 5, sd.y + 2, w + 10, 18, 0.35, 0.03, 0.03, 0.8, 4.0)
-        vise.ui.draw_text(sd.x - w / 2, sd.y + 3, sd.label, 1, 1, 1, 1)
+        V.locale.overlay.draw_text(sd.x - w / 2, sd.y + 3, sd.label, 1, 1, 1, 1)
     end
 
     if kit then
@@ -5794,18 +5923,23 @@ vise.ui.on_hud(function()
     local ty = 260 + (if show_hud and #hud_lines > 0 then 24 + #hud_lines * 20 else 0)
     for _, t in toasts do
         if t.expires > clock_s and (V.show == nil or t ~= V.offer_toast) then
-            local th = 34 + #t.lines * 18 + (if t.prompt ~= nil then 18 else 0)
+            local th = 34 + #t.lines * 18 + (if t.prompt ~= nil then (if t.prompt.secondary ~= nil then 36 else 18) else 0)
             vise.ui.draw_rect(24, ty, 420, th, 0.03, 0.06, 0.16, 0.85, 6.0)
             vise.ui.draw_rect(24, ty, 4, th, 0.95, 0.75, 0.25, 1.0, 2.0)
-            vise.ui.draw_text(38, ty + 7, V.display_toast_title(t.title), 0.98, 0.8, 0.35, 1.0)
+            V.locale.overlay.draw_text(38, ty + 7, V.display_toast_title(t.title), 0.98, 0.8, 0.35, 1.0)
             for i, line in t.lines do
-                vise.ui.draw_text(38, ty + 9 + i * 18, line, 0.92, 0.94, 1.0, 1.0)
+                V.locale.overlay.draw_text(38, ty + 9 + i * 18, line, 0.92, 0.94, 1.0, 1.0)
             end
             local p = t.prompt
             local c = if p ~= nil then C.CONTROLS[p.key] else nil
             if p ~= nil and c ~= nil then
-                vise.ui.draw_text(38, ty + 9 + (#t.lines + 1) * 18, (if V.pad then c[2] else c[1]) .. ": " .. p.label,
+                V.locale.overlay.draw_text(38, ty + 9 + (#t.lines + 1) * 18, (if V.pad then c[2] else c[1]) .. ": " .. p.label,
                     0.98, 0.8, 0.35, 1.0)
+                local secondary = p.secondary
+                if secondary ~= nil then
+                    V.locale.overlay.draw_text(38, ty + 9 + (#t.lines + 2) * 18, ctl(secondary.key) .. ": " .. secondary.label,
+                        0.98, 0.8, 0.35, 1.0)
+                end
             end
             ty += th + 8
         end
@@ -5826,7 +5960,7 @@ vise.ui.on_hud(function()
         elseif string.sub(line, 1, 8) == "PURSUIT:" or string.sub(line, 1, 9) == "DISPATCH:" then
             r, g, b = 1.0, 0.45, 0.4
         end
-        vise.ui.draw_text(x + 14, y + 7 + (i - 1) * 20, line, r, g, b, 1.0)
+        V.locale.overlay.draw_text(x + 14, y + 7 + (i - 1) * 20, line, r, g, b, 1.0)
     end
 end)
 
