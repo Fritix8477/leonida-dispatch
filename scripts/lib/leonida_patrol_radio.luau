@@ -15,14 +15,15 @@ return function(M: any)
         central = "CENTRAL ET MISSIONS", citizen = "INTERACTION CITOYEN",
         support = "RENFORTS ET SECOURS", duty = "SERVICE ET EQUIPEMENT",
         vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER",
-        missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES",
+        missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", transmissions = "TRANSMISSIONS RADIO",
     }
-    local parents = { languages = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen" }
+    local parents = { languages = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
     local transition_allowed = false
     local expected_dialog = false
     local processing_dialog = false
     local active: any = nil
     local pending: any = nil
+    local transmissions = {}
 
     local binding_rows = {
         { "radio", "Ouvrir la radio" }, { "duty", "Prendre / quitter le service" },
@@ -54,7 +55,14 @@ return function(M: any)
                 row("Choisir une mission", "page", "Catalogue des interventions de votre service.", s.duty and not s.busy and not s.offer, "missions"),
                 row("Terminer l'intervention", "end", "Cloturer ou abandonner l'intervention en cours.", s.duty and s.busy),
                 row("Codes radio", "page", "Statut, code 4, disponible, bien recu.", s.duty, "codes"),
+                row(if V.radio_hold_dispatch then "Se declarer disponible" else "Se declarer occupe", "availability", "Suspendre ou reprendre les nouveaux appels automatiques.", s.duty and not s.busy and not s.offer),
+                row("Historique radio", "page", "Relire les dernieres transmissions du central et des unites.", s.duty, "transmissions"),
             }
+        elseif category == "transmissions" then
+            local list = {}
+            for _,t in transmissions do table.insert(list,row(t.body,"read_transmission",t.body,true,t.body)) end
+            if #list==0 then table.insert(list,row("Aucune transmission", "read_transmission", "Les messages recents apparaitront ici.", false)) end
+            return list
         elseif category == "missions" then
             local list = {}
             for _, k in C.CALLOUTS do
@@ -92,6 +100,12 @@ return function(M: any)
                 row("Ambulance", "service", "Demander une assistance medicale.", s.duty, "ems"),
                 row("Depanneuse", "service", "Faire enlever un vehicule.", s.duty, "tow"),
                 row("Transport de detenus", "transport", "Demander un vehicule de transport.", s.duty and s.prisoners > 0),
+                row("Renfort SWAT", "unit", "Une unite tactique NOOSE vient en renfort.", s.duty, "swat"),
+                row("Soutien aerien", "air", "Demander un helicoptere pour suivre le suspect.", s.duty and s.pursuit),
+                row("Barrage avec herses", "roadblock", "Installer un barrage sur la route du suspect.", s.duty and s.pursuit and V.roadblock==nil, "auto"),
+                row("Poser une herse", "roadblock", "Deployer une herse devant vous, a pied.", s.duty and not s.in_car and V.roadblock==nil, "manual"),
+                row("Retirer le barrage", "roadblock_clear", "Retirer les herses et les equipements du barrage.", s.duty and V.roadblock~=nil),
+                row("Liberer les renforts", "dismiss_units", "Renvoyer les unites de police et le soutien aerien.", s.duty),
             }
         elseif category == "duty" then
             return {
@@ -341,13 +355,9 @@ return function(M: any)
         return V.locale ~= nil and V.locale.current() == "zh-CN"
     end
 
-    local function paint(p: any, is_top: boolean)
-        if not is_top then return end
+    local function paint_radio(p: any, detailed: boolean)
         local d = UI().draw
-        -- Dispatch and citizen responses use their original bottom-centre HUD
-        -- notification, before other native sprites can exhaust the frame budget.
-        if V.draw_radio_toast ~= nil then V.draw_radio_toast(p.toast) end
-        if native_radio() then
+        do
             local scale = math.min(d.height() / 1080, d.width() / 900, 1)
             local x, y = d.width() - 364 * scale - 24 * scale, math.max(36, (d.height() - 506 * scale) / 2 - 35 * scale)
             local function box(rx, ry, rw, rh, color) d.rect(x + rx * scale, y + ry * scale, rw * scale, rh * scale, color) end
@@ -356,7 +366,19 @@ return function(M: any)
                     V.put(value, x + rx * scale, y + ry * scale, size * scale, "condensed", color, nil, if max_width then max_width * scale else nil)
                 end
             end
-            render(p, box, text, true)
+            render(p, box, text, not detailed)
+        end
+    end
+
+    local function paint(p: any, is_top: boolean)
+        if not is_top then return end
+        local d = UI().draw
+        -- Notifications and documents continue to use their existing game HUD.
+        if V.draw_radio_toast ~= nil then V.draw_radio_toast(p.toast) end
+        if V.own_ui_ready ~= nil and V.own_ui_ready() then
+            V.record(paint_radio, p, true)
+        elseif native_radio() then
+            paint_radio(p, false)
         end
         -- Keep the original document card separate from the radio. A long result
         -- has priority; the card can appear as soon as the sprite budget permits.
@@ -371,6 +393,10 @@ return function(M: any)
     end
 
     function V.radio_message(t: any)
+        if t.body~=nil and (t.title=="RADIO" or t.title=="DISPATCH" or t.title=="CENTRAL" or t.title=="PURSUIT") then
+            table.insert(transmissions,1,{title=t.title,body=t.body})
+            if #transmissions>15 then table.remove(transmissions) end
+        end
         if active ~= nil and V.panel == active and (processing_dialog or active.dialog == nil) then
             if t.prompt == nil then store_response(active, t) end
         end
@@ -379,7 +405,7 @@ return function(M: any)
     function V.radio_draw_panel(w: number, h: number): boolean
         local p = active
         if p == nil or V.panel ~= p then return false end
-        if native_radio() then return true end
+        if native_radio() or (V.own_ui_ready ~= nil and V.own_ui_ready()) then return true end
         local scale = math.clamp(math.min(h / 1080, w / 1500), 0.8, 1.15)
         local x, y = w - 388 * scale, math.max(32, (h - 506 * scale) / 2 - 35 * scale)
         local ui = M.overlay or vise.ui

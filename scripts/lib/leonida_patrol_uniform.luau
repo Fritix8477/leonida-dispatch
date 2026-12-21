@@ -56,17 +56,163 @@ return function(M: any)
         { name = "KC Patrol",
             m = "0x5F3CE8B799B5FDBD", -- vise-validate: model-hash
             f = "0x3B070EE77EACCE7E" }, -- vise-validate: model-hash
-        { name = "Key Lento Marine",
+        { name = "Key Lento Marine", vest = true,
             m = "0x22E42094ED6623D4", -- vise-validate: model-hash
             f = "0x771F3F79D38015C0" }, -- vise-validate: model-hash
-        { name = "NOOSE SWAT - lourd",
+        { name = "NOOSE SWAT - lourd", tac = true,
             m = "0xE30935864A8FDB5A", -- vise-validate: model-hash
             f = "0xE30935864A8FDB5A" }, -- vise-validate: model-hash
         -- Both SWAT model hashes are in the VISE 0.9.0 police catalogue.
-        { name = "NOOSE SWAT - leger", swat_only = true,
+        { name = "NOOSE SWAT - leger", swat_only = true, tac = true,
             m = "0xF3DE794C9BFD8990", -- vise-validate: model-hash
             f = "0xF3DE794C9BFD8990" }, -- vise-validate: model-hash
+        { name = "Leonard Sheriff Patrol",
+            m = "0xB626FC185E068812", -- vise-validate: model-hash
+            f = "0x51E85DCDE2E476A1" }, -- vise-validate: model-hash
+        { name = "Leonard Sheriff Patrol 2",
+            m = "0x95B5EA049863CC93", -- vise-validate: model-hash
+            f = "0xC3710A826B814AD4" }, -- vise-validate: model-hash
+        { name = "Leonard Sheriff Marine", vest = true,
+            m = "0x3242BDE393884576", -- vise-validate: model-hash
+            f = "0xC98208540E810ABA" }, -- vise-validate: model-hash
+        { name = "Leonard Sheriff Pilot",
+            m = "0x43AAF17438E2447F" }, -- vise-validate: model-hash
+        { name = "Hamlet Patrol",
+            m = "0x14D45C85EF35F23E", -- vise-validate: model-hash
+            f = "0xCD6DE0990EEE91C2" }, -- vise-validate: model-hash
+        { name = "Hamlet Patrol 2",
+            m = "0xEAF0F93068C22048", -- vise-validate: model-hash
+            f = "0x2B13D818F3E5E50D" }, -- vise-validate: model-hash
+        { name = "Vice City Patrol",
+            m = "0x905A787467808668", -- vise-validate: model-hash
+            f = "0xD7514B926F90F07D" }, -- vise-validate: model-hash
+        { name = "Vice City Bike",
+            m = "0xB16CFC6294DBBBDC", -- vise-validate: model-hash
+            f = "0xDFF477347FAC5072" }, -- vise-validate: model-hash
+        { name = "Vice City Pilot",
+            m = "0x7D2042290C6283EF" }, -- vise-validate: model-hash
+        { name = "Vice Beach Patrol",
+            m = "0x94158A5F6B0C450A", -- vise-validate: model-hash
+            f = "0x1A9F44711FCC6BCE" }, -- vise-validate: model-hash
+        { name = "Vice Beach Patrol 2",
+            m = "0x0BAF7D0D002F6FFE", -- vise-validate: model-hash
+            f = "0x104FC936332E200B" }, -- vise-validate: model-hash
+        { name = "Vice Beach Bike",
+            m = "0x7B01DF1013D9F4D7", -- vise-validate: model-hash
+            f = "0xEF6B3FFB9C2FC569" }, -- vise-validate: model-hash
+        { name = "Vice Beach Shore",
+            m = "0x5E3EA50245DD7619", -- vise-validate: model-hash
+            f = "0xF9F15F93B83EE75D" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Patrol",
+            m = "0x201899B2A249F0FC", -- vise-validate: model-hash
+            f = "0x1DBEF8DDE258D670" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Bike",
+            m = "0x72C8F87830F72363", -- vise-validate: model-hash
+            f = "0x83D0A21E7FFBCD25" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Marine", vest = true,
+            m = "0x2078E097D8983D22", -- vise-validate: model-hash
+            f = "0xBFD119ED676ED92E" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Pilot",
+            m = "0xE666670D0D0827CF" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Airport",
+            m = "0x0919D05FDCAF3819", -- vise-validate: model-hash
+            f = "0x8D0AB576048238D2" }, -- vise-validate: model-hash
+        { name = "Vice-Dade Airport Tac", tac = true,
+            m = "0xA18BA334EBDA2C28" }, -- vise-validate: model-hash
+        { name = "Port Gellhorn Patrol",
+            m = "0xABF1E9208E7F21EA", -- vise-validate: model-hash
+            f = "0x21ADA89B44B3B02C" }, -- vise-validate: model-hash
+        { name = "Port Gellhorn Patrol 2",
+            m = "0x9A48388B0AD1E29F", -- vise-validate: model-hash
+            f = "0x420981563ABB7F00" }, -- vise-validate: model-hash
+        { name = "Port Gellhorn Marine", vest = true,
+            m = "0xDAAC0EF73E8C7CE7", -- vise-validate: model-hash
+            f = "0x76A541AB1FD878B1" }, -- vise-validate: model-hash
+        { name = "Ambrosia Patrol",
+            m = "0xFB38739E1536B27F", -- vise-validate: model-hash
+            f = "0xE0D227A44387B3E9" }, -- vise-validate: model-hash
+        { name = "Ambrosia Marine", vest = true,
+            m = "0xB6CC503E51E60839", -- vise-validate: model-hash
+            f = "0x5EAA8DB4E0D4C9EB" }, -- vise-validate: model-hash
+        { name = "KC Patrol 2",
+            m = "0x291D791AC94A7815", -- vise-validate: model-hash
+            f = "0xCD43F95909C75EBE" }, -- vise-validate: model-hash
+        { name = "KC Marine", vest = true,
+            m = "0x4F0306372E5CB13C", -- vise-validate: model-hash
+            f = "0x94D07EF2A436A0D3" }, -- vise-validate: model-hash
+        { name = "KC Pilot",
+            m = "0xE101F0C412D99452" }, -- vise-validate: model-hash
+        { name = "Belville Patrol",
+            m = "0xD958FF6A147A4DFC", -- vise-validate: model-hash
+            f = "0x6B3726AE056E0A24" }, -- vise-validate: model-hash
+        { name = "Belville Patrol 2",
+            m = "0x98DE1B2A94C0E721", -- vise-validate: model-hash
+            f = "0x3FE601453841B7C1" }, -- vise-validate: model-hash
+        { name = "Capri Patrol",
+            m = "0x350EEC4E368CD615", -- vise-validate: model-hash
+            f = "0x9FE46B49F4D9A5EA" }, -- vise-validate: model-hash
+        { name = "Capri Patrol 2",
+            m = "0x2E713F3A837DDE71", -- vise-validate: model-hash
+            f = "0xED75019EC9F6E151" }, -- vise-validate: model-hash
+        { name = "Capri Marine", vest = true,
+            m = "0xD65CE02A47B24B92", -- vise-validate: model-hash
+            f = "0x9DF406F147147EED" }, -- vise-validate: model-hash
+        { name = "Waning Sands Patrol",
+            m = "0xBC5F27FD146C4DC7", -- vise-validate: model-hash
+            f = "0x1D37423FBF83F041" }, -- vise-validate: model-hash
+        { name = "LX Patrol",
+            m = "0x19BB042A267E2A4F", -- vise-validate: model-hash
+            f = "0x8B7C3775D51AD4D4" }, -- vise-validate: model-hash
+        { name = "LX Patrol 2",
+            m = "0x59D92C7037B22B6B", -- vise-validate: model-hash
+            f = "0x04A809E3AC04CBC5" }, -- vise-validate: model-hash
+        { name = "LX Marine", vest = true,
+            m = "0x02DB487381E8C063", -- vise-validate: model-hash
+            f = "0x40F1169CCD744A82" }, -- vise-validate: model-hash
+        { name = "LX Pilot",
+            m = "0x887D7A6490884A6D" }, -- vise-validate: model-hash
+        { name = "LX Tactical", tac = true,
+            m = "0xC92A7B24E3281567" }, -- vise-validate: model-hash
+        { name = "MC Patrol",
+            m = "0x16073856C0BAC7F1", -- vise-validate: model-hash
+            f = "0x027E03FE868F7130" }, -- vise-validate: model-hash
+        { name = "MC Patrol 2",
+            m = "0xFCD7E3A6DE7A1CA3", -- vise-validate: model-hash
+            f = "0xD76B8C486AFE330F" }, -- vise-validate: model-hash
+        { name = "MC Marine", vest = true,
+            m = "0x40B1153DD19CB3BD", -- vise-validate: model-hash
+            f = "0x2B5D69DD7DEC6241" }, -- vise-validate: model-hash
+        { name = "MC Pilot",
+            m = "0xF77B9AF8AFF2D484" }, -- vise-validate: model-hash
+        { name = "WB Patrol",
+            m = "0xE91A0B195DB4537F", -- vise-validate: model-hash
+            f = "0x72EAD83E260C5ACE" }, -- vise-validate: model-hash
+        { name = "WB Patrol 2",
+            m = "0x0956BA27F24BBCB1", -- vise-validate: model-hash
+            f = "0x2521655E94E6119F" }, -- vise-validate: model-hash
+        { name = "Coast Guard",
+            m = "0x7C1609848CA49D85", -- vise-validate: model-hash
+            f = "0x12CD96FF8452592A" }, -- vise-validate: model-hash
+        { name = "Coast Guard Boat", vest = true,
+            m = "0xD69B14668E2B5676" }, -- vise-validate: model-hash
+        { name = "Coast Guard Tac", tac = true,
+            m = "0x7836282484C64B0B" }, -- vise-validate: model-hash
+        { name = "Coast Guard Heavy", tac = true,
+            m = "0xBE4BEFBBA7BE8A4D" }, -- vise-validate: model-hash
+        { name = "Elite Coast Guard", tac = true,
+            m = "0xEE7356B24682FB94" }, -- vise-validate: model-hash
+        { name = "Elite CG Light", tac = true,
+            m = "0xE4FC08F0EA154ED0" }, -- vise-validate: model-hash
+        { name = "Elite CG Heavy", tac = true,
+            m = "0x9840711075AE2DD8" }, -- vise-validate: model-hash
+        { name = "Highway Patrol", -- reported by a player (NPC Inspector), no female model known yet
+            m = "0xCA1803977EEBCB17" }, -- vise-validate: model-hash
     }
+    V.law_models = {}
+    for _, uniform in C.UNIFORMS do
+        if uniform.m ~= nil then V.law_models[string.upper(uniform.m)] = true end
+        if uniform.f ~= nil then V.law_models[string.upper(uniform.f)] = true end
+    end
     local swat_departments = { 4, 5 }
     V.swat_uniform_pick = vise.storage.get("swat_uniform_pick")
     if not table.find(swat_departments, V.swat_uniform_pick) then V.swat_uniform_pick = 4 end
@@ -78,13 +224,13 @@ return function(M: any)
     C.SHOP = {
         { id = "full", text = "Tenue complete", info = "Change toute la tenue." },
         { id = "hat", text = "Coiffe", slots = "9925C067,119F1244", optional = true },
-        { id = "mask", text = "Masque", slots = "7505EF42,B8F8D0AE,BF718B3A", optional = true, only = { 4 } },
+        { id = "mask", text = "Masque", slots = "7505EF42,B8F8D0AE,BF718B3A", optional = true, only = "tac" },
         { id = "eyes", text = "Lunettes", slots = "D49A5421,7A4CDFC3", optional = true },
         { id = "top", text = "Haut", slots = "1B3E549C,B7174333,3F50F104,690FFEE0,70D4BE6A,B82D0DBA,E06D30CE,34596CE1" },
-        { id = "vest", text = "Gilet", slots = "485EE834,AC641C9A,F8BB65BE,62835DE4", optional = true, only = { 3, 4 } },
+        { id = "vest", text = "Gilet", slots = "485EE834,AC641C9A,F8BB65BE,62835DE4", optional = true, only = "vest" },
         { id = "legs", text = "Pantalon", slots = "1D4C528A,917311A8" },
         { id = "feet", text = "Chaussures", slots = "777EC6EF,D7C6BADD" },
-        { id = "hands", text = "Gants", slots = "EABE0032", optional = true, only = { 4 } },
+        { id = "hands", text = "Gants", slots = "EABE0032", optional = true, only = "tac" },
         { id = "belt", text = "Ceinture", slots = "A6D134C6,44ED15BF,926E2995,CA21928E,DAE98552,CB9390D3,E193801E", optional = true },
         { id = "badge", text = "Badge et nom", slots = "3F7F3587,31F606EB,F964BFB7,5374A87E", optional = true },
     }
@@ -478,7 +624,7 @@ return function(M: any)
             local list: { any } = { "std" }
             for dept = 1, #C.UNIFORMS do
                 if not C.UNIFORMS[dept].swat_only and dept ~= base_dept(sex) and model_of(dept, sex) ~= nil
-                    and (row.only == nil or table.find(row.only, dept) ~= nil) then
+                    and (row.only == nil or C.UNIFORMS[dept].tac or C.UNIFORMS[dept][row.only]) then
                     table.insert(list, dept)
                 end
             end
@@ -751,12 +897,41 @@ return function(M: any)
     function V.keep_duty_protection(me: string, dt: number, force: boolean?)
         V.protection_t = (V.protection_t or 0) - dt
         if not force and V.protection_ped == me and V.protection_t > 0 then return end
-        V.protection_t, V.protection_ped = 0.30, me
+        V.protection_t, V.protection_ped = if V.station_area then 0.12 else 0.30, me
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
         if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true) then
             V.police_ignore_on, V.police_ignore_ped = true, me
         end
         call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
+        -- The restricted-area script can immediately assign a wanted level again.
+        -- Use the explicit wanted-level setter used by the VISE trainer in stations.
+        if V.station_area then call("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", me, 0) end
+    end
+
+    function V.leave_station_protection(me: string)
+        if V.station_cap == nil then return end
+        call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", V.station_cap)
+        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+        V.station_cap = nil
+        V.police_ignore_on = false
+        V.reset_duty_protection()
+    end
+
+    function V.keep_station_area(me: string, near: boolean, on: boolean, dt: number)
+        V.station_area = near
+        if on then
+            V.keep_duty_protection(me, dt)
+        elseif near then
+            if V.station_cap == nil then
+                local ok, cap = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+                V.station_cap = if ok and type(cap) == "number" and cap >= 1 then cap else 5
+                V.keep_duty_protection(me, 0, true)
+            else
+                V.keep_duty_protection(me, dt)
+            end
+        else
+            V.leave_station_protection(me)
+        end
     end
 
     function V.reset_duty_protection()

@@ -101,6 +101,33 @@ T.test("dispatch: exciting pursuits have a higher base chance while quieter call
     T.truthy(counts.traffic > 100)
 end)
 
+T.test("dispatch: actual catalogue increases coordinated and direct pursuits without removing other calls", function()
+    local original,updated={},{}
+    for _,kind in require("leonida_patrol_calls") do
+        if table.find({"traffic","dui","stolen","pursuit","pursuit_join","accident"},kind.id) then
+            local old=table.clone(kind)
+            if old.id=="pursuit" then old.weight=1
+            elseif old.id=="pursuit_join" then old.weight=1.65 end
+            table.insert(original,old);table.insert(updated,kind)
+        end
+    end
+    local function count(calls)
+        local new=fixture({}); local rotation=new()
+        local direct=0;local distinct={}
+        for _=1,80 do
+            local kind=rotation.choose("player",calls,false)
+            if kind.start_pursuit then direct+=1 end
+            distinct[kind.id]=true
+        end
+        local n=0;for _ in distinct do n+=1 end
+        return direct,n
+    end
+    local before=count(original)
+    local after,distinct=count(updated)
+    T.truthy(after>before)
+    T.truthy(after<70 and distinct>=5)
+end)
+
 T.test("dispatch: nearby compatible alternative wins over a recently used distant site", function()
     local new = fixture({
         { "Far shop", 550, 0, 3, "shop" },

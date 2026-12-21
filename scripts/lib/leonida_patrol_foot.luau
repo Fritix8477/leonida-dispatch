@@ -572,6 +572,15 @@ return function(M: any)
             table.insert(actions, { "Demander un transport de detenus", function()
                 V.arrest_to_transport(s)
             end })
+            table.insert(actions, { "Retirer les menottes", function()
+                V.uncuff(s)
+                V.menu_next = function() V.open_foot_menu(s) end
+            end })
+        elseif V.follow_label ~= nil then
+            table.insert(actions, { V.follow_label(s), function()
+                V.follow_toggle(s)
+                V.menu_next = function() V.open_foot_menu(s) end
+            end })
         end
         local rows: { any } = {}
         for _, a in actions do

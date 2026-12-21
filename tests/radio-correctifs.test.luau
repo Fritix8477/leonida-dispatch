@@ -58,3 +58,20 @@ T.test("HUD: citizen result is centered even while another dispatch message is w
     end
     T.truthy(found)
 end)
+
+T.test("service: station restriction is cleared off duty and restored on departure", function()
+    local C,V,calls = {},{},{}
+    require("leonida_patrol_uniform")({C=C,V=V,log=function()end,
+        call=function(name,sig,...)
+            table.insert(calls,{name,sig,...})
+            return true, if name == "PLAYER::GET_MAX_WANTED_LEVEL" then 5 else true
+        end, hint=function()end, vehicle_of=function()end, is_dead=function()return false end, on_duty=function()return false end})
+    V.keep_station_area("player",true,false,0)
+    T.equal(V.station_cap,5)
+    T.equal(calls[#calls][1],"PLAYER::SET_PLAYER_WANTED_LEVEL")
+    V.keep_station_area("player",false,false,0.2)
+    T.equal(V.station_cap,nil)
+    T.equal(calls[#calls-1][1],"PLAYER::SET_MAX_WANTED_LEVEL")
+    T.equal(calls[#calls-1][3],5)
+    T.equal(calls[#calls][4],false)
+end)

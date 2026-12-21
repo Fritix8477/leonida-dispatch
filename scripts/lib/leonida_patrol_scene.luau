@@ -43,7 +43,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
 C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA14FC, 0xCA4EF52A } }
 -- vise-validate: model-hash (vehicle catalog of vise-menu: Declasse Ambulance, '80 Interstate Yankee tow truck)
     C.EMS_MODEL = "0x3B0670BEA7102573" -- vise-validate: model-hash
-    C.TOW_MODEL = "0x3F0D910B190DB6FC" -- vise-validate: model-hash
+    C.TOW_MODEL = "0xA8E5B3B75595F855" -- vise-validate: model-hash; Rubble tow truck
     C.MEDIC_PED = "0x7462BBDCEB2B8C3B" -- vise-validate: model-hash; s_m_x_aa_medicalstaff_00
     C.TOW_PED = "0x4A2710A23AF0756A" -- vise-validate: model-hash; s_m_x_aa_towtruckdriver_00 (vise-menu ped catalog)
 
@@ -146,6 +146,10 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
                 if sc.service and cx ~= nil and ((cx :: number) - sc.x) ^ 2 + ((cy :: number) - sc.y) ^ 2 > 30 * 30 then
                     log("service: tow: the car has left, nothing removed")
                     hint("DISPATCH", "Depanneuse : cette voiture est deja partie.", 4)
+                    return
+                end
+                if V.detach_car ~= nil and not V.detach_car(a.car) then
+                    hint("DISPATCH", "Faites sortir le conducteur avant le remorquage.", 5)
                     return
                 end
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", a.car, false)
@@ -306,11 +310,11 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             end
             return
         end
-        if u.phase == "lights" and u.role ~= "ems" and not u.dressed then
+        if u.phase == "lights" and u.role == "van" and not u.dressed then
             u.dressed = true
             V.shop_touched[u.car] = true
             local ops = {}
-            for _, part in if u.role == "van" then C.VAN_PARTS else C.TOW_PARTS do
+            for _, part in C.VAN_PARTS do
                 table.insert(ops, { slot = part[1], item = part[2], replace = true })
             end
             u.dress, u.phase, u.t = { car = u.car, ops = ops, at = 1, fast = true }, "dress", 0
@@ -342,7 +346,8 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             if cx ~= nil then
                 d = math.sqrt(((cx :: number) - tx) ^ 2 + ((cy :: number) - ty) ^ 2)
             end
-            if d <= 25 then
+            u.near = if d <= 25 and M.speed(u.car) < 1 then (u.near or 0) + dt else 0
+            if d <= 10 or u.near >= 4 then
                 call("VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", u.car, 8.0, 5, false, false)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, true)
                 u.phase, u.t = "work", 0
@@ -615,6 +620,7 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         if sc == nil then
             return
         end
+        if V.finish_incident_backups ~= nil then V.finish_incident_backups(sc) end
         V.scene, V.scene_near = nil, nil
         remove_blip(sc.blip)
         for _, a in sc.actors do
@@ -939,8 +945,8 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         local car_stop = s ~= nil and not s.foot
         local ok, err = GameUI.menu({
             "Renforts de police",
+            "Renfort SWAT",
             { text = "Unites de poursuite (2)", enabled = car_stop and s.stage == "pursuit" },
-            { text = "Barrage (a venir)", enabled = car_stop and s.stage == "pursuit" },
             { text = "Securiser la voie", enabled = V.can_secure(s) },
             "Ambulance",
             "Depanneuse",
@@ -950,9 +956,9 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
                 if index == 1 then
                     V.want_unit = "assist"
                 elseif index == 2 then
-                    V.want_unit = "chase"
+                    V.want_unit = "swat"
                 elseif index == 3 then
-                    hint("RADIO", "Repartition : les barrages routiers ne sont pas encore disponibles.", 4)
+                    V.want_unit = "chase"
                 elseif index == 4 then
                     V.want_unit = "lane"
                 elseif index == 5 then

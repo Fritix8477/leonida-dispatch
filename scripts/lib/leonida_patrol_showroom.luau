@@ -23,31 +23,37 @@ return function(M: any)
     -- The fixed place: { x, y, z, h }, h in RADIANS, the way the cars look. F4 page Places, "Placer le garage ici"
     -- saves your own, which comes first. C.SHOP_DOOR { x, y, z } only if the prompt has to be somewhere else.
     C.SHOP_DOOR = nil :: any
-    C.SHOP_SPOT = { x = -2744.37, y = -6239.94, z = 4.07, h = -2.306 } :: any -- Key Lento police department (in game)
+    C.SHOP_SPOTS = {
+        { x = -2744.37, y = -6239.94, z = 4.07, h = -2.306 },
+        { x = -6256.46, y = -6814.08, z = 3.05, h = 0.349 },
+        { x = -5015.88, y = -3376.81, z = 3.32, h = -2.391 },
+        { x = -3960.81, y = -2442.65, z = 25.79, h = -0.401 },
+        { x = -2674.47, y = -3549.92, z = 8.74, h = 3.035 },
+    }
     C.SHOP_OWN_M = 25 -- your own patrol car within this distance of the place is the car on show
     C.SHOP_PROMPT_M = 40 -- the prompt at the door exists within this distance
     C.SHOP_CLEAR_M = 3.5 -- nothing else may stand this close to the car spot
     C.SHOP_LOAD_S = 10 -- a car that is not there after this long will not come
     -- short model -> offer; a model that is not listed gets the next free step of C.SHOP_OTHER
     C.SHOP_CARS = {
-        D879B1C4 = { name = "VAPID MONTAGNE", price = 300, xp = 0 },
+        D879B1C4 = { name = "VAPID MONTAGNE", price = 750, xp = 500 },
         ["3FEF4C16"] = { name = "VAPID LOWLINE", price = 500, xp = 250 },
     }
     -- Ground police variants from VISE's 1.0.2.1 vehicle_catalog.hpp. A model owns all of its variants.
     C.SHOP_CATEGORIES = { "Tous", "Police", "Lowriders", "Sportives", "Muscle cars", "SUV et 4x4", "Tout-terrain", "Motos", "SWAT", "Autres" }
     C.SHOP_PRESETS = {
-        ["0xBF0A70C52349C98F"] = { name = "Vapid Stanier G2 Police", category = "Police", price = 350, xp = 0, presets = { 0x8BDE041C, 0x2CA274DE, 0x7F8AE636, 0xD75192A7 } }, -- vise-validate: model-hash
+        ["0xBF0A70C52349C98F"] = { name = "Vapid Stanier G2 Police", category = "Police", price = 275, xp = 0, presets = { 0x8BDE041C, 0x2CA274DE, 0x7F8AE636, 0xD75192A7 } }, -- vise-validate: model-hash
         ["0xE72C86983FEF4C16"] = { name = "Vapid Lowline Police", category = "Lowriders", price = 500, xp = 250, presets = { 0x25A217E7, 0xFEB8CA15, 0xF8C7DE61, 0xA8CE1EF9, 0x8FAD92A8, 0xAA183385 } }, -- vise-validate: model-hash
-        ["0x96F79E5E3405B7E9"] = { name = "Invetero Coquette D10 Police", category = "Sportives", price = 1450, xp = 1500, presets = { 0x5E3E0034 } }, -- vise-validate: model-hash
+        ["0x96F79E5E3405B7E9"] = { name = "Invetero Coquette D10 Police", category = "Sportives", price = 5000, xp = 8000, presets = { 0x5E3E0034, 0xA5088879 } }, -- vise-validate: model-hash
         ["0xC5DFEB180225A12A"] = { name = "Pegassi Tempesta Police", category = "Sportives", price = 2000, xp = 2500, presets = { 0xAA5C6802 } }, -- vise-validate: model-hash
-        ["0x006FB8715D528CAE"] = { name = "Bravado Buffalo Police", category = "Muscle cars", price = 825, xp = 750, presets = { 0x845C4327, 0x84F29776, 0x6FCFC207 } }, -- vise-validate: model-hash
+        ["0x006FB8715D528CAE"] = { name = "Bravado Buffalo Police", category = "Muscle cars", price = 1250, xp = 1250, presets = { 0x845C4327, 0x84F29776, 0x6FCFC207 } }, -- vise-validate: model-hash
         ["0x4A107770FE63D53A"] = { name = "Bravado Buffalo Classic Police", category = "Muscle cars", price = 650, xp = 450, presets = { 0x1FD2CC6C } }, -- vise-validate: model-hash
-        ["0x1E4C5B339626C217"] = { name = "Bravado Gauntlet Hellfire Police", category = "Muscle cars", price = 1300, xp = 1500, presets = { 0x087D0BC4, 0x829DF565 } }, -- vise-validate: model-hash
-        ["0xAB8A9425D879B1C4"] = { name = "Vapid Montagne Police", category = "SUV et 4x4", price = 300, xp = 0, presets = { 0xB6213FB3 } }, -- vise-validate: model-hash
+        ["0x1E4C5B339626C217"] = { name = "Bravado Gauntlet Hellfire Police", category = "Muscle cars", price = 3000, xp = 5000, presets = { 0x087D0BC4, 0x829DF565 } }, -- vise-validate: model-hash
+        ["0xAB8A9425D879B1C4"] = { name = "Vapid Montagne Police", category = "SUV et 4x4", price = 750, xp = 500, presets = { 0xB6213FB3 } }, -- vise-validate: model-hash
         ["0x1226EFAFEE3CCE80"] = { name = "Declasse Granger Police", category = "SUV et 4x4", price = 775, xp = 600, presets = { 0xF6263CCA } }, -- vise-validate: model-hash
         ["0xEAA63C6E490A96D5"] = { name = "Declasse Granger 3600LX", category = "SUV et 4x4", price = 900, xp = 750, presets = { 0x09BB8533 } }, -- vise-validate: model-hash
-        ["0x0969E976D376E60B"] = { name = "Dundreary Landstalker XL Police", category = "SUV et 4x4", price = 850, xp = 750, presets = { 0x82D4A58C } }, -- vise-validate: model-hash
-        ["0x090032E09079F6FE"] = { name = "Bravado Bison 1800 Police", category = "Tout-terrain", price = 600, xp = 350, presets = { 0x272B583F, 0x916E4C03 } }, -- vise-validate: model-hash
+        ["0x0969E976D376E60B"] = { name = "Dundreary Landstalker XL Police", category = "SUV et 4x4", price = 1250, xp = 1250, presets = { 0x82D4A58C } }, -- vise-validate: model-hash
+        ["0x090032E09079F6FE"] = { name = "Bravado Bison 1800 Police", category = "Tout-terrain", price = 1500, xp = 2500, presets = { 0x272B583F, 0x916E4C03, 0x2F56BEA2 } }, -- vise-validate: model-hash
         ["0xFDA9BEA1D416F987"] = { name = "Mer-Can Blast Police", category = "Tout-terrain", price = 500, xp = 250, presets = { 0x825481B7 } }, -- vise-validate: model-hash
         ["0x4B82320CC5293143"] = { name = "Dinka Verus Police", category = "Tout-terrain", price = 400, xp = 0, presets = { 0xB129588A } }, -- vise-validate: model-hash
         ["0x0BB9FDEFC4BDE3DB"] = { name = "Brute Police Riot - NOOSE", category = "SWAT", price = 0, xp = 0, swat_only = true, -- vise-validate: model-hash
@@ -136,18 +142,41 @@ return function(M: any)
         return if variant == variants_of(offer)[1] then short(model) else short(model) .. ":" .. variant.key
     end
 
+    function V.issued_look_key(model: string): string
+        local offer = offer_of(model)
+        local variants = variants_of(offer)
+        for _, variant in variants do
+            if variant.key == issued_variants[model] then return look_key(model, offer, variant) end
+        end
+        return look_key(model, offer, variants[1])
+    end
+
     -- ---------------------------------------------------------------------
     -- The place
     -- ---------------------------------------------------------------------
     V.shop_spot = vise.storage.get("shop_spot")
     V.shop_set_want = false -- F4 button, done on the tick
-    V.shop_blip = nil :: any
+    V.shop_blips = nil :: any
     V.shop_prompt = nil :: any
     V.shop_place_t = 0.0
 
+    local function spots(): { any }
+        local own = V.shop_spot
+        if type(own) ~= "table" or type(own.x) ~= "number" then return C.SHOP_SPOTS end
+        local list = { own }
+        for _, p in C.SHOP_SPOTS do
+            if (p.x - own.x) ^ 2 + (p.y - own.y) ^ 2 > C.SHOP_PROMPT_M ^ 2 then table.insert(list, p) end
+        end
+        return list
+    end
+    local at_x, at_y = C.SHOP_SPOTS[1].x, C.SHOP_SPOTS[1].y
     local function spot_of(): any
-        local p = V.shop_spot or C.SHOP_SPOT
-        return if type(p) == "table" and type(p.x) == "number" then p else nil
+        local best, best_d = nil, math.huge
+        for _, p in spots() do
+            local d = (p.x - at_x) ^ 2 + (p.y - at_y) ^ 2
+            if d < best_d then best, best_d = p, d end
+        end
+        return best
     end
     local function door_of(): any
         return C.SHOP_DOOR or spot_of()
@@ -167,10 +196,8 @@ return function(M: any)
 
     function V.shop_place_unload()
         drop_prompt()
-        if V.shop_blip ~= nil then
-            M.GameUI.remove_blip(V.shop_blip)
-            V.shop_blip = nil
-        end
+        for _, id in V.shop_blips or {} do M.GameUI.remove_blip(id) end
+        V.shop_blips = nil
     end
 
     -- locker room row: the way to the shop
@@ -196,11 +223,7 @@ return function(M: any)
                 vise.storage.set("shop_spot", p)
                 log(string.format("shop place: { x = %.2f, y = %.2f, z = %.2f, h = %.3f }", x, y :: number, z :: number, p.h))
                 hint("GARAGE DE POLICE", "Garage installe. Les vehicules apparaitront dans la direction de votre regard.", 5)
-                if V.shop_blip ~= nil then
-                    M.GameUI.remove_blip(V.shop_blip)
-                    V.shop_blip = nil
-                end
-                drop_prompt()
+                V.shop_place_unload()
             end
         end
         V.shop_place_t -= dt
@@ -208,13 +231,22 @@ return function(M: any)
             return
         end
         V.shop_place_t = 1.0
-        local d = door_of()
         local x, y = pos(me)
+        if x ~= nil then at_x, at_y = x, y :: number end
+        local d = door_of()
         if d == nil or x == nil then
             return
         end
-        if V.shop_blip == nil then
-            V.shop_blip = M.GameUI.blip({ coords = { x = d.x, y = d.y, z = d.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" })
+        if V.shop_blips == nil then
+            V.shop_blips = {}
+            for _, p in spots() do
+                local id = M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" })
+                if id ~= nil then table.insert(V.shop_blips, id) end
+            end
+        end
+        if V.shop_prompt_at ~= d then
+            drop_prompt()
+            V.shop_prompt_at = d
         end
         local near = (d.x - x) ^ 2 + (d.y - (y :: number)) ^ 2 < C.SHOP_PROMPT_M ^ 2
         if not near or not M.on_duty() or V.show ~= nil or vehicle_of(me) ~= nil then
@@ -243,6 +275,8 @@ return function(M: any)
         elseif offer_of(s.models[s.idx]).swat_only then
             vf, vr, vu = 10, 5, 2.8
         end
+        local c, sn = math.cos(s.orbit or 0), math.sin(s.orbit or 0)
+        vf, vr = vf * c - vr * sn, vf * sn + vr * c
         local cx, cy, cz = px + fx * vf + rx * vr, py + fy * vf + ry * vr, pz + vu
         local dx, dy, dz = px - cx, py - cy, (pz + 0.9) - cz
         if view ~= nil then
@@ -304,7 +338,7 @@ return function(M: any)
             if car ~= nil and valid(car) and driver_of(car) == nil then
                 local ok, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
                 if ok and type(m) == "string" and short(m) == key then
-                    V.shop_pool[key] = { car = car, look = nil, serial = 0, variant = if type(entry) == "table" then entry.variant else nil }
+                    V.shop_pool[key] = { car = car, look = nil, serial = 0, fresh = false, variant = if type(entry) == "table" then entry.variant else nil }
                     V.unlocked[car], V.shop_touched[car] = true, true
                 end
             end
@@ -398,9 +432,10 @@ return function(M: any)
     end
 
     local function cache_preview(s: any, model: string)
+        if s.own ~= nil and s.own.car == s.car then return end
         preview_serial += 1
         local key = short(model)
-        V.shop_pool[key] = { car = s.car, look = V.shop_looks[s.look_key], serial = preview_serial, variant = s.variant.key }
+        V.shop_pool[key] = { car = s.car, look = V.shop_looks[s.look_key], serial = preview_serial, variant = s.variant.key, fresh = true }
         local count, oldest, age = 0, nil, math.huge
         for other, preview in V.shop_pool do
             count += 1
@@ -485,6 +520,7 @@ return function(M: any)
         local own = s.own
         if own ~= nil and valid(own.car) then
             hide(own.car, true)
+            put(own.car, s.spot.x, s.spot.y, s.spot.z - C.SHOP_STASH_M, s.spot.h)
             local issued = issued_variants[model] or variants_of(offer)[1].key
             if own.model == model and issued == s.variant.key then
                 s.phase = "own"
@@ -525,7 +561,7 @@ return function(M: any)
             elseif s.wait >= 1.2 then
                 call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", own.car, false, 0, false)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", own.car, true)
-                s.phase, s.wait = if s.variant.livery ~= nil then "swat_livery" else "ready", 0
+                s.phase, s.wait = if s.variant.preset ~= nil then "preset" elseif s.variant.livery ~= nil then "swat_livery" else "ready", 0
                 log("showroom: your own car is on show, model " .. model)
             end
             return
@@ -544,7 +580,8 @@ return function(M: any)
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", kept.car, true)
                 preview_serial += 1
                 kept.serial = preview_serial
-                s.phase = if s.variant.livery ~= nil then "swat_livery"
+                s.phase = if not kept.fresh and s.variant.preset ~= nil then "preset"
+                    elseif s.variant.livery ~= nil then "swat_livery"
                     elseif kept.look ~= V.shop_looks[s.look_key] then "look_start" else "ready"
                 s.wait = 0
             end
@@ -629,6 +666,7 @@ return function(M: any)
                 fail(s, "La version police n'a pas charge. Essayez un autre modele.", "police preset rejected: " .. model)
                 return
             end
+            if V.reset_shop_state ~= nil then V.reset_shop_state(s.car) end
             s.phase, s.wait = "settle", 0
         elseif s.phase == "settle" then
             if s.wait < 0.7 then
@@ -640,8 +678,7 @@ return function(M: any)
             if s.variant.livery ~= nil then
                 s.phase, s.wait = "swat_livery", 0
             elseif preset ~= nil and preset.swat_only then
-                cache_preview(s, model)
-                s.phase = "ready"
+                s.phase = "look_start"
             elseif preset ~= nil then
                 local verified = false
                 -- A police variant may use roof, grille or other emergency hardware, or a factory livery.
@@ -692,10 +729,7 @@ return function(M: any)
                 s.note = "Livree non confirmee. Vous pouvez reessayer."
                 log(string.format("showroom: SWAT livery %08X did not fit on %s", wanted, model))
             end
-            if s.own == nil or s.own.car ~= s.car then
-                cache_preview(s, model)
-            end
-            s.phase = "ready"
+            s.phase = "look_start"
         elseif s.phase == "dress" then
             if V.shop_dress_fast_step(s.dress, C.SHOP_DRESS_PER_TICK) then
                 s.dress = nil
@@ -863,8 +897,9 @@ return function(M: any)
             hint("GARAGE DE POLICE", "Sortez d'abord du vehicule.", 4)
             return
         end
-        local spot = spot_of()
         local x, y = pos(me)
+        if x ~= nil then at_x, at_y = x, y :: number end
+        local spot = spot_of()
         if spot == nil or x == nil then
             V.shop_route()
             return
@@ -925,7 +960,7 @@ return function(M: any)
         local offer = offer_of(model)
         if offer.swat_only then
             if V.duty_mode == "swat" then
-                V.take_show_car(me, s)
+                s.phase = "read"
             else
                 s.note = "Vehicule reserve au service SWAT."
             end
@@ -1050,20 +1085,38 @@ return function(M: any)
         if loading then
             return
         end
+        if s.phase == "ready" then
+            local rx = inp.pad_axis("RX") or 0
+            local turn = (if math.abs(rx) > 0.2 then rx else 0) + (if inp.is_down("D") then 1 elseif inp.is_down("A") or inp.is_down("Q") then -1 else 0)
+            if math.abs(turn) > 0.15 then
+                s.orbit = (s.orbit or 0) + turn * dt * 1.8
+                aim(s)
+            end
+            -- Change a livery only after the vehicle has been explicitly selected.
+            if inp.pad_just_pressed("DPAD_LEFT") or inp.just_pressed("LEFT") or inp.pad_just_pressed("DPAD_RIGHT") or inp.just_pressed("RIGHT") then
+                local model = s.models[s.idx]
+                local dir = if inp.pad_just_pressed("DPAD_LEFT") or inp.just_pressed("LEFT") then -1 else 1
+                local n = #variants_of(s.offers[model])
+                if n > 1 then
+                    s.variants[model] = (s.variants[model] - 1 + dir) % n + 1
+                    preview(s)
+                    return
+                end
+            end
+        end
         if s.phase == "failed" then
             if inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then preview(s) end
             return
         elseif inp.pad_just_pressed("A") or inp.just_pressed("ENTER") then
             buy(me, s)
-        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and V.owned_models[s.models[s.idx]]
-            and not offer_of(s.models[s.idx]).swat_only then
+        elseif (inp.pad_just_pressed("X") or inp.just_pressed("SPACE")) and (V.owned_models[s.models[s.idx]]
+            or (offer_of(s.models[s.idx]).swat_only and V.duty_mode == "swat")) then
             V.take_show_car(me, s)
         end
     end
 
     -- every tick on duty
     function V.update_showroom(me: string, dt: number)
-        V.shop_scan(me, dt)
         if V.want_showroom then
             V.want_showroom = false
             local ok, err = pcall(open, me)
@@ -1109,10 +1162,11 @@ return function(M: any)
         local back = if V.pad then "B" else "Retour"
         local extra = if V.pad then "X" else "Espace"
         local catalogue = "      " .. back .. "  catalogue"
+        if s.phase == "ready" then catalogue ..= "   G/D : livree   Stick D : camera" end
         if s.phase == "failed" then return accept .. "  reessayer" .. catalogue end
         if s.phase == "read" then return "Preparation de l'equipement..." .. catalogue end
         if s.phase ~= "ready" then return "Le vehicule arrive..." .. catalogue end
-        if offer.swat_only then return (if locked then "Reserve au SWAT" else accept .. "  recuperer") .. catalogue end
+        if offer.swat_only then return (if locked then "Reserve au SWAT" else accept .. "  equiper      " .. extra .. "  recuperer") .. catalogue end
         if owned then return accept .. "  equiper      " .. extra .. "  recuperer" .. catalogue end
         return (if locked then "Grade requis" else accept .. "  acheter") .. catalogue
     end

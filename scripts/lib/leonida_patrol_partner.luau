@@ -256,13 +256,25 @@ return function(M: any)
         local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
         local fresh = 0
         for _, h in V.nearby_peds(me) do
-            if h == V.group_ped then
+            if h == V.group_ped or (V.scene_friendly ~= nil and V.scene_friendly[h]) then
                 V.calmed[h] = true -- group test: left alone here, the mark only keeps them out of the suspect search
-            elseif not V.calmed[h] and h ~= partner and not (V.ghost ~= nil and h == V.ghost.ped) and not is_dead(h) and is_cop_quiet(h)
-                and dist_between(me, h) <= C.CALM_COP_M then
-                if V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true) then
-                    V.calmed[h] = true
-                    fresh += 1
+            elseif h ~= partner and not (V.ghost ~= nil and h == V.ghost.ped) then
+                local cop = is_cop_quiet(h)
+                if not cop and V.station_area and V.law_models ~= nil then
+                    local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+                    cop = ok and type(model) == "string" and V.law_models[string.upper(model)] == true
+                end
+                if cop and not is_dead(h) and dist_between(me, h) <= (if V.station_area then 85 else C.CALM_COP_M) then
+                    if not V.calmed[h] or V.station_area then
+                        if V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true) then
+                            if not V.calmed[h] then fresh += 1 end
+                            V.calmed[h] = true
+                        end
+                    end
+                    local ok, fighting = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, me)
+                    if ok and fighting == true then
+                        call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", h, false, false)
+                    end
                 end
             end
         end

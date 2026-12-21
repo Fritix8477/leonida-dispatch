@@ -3,7 +3,7 @@
 -- Changes show on the car at once; X pays and keeps them, B puts everything back.
 -- Parts are mod items (natives confirmed in game 2026-12-12): VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE h,u32-> /
 -- _ADD_MOD_ITEM_TO_VEHICLE h,u32,b->. Paint = the item in slot PAINT1: none = black; other colours are the PAINT1 items
--- of cars you came across (their colour: _GET_PURCHASABLE_PAINT_RGB u32,buf,buf,buf->b, as vise-menu calls it).
+-- from the fixed paint and equipment data of 1.1.13.
 -- Part of leonida_patrol.luau; the main script calls the returned function once.
 
 return function(M: any)
@@ -13,21 +13,20 @@ return function(M: any)
     C.SHOP_PAINT_SLOT = 0xFDB508CB -- PAINT1
     C.SHOP_PART_PRICE = 50
     C.SHOP_PAINT_PRICE = 400
-    C.SHOP_SCAN_S = 1.5 -- one passing car is asked for its paint this often
     -- view: camera place relative to the car (forward, right, up, metres)
     C.SHOP_ROWS = {
         { id = "full", name = "FULL POLICE LOOK", slots = {}, view = { 5.5, 5.0, 2.2 }, info = "Met toutes les pieces de police, dans la peinture d'origine." },
         { id = "bar", name = "ROOF LIGHT BAR", slots = { 0x3B15E7E2 }, view = { 5.5, 4.5, 2.8 }, info = "Les lumieres bleues sur le toit." },
         { id = "inside", name = "INSIDE LIGHTS", slots = { 0x216993EA }, view = { -6.5, 3.5, 1.7 }, info = "Les lumieres bleues derriere les fenetres." },
-        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Lettrage et rayures." },
+        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Gauche / droite : choisir la livree." },
         { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "La barre d'acier a l'avant." },
         { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "La grille derriere les sieges." },
-        { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Conduisez pour trouver plus de couleurs." },
+        { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Choisissez parmi 16 couleurs." },
     }
     -- what the Montagne patrol car carries: lets a part come back that was taken off before the shop knew it
     C.SHOP_PAINT_ORDER = {}
-    for i, name in { "WHITE", "SILVER", "GREY", "BEIGE", "BROWN", "ROUGE FONCE", "RED", "ORANGE", "YELLOW", "GREEN", "VERT FONCE",
-        "TEAL", "BLUE", "BLEU FONCE", "PURPLE", "PINK" } do
+    for i, name in { "WHITE", "SILVER", "GREY", "BEIGE", "BROWN", "DARK RED", "RED", "ORANGE", "YELLOW", "GREEN", "DARK GREEN",
+        "TEAL", "BLUE", "DARK BLUE", "PURPLE", "PINK" } do
         C.SHOP_PAINT_ORDER[name] = i
     end
     C.SHOP_SEED = {
@@ -37,23 +36,74 @@ return function(M: any)
 
     -- Parts that differ on street cars of the same model: always use the one seen in game. The Montagne the kit was learned
     -- from carries another interior item (AE17F492) in the cage slot.
-    C.SHOP_FIX = { D879B1C4 = { [0xD628C6AD] = 0x009A9996 } }
+    -- Police livery of the other shop cars (Florinida Research Library: the factory police configuration with the same
+    -- light bar). Coquette and Tempesta have none. Forced here, so a plain livery item read from the car does not win.
+    C.SHOP_FIX = {
+        D879B1C4 = { [0xD628C6AD] = 0x009A9996 },
+        ["2349C98F"] = { [0x805D8F10] = 0x86CFFC62 }, -- Stanier
+        ["9079F6FE"] = { [0x805D8F10] = 0x8D9FE77C }, -- Bison
+        D376E60B = { [0x805D8F10] = 0xC42F5333 }, -- Landstalker
+        ["5D528CAE"] = { [0x805D8F10] = 0x888559CA }, -- Buffalo
+        ["9626C217"] = { [0x805D8F10] = 0x706CDACC }, -- Gauntlet
+        ["3405B7E9"] = { [0xDDB76582] = 0x152CC695 }, -- Coquette ("Enforcer Coquette", factory configuration 1)
+    }
+
+    -- Every livery part of the model in the Florinida Research Library (names unknown; police ones first). The livery row
+    -- steps through them.
+    C.SHOP_LIVERY_SLOT = 0x805D8F10
+    C.SHOP_LIVERIES = {
+        D879B1C4 = "95751F71 66413F71 43D8DA44 71EB6445 6F1A2174 9F9301AD 3D690294 FEC0D8CA AB9C92FD 8E65DEB6 6314F401 B692B4DF 87E79DD1 02E0F0AD 85F2AB67 F8C22680 46EA1EE2 BB80D2F4 BCF7DFE4 E6D704FD E0B8B562 F2986DE8",
+        ["3FEF4C16"] = "4E51BE6B 4AE8BDA5 7D06B144 162FF782 7F8BC244 28CEAB33 D5EA6F54 508943C6 5A205855",
+        ["2349C98F"] = "86CFFC62 DEC09781 0A172919 92B1CE13 5D43F1B3 5EA3A9CD 4CA7E552 6F2526CE 6DFD4C93",
+        ["9079F6FE"] = "8D9FE77C A4245F9D EFC390DD 2CC247ED 4384A639 C20D23F7 548E323B B2DAE042 719E7CF6 2AD7DEA3",
+        D376E60B = "C42F5333 16451492 282835E9 2C2E888E",
+        ["5D528CAE"] = "888559CA 2345C806 E94E2194 7EBE88D0 99B774CA 05945925 CF9815D3 E8B3EED0",
+        ["9626C217"] = "706CDACC 5EBD43E5 35829E27",
+    }
+
+    -- The Coquette has no police livery anywhere (Library Livery-options.csv): its own sticker designs, in another slot
+    C.SHOP_LIVERIES["3405B7E9"] = "152CC695 691671E7 F5EACF7E EEF40988 9BDAAC8F 5F3DB25C D70B8554 9CDEBAB9 65C1B399"
+    C.SHOP_LIVERY_SLOTS = { ["3405B7E9"] = 0xDDB76582 } -- entry 1 is the factory "Enforcer Coquette" one
+    local function liv_slot(model: string): number
+        return C.SHOP_LIVERY_SLOTS[string.upper(string.sub(model, -8))] or C.SHOP_LIVERY_SLOT
+    end
+    local function row_of(model: string, row: any): any
+        if row.id ~= "livery" then
+            return row
+        end
+        local out = table.clone(row)
+        out.slots = { liv_slot(model) }
+        return out
+    end
 
     -- saved: items per model ("shop_items"), paid look per model ("shop_looks"), colours found ("shop_paints")
     local function saved_table(key: string): any
         local t = vise.storage.get(key)
         return if type(t) == "table" then t else {}
     end
-    V.shop_items, V.shop_looks, V.shop_paints = saved_table("shop_items"), saved_table("shop_looks"), saved_table("shop_paints")
-    V.shop_default_kits = require("leonida_patrol_kits")
-    V.shop_kits = saved_table("shop_kits") -- full part list of a real patrol car: short model -> { "SLOT:ITEM", ... }
-
-    -- a model learned in game wins; a fresh install gets the built-in lists of the two shop cars
-    for m, kit in V.shop_default_kits do
-        if type(V.shop_kits[m]) ~= "table" then
-            V.shop_kits[m] = kit
+    local data = require("leonida_patrol_shopdata")
+    V.shop_items, V.shop_looks, V.shop_paints = data.items, saved_table("shop_looks"), data.paints
+    -- Older looks stored a model-wide OFF livery and paint even when the player
+    -- had never changed those parts. Keep the original data for recovery and
+    -- let the selected factory preset supply the correct department decals.
+    if vise.storage.get("garage_livery_schema") ~= 2 then
+        vise.storage.set("shop_looks_before_livery_fix", V.shop_looks)
+        local corrected = {}
+        for key, old in V.shop_looks do
+            if type(old) == "table" then
+                local off = {}
+                for _, id in old.off or {} do if id ~= "livery" then table.insert(off, id) end end
+                if #off > 0 then corrected[key] = { off = off } end
+            end
         end
+        V.shop_looks = corrected
+        vise.storage.set("shop_looks", corrected)
+        vise.storage.set("shop_state", {})
+        vise.storage.set("garage_livery_schema", 2)
+        log("shop: migrated old paint and livery overrides to factory presets")
     end
+    V.shop_default_kits = require("leonida_patrol_kits")
+    V.shop_kits = V.shop_default_kits
 
     local function hex(n: number): string
         return string.format("%08X", n)
@@ -62,17 +112,19 @@ return function(M: any)
         return string.upper(string.sub(model, -8))
     end
 
-    local function add(car: string, item: number)
+    local function add(car: string, item: number): boolean
         local ok, err = call("VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE", "h,u32,b->", car, item, false)
         if not ok then
             log("shop: add " .. hex(item) .. " failed: " .. tostring(err))
         end
+        return ok
     end
-    local function remove(car: string, item: number)
+    local function remove(car: string, item: number): boolean
         local ok, err = call("VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", car, item)
         if not ok then
             log("shop: remove " .. hex(item) .. " failed: " .. tostring(err))
         end
+        return ok
     end
 
     local function item_in(car: string, slot: number): number?
@@ -80,17 +132,18 @@ return function(M: any)
         return if ok and type(item) == "number" and item ~= 0 and item ~= 0xFFFFFFFF then item else nil
     end
     -- exactly this item in the slot (nil = empty)
-    local function fit(car: string, slot: number, item: number?)
+    local function fit(car: string, slot: number, item: number?): boolean
         local now = item_in(car, slot)
         if now == item then
-            return
+            return true
         end
         if now ~= nil then
-            remove(car, now)
+            if not remove(car, now) then return false end
         end
         if item ~= nil then
-            add(car, item)
+            return add(car, item)
         end
+        return true
     end
     -- "SLOT:ITEM" of a learned list
     local function parse(text: any): (number?, number?)
@@ -137,97 +190,45 @@ return function(M: any)
         return has
     end
 
-    -- the known shop items of a model, slot -> item (what the car carries now is learned)
-    local function items_of(model: string, has: { [number]: number }, variant_key: string?): { [number]: number }
-        local key = variant_key or short(model)
+    -- The 1.1.13 stock catalogue is deterministic. A live preset supplies the parts
+    -- already fitted on an additional department variant; the stock data is the
+    -- fallback for slots the game does not report.
+    local function items_of(model: string, has: { [number]: number }): { [number]: number }
+        local key = short(model)
         local known: { [number]: number } = {}
-        for slot, item in C.SHOP_SEED[key] or {} do
-            known[slot] = item
+        for slot, item in C.SHOP_SEED[key] or {} do known[slot] = item end
+        for _, text in V.shop_kits[key] or {} do
+            local slot, item = parse(text)
+            if slot ~= nil and item ~= nil and slot ~= C.SHOP_PAINT_SLOT then known[slot] = item end
         end
-        local fix = C.SHOP_FIX[key] or {}
-        local kit = V.shop_kits[key]
-        if type(kit) == "table" then
-            for _, text in kit do
-                local slot, item = parse(text)
-                if slot ~= nil and item ~= nil and slot ~= C.SHOP_PAINT_SLOT then
-                    known[slot] = item
-                end
-            end
-        end
-        local saved = V.shop_items[key]
-        if type(saved) ~= "table" then
-            saved = {}
-            V.shop_items[key] = saved
-        end
-        for slot_hex, item_hex in saved do
+        for slot_hex, item_hex in V.shop_items[key] or {} do
             local slot, item = tonumber(slot_hex, 16), tonumber(item_hex, 16)
-            if slot ~= nil and item ~= nil then
-                known[slot] = item
-            end
+            if slot ~= nil and item ~= nil then known[slot] = item end
         end
-        local learned = false
-        for _, row in C.SHOP_ROWS do
-            for _, slot in row.slots do
-                local item = has[slot]
-                if item ~= nil and known[slot] ~= item and fix[slot] == nil then
-                    known[slot] = item
-                    saved[hex(slot)] = hex(item)
-                    learned = true
-                end
-            end
+        for slot, item in C.SHOP_FIX[key] or {} do known[slot] = item end
+        for slot, item in has do
+            if slot ~= liv_slot(model) and slot ~= C.SHOP_PAINT_SLOT and (C.SHOP_FIX[key] or {})[slot] == nil then known[slot] = item end
         end
-        -- the factory paint is learned once only: later the car may carry a bought colour
-        local paint = has[C.SHOP_PAINT_SLOT]
-        if known[C.SHOP_PAINT_SLOT] == nil and paint ~= nil then
-            known[C.SHOP_PAINT_SLOT] = paint
-            saved[hex(C.SHOP_PAINT_SLOT)] = hex(paint)
-            learned = true
-        end
-        if learned then
-            vise.storage.set("shop_items", V.shop_items)
-        end
-        for slot, item in fix do
-            known[slot] = item
-        end
+        known[liv_slot(model)] = known[liv_slot(model)] or has[liv_slot(model)]
+        known[C.SHOP_PAINT_SLOT] = known[C.SHOP_PAINT_SLOT] or has[C.SHOP_PAINT_SLOT]
         return known
     end
 
-    -- ---------------------------------------------------------------------
-    -- Colours: learned from the cars around the player
-    -- ---------------------------------------------------------------------
-    local function colour_name(r: number, g: number, b: number): string
-        local hi, lo = math.max(r, g, b), math.min(r, g, b)
-        local d = hi - lo
-        if hi < 40 then
-            return "BLACK"
+    local function liveries_of(model: string, factory: number?, current: number?): {number}
+        local list = {}
+        local function include(item: number?)
+            if item ~= nil and not table.find(list, item) then table.insert(list, item) end
         end
-        if d < 28 or d / hi < 0.14 then
-            return if hi > 215 then "WHITE" elseif hi > 150 then "SILVER" else "GREY"
-        end
-        local h = if hi == r then ((g - b) / d) % 6 elseif hi == g then (b - r) / d + 2 else (r - g) / d + 4
-        h *= 60
-        if h < 14 or h >= 345 then
-            return if hi < 120 then "ROUGE FONCE" else "RED"
-        elseif h < 45 then
-            return if hi < 150 then "BROWN" elseif d / hi < 0.4 then "BEIGE" else "ORANGE"
-        elseif h < 70 then
-            return if d / hi < 0.4 then "BEIGE" else "YELLOW"
-        elseif h < 160 then
-            return if hi < 110 then "VERT FONCE" else "GREEN"
-        elseif h < 195 then
-            return "TEAL"
-        elseif h < 255 then
-            return if hi < 110 then "BLEU FONCE" else "BLUE"
-        elseif h < 290 then
-            return "PURPLE"
-        end
-        return "PINK"
+        local listed = C.SHOP_LIVERIES[short(model)]
+        local offer = if V.shop_offer ~= nil then V.shop_offer(model) else nil
+        local extra = if offer ~= nil then offer.liveries else nil
+        if listed ~= nil or extra ~= nil then include(factory) end
+        for text in string.gmatch(listed or "", "%x+") do include(tonumber(text, 16)) end
+        for _, item in extra or {} do include(item) end
+        if #list > 0 then include(current) end
+        return list
     end
 
-    -- ---------------------------------------------------------------------
-    -- Police equipment: a spawned car is an ordinary one. The full part list of a real patrol car is learned once per
-    -- model from one on the street (an officer drives it, or it has the roof bar) and put on the car in the shop.
-    -- ---------------------------------------------------------------------
     -- The game fits parts through a queue, and it never lists about 20 of them as installed although they are on the car
     -- (seen in game 2026-12-12: roof bar and push bar on the car, both "missing"). So a missing entry proves nothing: what
     -- we put on a car is remembered here, car -> { row id = on }. Storage "shop_state" (handles as hex) for script reloads.
@@ -262,6 +263,10 @@ return function(M: any)
         end
         vise.storage.set("shop_state", out)
     end
+    function V.reset_shop_state(car: string)
+        read_state()
+        V.shop_state[car] = nil
+    end
     -- is this row's part on the car? Our own record first, else what the game lists
     local function row_on(car: string, row: any, has: { [number]: number }, known: { [number]: number }): boolean
         read_state()
@@ -290,36 +295,6 @@ return function(M: any)
     end
     V.shop_touched = {} :: { [string]: boolean } -- cars we spawned or changed: never learned from
     C.SHOP_DRESS_PER_TICK = 3 -- (2026-12-14: 5 and shorter waits tried, lights of the shop SUV dead afterwards, back to 3; was 2, 2026-12-13: loading took too long) every change rebuilds a piece of the car: spread them out (6 made a hitch, 2026-12-12)
-    local function learn_kit(car: string)
-        local okm, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
-        if not okm or type(model) ~= "string" or not V.police_models[model] or V.shop_kits[short(model)] ~= nil
-            or V.shop_touched[car] or car == V.my_car or V.parts_off[car] ~= nil then
-            return
-        end
-        local drv = M.driver_of(car)
-        local real = false
-        if drv ~= nil then
-            local ok, cop = call("PED::_IS_PED_A_COP", "h->b", drv)
-            real = ok and cop == true
-        else
-            real = item_in(car, 0x3B15E7E2) ~= nil
-        end
-        if not real then
-            return
-        end
-        local list = V.installed_mods(car, "patrol car kit")
-        if list == nil or #list < 10 then
-            return
-        end
-        local out: { string } = {}
-        for _, e in list do
-            table.insert(out, hex(e[1]) .. ":" .. hex(e[2]))
-        end
-        V.shop_kits[short(model)] = out
-        vise.storage.set("shop_kits", V.shop_kits)
-        log(string.format("shop: learned the police equipment of %s, %d parts", short(model), #out))
-    end
-
     C.SHOP_PAINT_LAYERS = { [0xFDB508CB] = true, [0xC22B0BD3] = true, [0x1FD596CB] = true, [0xDD9E4400] = true, [0xACE68306] = true,
         [0x96853611] = true, [0x7F520968] = true, [0x5A3D8325] = true, [0x05271C29] = true }
     -- Backup, transport and showroom cars: no scan of the car (2026-12-14: reading its ~150 parts took
@@ -449,89 +424,31 @@ return function(M: any)
         return job
     end
 
-    local seen_item: { [number]: boolean } = {}
-    local scan_t, scan_i = 0.0, 0
-    local rgb = { buffer.create(8), buffer.create(8), buffer.create(8) }
-    V.shop_scan_off = false
-
-    local function scan_paint(me: string)
-        local cars = M.nearby_vehicles(me)
-        if #cars == 0 then
-            return
-        end
-        scan_i = scan_i % #cars + 1
-        local car = cars[scan_i]
-        if not valid(car) then
-            return
-        end
-        if V.is_police_car(car) then
-            learn_kit(car)
-            return
-        end
-        local ok, item = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", car, C.SHOP_PAINT_SLOT)
-        if not ok or type(item) ~= "number" or item == 0 or item == 0xFFFFFFFF or seen_item[item] then
-            return
-        end
-        seen_item[item] = true
-        for _, b in rgb do
-            buffer.fill(b, 0, 0)
-        end
-        local okc, has = pcall(vise.native.call, "VEHICLE::_GET_PURCHASABLE_PAINT_RGB", "u32,buf,buf,buf->b", item, rgb[1], rgb[2], rgb[3])
-        if not okc then
-            V.shop_scan_off = true
-            log("shop: reading colours failed, off for this session: " .. tostring(has))
-            return
-        end
-        if has ~= true then
-            return
-        end
-        local r = math.clamp(buffer.readi32(rgb[1], 0), 0, 255)
-        local g = math.clamp(buffer.readi32(rgb[2], 0), 0, 255)
-        local b = math.clamp(buffer.readi32(rgb[3], 0), 0, 255)
-        local name = colour_name(r, g, b)
-        if name == "BLACK" or name == "NOIR" then
-            return -- the shop has black already
-        end
-        for _, p in V.shop_paints do
-            if p.name == name then
-                return -- one of each colour keeps the list short
-            end
-        end
-        table.insert(V.shop_paints, { name = name, item = hex(item), r = r, g = g, b = b })
-        vise.storage.set("shop_paints", V.shop_paints)
-        log(string.format("shop: new colour %s (%d, %d, %d) item %08X", name, r, g, b, item))
-    end
-
-    function V.shop_scan(me: string, dt: number)
-        if V.shop_scan_off or V.show ~= nil then
-            return
-        end
-        scan_t += dt
-        if scan_t < C.SHOP_SCAN_S then
-            return
-        end
-        scan_t = 0.0
-        local ok, err = pcall(scan_paint, me)
-        if not ok then
-            V.shop_scan_off = true
-            log("shop: colour scan off: " .. tostring(err))
-        end
-    end
-
     -- ---------------------------------------------------------------------
     -- The shop on one car
     -- ---------------------------------------------------------------------
     C.SHOP_CHECK_S = 0.5
     local function set_slot(shop: any, slot: number, item: number?)
-        fit(shop.car, slot, item)
+        shop.failed[slot] = if fit(shop.car, slot, item) then nil else true
         shop.want[slot] = item or false
         shop.check, shop.again = C.SHOP_CHECK_S, true
     end
 
     local function set_part(shop: any, row: any, on: boolean)
+        if row.id == "livery" then
+            shop.liv = if not on then 0 elseif shop.liv > 0 then shop.liv else 1
+        end
         for _, slot in row.slots do
             local item = shop.known[slot]
-            if item ~= nil then
+            if row.id == "livery" and slot == liv_slot(shop.model) then
+                -- the one fitted before may not be listed by the game: take it off by name
+                if shop.fitted ~= nil and item_in(shop.car, slot) ~= shop.fitted then
+                    remove(shop.car, shop.fitted)
+                end
+                item = shop.liveries[math.max(shop.liv, 1)]
+                shop.fitted = if on then item else nil
+                set_slot(shop, slot, shop.fitted)
+            elseif item ~= nil then
                 if not on and item_in(shop.car, slot) ~= item then
                     remove(shop.car, item) -- on the car, but not listed by the game
                 end
@@ -546,6 +463,15 @@ return function(M: any)
     local function set_paint(shop: any, at: number)
         set_slot(shop, C.SHOP_PAINT_SLOT, shop.paints[at].item)
         shop.paint = at
+        -- test 2026-12-20: a chosen colour does not show on the preset cars. Which other paint layer is filled?
+        local layers: { string } = {}
+        for slot in C.SHOP_PAINT_LAYERS do
+            local item = item_in(shop.car, slot)
+            if item ~= nil then
+                table.insert(layers, hex(slot) .. "=" .. hex(item))
+            end
+        end
+        log(string.format("shop: paint %s, livery %d, layers %s", shop.paints[at].name, shop.liv, table.concat(layers, " ")))
     end
 
     -- a moment after a change: did the car take it? Tried once more, then it is only logged
@@ -561,13 +487,25 @@ return function(M: any)
         local odd = false
         for slot, item in shop.want do
             local now = item_in(shop.car, slot)
+            -- The game omits some installed mods from its slot query. The
+            -- 1.1.13 shop accepts an applied catalogue part in this case.
+            if now == nil and item and not shop.failed[slot] and not C.SHOP_PAINT_LAYERS[slot] then
+                local ok, installed = call("VEHICLE::_IS_MOD_INSTALLED_ON_VEHICLE", "h,u32->b", shop.car, item)
+                if not ok or installed ~= true then log("shop: slot does not report installed catalogue item " .. hex(item)) end
+                continue
+            end
             if (now or false) ~= item then
                 odd = true
                 log(string.format("shop: slot %s holds %s instead of %s%s", hex(slot), if now ~= nil then hex(now) else "nothing",
                     if item then hex(item) else "nothing", if shop.again then ", once more" else ""))
-                if shop.again and (now ~= nil or C.SHOP_PAINT_LAYERS[slot]) then
-                    fit(shop.car, slot, item or nil)
+                if shop.again then
+                    shop.failed[slot] = if fit(shop.car, slot, item or nil) then nil else true
+                else
+                    shop.failed = shop.failed or {}
+                    shop.failed[slot] = true
                 end
+            elseif shop.failed ~= nil then
+                shop.failed[slot] = nil
             end
         end
         if odd and shop.again then
@@ -603,13 +541,31 @@ return function(M: any)
             hint("GARAGE DE POLICE", "Cette voiture ne peut pas etre modifiee.", 4)
             return false
         end
-        local known = items_of(model, has, s.look_key)
+        local ls = liv_slot(model)
+        has[ls] = item_in(car, ls)
+        local known = items_of(model, has)
         local shop: any = { car = car, model = model, known = known, at = 1, t = 0.0, msg = nil, msg_t = 0.0, want = {}, check = nil, again = false,
-            name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, on = {}, base = {}, paints = {}, paint = 0, base_paint = 0 }
-        for _, row in C.SHOP_ROWS do
+            name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, on = {}, base = {}, paints = {}, paint = 0, base_paint = 0,
+            liveries = {}, liv = 0, base_liv = 0, failed = {} }
+        shop.liveries = liveries_of(model, known[ls], has[ls])
+        for _, base_row in C.SHOP_ROWS do
+            local row = row_of(model, base_row)
             local can, on = #row.slots == 0, row_on(car, row, has, known)
             for _, slot in row.slots do
                 can = can or known[slot] ~= nil
+            end
+            if row.id == "livery" then
+                -- not listed by the game: the one you paid for is what the car carries
+                local look = V.shop_looks[shop.look_key or short(model)]
+                local paid = if look ~= nil and type(look.livery) == "string" then tonumber(look.livery, 16) else nil
+                local selected = if s.variant ~= nil then s.variant.livery else nil
+                local listed = table.find(shop.liveries, has[ls]) or table.find(shop.liveries, paid)
+                    or table.find(shop.liveries, selected) or table.find(shop.liveries, known[ls])
+                can = #shop.liveries > 0
+                shop.liv = listed or (if can then 1 else 0)
+                on = can
+                shop.base_liv = shop.liv
+                shop.fitted = shop.liveries[shop.liv]
             end
             if can then
                 table.insert(shop.rows, row)
@@ -617,6 +573,10 @@ return function(M: any)
             end
         end
         local factory, now = known[C.SHOP_PAINT_SLOT], has[C.SHOP_PAINT_SLOT]
+        if now == nil then
+            local saved = V.shop_looks[shop.look_key]
+            now = if saved ~= nil and saved.paint == "black" then nil elseif saved ~= nil and type(saved.paint) == "string" then tonumber(saved.paint, 16) else factory
+        end
         if factory ~= nil then
             table.insert(shop.paints, { name = "ORIGINAL", item = factory })
         end
@@ -654,6 +614,9 @@ return function(M: any)
         if row.id == "full" then
             return false -- its parts are counted one by one
         end
+        if row.id == "livery" then
+            return shop.liv ~= shop.base_liv
+        end
         if row.id == "paint" then
             return shop.paint ~= shop.base_paint
         end
@@ -676,6 +639,8 @@ return function(M: any)
             return shop.paints[shop.paint].name
         elseif row.id == "full" then
             return if is_full(shop) then "ON" else "OFF"
+        elseif row.id == "livery" then
+            return if shop.liv == 0 then "OFF" else string.format("%d OF %d", shop.liv, #shop.liveries)
         end
         return if shop.on[row.id] then "ON" else "OFF"
     end
@@ -689,6 +654,9 @@ return function(M: any)
         end
         for _, row in shop.rows do
             if #row.slots > 0 and changed(shop, row) then
+                if row.id == "livery" then
+                    shop.liv = shop.base_liv
+                end
                 set_part(shop, row, shop.base[row.id])
             end
         end
@@ -699,6 +667,14 @@ return function(M: any)
     end
 
     local function pay(me: string, s: any, shop: any)
+        if shop.check ~= nil then
+            shop.msg, shop.msg_t = "Verification de la modification en cours.", 2
+            return
+        end
+        if next(shop.failed or {}) ~= nil then
+            shop.msg, shop.msg_t = "Modification non confirmee. Choisissez une autre option ou revenez en arriere.", 4
+            return
+        end
         local sum = total(shop)
         if sum == 0 then
             s.shop = nil
@@ -712,18 +688,26 @@ return function(M: any)
         if not V.charge(sum, "Garage de police") then
             return
         end
+        local previous = V.shop_looks[shop.look_key or short(shop.model)] or {}
         local off: { string } = {}
+        local on: { string } = {}
+        local toggles = {}
+        for _, id in previous.off or {} do toggles[id] = false end
+        for _, id in previous.on or {} do toggles[id] = true end
         for _, row in shop.rows do
-            if #row.slots > 0 and not shop.on[row.id] then
-                table.insert(off, row.id)
+            if #row.slots > 0 and row.id ~= "livery" and changed(shop, row) then
+                toggles[row.id] = shop.on[row.id]
             end
         end
+        for id, enabled in toggles do if enabled then table.insert(on, id) else table.insert(off, id) end end
         local p = shop.paints[shop.paint]
-        local paint = if p.item ~= nil then hex(p.item) else "black"
-        V.shop_looks[shop.look_key or short(shop.model)] = { off = off, paint = paint }
+        local paint = if shop.paint ~= shop.base_paint then (if p.item ~= nil then hex(p.item) else "black") else previous.paint
+        local livery = shop.liveries[shop.liv]
+        V.shop_looks[shop.look_key or short(shop.model)] = { off = off, on = on, paint = paint,
+            livery = if shop.liv ~= shop.base_liv and livery ~= nil then hex(livery) else previous.livery }
         save_state()
         vise.storage.set("shop_looks", V.shop_looks)
-        log(string.format("shop: paid $%d, off: %s, paint %s", sum, table.concat(off, " "), paint))
+        log(string.format("shop: paid $%d, off: %s, paint %s", sum, table.concat(off, " "), tostring(paint)))
         s.shop = nil
         V.take_show_car(me, s)
     end
@@ -735,8 +719,11 @@ return function(M: any)
             return
         end
         local has = read_car(car)
+        if has == nil then return nil end
+        local ls = liv_slot(model)
+        has[ls] = item_in(car, ls)
         V.shop_touched[car] = true
-        local known = items_of(model, has, variant_key)
+        local known = items_of(model, has)
         local job = { car = car, ops = {} :: { any }, rows = {} :: { [string]: boolean }, at = 1 }
         local function queue_fit(slot: number, item: number?)
             local now = item_in(car, slot)
@@ -750,13 +737,22 @@ return function(M: any)
                 table.insert(job.ops, { true, item })
             end
         end
-        local off: { [string]: boolean } = {}
+        local choices: { [string]: boolean } = {}
         for _, id in look.off or {} do
-            off[id] = true
+            if id ~= "livery" then choices[id] = false end
         end
-        for _, row in C.SHOP_ROWS do
-            local on = not off[row.id]
-            if #row.slots > 0 and row_on(car, row, has, known) ~= on then
+        for _, id in look.on or {} do if id ~= "livery" then choices[id] = true end end
+        local pick = if type(look.livery) == "string" then tonumber(look.livery, 16) else nil
+        if pick ~= nil and table.find(liveries_of(model, known[ls], has[ls]), pick) then
+            if has[ls] == nil and known[ls] ~= nil and known[ls] ~= pick then
+                table.insert(job.ops, { false, known[ls] })
+            end
+            queue_fit(ls, pick)
+        end
+        for _, base_row in C.SHOP_ROWS do
+            local row = row_of(model, base_row)
+            local on = choices[row.id]
+            if #row.slots > 0 and on ~= nil and row_on(car, row, has, known) ~= on then
                 for _, slot in row.slots do
                     if on and known[slot] ~= nil then
                         queue_fit(slot, known[slot])
@@ -807,7 +803,8 @@ return function(M: any)
     -- The locker can still apply the look immediately to a car it brings up.
     function V.shop_apply(car: string)
         local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
-        local job = if ok and type(model) == "string" then V.shop_look_job(car, model) else nil
+        local key = if ok and type(model) == "string" and V.issued_look_key ~= nil then V.issued_look_key(model) else nil
+        local job = if ok and type(model) == "string" then V.shop_look_job(car, model, key) else nil
         if job ~= nil then
             while not V.shop_look_step(job) do end
         end
@@ -833,6 +830,13 @@ return function(M: any)
             return
         end
         local inp = vise.input
+        -- turn the camera around the car: A / D or the right stick
+        local rx = inp.pad_axis("RX") or 0
+        local turn = (if inp.is_down("D") then 1 else 0) - (if inp.is_down("A") or inp.is_down("Q") then 1 else 0) + (if math.abs(rx) > 0.25 then rx else 0)
+        if turn ~= 0 then
+            s.orbit = (s.orbit or 0) + turn * 1.8 * dt
+            V.show_aim(s, shop.car, shop.rows[shop.at].view)
+        end
         local up = inp.pad_just_pressed("DPAD_UP") or inp.just_pressed("UP")
         local down = inp.pad_just_pressed("DPAD_DOWN") or inp.just_pressed("DOWN")
         local left = inp.pad_just_pressed("DPAD_LEFT") or inp.just_pressed("LEFT")
@@ -841,6 +845,7 @@ return function(M: any)
         if up or down then
             local n = #shop.rows
             shop.at = if down then shop.at % n + 1 else (shop.at - 2) % n + 1
+            s.orbit = nil -- each row has its own view
             V.show_aim(s, shop.car, shop.rows[shop.at].view)
         elseif press or left or right then
             local row = shop.rows[shop.at]
@@ -851,6 +856,12 @@ return function(M: any)
                 else
                     make_full(shop)
                 end
+            elseif row.id == "livery" then
+                local n = #shop.liveries
+                shop.liv = (shop.liv - 1 + (if left then -1 else 1)) % n + 1
+                set_part(shop, row, true)
+                log(string.format("shop: livery %d of %d = %s", shop.liv, #shop.liveries,
+                    if shop.fitted ~= nil then hex(shop.fitted) else "off"))
             elseif row.id == "paint" then
                 local n = #shop.paints
                 set_paint(shop, if left then (shop.paint - 2) % n + 1 else shop.paint % n + 1)
@@ -862,7 +873,11 @@ return function(M: any)
         elseif inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
             local car = shop.car
             V.shop_revert(s)
+            s.orbit = nil
             s.t = 0 -- the same press must not close the showroom too
+            if s.variant ~= nil and s.variant.preset ~= nil then
+                s.phase, s.wait, s.preset_attempts = "preset", 0, 0
+            end
             V.show_aim(s, car)
         end
     end
@@ -906,6 +921,7 @@ return function(M: any)
             y += 68
         end
         text(shop.msg or shop.rows[shop.at].info, x, y + 26, 14, if shop.msg ~= nil then { 255, 190, 120, 1 } else C.HUD_SOFT, "left", true)
+        text("Turn the camera: A / D or right stick.", x, y + 52, 14, C.HUD_SOFT, "left", true)
         text(string.format("TOTAL $%d", total(shop)), x, H - 220, 24, white)
         text(string.format("IL VOUS RESTE $%d", V.pay), x + w, H - 217, 18, { 139, 224, 166, 1 }, "right")
         local px = x

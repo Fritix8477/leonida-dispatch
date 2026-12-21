@@ -80,9 +80,15 @@ local calls = {
         flee = 0.4, warrant = 1.0, contraband = 0.4,
     },
     {
-        id = "pursuit", title = "Poursuite en cours", weight = 1,
+        id = "pursuit", title = "Poursuite en cours", weight = 1.8,
         brief = "Les unites ont besoin d'aide : un suspect s'enfuit a grande vitesse.",
         flee = 1.0, warrant = 0.5, contraband = 0.5, start_pursuit = true,
+    },
+    {
+        id = "pursuit_join", title = "10-80 - Renfort poursuite", weight = 2.4, high_risk = true,
+        brief = "Deux patrouilles poursuivent deja un vehicule en fuite. Rejoignez les unites engagees.",
+        flee = 1.0, warrant = 0.8, contraband = 0.35, start_pursuit = true, join_pursuit = true,
+        stolen = true,
     },
     {
         id = "robbery", title = "Suspect de vol a main armee", weight = 1, night = 1.5, high_risk = true,
@@ -110,7 +116,7 @@ local calls = {
             record = { contraband = { text = "une arme de poing non enregistree", arrest = true } } } },
     },
     {
-        id = "racing", title = "Course sauvage", weight = 1, night = 3, day = 0.3,
+        id = "racing", title = "Course sauvage", weight = 1.25, night = 3, day = 0.55,
         brief = "Des appelants signalent deux voitures en course dans la rue.",
         moods = { flee_early = 0.55, flee_late = 0.15, stall = 0.1 },
         warrant = 0.1, contraband = 0.2, violation = true,
@@ -204,6 +210,30 @@ local calls = {
     },
 
     -- on foot ------------------------------------------------------------------
+    {
+        id = "wrongway", title = "Conducteur a contresens", weight = 1.1, night = 2,
+        brief = "Un conducteur circule a contresens sur une voie a sens unique.",
+        moods = { flee_early = 0.15, flee_late = 0.1, stall = 0.2 },
+        warrant = 0.08, contraband = 0.15, violation = true,
+        twists = { { chance = 0.3, text = "Le conducteur semble confus, possible ivresse.", record = { bac = 0.12, dui = true } } },
+    },
+    {
+        id = "officerdown", title = "11-99 - Policier en detresse", weight = 1.1, high_risk = true, officerdown = true,
+        brief = "Alarme de detresse ! Des policiers essuient des tirs. Renfort immediat demande.",
+        shootout = { 5, 0 }, weapons = { "rifle", "smg", "shotgun", "pistol" }, require_place = true,
+    },
+    {
+        id = "patrol_ambush", title = "Embuscade contre une patrouille", weight = 1.35, high_risk = true,
+        brief = "Une patrouille est prise sous le feu de plusieurs suspects. Portez assistance aux policiers pieges.",
+        require_place = true, shootout = { 5, 0 }, weapons = { "rifle", "smg", "shotgun", "pistol" }, scene_support = "police",
+        places = { "auto", "gas", "shop", "bar" },
+    },
+    {
+        id = "swat_assist", title = "Renfort tactique NOOSE", weight = 1.25, high_risk = true,
+        brief = "Des agents du NOOSE sont engages contre un groupe lourdement arme. Renforcez leur dispositif.",
+        require_place = true, shootout = { 6, 0 }, weapons = { "rifle", "smg", "shotgun", "rifle", "pistol" }, scene_support = "swat",
+        places = { "bank", "auto", "shop", "bar" },
+    },
     {
         id = "shoplift", title = "Vol a l'etalage", weight = 2, on_foot = true, day = 1.5, night = 0.6,
         brief = "Un magasin signale un voleur a l'etalage qui vient de sortir.",

@@ -38,6 +38,10 @@ return function(M: any)
         return { id = "barrel", text = "CANON",
             parts = { P("short_barrel", "Standard", nil, stock, "Uses the factory barrel."), ... } }
     end
+    local function handguard(stock: number, ...: any): any
+        return { id = "handguard", text = "RAIL", parts = { P("standard_handguard", "Standard", nil, stock, "Garde-main d'origine."), ... } }
+    end
+    local RAIL = "Garde-main avec rail pour une poignee avant."
     local LIGHT, DOT, HOLO = "Lights up dark areas.", "Adds a single aiming dot.", "Adds a ring reticle."
     local QUIET, KICK = "Softens the sound of each shot.", "Helps control muzzle rise."
 
@@ -52,13 +56,14 @@ return function(M: any)
             muzzle(P("compensator", "Choke", 120, 0x433e203a, "Keeps the spread tight.")),
             sight(P("red_dot", "Point rouge", 140, 0x48c419ae, DOT)),
             grip(P("vertical_grip", "Poignee inclinee", 90, 0xbcde28dd, "Ajoute une poignee inclinee.")),
-            barrel(0x9a6a41bf, P("short_barrel", "Canon intermediaire", 160, 0x9345b376, "Change le canon.")),
+            barrel(0x9a6a41bf, P("barrel_intermediate", "Canon intermediaire", 160, 0x9345b376, "Change le canon.")),
         } },
         smg = { slots = {
             muzzle(P("suppressor", "Silencieux", 220, 0x935a2d71, QUIET)),
             light(P("flashlight", "Lampe tactique", 80, 0x9c85ada2, LIGHT)),
             sight(P("red_dot", "Point rouge", 140, 0x4b37022e, DOT), P("holo_sight", "Viseur holographique", 240, 0x7579a82d, HOLO, 4)),
             magazine(0xfa3c2134, { 0xf111bdc7 }, P("extended_magazine", "Second Magazine", 180, 0xaaaa9af9, "Another magazine.")),
+            handguard(0x2457d75e, P("rail_handguard", "Garde-main avec rail", 150, 0xdb9cc5e9, RAIL)),
             grip(P("vertical_grip", "Poignee inclinee", 90, 0xf3a382f8, "Ajoute une poignee inclinee."),
                 P("vertical_grip", "Poignee inclinee II", 110, 0x6a8af0cd, "Deuxieme poignee inclinee.")),
         } },
@@ -71,10 +76,11 @@ return function(M: any)
                 P("scope", "Lunette longue portee", 380, 0xcefbb8b9, "Grossissement superieur.", 6)),
             magazine(0x2b2bf784, { 0x4fe8c0f5, 0xe353389d, 0xd5149c20, 0x468e5a36 },
                 P("extended_magazine", "Chargeur grande capacite", 220, 0x58e0fedb, "Augmente la capacite.")),
+            handguard(0xd4afb193, P("rail_handguard", "Garde-main avec rail", 180, 0x4482f9b0, RAIL), P("second_handguard", "Second garde-main", 150, 0xf83a78a8, "Change le garde-main.")),
             grip(P("vertical_grip", "Poignee verticale", 110, 0x53f74b88, "Ajoute une poignee verticale."),
                 P("vertical_grip", "Poignee inclinee", 110, 0x9308ffa4, "Ajoute une poignee inclinee.")),
-            barrel(0x276d19eb, P("short_barrel", "Canon intermediaire", 200, 0xeda1a655, "Change le canon."),
-                P("short_barrel", "Canon court", 220, 0x3bf0c2f2, "Change le canon.")),
+            barrel(0x276d19eb, P("barrel_intermediate", "Canon intermediaire", 200, 0xeda1a655, "Change le canon."),
+                P("short_barrel_custom", "Canon court", 220, 0x3bf0c2f2, "Change le canon.")),
         } },
     }
 
@@ -83,13 +89,11 @@ return function(M: any)
         local taken: { [string]: boolean } = {}
         for _, slot in def.slots do
             for _, part in slot.parts do
-                part.icon = part.id
-                if part.price ~= nil then
-                    if taken[part.id] then
-                        part.id = string.format("%s_%08x", part.icon, part.mod)
-                    end
-                    taken[part.icon] = true
+                part.icon = if part.id == "rail_handguard" or part.id == "second_handguard" or part.id == "standard_handguard" or part.id == "barrel_intermediate" or part.id == "short_barrel_custom" then "short_barrel" else part.id
+                if part.price ~= nil and taken[part.id] then
+                    part.id = string.format("%s_%08x", part.icon, part.mod)
                 end
+                taken[part.icon] = true
             end
         end
     end
@@ -102,6 +106,15 @@ return function(M: any)
         a.mods[weapon] = a.mods[weapon] or { owned = {}, on = {} }
         local s = a.mods[weapon]
         s.owned, s.on = s.owned or {}, s.on or {}
+        -- Earlier saves used the same id for the factory and first purchased barrel.
+        if s.owned.short_barrel then
+            s.owned.barrel_intermediate, s.owned.short_barrel = true, nil
+            if s.on.barrel == "short_barrel" then s.on.barrel = "barrel_intermediate" end
+        end
+        if s.owned.short_barrel_3bf0c2f2 then
+            s.owned.short_barrel_custom, s.owned.short_barrel_3bf0c2f2 = true, nil
+            if s.on.barrel == "short_barrel_3bf0c2f2" then s.on.barrel = "short_barrel_custom" end
+        end
         return s
     end
 
@@ -288,6 +301,10 @@ return function(M: any)
             return
         end
         local s = saved(p.weapon.id)
+        if slot.id == "grip" and part.price ~= nil and (p.weapon.id == "rifle" or p.weapon.id == "smg") and s.on.handguard ~= "rail_handguard" then
+            hint("ARMURERIE", "Equipez un garde-main avec rail avant la poignee.", 4)
+            return
+        end
         if st == "price" then
             V.pay -= part.price
             vise.storage.set("duty_pay", V.pay)
@@ -295,6 +312,7 @@ return function(M: any)
             log(string.format("modify: bought %s for $%d, $%d left", part.id, part.price, V.pay))
         end
         s.on[slot.id] = part.id
+        if slot.id == "handguard" and part.id ~= "rail_handguard" then s.on.grip = "none" end
         vise.storage.set("armory", V.armory)
         V.mods_dirty = true
     end
@@ -427,19 +445,15 @@ return function(M: any)
             local accept = { key = "ui_ok", label = if st == "price" then "Buy" else "Equip" }
             V.draw_prompt(accept, bx - 32 - V.draw_prompt(accept, 0, ry - 16, 32 * K, true), ry - 16, 32 * K)
         end
+        V.draw_mod_images(p)
         Draw.set_alpha(1)
     end
 
-    -- render thread (on_hud): the design's icons
+    -- Draw the icons together with the panel
     function V.draw_mod_images(p: any)
-        local Draw = V.UI.draw
-        local sw, sh = M.screen()
-        local kx, ky = sw / Draw.width(), sh / Draw.height()
-        local a = math.clamp(p.t / 0.14, 0, 1)
         local function image(name: string, x: number, y: number, size: number, c: any)
             local ix, iy = V.store_at(fit(x, y))
-            vise.ui.draw_image("leonida_patrol/mods/" .. name .. ".png", ix * kx, iy * ky, size * 0.75 * K * kx,
-                size * 0.75 * K * ky, c[1] / 255, c[2] / 255, c[3] / 255, a)
+            V.picture("leonida_patrol/mods/" .. name .. ".png", ix, iy, size * 0.75 * K, size * 0.75 * K, { c[1], c[2], c[3], 1 })
         end
         local slots = C.WEAPON_MODS[p.weapon.id].slots
         local w = 1692 / #slots - 16
@@ -460,6 +474,6 @@ return function(M: any)
             return false
         end
         return V.panel_open({ id = "modify", weapon = weapon, card = card, rank = rank, slot = 1, sel = 1,
-            step = step, paint = paint })
+            step = step, paint = function(p: any, top: boolean) V.record(paint, p, top) end })
     end
 end

@@ -249,6 +249,38 @@ return function(M: any)
         return if p.rank < w.rank then "locked" elseif V.pay < w.price then "poor" else "price"
     end
 
+    local function store_pictures(p: any)
+        local Draw = V.UI.draw
+        local function image(name: string, x: number, y: number, w: number, h: number, c: any)
+            local ix, iy = at(x, y)
+            V.picture("leonida_patrol/weapons/" .. name .. ".png", ix, iy, w * 0.75, h * 0.75, { c[1], c[2], c[3], 1 })
+        end
+        local item = p.rows[p.sel]
+        if V.closeup_live then -- the real one is behind the window
+        elseif item.id == "taser" then -- no picture of it yet: the bolt stands in
+            image("bolt", 1280 - 150, 578 - 150, 300, 300, C.G_C)
+        elseif item.id == "shotgun" then
+            image("shotgun_big", 505, 455, 1550, 245, WHITE)
+        else
+            local w = BIG_W[item.id]
+            image(item.id, 1280 - w / 2, 578 - w / 4, w, w / 2, C.G_W)
+        end
+        for i, w in p.rows do
+            local on = i == p.sel
+            local st = card_state(p, w)
+            local x = 90 + PITCH * (i - 1)
+            local tint = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
+            if w.id == "taser" then
+                image("bolt", x + CARD_W / 2 - 40, 1036, 80, 80, tint)
+            else
+                image(w.id, x + CARD_W / 2 - 120, 1017, 240, 120, tint)
+            end
+            if st == "locked" or st == "poor" then
+                image(if st == "locked" then "lock" else "warn", x + 20, 1173, 36, 36, if on then C.G_INK else C.G_H)
+            end
+        end
+    end
+
     local function store_paint(p: any, is_top: boolean)
         if not is_top then
             return
@@ -331,59 +363,18 @@ return function(M: any)
                 V.draw_prompt(modify, bx - 40 - V.draw_prompt(modify, 0, ry - 16, 32, true), ry - 16, 32)
             end
         end
+        store_pictures(p)
         Draw.set_alpha(1)
     end
 
-    local function store_pictures(p: any)
-        local Draw = V.UI.draw
-        local sw, sh = M.screen()
-        local kx, ky = sw / Draw.width(), sh / Draw.height()
-        local a = math.clamp(p.t / 0.14, 0, 1)
-        local function image(name: string, x: number, y: number, w: number, h: number, c: any)
-            local ix, iy = at(x, y)
-            vise.ui.draw_image("leonida_patrol/weapons/" .. name .. ".png", ix * kx, iy * ky, w * 0.75 * kx,
-                h * 0.75 * ky, c[1] / 255, c[2] / 255, c[3] / 255, a)
-        end
-        local item = p.rows[p.sel]
-        if V.closeup_live then -- the real one is behind the window
-        elseif item.id == "taser" then -- no picture of it yet: the bolt stands in
-            image("bolt", 1280 - 150, 578 - 150, 300, 300, C.G_C)
-        elseif item.id == "shotgun" then
-            image("shotgun_big", 505, 455, 1550, 245, WHITE)
-        else
-            local w = BIG_W[item.id]
-            image(item.id, 1280 - w / 2, 578 - w / 4, w, w / 2, C.G_W)
-        end
-        for i, w in p.rows do
-            local on = i == p.sel
-            local st = card_state(p, w)
-            local x = 90 + PITCH * (i - 1)
-            local tint = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
-            if w.id == "taser" then
-                image("bolt", x + CARD_W / 2 - 40, 1036, 80, 80, tint)
-            else
-                image(w.id, x + CARD_W / 2 - 120, 1017, 240, 120, tint)
-            end
-            if st == "locked" or st == "poor" then
-                image(if st == "locked" then "lock" else "warn", x + 20, 1173, 36, 36, if on then C.G_INK else C.G_H)
-            end
-        end
-    end
 
-    -- render thread (on_hud): our pictures over the weapon store
-    function V.draw_store_images()
-        local p = V.panel
-        if p ~= nil and (p.id == "store" or p.id == "modify") and not p.dead and V.ui_ready then
-            local ok, err = pcall(if p.id == "store" then store_pictures else V.draw_mod_images, p)
-            if not ok then
-                p.dead, V.panel_off = true, true
-                log("weapon store pictures failed, old menus from now on: " .. tostring(err))
-            end
-        end
-    end
 
     -- for lib/leonida_patrol_modify.luau: the same guarded panel and the design's coordinates
     V.panel_open, V.store_at, V.store_box, V.store_write = open, at, box, write
+
+    local function store_recorded(p: any, is_top: boolean)
+        V.record(store_paint, p, is_top)
+    end
 
     -- which = "locker" or "store"; false when the old list menu has to do it
     function V.open_panel(which: string, rank: number): boolean
@@ -404,7 +395,7 @@ return function(M: any)
             end
         end
         return open({
-            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = if which == "store" then store_paint else list_paint,
+            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = if which == "store" then store_recorded else list_paint,
             title = if which == "store" then "ARMURERIE" elseif which == "shop" then "UNIFORME" else "VESTIAIRE",
             sub = if which == "store" then "Votre grade : " .. C.RANKS[rank].name elseif which == "shop" then (if V.duty_mode == "swat" then "Tenues tactiques NOOSE." else "Uniformes de police.") else "Equipez-vous avant de partir.",
         })

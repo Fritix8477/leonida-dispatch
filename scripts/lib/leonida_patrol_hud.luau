@@ -85,7 +85,7 @@ return function(M: any)
             for i, name in icons do
                 if i > 1 then
                     if not dry then
-                        UI.text("+", cx + cap * 0.3, ty, { size = psize, face = "bold", capline = true })
+                        Draw.text("+", cx + cap * 0.3, ty, { size = psize, face = "bold", capline = true })
                     end
                     cx += cap * 0.6 + Draw.measure("+", psize, "bold")
                 end
@@ -101,7 +101,7 @@ return function(M: any)
             local kw = Draw.measure(key, ks, "bold") + cap * 1.4
             if not dry then
                 Draw.round_rect(cx, y, kw, hb, hb * 0.2, C.G_S)
-                UI.text(key, cx + kw / 2, y + (hb - cap * 0.9) / 2, { size = ks, face = "bold", capline = true,
+                Draw.text(key, cx + kw / 2, y + (hb - cap * 0.9) / 2, { size = ks, face = "bold", capline = true,
                     align = "center", color = C.G_W })
             end
             cx += kw
@@ -109,7 +109,7 @@ return function(M: any)
         cx += cap * 0.8
         local ls = Draw.cap_size(cap, "bold")
         if not dry then
-            UI.text(p.label, cx, ty, { size = ls, face = "bold", capline = true })
+            Draw.text(p.label, cx, ty, { size = ls, face = "bold", capline = true })
         end
         return cx + Draw.measure(p.label, ls, "bold") - x
     end
@@ -189,6 +189,9 @@ return function(M: any)
     local caps: { [string]: number } = {}
     local caps_for = ""
     function V.cap(n: number, face: string): number
+        if V.recording then
+            return n -- leonida_ui takes the cap height itself
+        end
         local Draw = V.UI.draw
         local now = Draw.font_source() .. tostring(Draw.state.screen_h)
         if now ~= caps_for then
@@ -579,11 +582,22 @@ return function(M: any)
         return 0.5 + ux * k, 0.5 + uy * k
     end
 
+    -- our PNGs go through the game's renderer: the VISE overlay draws nothing with frame generation on
+    function V.picture(path: string, x: number, y: number, w: number, h: number, c: any)
+        local Draw = V.UI.draw
+        local p = Draw.picture(path)
+        if p ~= nil then
+            Draw.image(p, x, y, w, h, c)
+        end
+    end
+
     function V.draw_markers()
         local Draw = V.UI.draw
         local W, H = Draw.width(), Draw.height()
         for _, icon in M.icon_draws() do
             if icon.fx ~= nil and icon.fy ~= nil and icon.klabel ~= nil then
+                local n = icon.size * 0.75 -- icon.size is px on a 1440 screen, the kit is 1080 high
+                V.picture(icon.image, icon.fx * W - n / 2, icon.fy * H - n, n, n, { 255, 255, 255, 0.95 })
                 V.draw_marker_label(icon.klabel, icon.fx * W, icon.fy * H + 4)
             end
         end

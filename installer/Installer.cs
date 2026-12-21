@@ -1,4 +1,4 @@
-﻿// Leonida Patrol Launcher: one self-contained, custom-drawn window.
+// Leonida Patrol Launcher: one self-contained, custom-drawn window.
 // The mod files and the logo are embedded. Finds the VISE folder, installs or
 // removes the mod, sets the vise.ini values it needs and starts the game runner.
 // Silent use: LeonidaPatrolLauncher.exe -Target "D:\Game" [-Uninstall]
@@ -1654,12 +1654,13 @@ class MainForm : Form
             foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l);
     }
 
-    // Install or remove each of the three plugins independently.
+    // Install or remove each plugin independently.
     static bool SetPlugins(string target, bool install)
     {
         bool native = SetPlugin(target, install, "leonida_native"), rs = SetPlugin(target, install, "leonida_rs");
         bool swat = SetPlugin(target, install, "leonida_fr_swat");
-        return native || rs || swat;
+        bool ui = SetPlugin(target, install, "leonida_ui");
+        return native || rs || swat || ui;
     }
 
     // The game keeps a loaded plugin locked: it can be renamed but not overwritten, so the old one moves to

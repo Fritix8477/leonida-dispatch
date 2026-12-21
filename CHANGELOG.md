@@ -5,6 +5,43 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.33
+
+- Barrages avec une herse centrale prioritaire, extensions latérales selon la largeur de la route et nouvel emplacement en cas de déploiement interrompu.
+- Mise en scène des barrages avec véhicule de police et agent à proximité, chargés dans la zone accessible au joueur puis positionnés sur un emplacement vérifié.
+- Blindés NOOSE stationnés près des interventions tactiques et renforts SWAT en Riot sur les appels concernés.
+- Retour des repères individuels des suspects armés, retirés dès leur neutralisation ou leur disparition.
+
+## FR 1.1.12-fr.3.32
+
+- Barrages routiers avec herses sur la trajectoire des véhicules en fuite, obstacles et véhicule de police selon la place disponible, ainsi que pose manuelle de herse à pied *(experimental)*.
+- Détection du franchissement par les pneus du seul suspect poursuivi et confirmation de la crevaison avant le ralentissement.
+- Demande de soutien aérien, retrait des barrages, libération des renforts, statut disponible/occupé et historique des transmissions depuis la radio.
+- Poursuites et renforts de poursuite plus fréquents, avec accès au 10-80 coordonné en service SWAT et nouvelles annonces doublées dans les quatre langues.
+
+## FR 1.1.12-fr.3.31
+
+- Retrait des repères individuels des suspects pendant les fusillades.
+- Renforts de trois patrouilles et d'une unité tactique NOOSE, demandes en attente et retrait automatique des unités après l'intervention.
+- Retour au catalogue de personnalisations 1.1.13, avec les pièces, les 16 couleurs et les livrées propres à chaque modèle, dont 22 pour la Montagne.
+- Suppression de la lecture des couleurs et kits sur les véhicules de passage. Personnalisation des véhicules SWAT dans le garage.
+
+## FR 1.1.12-fr.3.30
+
+- Meilleure récupération des suspects armés au point d'apparition, avec repères individuels et nettoyage des acteurs inaccessibles pour éviter les objectifs bloqués.
+- Protection contre les étoiles de recherche aux commissariats, y compris hors service.
+- Trois nouvelles interventions : renfort de poursuite, embuscade contre une patrouille et renfort tactique NOOSE, avec annonces radio dans les quatre langues.
+- Présence variable de policiers et d'unités SWAT sur les scènes armées, renforts en cours d'intervention et hélicoptère de poursuite *(experimental)*.
+- Correction du choix et de la sauvegarde des livrées, restauration des livrées de base et sauvegarde des anciennes personnalisations de peinture et livrée.
+
+## FR 1.1.12-fr.3.29
+
+- Intégration ciblée des nouveautés 1.1.7 à 1.1.12 : quatre commissariats avec garages, neuf grades, nouveaux uniformes, rotation de caméra et choix de livrées en aperçu.
+- Fouilles de véhicules par compartiment, suivi et attente des citoyens, retrait des menottes, verbalisation après arrestation et maintien du contrôle après remorquage.
+- Nouvelles interventions conducteur à contresens et policier en détresse (11-99), huit annonces vocales localisées et alarme de détresse.
+- Préparation anticipée des fusillades, engagement des suspects dès l'approche et saisie des armes en patrouille classique comme en SWAT.
+- Mise à jour des plugins natifs et nouveau renderer de menus, améliorations des gyrophares, dépanneuse et accessoires de la Duke 556/VF5.
+
 ## FR 1.1.6-fr.3.28
 
 - Site officiel de Leonida Patrol FR entièrement modernisé, avec écoute des doublages en quatre langues.

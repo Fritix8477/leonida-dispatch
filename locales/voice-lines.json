@@ -291,7 +291,17 @@
     "plate_clear": "La plaque est en règle. Aucun signalement.",
     "plate_issue": "La plaque présente une anomalie d'immatriculation ou d'assurance.",
     "plate_stolen": "Attention, signal dix. Véhicule volé. Soyez prudent.",
-    "pursuit": "Dix quatre, dix trente et un en cours. Unités à proximité, assistez un quatre."
+    "pursuit": "Dix quatre, dix trente et un en cours. Unités à proximité, assistez un quatre.",
+    "kind_wrongway": "Conducteur à contresens signalé. Interceptez le véhicule.",
+    "kind_officerdown": "Code onze quatre-vingt-dix-neuf ! Des policiers essuient des tirs. Renfort immédiat demandé.",
+    "kind_pursuit_join": "Code dix quatre-vingts. Deux patrouilles poursuivent déjà un véhicule. Rejoignez les unités engagées.",
+    "kind_patrol_ambush": "Une patrouille est prise sous le feu de plusieurs suspects. Assistance immédiate demandée.",
+    "kind_swat_assist": "Des agents du NOOSE sont engagés contre des suspects lourdement armés. Renfort tactique demandé.",
+    "air_tracking": "Unité aérienne à toutes les patrouilles. Visuel sur le véhicule suspect.",
+    "rb_request": "Central : barrage avec herses demandé, mise en place en avant.",
+    "rb_ready": "Barrage en place. Dirigez le suspect vers les herses.",
+    "rb_hit": "Impact confirmé. Le suspect a des pneus crevés.",
+    "rb_miss": "Le suspect a évité le barrage."
   },
   "en": {
     "accept_1": "Ten-four, unit one-four. Show you ten fifty-one. Suspect is marked on your map.",
@@ -585,7 +595,17 @@
     "plate_clear": "Plate returns clear. No alerts.",
     "plate_issue": "Plate returns a registration or insurance issue.",
     "plate_stolen": "Be advised, signal ten. Stolen vehicle. Use caution.",
-    "pursuit": "Ten-four, ten thirty-one in progress. Units nearby, assist one-four."
+    "pursuit": "Ten-four, ten thirty-one in progress. Units nearby, assist one-four.",
+    "kind_wrongway": "Wrong-way driver reported. Intercept the vehicle.",
+    "kind_officerdown": "Code eleven ninety-nine! Officers are taking fire. Immediate backup requested.",
+    "kind_pursuit_join": "Code ten eighty. Two patrol cars are pursuing a fleeing vehicle. Join the units in pursuit.",
+    "kind_patrol_ambush": "A patrol unit is under fire from multiple suspects. Immediate assistance requested.",
+    "kind_swat_assist": "NOOSE officers are engaging heavily armed suspects. Tactical backup requested.",
+    "air_tracking": "Air unit to all patrols. We have visual contact with the suspect vehicle.",
+    "rb_request": "Dispatch: spike roadblock requested. Setting up ahead.",
+    "rb_ready": "Roadblock in position. Guide the suspect toward the spikes.",
+    "rb_hit": "Contact confirmed. The suspect has burst tyres.",
+    "rb_miss": "The suspect avoided the roadblock."
   },
   "es": {
     "accept_1": "Diez cuatro, unidad uno cuatro. Diez cincuenta y uno. Sospechoso marcado en el mapa.",
@@ -879,7 +899,17 @@
     "plate_clear": "Matrícula en regla. Sin alertas.",
     "plate_issue": "La matrícula presenta una irregularidad de registro o seguro.",
     "plate_stolen": "Atención, señal diez. Vehículo robado. Proceda con precaución.",
-    "pursuit": "Diez cuatro, diez treinta y uno en curso. Unidades cercanas, apoyen a uno cuatro."
+    "pursuit": "Diez cuatro, diez treinta y uno en curso. Unidades cercanas, apoyen a uno cuatro.",
+    "kind_wrongway": "Conductor en sentido contrario. Intercepten el vehículo.",
+    "kind_officerdown": "¡Código once noventa y nueve! Agentes bajo fuego. Refuerzos inmediatos.",
+    "kind_pursuit_join": "Código diez ochenta. Dos patrullas persiguen a un vehículo en fuga. Únanse a la persecución.",
+    "kind_patrol_ambush": "Una patrulla está bajo fuego de varios sospechosos. Se solicita ayuda inmediata.",
+    "kind_swat_assist": "Los agentes de NOOSE se enfrentan a sospechosos fuertemente armados. Se solicita apoyo táctico.",
+    "air_tracking": "Unidad aérea a todas las patrullas. Tenemos contacto visual con el vehículo sospechoso.",
+    "rb_request": "Central: bloqueo con pinchos solicitado. Se instalará más adelante.",
+    "rb_ready": "Bloqueo listo. Dirija al sospechoso hacia los pinchos.",
+    "rb_hit": "Impacto confirmado. El sospechoso tiene neumáticos pinchados.",
+    "rb_miss": "El sospechoso esquivó el bloqueo."
   },
   "zh-CN": {
     "accept_1": "十号四，单位一四，十号五一。嫌疑人位置已标记在地图上。",
@@ -1173,6 +1203,16 @@
     "plate_clear": "车牌正常，无异常记录。",
     "plate_issue": "车牌登记或保险存在异常。",
     "plate_stolen": "注意，十号信号。车辆被盗，请谨慎行动。",
-    "pursuit": "十号四，十号三一正在追捕。附近单位请支援一四。"
+    "pursuit": "十号四，十号三一正在追捕。附近单位请支援一四。",
+    "kind_wrongway": "发现逆向行驶车辆，请拦截。",
+    "kind_officerdown": "十一九九警报！警员遭到枪击，立即请求增援。",
+    "kind_pursuit_join": "十八码，两辆巡逻车正在追捕逃逸车辆，请加入追捕。",
+    "kind_patrol_ambush": "一支巡逻队遭到多名嫌疑人伏击，请立即支援。",
+    "kind_swat_assist": "特警正在与重武装嫌疑人交火，请求战术支援。",
+    "air_tracking": "空中单位呼叫所有巡逻队，已发现嫌疑车辆。",
+    "rb_request": "调度中心：已请求钉刺路障，正在前方部署。",
+    "rb_ready": "路障就位。引导嫌疑车辆驶向钉刺带。",
+    "rb_hit": "确认命中。嫌疑车辆轮胎已爆。",
+    "rb_miss": "嫌疑车辆避开了路障。"
   }
 }

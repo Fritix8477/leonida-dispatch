@@ -73,6 +73,7 @@ return function(M: any)
 
     -- extra speed limit of a fleeing car (applied by V.flee_brake)
     function V.type_cap(s: Stop, me: string, dt: number): number
+        if s.spike_hit then return 15 end
         if s.stype == "loudmouth" then
             local left = s.tease_left or C.TYPE_TEASE_S
             if left > 0 and vehicle_of(me) ~= nil and dist_between(me, s.vehicle) < C.SPOT_M then

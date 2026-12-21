@@ -24,7 +24,7 @@ return function(M: any)
     C.SPAWN_FIND_S = 6
     C.SPAWN_FIND_R_M = 60 -- the spawned car is looked for this far around the spot (traffic snaps it to a lane)
     -- kinds that get a fast car
-    C.SPAWN_SPORTY = { reckless = true, racing = true, hitrun = true, robbery = true, pursuit = true, fugitive = true, shooter = true }
+    C.SPAWN_SPORTY = { reckless = true, racing = true, hitrun = true, robbery = true, pursuit = true, pursuit_join = true, fugitive = true, shooter = true }
 
     local pool: any = nil
     do
@@ -629,7 +629,8 @@ return function(M: any)
             return
         end
         call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z)
-        if not force and math.sqrt(((x :: number) - (mx :: number)) ^ 2 + ((y :: number) - (my :: number)) ^ 2) > C.PRE_SNAP_M then
+        local snap_distance = if p.kind.join_pursuit then 90 else C.PRE_SNAP_M
+        if not force and math.sqrt(((x :: number) - (mx :: number)) ^ 2 + ((y :: number) - (my :: number)) ^ 2) > snap_distance then
             return
         end
         -- the ground under the waiting suspect, looked for from the height of the place (not from the roof / the tree top above):

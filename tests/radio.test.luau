@@ -112,6 +112,28 @@ T.test("radio: selection PNJ execute exactement la ligne choisie et conserve le 
     T.equal(#calls, 3)
 end)
 
+T.test("radio: les barrages, le soutien aerien et l'historique utilisent la navigation existante", function()
+    local V,_,state,actions,press=fixture()
+    state.offer=false
+    T.truthy(V.open_radio("support"))
+    local function select_id(id,value)
+        for i,r in V.panel.rows do
+            if r.id==id and (value==nil or r.value==value) then V.panel.sel=i; return r end
+        end
+    end
+    T.equal(select_id("roadblock","auto").enabled,false)
+    state.pursuit=true
+    V.radio_tick("player",0.6)
+    T.truthy(select_id("roadblock","auto").enabled)
+    press("accept")
+    T.equal(actions[#actions][1],"roadblock"); T.equal(actions[#actions][2],"auto")
+    V.radio_message({title="RADIO",body="Barrage demande.",lines={"Barrage demande."}})
+    T.truthy(V.open_radio("transmissions"))
+    T.equal(V.panel.rows[1].label,"Barrage demande.")
+    press("accept")
+    T.equal(actions[#actions][1],"read_transmission")
+end)
+
 T.test("radio: appel en attente, refus et renforts contextuels", function()
     local V, _, state, actions, press = fixture()
     T.truthy(V.open_radio())

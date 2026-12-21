@@ -195,7 +195,7 @@ return function(M: any)
         local ly = by + 38 * s
         for _, line in c.lines do
             put(line, tx, ly, 14, "plain", C.G_M, nil, room)
-            ly += 31 * s
+            ly += (if c.photo then 27 else 31) * s
         end
         -- footer
         local fy = y + head_h + body_h

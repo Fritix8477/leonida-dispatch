@@ -540,8 +540,8 @@ return function(M: any)
         { id = "pistol", text = "Klose K17", slot = "side", rank = 1, price = 100, info = "Pistolet de service standard." },
         { id = "taser", text = "Coil Shocker", slot = "taser", rank = 1, price = 75, info = "Taser. Arrete les gens sans les tuer." },
         { id = "shotgun", text = "Girardi AZ1200", slot = "long", rank = 3, price = 300, info = "Fusil de patrouille a pompe." },
-        { id = "smg", text = "Vom Feuer VF5", slot = "long", rank = 4, price = 500, info = "Mitraillette pour les appels rapproches." },
-        { id = "rifle", text = "Duke 556", slot = "long", rank = 5, price = 900, info = "Fusil pour les pires jours." },
+        { id = "smg", text = "Vom Feuer VF5", slot = "long", rank = 5, price = 500, info = "Mitraillette pour les appels rapproches." },
+        { id = "rifle", text = "Duke 556", slot = "long", rank = 8, price = 1250, info = "Fusil pour les pires jours." },
         { id = "baton", text = "Baton", slot = "melee", rank = 1, price = 25, info = "Melee. Remplace le couteau." },
         { id = "knife", text = "Couteau de combat", slot = "melee", rank = 2, price = 50, info = "Melee. Remplace le baton." },
     }

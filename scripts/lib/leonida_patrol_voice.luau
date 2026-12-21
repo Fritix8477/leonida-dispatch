@@ -183,6 +183,7 @@ return function(M: any)
     C.VOICE_CHARS = { [0x072B3FF4] = "jason", [0xD058819F] = "lucia" }
     C.VOICE_PLACE_M = 2500 -- farther than this from every place: "near your position"
     C.VOICE_LEN = {
+        od_alarm = 1.90,
         kind_accident_2 = 2.619,
         kind_accident_3 = 2.131,
         kind_dealing_2 = 2.642,

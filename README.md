@@ -23,6 +23,7 @@ Prenez votre service, équipez-vous au commissariat, partez en patrouille et gé
 Ouvrez la radio avec **F6** au clavier ou **LB + croix bas** à la manette. Retrouvez au même endroit le central, les interactions avec les citoyens, les renforts, le service, les commandes du véhicule et les paramètres.
 
 - Acceptez ou refusez un appel, choisissez une mission compatible avec votre service et transmettez des codes radio.
+- Déclarez votre unité occupée ou disponible et relisez les dernières transmissions du central.
 - Consultez le menu du contrôle directement sur la radio pendant une intervention. Le compte rendu et les documents restent visibles pendant la sélection de l'action suivante.
 - Demandez une unité de police, une ambulance, une dépanneuse ou un transport de détenus.
 - Modifiez les raccourcis clavier directement en jeu, avec des profils AZERTY et QWERTY.
@@ -74,6 +75,8 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 
 Demandez des patrouilles de police, des renforts pour les poursuites, un transport de détenus, une ambulance ou un dépanneur directement pendant vos interventions.
 
+En poursuite, demandez un barrage avec herses ou le suivi d'un hélicoptère depuis la rubrique **Renforts et secours**. Vous pouvez également poser une herse manuellement à pied, puis retirer le barrage depuis la radio. Le déploiement des barrages et du soutien aérien est expérimental.
+
 ### Immersion multilingue
 
 Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol et chinois simplifié. Le central, votre agent et les autres unités disposent de voix radio préenregistrées dans chaque langue.
@@ -86,7 +89,7 @@ Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://gi
 2. Ouvrez le launcher et sélectionnez votre dossier de jeu ou de runner.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
-Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Les utilisateurs de 6Mods peuvent installer l'archive de fichiers du mod, qui contient les dossiers `scripts/` et `plugins/`, puis utiliser la radio en jeu pour les réglages.
+Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
 
 ![Launcher de Leonida Patrol FR développé par Fritix](docs/assets/launcher-current.png)
 

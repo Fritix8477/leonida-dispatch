@@ -39,13 +39,14 @@ return function(M: any)
     local pursuits = { reckless = true, hitrun = true, pursuit = true, racing = true, getaway = true, stolen = true, fugitive = true, roadrage = true }
     local function family(kind: any): string
         if kind.shootout ~= nil then return "tactical" end
+        if kind.start_pursuit then return "pursuit" end
         if kind.high_risk then return "armed" end
         if kind.scene ~= nil then return "scene" end
         if pursuits[kind.id] or kind.start_pursuit then return "pursuit" end
         if kind.on_foot then return "citizen" end
         return "traffic"
     end
-    local preference = { tactical = 1.45, armed = 1.45, pursuit = 1.5, scene = 1.2, citizen = 1.0, traffic = 0.7 }
+    local preference = { tactical = 1.45, armed = 1.45, pursuit = 1.85, scene = 1.2, citizen = 1.0, traffic = 0.7 }
 
     local function weighted(items: { any }, weight: (any) -> number): any
         if #items == 0 then return nil end
@@ -149,6 +150,7 @@ return function(M: any)
     local function mission_weight(kind: any, night: boolean): number
         local group = family(kind)
         local weight = M.weight(kind, night) * preference[group]
+        if kind.start_pursuit then weight *= 1.45 end
         local recent = recent_index(kind.id)
         if recent <= 4 then weight *= 0.12
         elseif recent <= 8 then weight *= 0.45
