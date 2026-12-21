@@ -1242,12 +1242,14 @@ class MainForm : Form
 
         var community = Card(p, 32, 544, 852, 180);
         PlaceLabel(community, LauncherLocale.T("Leonida Patrol FR par Fritix"), fBtnBig, Theme.Text, 18, 13, 816, 30);
-        PlaceLabel(community, LauncherLocale.T("Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour."), fSub, Theme.Muted, 18, 49, 816, 44);
+        PlaceLabel(community, LauncherLocale.T("Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour."), fSub, Theme.Muted, 18, 49, 816, 44);
         var repo = new PBtn { Text = LauncherLocale.T("Guide sur GitHub"), Glyph = "\uE8A7", Font = fBtn, Kind = PBtn.K.Accent };
         repo.SetBounds(18, 112, 220, 44); repo.Click += (s, e) => OpenLink(LauncherRelease.Repo);
         var issues = new PBtn { Text = LauncherLocale.T("Signaler un problème"), Font = fBtn };
         issues.SetBounds(250, 112, 230, 44); issues.Click += (s, e) => OpenLink(LauncherRelease.Repo + "/issues");
-        community.Controls.AddRange(new Control[] { repo, issues });
+        var credits = new PBtn { Text = LauncherLocale.T("Crédits"), Font = fBtn };
+        credits.SetBounds(492, 112, 175, 44); credits.Click += (s, e) => OpenLink("https://fritix8477.github.io/leonida-patrol-fr/credits/");
+        community.Controls.AddRange(new Control[] { repo, issues, credits });
         AddChrome(p);
     }
 

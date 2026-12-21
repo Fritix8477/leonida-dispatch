@@ -45,6 +45,7 @@
   "Corrigez la position des repères sur la carte.": "Correct the position of the markers on the map.",
   "Croix droite": "Right cross",
   "Croix gauche": "Left cross",
+  "Crédits": "Credits",
   "Crée des suspects dédiés aux interventions.": "Creates suspects dedicated to interventions.",
   "DERNIÈRE VERSION PUBLIQUE": "LATEST PUBLIC VERSION",
   "Dernière version publique : ": "Latest public version: ",
@@ -151,6 +152,7 @@
   "Pour les runners utilisant launch.ps1. Désactivé = Series X.": "For runners using launch.ps1. Disabled = Series X.",
   "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.": "For a report, attach vise.log and the name of your runner. Measurements (measure: prefix) appear in vise.log after activation in Settings.",
   "Priorité de passage": "Priority of passage",
+  "Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour.": "Community project developed and maintained by Fritix. Career data is retained during updates.",
   "Prêt à installer": "Ready to install",
   "Publiée : ": "Published: ",
   "RB + croix droite": "RB + right cross",
@@ -225,7 +227,6 @@
   "Échec de la désinstallation : ": "Uninstallation failed: ",
   "Échec de l’installation de VISE : ": "Failed to install VISE: ",
   "Échec du téléchargement. Réessayez.": "Download failed. Try again.",
-  "Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.": "Multilingual community edition based on Zockernext's project. Career data is retained during updates.",
   "Équipe automatiquement la tenue de service.": "Automatically equips the service outfit.",
   "简体中文": "简体中文"
 }

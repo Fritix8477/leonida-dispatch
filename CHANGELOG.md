@@ -5,6 +5,11 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.6-fr.3.28
+
+- Site officiel de Leonida Patrol FR entièrement modernisé, avec écoute des doublages en quatre langues.
+- Identité du projet Fritix, page des crédits dédiée et accès aux crédits depuis le launcher.
+
 ## FR 1.1.6-fr.3.27
 
 - Doublage radio préenregistré en français, anglais, espagnol et chinois simplifié, sélectionné automatiquement avec la langue du jeu.

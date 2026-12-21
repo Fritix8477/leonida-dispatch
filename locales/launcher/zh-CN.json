@@ -45,6 +45,7 @@
   "Corrigez la position des repères sur la carte.": "更正地图上标记的位置。",
   "Croix droite": "右十字",
   "Croix gauche": "左十字",
+  "Crédits": "制作人员",
   "Crée des suspects dédiés aux interventions.": "创建致力于干预的嫌疑人。",
   "DERNIÈRE VERSION PUBLIQUE": "最新公开版本",
   "Dernière version publique : ": "最新公开版本: ",
@@ -151,6 +152,7 @@
   "Pour les runners utilisant launch.ps1. Désactivé = Series X.": "对于使用 launch.ps1 的跑步者。禁用 = X 系列。",
   "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.": "如需报告,请附上 vise.log 和您的跑步者的姓名。在“设置”中激活后,测量值(测量值:前缀)将显示在 vise.log 中。",
   "Priorité de passage": "优先通过",
+  "Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour.": "由 Fritix 开发和维护的社区项目。更新时保留职业进度。",
   "Prêt à installer": "准备安装",
   "Publiée : ": "发布: ",
   "RB + croix droite": "RB + 右十字",
@@ -225,7 +227,6 @@
   "Échec de la désinstallation : ": "卸载失败: ",
   "Échec de l’installation de VISE : ": "安装VISE失败: ",
   "Échec du téléchargement. Réessayez.": "下载失败。再试一次。",
-  "Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.": "基于 Zockernext 项目的多语言社区版本。更新时保留职业进度。",
   "Équipe automatiquement la tenue de service.": "自动装备服务装备。",
   "简体中文": "简体中文"
 }

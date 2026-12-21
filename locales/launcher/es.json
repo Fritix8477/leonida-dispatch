@@ -45,6 +45,7 @@
   "Corrigez la position des repères sur la carte.": "Corregir la posición de los marcadores en el mapa.",
   "Croix droite": "Cruz derecha",
   "Croix gauche": "Cruz izquierda",
+  "Crédits": "Créditos",
   "Crée des suspects dédiés aux interventions.": "Crea sospechosos dedicados a intervenciones.",
   "DERNIÈRE VERSION PUBLIQUE": "ÚLTIMA VERSIÓN PÚBLICA",
   "Dernière version publique : ": "Última versión pública: ",
@@ -151,6 +152,7 @@
   "Pour les runners utilisant launch.ps1. Désactivé = Series X.": "Para corredores que usan launch.ps1. Deshabilitado = Serie X.",
   "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.": "Para obtener un informe, adjunte vise.log y el nombre de su corredor. Las medidas (medida: prefijo) aparecen en vise.log después de la activación en Configuración.",
   "Priorité de passage": "Prioridad de paso",
+  "Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour.": "Proyecto comunitario desarrollado y mantenido por Fritix. Tus datos de carrera se conservan al actualizar.",
   "Prêt à installer": "Listo para instalar",
   "Publiée : ": "Publicado: ",
   "RB + croix droite": "RB + cruz derecha",
@@ -225,7 +227,6 @@
   "Échec de la désinstallation : ": "Falló la desinstalación: ",
   "Échec de l’installation de VISE : ": "No se pudo instalar VISE: ",
   "Échec du téléchargement. Réessayez.": "La descarga falló. Intentar otra vez.",
-  "Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.": "Edición comunitaria multilingüe basada en el proyecto de Zockernext. Tus datos de carrera se conservan al actualizar.",
   "Équipe automatiquement la tenue de service.": "Equipa automáticamente el equipo de servicio.",
   "简体中文": "简体中文"
 }

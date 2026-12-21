@@ -45,6 +45,7 @@
   "Corrigez la position des repères sur la carte.": "Corrigez la position des repères sur la carte.",
   "Croix droite": "Croix droite",
   "Croix gauche": "Croix gauche",
+  "Crédits": "Crédits",
   "Crée des suspects dédiés aux interventions.": "Crée des suspects dédiés aux interventions.",
   "DERNIÈRE VERSION PUBLIQUE": "DERNIÈRE VERSION PUBLIQUE",
   "Dernière version publique : ": "Dernière version publique : ",
@@ -151,6 +152,7 @@
   "Pour les runners utilisant launch.ps1. Désactivé = Series X.": "Pour les runners utilisant launch.ps1. Désactivé = Series X.",
   "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.": "Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres.",
   "Priorité de passage": "Priorité de passage",
+  "Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour.": "Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour.",
   "Prêt à installer": "Prêt à installer",
   "Publiée : ": "Publiée : ",
   "RB + croix droite": "RB + croix droite",
@@ -225,7 +227,6 @@
   "Échec de la désinstallation : ": "Échec de la désinstallation : ",
   "Échec de l’installation de VISE : ": "Échec de l’installation de VISE : ",
   "Échec du téléchargement. Réessayez.": "Échec du téléchargement. Réessayez.",
-  "Édition française communautaire basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.": "Édition communautaire multilingue basée sur le projet de Zockernext. Vos données de carrière sont conservées lors des mises à jour.",
   "Équipe automatiquement la tenue de service.": "Équipe automatiquement la tenue de service.",
   "简体中文": "简体中文"
 }

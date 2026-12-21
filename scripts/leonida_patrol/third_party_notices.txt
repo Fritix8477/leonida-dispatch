@@ -1,5 +1,17 @@
 Third-party code and data used by Leonida Patrol FR
 
+Historical code and resources from Leonida Patrol
+
+The original Leonida Patrol was developed by Zockernext and its contributors.
+Its code is distributed under GPL-3.0; the license and attribution are retained.
+The original project credits the VISE UI kit and VISE Menu, RadioReference's
+Florida Highway Patrol 10-code list, and Chatterbox and Piper for legacy radio recordings.
+The historical Piper en_US-ryan-high training dataset, RyanSpeech, is licensed
+under CC BY-NC-SA 4.0. The historical Lessac voice dataset was the Blizzard
+2013 Lessac corpus, subject to its dataset license. Historical synthetic
+character voice recordings are not recordings authorized by the game actors.
+The current localized radio voices use the separately credited models below.
+
 Kerosene inventory and weapon catalog
 MIT License
 

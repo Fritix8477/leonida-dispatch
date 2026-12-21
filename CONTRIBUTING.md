@@ -1,6 +1,6 @@
 # Contribuer à Leonida Patrol FR
 
-Les retours de joueurs, les idées de missions et les contributions au code sont les bienvenus. Le mod est maintenu par Fritix à partir de Leonida Patrol de Zockernext.
+Les retours de joueurs, les idées de missions et les contributions au code sont les bienvenus. Leonida Patrol FR est maintenu par Fritix. Les contributions et ressources utilisées sont présentées sur la [page des crédits](https://fritix8477.github.io/leonida-patrol-fr/credits/).
 
 ## Participer à la communauté
 

@@ -4,7 +4,7 @@
   <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
 </p>
 
-**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**. Développé par **Fritix** à partir de Leonida Patrol, il vous permet d'incarner un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
+**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
 
 Prenez votre service, équipez-vous au commissariat, partez en patrouille et gérez les incidents selon la situation. Vous pouvez également intégrer une unité SWAT du NOOSE pour les interventions les plus dangereuses.
 
@@ -88,7 +88,7 @@ Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://gi
 
 Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Les utilisateurs de 6Mods peuvent installer l'archive de fichiers du mod, qui contient les dossiers `scripts/` et `plugins/`, puis utiliser la radio en jeu pour les réglages.
 
-![Launcher de Leonida Patrol FR développé par Fritix](docs/assets/launcher-demo.png)
+![Launcher de Leonida Patrol FR développé par Fritix](docs/assets/launcher-current.png)
 
 [Instructions d'installation manuelle](CONTRIBUTING.md#installation-manuelle)
 
@@ -144,10 +144,8 @@ En cas de problème, précisez votre runner et les versions du mod et de VISE. L
 
 Si vous appréciez le mod, n'hésitez pas à lui laisser une étoile sur GitHub !
 
-## Crédits
+## Crédits et licence
 
-Développement de Leonida Patrol FR par **Fritix**, à partir de [Leonida Patrol de Zockernext](https://github.com/Zockernext/leonida-patrol) et du moteur de scripts [VISE](https://github.com/letilav0/VISE).
+Les personnes, projets et ressources qui ont contribué au développement de Leonida Patrol FR sont présentés sur la [page des crédits](https://fritix8477.github.io/leonida-patrol-fr/credits/).
 
-Merci également aux contributeurs d'origine, à [Kerosene](https://github.com/ACDevkit/Kerosene) et [GTA VI Explorer](https://six.mics.dev/vehicle-mods) pour les données et la documentation des véhicules et accessoires, ainsi qu'à [Piper](https://github.com/rhasspy/piper) et ses modèles [SIWIS](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium) et [UPMC](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium) pour les voix.
-
-Code sous licence [GPL-3.0](LICENSE). [Mentions de tiers](scripts/leonida_patrol/third_party_notices.txt) · [Crédits du projet d'origine](https://github.com/Zockernext/leonida-patrol/blob/v1.1.6/README.md#credits).
+Code sous licence [GPL-3.0](LICENSE). [Mentions des composants tiers](scripts/leonida_patrol/third_party_notices.txt).
