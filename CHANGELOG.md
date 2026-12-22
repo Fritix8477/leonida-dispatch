@@ -5,6 +5,13 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.36
+
+- Textes français relus en entier : phrases mal traduites, accents manquants et tutoiement mélangé au vouvoiement corrigés.
+- Anglais, espagnol et chinois : les phrases dont le sens était faux sont corrigées.
+- Réponse du central après un contrôle d'identité, état de l'ambulance et de la dépanneuse sur un accident, tenues NOOSE et livrées : ces messages sont maintenant traduits dans les quatre langues.
+- Les grades et les coéquipiers s'appellent désormais « Agent » au lieu d'« Officier » en français.
+
 ## FR 1.1.12-fr.3.35
 
 - Changement de tenue : la lecture du catalogue de vêtements ne fige plus le jeu pendant deux à trois secondes.

@@ -81,3 +81,20 @@ T.test("localization: Chinese glyphs draw through the mod atlas with correct UV 
     T.equal(drawn, 6)
     T.equal(font.measure("警务指挥中心", 24, 0), width)
 end)
+
+T.test("localization: messages that used to stay in English or had the wrong meaning", function()
+    local L = require("leonida_patrol_locale")
+    T.truthy(L.select("fr"))
+    T.equal(L.text("Subject has an active warrant (parole violation). Use caution."),
+        "Mandat d'arrêt actif (parole violation). Soyez prudent.")
+    T.equal(L.text("No warrants, but the license is suspended."), "Aucun mandat. Statut du permis : Suspendu.")
+    T.equal(L.text("TOW EN ROUTE"), "DÉPANNEUSE EN ROUTE")
+    T.equal(L.text("Marco Boone renfloue et court ! Poursuivez-les a pied."),
+        "Marco Boone abandonne la voiture et s'enfuit ! Poursuivez-le à pied.")
+    T.equal(L.text("Repondez a Ocean Beach, 1.2 km loin. Marque en jaune sur votre carte."),
+        "Rendez-vous à Ocean Beach, à 1.2 km. L'endroit est marqué en jaune sur votre carte.")
+    T.truthy(L.select("en"))
+    T.equal(L.text("Repondez a Ocean Beach, 1.2 km loin. Marque en jaune sur votre carte."),
+        "Head to Ocean Beach, 1.2 km away. It is marked in yellow on your map.")
+    T.truthy(L.select("fr"))
+end)

@@ -1005,9 +1005,9 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         local function unit_text(role: string, name: string, done: boolean)
             local u = sc.units[role]
             if done then
-                table.insert(parts, name .. " DONE")
+                table.insert(parts, V.locale.text(name .. " DONE"))
             elseif u ~= nil then
-                table.insert(parts, name .. (if u.phase == "work" then " ON SCENE" else " EN ROUTE"))
+                table.insert(parts, V.locale.text(name .. (if u.phase == "work" then " ON SCENE" else " EN ROUTE")))
             end
         end
         unit_text("ems", "AMBULANCE", sc.ems_done)
