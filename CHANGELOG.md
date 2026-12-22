@@ -7,6 +7,14 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.37
+
+- Fichiers du mod rangés par thème dans `scripts/lib/leonida_dispatch/` : missions, renforts, garage, radio, carrière, etc. Aucun changement en jeu.
+- Le script, son dossier et la sauvegarde s'appellent maintenant `leonida_dispatch`. Le launcher reprend votre carrière et vos réglages pendant la mise à jour, et garde une copie de l'ancienne sauvegarde.
+- `leonida_native.asi` et `leonida_fr_swat.asi` lisent la sauvegarde sous son nouveau nom.
+- Nouveau guide pour s'y retrouver dans le code : `GUIDE-DU-MOD.md`.
+- Pour revenir à la FR.3.36 ou à une version plus ancienne, désinstallez d'abord celle-ci depuis le launcher.
+
 ## FR 1.1.12-fr.3.36
 
 - Le mod change de nom et devient **Leonida Dispatch**, avec une nouvelle bannière et une nouvelle icône. Carrière, réglages et raccourcis sont conservés.
