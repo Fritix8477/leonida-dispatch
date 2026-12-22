@@ -54,6 +54,8 @@ Le contrôle complet lance les tests, la validation statique, la recherche de no
 .\tools\verifier.ps1
 ```
 
+Un test qui contient `@sans-script-principal` tourne avec les modules seuls : à réserver aux longues simulations, comme les missions militaires.
+
 Ajoutez `-Filtre radio` pour ne lancer que les tests dont le nom contient ce mot. Il faut Python 3 et :
 
 - un SDK VISE 0.9.0, cherché dans `..\outils\vise-sdk-0.9.0`, sinon à indiquer avec `-Sdk "<dossier>"` ;

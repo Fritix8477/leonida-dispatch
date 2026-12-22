@@ -16,6 +16,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - 18 missions : avion de ligne détourné ou silencieux, aéronef inconnu, camp à bombarder, blindés et hélicoptère volés, duel aérien, défense de la base, convoi, vedettes, escorte, reconnaissance, ravitaillement en vol, sauvetage en mer, extraction de soldats, etc.
 - Négociation par radio avec les pirates de l'air : trois réponses à la croix directionnelle, quatre caractères de pirates. Selon vos choix, l'avion se pose ou l'état-major ordonne de l'abattre.
 - Missiles guidés, bombes avec point d'impact affiché, leurres, ailier, décollage assisté, atterrissage et pilote automatiques.
+- 59 nouvelles répliques radio dans les quatre langues : contrôle aérien, pirates, hôtesse, passagers.
 - HUD, notifications et radio aux couleurs militaires, grades de pilote séparés, tenue de pilote.
 
 ### Patrouille
