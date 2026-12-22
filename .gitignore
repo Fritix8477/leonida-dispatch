@@ -8,6 +8,8 @@ ROADMAP.md
 tools/*
 !tools/build-locales.py
 !tools/build-voices.py
+!tools/build-plugins.ps1
+!tools/verifier.ps1
 scripts/leonida_patrol/voice/lengths.txt
 scripts/leonida_patrol/voice/*/lengths.txt
 
@@ -26,3 +28,6 @@ installer/vise-bundle.zip
 design/
 CODEMAP.md
 checklisten/
+
+# compiled plugins (tools/build-plugins.ps1)
+build/
