@@ -5884,6 +5884,7 @@ local function cleanup(reason: string?)
         V.car_mark = nil
     end
     V.release_backup(nil, true)
+    V.clear_air_support(player_ped()) -- on a reload too: clear_stop does not run then
     V.clear_roadblock(player_ped(),nil,true)
     V.clear_scene(true, nil)
     V.clear_shootout(player_ped(), nil, true)

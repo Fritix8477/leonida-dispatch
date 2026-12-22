@@ -6,6 +6,15 @@ return function(M: any)
     local pilot_model = "0x7D2042290C6283EF" -- vise-validate: model-hash; Vice City police pilot
     local heli_model = "0x58FC7079F9A30ABA" -- vise-validate: model-hash; Police Maverick
     local late_cleanup = nil
+    -- A crew asked for just before a script reload appears after the old version is gone. What was asked, and who was
+    -- there before, is kept in storage "air_pending" until both have been found; the next version removes them.
+    local pending_saved = false
+    local function forget_pending()
+        if pending_saved then
+            pending_saved = false
+            vise.storage.remove("air_pending")
+        end
+    end
 
     local function matching(list: { string }, known: any, model: string, job: any, range: number): string?
         local best, score = nil, math.huge
@@ -28,6 +37,31 @@ return function(M: any)
         return set
     end
 
+    local function save_pending(job: any, me: string)
+        local peds, cars = {}, {}
+        for h in job.ped_known do table.insert(peds, V.hex(h)) end
+        for _, h in M.nearby_vehicles(me) do table.insert(cars, V.hex(h)) end
+        pending_saved = true
+        vise.storage.set("air_pending", { x = job.x, y = job.y, z = job.z, peds = peds, cars = cars })
+    end
+
+    local first_update = true
+    local function take_over_pending()
+        first_update = false
+        local old = vise.storage.get("air_pending")
+        if type(old) ~= "table" then return end
+        pending_saved = true
+        if type(old.x) ~= "number" or type(old.y) ~= "number" or type(old.z) ~= "number" or not V.same_session() then
+            forget_pending()
+            return
+        end
+        local job = { x = old.x, y = old.y, z = old.z, ped_known = {}, car_known = {} }
+        for _, t in old.peds or {} do local h = V.unhex(t); if h ~= nil then job.ped_known[h] = true end end
+        for _, t in old.cars or {} do local h = V.unhex(t); if h ~= nil then job.car_known[h] = true end end
+        late_cleanup = { job = job, t = 8, poll = 0 }
+    end
+
+    -- also called when the script goes away: an aircraft in the air would stay there without anyone to steer it
     function V.clear_air_support(me: string?)
         V.air_support_want = false
         local job = V.air_support
@@ -47,7 +81,10 @@ return function(M: any)
         if job.heli ~= nil and valid(job.heli) then V.delete_entity(job.heli) end
         if (job.ped_known ~= nil and job.pilot == nil) or (job.car_known ~= nil and job.heli == nil) then
             late_cleanup = { job = job, t = 6, poll = 0 }
+        else
+            forget_pending()
         end
+        M.log("air support: cleared")
         call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", pilot_model)
         call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", heli_model)
     end
@@ -76,6 +113,7 @@ return function(M: any)
     end
 
     function V.update_air_support(me: string, dt: number)
+        if first_update then take_over_pending() end
         if late_cleanup ~= nil then
             local cleanup = late_cleanup
             local job = cleanup.job
@@ -91,7 +129,10 @@ return function(M: any)
                     job.heli = matching(M.nearby_vehicles(me), job.car_known, heli_model, job, 30)
                     if job.heli ~= nil then V.delete_entity(job.heli) end
                 end
-                if cleanup.t <= 0 or ((job.pilot ~= nil or job.ped_known == nil) and (job.heli ~= nil or job.car_known == nil)) then late_cleanup = nil end
+                if cleanup.t <= 0 or ((job.pilot ~= nil or job.ped_known == nil) and (job.heli ~= nil or job.car_known == nil)) then
+                    late_cleanup = nil
+                    forget_pending()
+                end
             end
         end
         local stop = M.stop()
@@ -136,6 +177,7 @@ return function(M: any)
             local _, b = call("STREAMING::HAS_MODEL_LOADED", "u64->b", heli_model)
             if a ~= true or b ~= true then return end
             job.ped_known = known(V.nearby_peds(me))
+            save_pending(job, me)
             local ok, taken = pcall(V.create_ped, pilot_model, job.x, job.y, job.z, job.h)
             if not ok or taken ~= 1 then V.clear_air_support(me); return end
             job.phase, job.t = "pilot", 0
@@ -156,6 +198,7 @@ return function(M: any)
             local heli = matching(M.nearby_vehicles(me), job.car_known, heli_model, job, 30)
             if heli == nil then return end
             job.heli = heli
+            forget_pending()
             call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", heli, true, true)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", heli, true)
             call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", heli, job.x, job.y, job.z+38, false, false, false, 0.0)
