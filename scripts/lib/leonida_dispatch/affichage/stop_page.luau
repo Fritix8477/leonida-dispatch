@@ -1,6 +1,6 @@
 -- The traffic stop page (UI kit): actions on the left, the driver record on the right, with the question and
 -- citation menus.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V

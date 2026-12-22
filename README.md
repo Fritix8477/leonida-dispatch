@@ -151,4 +151,4 @@ Si vous appréciez le mod, n'hésitez pas à lui laisser une étoile sur GitHub 
 
 Les personnes, projets et ressources qui ont contribué au développement de Leonida Dispatch sont présentés sur la [page des crédits](https://fritix8477.github.io/leonida-dispatch/credits/).
 
-Code sous licence [GPL-3.0](LICENSE). [Mentions des composants tiers](scripts/leonida_patrol/third_party_notices.txt).
+Code sous licence [GPL-3.0](LICENSE). [Mentions des composants tiers](scripts/leonida_dispatch/third_party_notices.txt).

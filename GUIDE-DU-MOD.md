@@ -20,9 +20,9 @@ Ce guide indique où se trouve chaque partie de Leonida Dispatch et quel fichier
 
 | Emplacement | Rôle |
 | --- | --- |
-| `leonida_patrol.luau` | Le chef d'orchestre. VISE lance ce fichier, qui charge tous les autres |
+| `leonida_dispatch.luau` | Le chef d'orchestre. VISE lance ce fichier, qui charge tous les autres |
 | `lib/leonida_dispatch/` | Tous les systèmes du mod, rangés par thème (détail plus bas) |
-| `leonida_patrol/` | Les voix, les images et les icônes |
+| `leonida_dispatch/` | Les voix, les images et les icônes |
 
 ## Les systèmes, thème par thème
 
@@ -154,17 +154,18 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | Les voitures et uniformes des renforts | `renforts/backup_crew.luau` : `C.BACKUP_FLEET` |
 | Le prix ou l'expérience demandée pour une voiture | `garage/showroom.luau` |
 | Le prix du gilet, des soins ou des munitions | `carriere/locker.luau` |
-| Les grades | `scripts/leonida_patrol.luau` : `C.RANKS` |
+| Les grades | `scripts/leonida_dispatch.luau` : `C.RANKS` |
 | Les raccourcis clavier par défaut | `commandes/controls.luau` : `C.KEYBIND_DEFAULTS` |
 | Un texte ou une traduction | `locales/*.json`, puis `python tools/build-locales.py` |
 | L'apparence du launcher | `installer/Installer.cs` |
 
 Après un changement, lancez `.\tools\verifier.ps1` : il contrôle tout le mod en une dizaine de secondes.
 
-## Ce qu'il ne faut pas renommer
+## Le nom `leonida_dispatch`
 
-- `scripts/leonida_patrol.luau` et `scripts/.data/leonida_patrol.json` : deux plugins lisent la sauvegarde sous ce nom. Sans elle, l'équipement SWAT et les tenues ne fonctionnent plus.
-- `scripts/leonida_patrol/` : les voix et les images y sont cherchées sous ce nom.
+Le script, son dossier, ses modules et la sauvegarde (`scripts/.data/leonida_dispatch.json`) portent le même nom, et deux plugins lisent cette sauvegarde. Si vous changez ce nom, changez-le partout : dans `scripts/`, dans `plugins-source/leonida_fr_swat/src/main.cpp`, dans `tools/adapter-plugin-natif.py` et dans `installer/`.
+
+Jusqu'à la FR.3.36, tout s'appelait `leonida_patrol`. Le launcher renomme la sauvegarde d'un joueur pendant la mise à jour et garde une copie de l'originale à côté.
 
 ## Origine
 

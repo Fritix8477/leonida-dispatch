@@ -1,6 +1,6 @@
 -- Leonida Dispatch: bridge to our own native plugin (plugins/leonida_native.asi 0.4.23; outfits and SWAT weapons: leonida_fr_swat.asi, plugins-source/leonida_fr_swat).
 -- Luau cannot give weapons itself (the async give native needs a script task token). The plugin does it:
--- we write a command into our own storage (key "native_cmd", file scripts/.data/leonida_patrol.json) and the
+-- we write a command into our own storage (key "native_cmd", file scripts/.data/leonida_dispatch.json) and the
 -- plugin picks it up within ~100 ms. The result is read from game state (HAS_PED_GOT_WEAPON), so the mod
 -- works the same when the plugin is missing: the job just times out with a log line.
 -- Untested in game (2026-12-11). Log prefix: "native:".

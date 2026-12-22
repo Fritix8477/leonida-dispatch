@@ -1,7 +1,7 @@
 -- Leonida Dispatch: backup menu along the bottom of the screen (hold D-pad Up), design "Backup-HUD" (2026-12-17).
 -- It does NOT take the UI focus: steering and gas stay with the player, only D-pad, A and B are read.
 -- Panel, text and icons are drawn by the UI kit (V.draw_backup_menu).
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -134,7 +134,7 @@ return function(M: any)
     local function pictures(m: any)
         local x0, y = origin(m)
         local function image(name: string, x: number, iy: number, w: number, h: number, c: any)
-            V.picture("leonida_patrol/backup/" .. name .. ".png", x, iy, w, h, c)
+            V.picture("leonida_dispatch/backup/" .. name .. ".png", x, iy, w, h, c)
         end
         image("emblem", x0 + 45 * S, y + 14 * S, 54 * S, 54 * S, WHITE)
         for i, u in C.BK_UNITS do

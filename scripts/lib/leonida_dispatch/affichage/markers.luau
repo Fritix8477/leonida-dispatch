@@ -1,6 +1,6 @@
 -- What is marked on the screen: station icons, the suspect and call markers, the learned police cars, and what
 -- dispatch tells about the direction of a chase.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any): any
     local C: any, V: any = M.C, M.V
@@ -273,7 +273,7 @@ return function(M: any): any
                             x = sx * V.screen_w,
                             y = sy * V.screen_h,
                             size = ICON_NEAR_PX + (ICON_FAR_PX - ICON_NEAR_PX) * t,
-                            image = if s.kind == "sheriff" then "leonida_patrol/sheriff_station.png" else "leonida_patrol/police_station.png",
+                            image = if s.kind == "sheriff" then "leonida_dispatch/sheriff_station.png" else "leonida_dispatch/police_station.png",
                             label = label,
                             fx = sx,
                             fy = sy,

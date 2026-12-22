@@ -3,7 +3,7 @@
 -- The bridge knows no sub-pages: every page is one line in vise-menu's list.
 -- Nothing is built at load: one stage per tick, because every entry costs VM steps (20000 per handler and tick).
 -- Callbacks only set flags (menu_bridge swallows their errors); the work happens in the main tick.
--- Part of leonida_patrol.luau; the main script calls the returned function once.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -48,7 +48,7 @@ return function(M: any)
     end
 
     local function build_duty()
-        duty = bridge:add_menu("leonida_patrol", tr("Leonida Dispatch"), tr("Votre service : service, appels, secours, radio."))
+        duty = bridge:add_menu("leonida_dispatch", tr("Leonida Dispatch"), tr("Votre service : service, appels, secours, radio."))
         duty:add_action("radio", tr("Ouvrir la radio de patrouille"), tr("Raccourcis, missions, interactions et secours."), function()
             V.radio_request = true
         end)
@@ -108,7 +108,7 @@ return function(M: any)
     end
 
     local function build_settings()
-        settings = bridge:add_menu("leonida_patrol_settings", tr("Leonida Dispatch : Parametres"), tr("Appels, voix, HUD, uniforme."))
+        settings = bridge:add_menu("leonida_dispatch_settings", tr("Leonida Dispatch : Parametres"), tr("Appels, voix, HUD, uniforme."))
         if V.locale ~= nil then
             for _, language in V.locale.languages do
                 local id = language.id
@@ -185,7 +185,7 @@ return function(M: any)
     end
 
     local function build_places()
-        places = bridge:add_menu("leonida_patrol_places", tr("Leonida Dispatch : Lieux"), tr("Vos positions, garage automobile, gares, teleportation."))
+        places = bridge:add_menu("leonida_dispatch_places", tr("Leonida Dispatch : Lieux"), tr("Vos positions, garage automobile, gares, teleportation."))
         places:add_action("save_pos", tr("Sauvegarder ma position"), tr("Ecrit ou vous vous situez et dans quelle direction vous regardez."), function()
             V.place_want = "save"
         end)
@@ -208,7 +208,7 @@ return function(M: any)
     end
 
     local function build_cheats()
-        local cheats = bridge:add_menu("leonida_patrol_cheats", tr("Leonida Dispatch : XP et argent"), tr("Donnez ou prenez de l'XP et des taxes."))
+        local cheats = bridge:add_menu("leonida_dispatch_cheats", tr("Leonida Dispatch : XP et argent"), tr("Donnez ou prenez de l'XP et des taxes."))
         for _, t in {
             { "c_xp_p100", "Give 100 XP", "xp", 100 }, { "c_xp_p1000", "Give 1000 XP", "xp", 1000 },
             { "c_xp_m100", "Take 100 XP", "xp", -100 }, { "c_xp_m1000", "Take 1000 XP", "xp", -1000 },
@@ -228,7 +228,7 @@ return function(M: any)
     -- Test pages (Settings -> "Afficher les menus de tests")
     -- ---------------------------------------------------------------------
     local function build_tests()
-        tests = bridge:add_menu("leonida_patrol_test", tr("Leonida Dispatch : appels de test"), tr("Demarrez un appel immediatement (en service)."))
+        tests = bridge:add_menu("leonida_dispatch_test", tr("Leonida Dispatch : appels de test"), tr("Demarrez un appel immediatement (en service)."))
         for _, t in {
             { "t_flee", "Driver: runs at once", "Flees at the pull-over or when it sees your lights.", "traffic", "flee_early" },
             { "t_late", "Driver: stops, then runs", "Drives off when you walk up.", "traffic", "flee_late" },
@@ -271,7 +271,7 @@ return function(M: any)
         end
     end
     local function build_missions()
-        missions = bridge:add_menu("leonida_patrol_missions", tr("Leonida Dispatch : Tester une mission"),
+        missions = bridge:add_menu("leonida_dispatch_missions", tr("Leonida Dispatch : Tester une mission"),
             tr("Choisissez une intervention puis fermez F4. En service SWAT, appels a haut risque uniquement."))
     end
 
@@ -287,7 +287,7 @@ return function(M: any)
     end
 
     local function build_tools()
-        tools = bridge:add_menu("leonida_patrol_tools", tr("Leonida Dispatch : Outils de tests"), tr("Pieces automobiles et experiences. Peut mal se comporter."))
+        tools = bridge:add_menu("leonida_dispatch_tools", tr("Leonida Dispatch : Outils de tests"), tr("Pieces automobiles et experiences. Peut mal se comporter."))
         for i, part in C.POLICE_PARTS do
             local at = i
             tools:add_action("ppart_" .. tostring(at), tr("Piece de voiture eteinte/allumee : " .. part.name), tr(""), function()

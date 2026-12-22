@@ -11,8 +11,9 @@ tools/*
 !tools/build-plugins.ps1
 !tools/verifier.ps1
 !tools/noms-inconnus.py
-scripts/leonida_patrol/voice/lengths.txt
-scripts/leonida_patrol/voice/*/lengths.txt
+!tools/adapter-plugin-natif.py
+scripts/leonida_dispatch/voice/lengths.txt
+scripts/leonida_dispatch/voice/*/lengths.txt
 
 # local dev notes (not for players)
 CLAUDE.md

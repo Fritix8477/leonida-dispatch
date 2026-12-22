@@ -2,7 +2,7 @@
 -- suspicious person). The suspect is a pedestrian from the game's nearby-people
 -- list near the call's place; the officer walks up, the person stops (tasks
 -- cleared, kept with V.keep_driver) and the talk menu opens like at a car.
--- Part of leonida_patrol.luau; the main script calls the returned function once
+-- Part of leonida_dispatch.luau; the main script calls the returned function once
 -- with the helpers it needs. The stop is a normal Stop with foot = true and
 -- vehicle = driver = the person.
 

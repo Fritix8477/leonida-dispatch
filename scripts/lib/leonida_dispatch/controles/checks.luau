@@ -1,5 +1,5 @@
 -- Leonida Dispatch: checks at a traffic stop (plate, ID, questions, breath test, frisk) and the document cards.
--- Part of leonida_patrol.luau (moved out to stay under the script size
+-- Part of leonida_dispatch.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.
 

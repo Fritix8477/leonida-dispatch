@@ -1,6 +1,6 @@
 -- Finding a suspect in the traffic: the people and cars around a point, the best candidate, and the record
 -- (licence, priors, plate, what is in the car) that dispatch makes up for the driver.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any): any
     local C: any, V: any = M.C, M.V

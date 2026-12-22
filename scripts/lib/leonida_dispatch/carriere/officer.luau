@@ -1,6 +1,6 @@
 -- Becoming a police officer who stands at the station (experimental, off by default) and the way back to the
 -- story character; also the search for officers on foot that the prisoner transport uses.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any): any
     local C: any, V: any = M.C, M.V

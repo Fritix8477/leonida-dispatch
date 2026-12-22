@@ -1521,7 +1521,7 @@ class MainForm : Form
     {
         if (searching) return;
         bool vise = IsVise(Target), runner = IsRunner(Target), ok = vise || runner;
-        bool installed = vise && File.Exists(Path.Combine(Target, "scripts", "leonida_patrol.luau"));
+        bool installed = vise && (File.Exists(Path.Combine(Target, "scripts", "leonida_dispatch.luau")) || File.Exists(Path.Combine(Target, "scripts", OldName + ".luau")));
         btnInstall.Enabled = ok && !installing;
         btnRemove.Enabled = installed && !installing;
         btnBrowse.Enabled = btnSearch.Enabled = folders.Enabled = !installing;
@@ -1543,10 +1543,16 @@ class MainForm : Form
         btnInstall.Invalidate(); btnStart.Invalidate();
     }
 
-    static string VersionMarker(string target) { return Path.Combine(target, "scripts", "leonida_patrol", "fritix-version.txt"); }
+    const string OldName = "leonida_patrol"; // name of the script, its folder and its saved data up to FR.3.36
+    static string VersionMarker(string target) { return Path.Combine(target, "scripts", "leonida_dispatch", "fritix-version.txt"); }
     static string InstalledVersion(string target)
     {
-        try { return File.Exists(VersionMarker(target)) ? File.ReadAllText(VersionMarker(target)).Trim() : null; }
+        try
+        {
+            string marker = VersionMarker(target);
+            if (!File.Exists(marker)) marker = Path.Combine(target, "scripts", OldName, "fritix-version.txt");
+            return File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
+        }
         catch { return null; }
     }
 
@@ -1623,15 +1629,31 @@ class MainForm : Form
     // ---- install / remove ---------------------------------------------------------
     static void DeleteModFiles(string scripts)
     {
-        string f = Path.Combine(scripts, "leonida_patrol.luau");
-        if (File.Exists(f)) File.Delete(f);
-        string d = Path.Combine(scripts, "leonida_patrol");
-        if (Directory.Exists(d)) Directory.Delete(d, true);
+        foreach (string name in new[] { "leonida_dispatch", OldName }) // both would run side by side
+        {
+            string f = Path.Combine(scripts, name + ".luau"), d = Path.Combine(scripts, name);
+            if (File.Exists(f)) File.Delete(f);
+            if (Directory.Exists(d)) Directory.Delete(d, true);
+        }
         string lib = Path.Combine(scripts, "lib");
         if (Directory.Exists(lib))
-            foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l); // up to FR.3.36, one flat folder
+            foreach (var l in Directory.GetFiles(lib, OldName + "_*.luau")) File.Delete(l); // up to FR.3.36, one flat folder
         string modules = Path.Combine(lib, "leonida_dispatch");
         if (Directory.Exists(modules)) Directory.Delete(modules, true);
+    }
+
+    // Career and settings: VISE names the file after the script. An existing new file always wins.
+    // The untouched original stays beside it, so a problem can never cost the career.
+    static void MoveStore(string target)
+    {
+        string dir = Path.Combine(target, "scripts", ".data"), now = Path.Combine(dir, "leonida_dispatch.json"), old = Path.Combine(dir, OldName + ".json");
+        if (File.Exists(now) || !File.Exists(old)) return;
+        string keep = now + ".avant-renommage";
+        File.Copy(old, keep, true);
+        File.Copy(old, now);
+        if (!File.ReadAllBytes(now).SequenceEqual(File.ReadAllBytes(old))) { File.Delete(now); throw new IOException(old); }
+        File.Delete(old);
+        if (File.Exists(old + ".bak") && !File.Exists(now + ".bak")) File.Move(old + ".bak", now + ".bak");
     }
 
     // Install or remove each plugin independently.
@@ -1687,6 +1709,7 @@ class MainForm : Form
             Directory.CreateDirectory(scripts);
             if (!File.Exists(Path.Combine(scripts, "lib", "ui_kit.luau")))
                 Say(LauncherLocale.T("Attention : scripts\\lib\\ui_kit.luau est absent. Vérifiez VISE."));
+            MoveStore(target);
             DeleteModFiles(scripts); // also clears modules of older versions
             int count = 0;
             using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
@@ -1716,7 +1739,7 @@ class MainForm : Form
                 // Existing saves keep their selected game language during updates.
                 if (LauncherLocale.Current != "fr")
                 {
-                    string dataPath = Path.Combine(target, "scripts", ".data", "leonida_patrol.json");
+                    string dataPath = Path.Combine(target, "scripts", ".data", "leonida_dispatch.json");
                     var store = StoreFile.Load(dataPath);
                     if (store != null && store.Get("language") == null)
                     {
@@ -1810,7 +1833,15 @@ class MainForm : Form
 
     // ---- settings + controls (saved data of the mod, vise.ini) --------------------------------------
     string loadedFor;
-    string StorePath { get { return Path.Combine(Path.GetFullPath(Target), "scripts", ".data", "leonida_patrol.json"); } }
+    // before the update of an older version, its settings are still in the old file
+    string StorePath
+    {
+        get
+        {
+            string dir = Path.Combine(Path.GetFullPath(Target), "scripts", ".data"), now = Path.Combine(dir, "leonida_dispatch.json"), old = Path.Combine(dir, OldName + ".json");
+            return !File.Exists(now) && File.Exists(old) ? old : now;
+        }
+    }
 
     static bool GameRunning(string target)
     {

@@ -1,7 +1,7 @@
 -- Leonida Dispatch: "Modify Weapon" (design by ChatGPT, 2560 x 1440). Parts are bought once and kept in the armory
 -- storage (mods[weapon] = { owned[part], on[slot] }) and mounted again on every new weapon object.
 -- Part ids are slot-mod ids (struct a5791c62), the only kind _ADD_WEAPON_OBJECT_COMPONENTS takes.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -453,7 +453,7 @@ return function(M: any)
     function V.draw_mod_images(p: any)
         local function image(name: string, x: number, y: number, size: number, c: any)
             local ix, iy = V.store_at(fit(x, y))
-            V.picture("leonida_patrol/mods/" .. name .. ".png", ix, iy, size * 0.75 * K, size * 0.75 * K, { c[1], c[2], c[3], 1 })
+            V.picture("leonida_dispatch/mods/" .. name .. ".png", ix, iy, size * 0.75 * K, size * 0.75 * K, { c[1], c[2], c[3], 1 })
         end
         local slots = C.WEAPON_MODS[p.weapon.id].slots
         local w = 1692 / #slots - 16

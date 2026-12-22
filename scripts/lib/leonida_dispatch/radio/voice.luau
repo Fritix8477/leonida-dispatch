@@ -1,5 +1,5 @@
 -- Leonida Dispatch: dispatch and officer radio voice clips.
--- Part of leonida_patrol.luau (moved out to stay under the script size
+-- Part of leonida_dispatch.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.
 
@@ -13,11 +13,11 @@ return function(M: any)
     local pos = M.pos
 
     -- ---------------------------------------------------------------------------
-    -- Pre-rendered radio clips in leonida_patrol/voice/. Each language pack has
+    -- Pre-rendered radio clips in leonida_dispatch/voice/. Each language pack has
     -- its own measured durations. The original clips also serve as a fallback
     -- for installations that are missing a language pack.
     -- ---------------------------------------------------------------------------
-    C.VOICE_DIR = "leonida_patrol/voice/"
+    C.VOICE_DIR = "leonida_dispatch/voice/"
     C.VOICE_GAP_S = 0.06
     -- The officer's own lines ("j_" ids) come from VOICE_DIR/<jason|lucia>/ when that clip is listed here
     -- with its measured length; every other clip stays the one in VOICE_DIR. Never list a guessed length.

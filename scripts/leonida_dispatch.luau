@@ -50,14 +50,14 @@ do
         end
         vise.storage.set("our_blips", t)
     end
-    -- Own map symbols (leonida_patrol/blips/<icon>.png): the picture rides in a blip
+    -- Own map symbols (leonida_dispatch/blips/<icon>.png): the picture rides in a blip
     -- style. Made on first use (so on the tick); false = failed, the plain marker stays.
     local styles: { [string]: any } = {}
     local function icon_style(icon: string): number?
         if styles[icon] == nil then
             local ok, style, why = pcall(function(): (number?, string?)
                 local name = "lp_" .. icon
-                local sprite, err = GameUI.map.sprite(name, { image = "leonida_patrol/blips/" .. icon .. ".png", frame = "none" })
+                local sprite, err = GameUI.map.sprite(name, { image = "leonida_dispatch/blips/" .. icon .. ".png", frame = "none" })
                 if sprite == nil then
                     return nil, err
                 end
@@ -70,7 +70,7 @@ do
                 return plain, if plain ~= nil then "parent default" else style_err
             end)
             styles[icon] = if ok and style ~= nil then style else false
-            vise.log("leonida_patrol: map symbol " .. icon .. ": "
+            vise.log("leonida_dispatch: map symbol " .. icon .. ": "
                 .. (if ok then tostring(style) .. " (" .. tostring(why) .. ")" else "error " .. tostring(style)))
         end
         return styles[icon] or nil
@@ -108,7 +108,7 @@ do
         end
         save_ids()
         if n > 0 then
-            vise.log("leonida_patrol: removed " .. n .. " map marker(s) left by an older version")
+            vise.log("leonida_dispatch: removed " .. n .. " map marker(s) left by an older version")
         end
     end
 end
@@ -120,7 +120,7 @@ do
     V.UI = if ok then kit else nil
     if ok then V.locale.install_kit(kit) end
     if not ok then
-        vise.log("leonida_patrol: ui_kit not available, plain stop menu: " .. tostring(kit))
+        vise.log("leonida_dispatch: ui_kit not available, plain stop menu: " .. tostring(kit))
     end
 end
 
@@ -208,7 +208,7 @@ local function pick(list: { any }): any
 end
 
 local function log(msg: string)
-    vise.log("leonida_patrol: " .. msg)
+    vise.log("leonida_dispatch: " .. msg)
 end
 local MT = require("leonida_dispatch/technique/measure")({ C = C, V = V, log = log }) -- measurement only
 

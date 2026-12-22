@@ -23,9 +23,10 @@ Les scripts sont écrits en Luau et les plugins comportent du code natif. Prése
 ## Installation manuelle
 
 1. Installez VISE pour votre runner avec `Install-VISE.cmd` du [VISE Runner Bundle](https://github.com/letilav0/VISE/releases).
-2. Copiez le contenu du dossier [scripts/](scripts) dans le dossier `scripts/` de VISE. Copiez également [leonida_native.asi](plugins/leonida_native.asi), [leonida_rs.asi](plugins/leonida_rs.asi), [leonida_fr_swat.asi](plugins/leonida_fr_swat.asi) et [leonida_ui.asi](plugins/leonida_ui.asi) dans `plugins/`.
-3. Dans la section `[vise]` de `vise.ini`, activez `enable_overlay = true` et utilisez au moins `max_source_bytes = 262144` et `tick_hz = 144`.
-4. Lancez le jeu. La ligne `leonida_patrol: loaded` dans `vise.log` confirme le chargement du mod.
+2. Si vous aviez la FR.3.36 ou une version plus ancienne, supprimez `scripts/leonida_patrol.luau`, le dossier `scripts/leonida_patrol/` et les fichiers `scripts/lib/leonida_patrol_*.luau`, puis renommez `scripts/.data/leonida_patrol.json` en `leonida_dispatch.json` pour garder votre carrière.
+3. Copiez le contenu du dossier [scripts/](scripts) dans le dossier `scripts/` de VISE. Copiez également [leonida_native.asi](plugins/leonida_native.asi), [leonida_rs.asi](plugins/leonida_rs.asi), [leonida_fr_swat.asi](plugins/leonida_fr_swat.asi) et [leonida_ui.asi](plugins/leonida_ui.asi) dans `plugins/`.
+4. Dans la section `[vise]` de `vise.ini`, activez `enable_overlay = true` et utilisez au moins `max_source_bytes = 262144` et `tick_hz = 144`.
+5. Lancez le jeu. La ligne `leonida_dispatch: loaded` dans `vise.log` confirme le chargement du mod.
 
 ## Code source
 
@@ -33,9 +34,9 @@ Le [guide du mod](GUIDE-DU-MOD.md) décrit chaque dossier et chaque module.
 
 | Emplacement | Contenu |
 | --- | --- |
-| [scripts/leonida_patrol.luau](scripts/leonida_patrol.luau) | Entrée chargée par VISE, limitée à 262 144 octets : un nouveau système va dans son propre module |
+| [scripts/leonida_dispatch.luau](scripts/leonida_dispatch.luau) | Entrée chargée par VISE, limitée à 262 144 octets : un nouveau système va dans son propre module |
 | [scripts/lib/leonida_dispatch/](scripts/lib/leonida_dispatch) | Modules Luau, rangés par thème : missions, renforts, garage, radio, etc. |
-| [scripts/leonida_patrol/voice/](scripts/leonida_patrol/voice) | Voix radio au format Opus |
+| [scripts/leonida_dispatch/voice/](scripts/leonida_dispatch/voice) | Voix radio au format Opus |
 | [plugins-source/leonida_fr_swat/](plugins-source/leonida_fr_swat) | `leonida_fr_swat.asi` en C++ : armes SWAT et lecture des tenues |
 | [plugins-source/leonida_rs/](plugins-source/leonida_rs) | `leonida_rs.asi` en Rust : renforts, vestiaire, circulation, partenaire, téléportation et voix radio |
 | [plugins-source/leonida_ui/](plugins-source/leonida_ui) | `leonida_ui.asi` en Rust : affichage |
@@ -43,7 +44,7 @@ Le [guide du mod](GUIDE-DU-MOD.md) décrit chaque dossier et chaque module.
 | [tools/](tools) | Contrôle, compilation des plugins, traductions et voix |
 | [installer/](installer) | Lanceur Windows et script de compilation |
 
-`leonida_native.asi` est distribué en binaire (version 0.4.23). Le dépôt contient une version antérieure de ses sources, dans `plugins-source/leonida_fr_swat/` : ne le recompilez pas à partir de là.
+`leonida_native.asi` est distribué en binaire (version 0.4.23). Le dépôt contient une version antérieure de ses sources, dans `plugins-source/leonida_fr_swat/` : ne le recompilez pas à partir de là. Le nom de la sauvegarde y a été adapté avec [tools/adapter-plugin-natif.py](tools/adapter-plugin-natif.py), qui décrit la modification.
 
 ## Outils
 

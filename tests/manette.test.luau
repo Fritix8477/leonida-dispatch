@@ -61,10 +61,10 @@ T.test("manette: hors service, les raccourcis de patrouille restent muets", func
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
     T.wait(1000)
     -- les appels spontanes du central sont coupes ici ; ils ont leur propre fichier de test
-    local saved = T.storage_read("leonida_patrol")
+    local saved = T.storage_read("leonida_dispatch")
     saved.callouts_enabled = false
-    T.storage_seed("leonida_patrol", saved)
-    T.equal(T.reload("leonida_patrol.luau"), 1)
+    T.storage_seed("leonida_dispatch", saved)
+    T.equal(T.reload("leonida_dispatch.luau"), 1)
     T.wait(12000)
     for _, key in { "Y", "X", "DPAD_LEFT", "DPAD_RIGHT", "RB", "LB", "L3" } do
         only(function() pad(key) end, {}, 500, key)
@@ -77,7 +77,7 @@ T.test("manette: LB + bas ouvre la radio une seule fois, B la referme", function
     pad("A") -- Prendre son service
     pad("A") -- Patrouille classique
     T.wait(600)
-    T.equal(T.storage_read("leonida_patrol").duty_mode, "patrol")
+    T.equal(T.storage_read("leonida_dispatch").duty_mode, "patrol")
     pad("B")
     pad("B")
     T.wait(300)

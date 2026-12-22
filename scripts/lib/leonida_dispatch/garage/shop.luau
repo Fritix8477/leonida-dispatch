@@ -4,7 +4,7 @@
 -- Parts are mod items (natives confirmed in game 2026-12-12): VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE h,u32-> /
 -- _ADD_MOD_ITEM_TO_VEHICLE h,u32,b->. Paint = the item in slot PAINT1: none = black; other colours are the PAINT1 items
 -- from the fixed paint and equipment data of 1.1.13.
--- Part of leonida_patrol.luau; the main script calls the returned function once.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V

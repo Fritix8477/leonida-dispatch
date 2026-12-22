@@ -3,7 +3,7 @@
 -- not walk or shoot). The panels only show and pick: a pick goes to the same code as the old list menus
 -- (V.locker_pick / V.store_pick). Without the kit, or after an error here, the old list menus and the text notice
 -- come back.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -253,7 +253,7 @@ return function(M: any)
         local Draw = V.UI.draw
         local function image(name: string, x: number, y: number, w: number, h: number, c: any)
             local ix, iy = at(x, y)
-            V.picture("leonida_patrol/weapons/" .. name .. ".png", ix, iy, w * 0.75, h * 0.75, { c[1], c[2], c[3], 1 })
+            V.picture("leonida_dispatch/weapons/" .. name .. ".png", ix, iy, w * 0.75, h * 0.75, { c[1], c[2], c[3], 1 })
         end
         local item = p.rows[p.sel]
         if V.closeup_live then -- the real one is behind the window

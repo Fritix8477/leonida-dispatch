@@ -1,5 +1,5 @@
 -- Leonida Dispatch: accident scene (a call with a staged scene, not a suspect), tow truck and
--- ambulance. Part of leonida_patrol.luau; the main script calls the returned function once.
+-- ambulance. Part of leonida_dispatch.luau; the main script calls the returned function once.
 --
 -- The accident is built from two real traffic cars near the player (no spawn needed): the
 -- second car is moved against the first, both are frozen where they stand, damaged

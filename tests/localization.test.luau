@@ -50,7 +50,7 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
     pad("DPAD_DOWN") -- Spanish
     pad("A")
     T.wait(1500)
-    T.equal(T.storage_read("leonida_patrol").language, "es")
+    T.equal(T.storage_read("leonida_dispatch").language, "es")
     pad("B")
     pad("B")
     pad("DPAD_UP")
@@ -59,7 +59,7 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
     pad("A")
     pad("A")
     T.wait(400)
-    T.equal(T.storage_read("leonida_patrol").duty_mode, "patrol")
+    T.equal(T.storage_read("leonida_dispatch").duty_mode, "patrol")
     T.equal(T.log_count("panel radio failed"), 0)
 end)
 

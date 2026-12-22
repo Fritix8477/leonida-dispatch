@@ -5,7 +5,7 @@
 -- Handles are 16 raw bytes; storage is JSON, so they are kept as hex.
 -- Every vise.storage.set writes the whole file and waits for the disk (8 ms on an idle NVMe drive, 150 to 500 ms while
 -- the game itself writes): only what changed is saved.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V

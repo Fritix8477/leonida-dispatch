@@ -1,4 +1,4 @@
--- Leonida Dispatch: the dispatch calls, as data. Loaded by leonida_patrol.luau
+-- Leonida Dispatch: the dispatch calls, as data. Loaded by leonida_dispatch.luau
 -- with require(); add a call here, no code needed.
 --
 -- Fields of a call:

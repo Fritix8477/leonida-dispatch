@@ -1,7 +1,7 @@
 -- Leonida Dispatch: menus drawn by our own renderer (plugins/leonida_ui.asi, source plugins-source/leonida_ui/).
 -- V.record(paint, ...) runs a panel's paint with a recording stand-in for the kit's Draw; V.ui_flush() sends what was
 -- recorded this tick. Without the plugin V.record just calls the paint, so the game draws as before.
--- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
 return function(M: any)
     local V: any = M.V

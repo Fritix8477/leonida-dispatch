@@ -97,7 +97,7 @@ def font_assets(catalogs, font_path, license_path):
     for values in catalogs.values():
         for source, target in values.items():
             extended.update(ord(c) for c in source + target if ord(c) >= 32)
-    folder = ROOT / "scripts" / "leonida_patrol" / "locale"
+    folder = ROOT / "scripts" / "leonida_dispatch" / "locale"
     glyph_folder = folder / "glyphs"
     glyph_folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(license_path, folder / "OFL.txt")
@@ -173,7 +173,7 @@ def main():
     values["files"] = [name for name in values["files"] if not name.startswith("scripts/lib/leonida_dispatch/langues/lang_")]
     required = ["scripts/lib/leonida_dispatch/langues/languages.luau", "scripts/lib/leonida_dispatch/langues/locale.luau",
                 "scripts/lib/leonida_dispatch/langues/locale_font.luau", "scripts/lib/leonida_dispatch/langues/locale_glyphs.luau",
-                "scripts/leonida_patrol/locale/"]
+                "scripts/leonida_dispatch/locale/"]
     required.extend("scripts/lib/leonida_dispatch/langues/lang_" + suffix + ".luau" for suffix in LANGUAGES.values())
     for name in required:
         if name not in values["files"]: values["files"].append(name)

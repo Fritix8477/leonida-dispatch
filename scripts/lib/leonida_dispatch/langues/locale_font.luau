@@ -4,7 +4,7 @@ return function(L: any)
     local data = require("leonida_dispatch/langues/locale_glyphs")
     local F = {}
     local pages, overlay_frame = {}, {}
-    local directory = "leonida_patrol/locale/"
+    local directory = "leonida_dispatch/locale/"
     local function glyph(code: number): any
         return data.glyphs[code] or data.glyphs[63]
     end

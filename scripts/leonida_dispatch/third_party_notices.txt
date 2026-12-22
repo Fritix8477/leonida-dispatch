@@ -11,6 +11,8 @@ under CC BY-NC-SA 4.0. The historical Lessac voice dataset was the Blizzard
 2013 Lessac corpus, subject to its dataset license. Historical synthetic
 character voice recordings are not recordings authorized by the game actors.
 The current localized radio voices use the separately credited models below.
+leonida_native.asi 0.4.23 comes from that project. On 2026-12-22 only the saved data path
+inside it was changed to leonida_dispatch.json (tools/adapter-plugin-natif.py).
 
 Florinida FR (ItsMK1 and contributors), version 0.7.0, GPL-3.0.
 The interactive radio, roadblock planning, spike strip and responder-management

@@ -4,7 +4,7 @@
 -- off duty. Weapons come from the weapon store: bought once, kept, and the picked
 -- loadout is handed out every shift (2026-12-18). The
 -- native plugin (lib/leonida_dispatch/technique/native.luau) gives them, Luau cannot.
--- Part of leonida_patrol.luau; the main script calls the returned function once
+-- Part of leonida_dispatch.luau; the main script calls the returned function once
 -- with the helpers it needs.
 
 return function(M: any)

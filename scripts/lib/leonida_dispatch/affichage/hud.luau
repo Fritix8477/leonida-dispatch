@@ -1,5 +1,5 @@
 -- Leonida Dispatch: patrol HUD, messages and screen markers (drawn by the UI kit).
--- Part of leonida_patrol.luau (moved out to stay under the script size
+-- Part of leonida_dispatch.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.
 

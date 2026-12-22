@@ -10,7 +10,7 @@
 -- Natives: CAMERA::CREATE_CAMERA_WITH_PARAMS / SET_CAM_COORD / SET_CAM_ROT / SET_CAM_ACTIVE / RENDER_SCRIPT_CAMS /
 -- DESTROY_CAM (verified; rotations in RADIANS), ENTITY::FREEZE_ENTITY_POSITION, GET_ENTITY_FORWARD_VECTOR,
 -- V.delete_entity (main script), VISE::_CREATE_VEHICLE (heading in RADIANS).
--- Part of leonida_patrol.luau; the main script calls the returned function once.
+-- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
