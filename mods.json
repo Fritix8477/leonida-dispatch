@@ -75,6 +75,7 @@
     "scripts/leonida_patrol/weapons/warn.png",
     "scripts/lib/leonida_patrol_armed.luau",
     "scripts/lib/leonida_patrol_backup.luau",
+    "scripts/lib/leonida_patrol_backup_crew.luau",
     "scripts/lib/leonida_patrol_backupmenu.luau",
     "scripts/lib/leonida_patrol_calls.luau",
     "scripts/lib/leonida_patrol_career.luau",

@@ -25,6 +25,7 @@ return function(M: any)
     local dist_between, vehicle_of, is_dead = M.dist_between, M.vehicle_of, M.is_dead
     local handle_buf, follow_blip, remove_blip = M.handle_buf, M.follow_blip, M.remove_blip
     local driver_of, rand, pick = M.driver_of, M.rand, M.pick
+    require("leonida_patrol_backup_crew")(M) -- patrol fleet, crew of a NOOSE vehicle
 
     C.BACKUP_SPAWN_M = 70
     C.BACKUP_FAR_MIN_M, C.BACKUP_FAR_WANT_M, C.BACKUP_FAR_MAX_M = 100, 140, 190 -- the unit starts this far away and drives up
@@ -38,6 +39,9 @@ return function(M: any)
     C.BACKUP_GROUP_S = 120 -- the officer helps you this long (in your ped group), then goes back to the car
     C.BACKUP_JOIN = true
     C.BACKUP_UNITS = { "2-Adam-12", "3-Lincoln-7", "1-Mary-4", "4-Edward-9", "2-Tom-3" }
+
+    C.BACKUP_VULNERABLE_S = 8 -- an officer cannot be hurt until this long after the unit was set down
+    C.EMERGENCY_SLOTS = { 0x3B15E7E2, 0x290F4879, 0x3DF45510, 0x6BB95519, 0xC8027E7E } -- roof bar, grille and other police lights
 
     C.BACKUP_MAX = 5
     C.BACKUP_TASKS = { "assist", "assist2", "assist3", "swat", "chase", "chase2", "lane" }
@@ -63,7 +67,7 @@ return function(M: any)
     local function spawning(): boolean
         if V.parked_spawn_busy then return true end
         for _, b in V.backups do
-            if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" then return true end
+            if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" or b.phase == "crew" then return true end
         end
         for _, b in retiring do
             if b.return_t < 8 and ((b.phase == "find_car" and b.car == nil) or (b.phase == "find_ped" and b.ped == nil)) then return true end
@@ -131,7 +135,7 @@ return function(M: any)
         for _, b in V.backups do
             n += 1
             -- one spawn at a time: two units of one model could pick up each other's car
-            if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" then
+            if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" or b.phase == "crew" then
                 return "Dispatch: stand by, a unit is just being sent."
             end
         end
@@ -431,33 +435,49 @@ return function(M: any)
         end
     end
 
-    local function stop_combat(b: any)
-        if b.ped == nil then return end
-        for _, jobs in { V.native_jobs or {}, V.native_fights or {} } do
-            for i = #jobs, 1, -1 do
-                if jobs[i].ped == b.ped then table.remove(jobs, i) end
-            end
+    local function delete_unit(b: any)
+        for _, m in V.backup_members(b) do
+            delete(m.ped)
         end
-        if V.scene_friendly ~= nil then V.scene_friendly[b.ped] = nil end
-        if valid(b.ped) then
-            call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", b.ped, false, false)
-            V.keep_driver(b.ped, false)
-            if not b.recruited then call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", b.ped, true, true) end
+        delete(b.car)
+    end
+
+    local function stop_combat(b: any)
+        for _, m in V.backup_members(b) do
+            local ped = m.ped
+            for _, jobs in { V.native_jobs or {}, V.native_fights or {} } do
+                for i = #jobs, 1, -1 do
+                    if jobs[i].ped == ped then table.remove(jobs, i) end
+                end
+            end
+            if V.scene_friendly ~= nil then V.scene_friendly[ped] = nil end
+            if not is_dead(ped) then
+                if vehicle_of(ped) ~= nil then
+                    call("TASK::CLEAR_PED_TASKS", "h,b->", ped, true) -- the immediate one throws him out of the car
+                else
+                    call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+                end
+                V.keep_driver(ped, false)
+                call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
+            end
+            -- the group test hands him back to the game: ours again until he has driven off, or his car stays behind
+            call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
         end
     end
 
     local function leave_vehicle(b: any)
         V.stage_unit_vehicle(b.car, false)
+        call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", b.car, 1)
         call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", b.car, false)
         call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", b.car, true)
         call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", b.car, false)
     end
 
     local function return_to_traffic(b: any)
-        if b.ped ~= nil and valid(b.ped) then
-            V.keep_driver(b.ped, false)
-            call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", b.ped, false)
-            call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(b.ped))
+        for _, m in V.backup_members(b) do
+            V.keep_driver(m.ped, false)
+            call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", m.ped, false)
+            call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(m.ped))
         end
         if b.car ~= nil and valid(b.car) then
             leave_vehicle(b)
@@ -465,7 +485,37 @@ return function(M: any)
         end
     end
 
-    -- the unit leaves: drives off on its own (DRIVE_WANDER) and is left to the game
+    local function late_entity(list: {string}, b: any, model: string): string?
+        for _, h in list do
+            if not b.known[h] and valid(h) and not V.is_backup_car(h) then
+                local ok, actual = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+                local x, y = pos(h)
+                if ok and type(actual) == "string" and actual:upper() == model:upper() and x ~= nil and y ~= nil
+                    and (x-b.x)^2 + (y-b.y)^2 < 12^2 then return h end
+            end
+        end
+        return nil
+    end
+
+    -- the car or the officer the game was still making when the unit was released
+    local function find_late(me: string, b: any)
+        if b.phase == "find_car" and b.car == nil then
+            b.car = late_entity(M.nearby_vehicles(me), b, b.model)
+        elseif b.phase == "find_ped" and b.ped == nil then
+            b.ped = late_entity(V.nearby_peds(me), b, b.ped_model or C.GHOST_MODEL)
+        end
+    end
+
+    -- Only a police car of the traffic with its officer at the wheel, or a car you sit in, goes back to the game.
+    -- Everything else is removed: an empty car handed back stayed on the road for the rest of the session.
+    local function dismiss(me: string?, b: any)
+        local yours = me ~= nil and b.car ~= nil and vehicle_of(me) == b.car
+        local driving = b.recruited and b.car ~= nil and valid(b.car) and b.ped ~= nil and valid(b.ped)
+            and not is_dead(b.ped) and vehicle_of(b.ped) == b.car
+        if yours or driving then return_to_traffic(b) else delete_unit(b) end
+    end
+
+    -- the unit leaves: everyone gets back in, it drives off on its own (DRIVE_WANDER) and is removed out of sight
     function V.release_backup(why: string?, gone: boolean?, b: any?)
         if b == nil then
             table.clear(queued)
@@ -477,9 +527,11 @@ return function(M: any)
             end
             if gone then
                 for _, old in retiring do
-                    if old.recruited then return_to_traffic(old) else delete(old.ped); delete(old.car) end
+                    if V.tick_me ~= nil then find_late(V.tick_me, old) end
+                    dismiss(V.tick_me, old)
                 end
                 table.clear(retiring)
+                if V.tick_me ~= nil then V.update_backup_strays(V.tick_me, 0) end
             end
             return
         end
@@ -491,6 +543,7 @@ return function(M: any)
         if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" or b.phase == "seat" then
             V.backup_ready[b.task] = 0 -- nothing came: no cooldown
         end
+        V.backup_crew_cancel(b)
         if b.join == "in" and V.group_ped == b.ped then
             V.group_release("backup released")
         end
@@ -499,10 +552,9 @@ return function(M: any)
         if b.model ~= nil then
             call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.model)
         end
-        if b.ped_model ~= nil and b.task == "swat" then call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.ped_model) end
+        if b.ped_model ~= nil then call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.ped_model) end
         if gone and not b.recruited and b.phase ~= "find_car" and b.phase ~= "find_ped" then
-            delete(b.ped)
-            delete(b.car)
+            delete_unit(b)
         else
             b.return_t, b.return_poll, b.return_driving = 0, 0, false
             table.insert(retiring, b)
@@ -527,57 +579,91 @@ return function(M: any)
         return V.shootout or V.scene or M.stop() or V.respond
     end
 
-    local function late_entity(list: {string}, b: any, model: string): string?
-        for _, h in list do
-            if not b.known[h] and valid(h) and not V.is_backup_car(h) then
-                local ok, actual = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-                local x, y = pos(h)
-                if ok and type(actual) == "string" and actual:upper() == model:upper() and x ~= nil and y ~= nil
-                    and (x-b.x)^2 + (y-b.y)^2 < 12^2 then return h end
-            end
-        end
-        return nil
-    end
-
     function V.update_backup_retiring(me: string, dt: number)
+        V.update_backup_strays(me, dt)
         for i = #retiring, 1, -1 do
             local b = retiring[i]
             b.return_t += dt
             b.return_poll -= dt
             if b.return_poll > 0 then continue end
             b.return_poll = 0.5
-            if b.phase == "find_car" and b.car == nil and b.return_t < 8 then
-                b.car = late_entity(M.nearby_vehicles(me), b, b.model)
-            elseif b.phase == "find_ped" and b.ped == nil and b.return_t < 8 then
-                b.ped = late_entity(V.nearby_peds(me), b, b.ped_model or C.GHOST_MODEL)
+            if b.return_t < 8 then find_late(me, b) end
+            if b.removing ~= nil and b.car ~= nil and vehicle_of(me) == b.car then
+                b.removing = nil -- you just got in
+            end
+            if b.removing ~= nil then
+                -- gone for good only once the game no longer knows any of it
+                b.removing += 1
+                delete_unit(b)
+                if (b.car == nil or not valid(b.car)) and #V.backup_members(b) == 0 then
+                    table.remove(retiring, i)
+                elseif b.removing >= 6 then
+                    return_to_traffic(b)
+                    table.remove(retiring, i)
+                end
+                continue
             end
             local car_ok = b.car ~= nil and valid(b.car)
-            local ped_ok = b.ped ~= nil and valid(b.ped) and not is_dead(b.ped)
-            if car_ok and ped_ok and vehicle_of(me) ~= b.car then
-                if vehicle_of(b.ped) == b.car then
-                    if not b.return_driving then
-                        leave_vehicle(b)
-                        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", b.ped, true)
-                        V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", b.ped, b.car, 12.0, C.STYLE_NORMAL, false)
-                        b.return_driving = true
+            local yours = car_ok and vehicle_of(me) == b.car
+            local alive = V.backup_members(b, true)
+            local driver = if alive[1] ~= nil then alive[1].ped else nil
+            local near, seen = false, false
+            local function look(h: string)
+                near = near or dist_between(me, h) <= 65
+                if not seen and V.spawn_in_view ~= nil and dist_between(me, h) <= 120 then
+                    local x, y, z = pos(h)
+                    seen = x ~= nil and V.spawn_in_view(x, y, z)
+                end
+            end
+            if car_ok then look(b.car) end
+            for _, m in V.backup_members(b) do look(m.ped) end
+            if car_ok and driver ~= nil and not yours and not b.return_driving then
+                local seated, others = vehicle_of(driver) == b.car, true
+                for n = 2, #alive do
+                    others = others and vehicle_of(alive[n].ped) == b.car
+                end
+                if seated and driver ~= b.ped and driver_of(b.car) ~= driver then
+                    call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", driver, b.car, -1) -- a crew member drives home
+                elseif seated and (others or b.return_t >= 14) then
+                    leave_vehicle(b)
+                    for _, m in alive do
+                        call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", m.ped, true)
                     end
+                    V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", driver, b.car, 12.0, C.STYLE_NORMAL, false)
+                    b.return_driving = true
                 elseif b.return_t < 12 then
                     if not b.return_entered then
                         b.return_entered = true
                         leave_vehicle(b)
-                        call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", b.ped, b.car, 10000, -1, 2.0, 1)
+                        for n, m in alive do
+                            if vehicle_of(m.ped) ~= b.car then
+                                call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", m.ped, b.car, 10000,
+                                    if n == 1 then -1 else m.seat, 2.0, 1)
+                            end
+                        end
                     end
-                elseif driver_of(b.car) == nil and dist_between(me, b.car) > 25 and dist_between(me, b.ped) > 25 then
-                    call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", b.ped, b.car, -1)
+                elseif dist_between(me, b.car) > 25 then
+                    for n, m in alive do
+                        if vehicle_of(m.ped) ~= b.car and dist_between(me, m.ped) > 25 then
+                            call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", m.ped, b.car, if n == 1 then -1 else m.seat)
+                        end
+                    end
                 end
             end
-            local away = (not car_ok or dist_between(me, b.car) > 65) and (not ped_ok or dist_between(me, b.ped) > 65)
-            if b.recruited and (b.return_driving or b.return_t >= 20) then
+            if yours and b.return_t >= 8 then
+                return_to_traffic(b) -- you took the car: it is yours
+                table.remove(retiring, i)
+            elseif b.recruited and b.return_driving then
                 return_to_traffic(b)
                 table.remove(retiring, i)
-            elseif not b.recruited and (b.return_t >= 60 or (b.return_t >= 8 and (away or not car_ok or not ped_ok))) then
-                if car_ok and vehicle_of(me) == b.car then return_to_traffic(b) else delete(b.ped); delete(b.car) end
-                table.remove(retiring, i)
+            elseif b.return_t >= 8 then
+                -- Nobody left to drive it home: gone as soon as you look away. Otherwise once it is far.
+                local stuck = not car_ok or driver == nil or (b.return_t >= 20 and not b.return_driving)
+                if not near or (stuck and not seen) or (b.return_t >= 40 and not seen)
+                    or b.return_t >= (if b.return_driving then 90 else 60) then
+                    b.removing = 0
+                    b.return_poll = 0
+                end
             end
         end
     end
@@ -644,10 +730,9 @@ return function(M: any)
             V.say({ "j_enroute" })
             return
         end
-        local model: string? = if task == "swat" then "0x0BB9FDEFC4BDE3DB" -- vise-validate: model-hash
-            elseif task == "chase" then C.PATROL_CARS[1] -- SUV
-            elseif task == "chase2" then C.PATROL_CARS[2] -- sedan
-            else pick(C.PATROL_CARS) -- not V.police_models: it also learns riot vans and other cop vehicles
+        local offer: any = if task == "swat" then { model = "0x0BB9FDEFC4BDE3DB", ped = "0xE30935864A8FDB5A" } -- vise-validate: model-hash
+            else V.pick_patrol_unit() -- not V.police_models: it also learns riot vans and other cop vehicles
+        local model: string = offer.model
         local x, y, z = pos(me)
         if x == nil then
             hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 5)
@@ -730,9 +815,9 @@ return function(M: any)
         end
         local nb: any = { task = task, stop_car = if s ~= nil then s.vehicle else nil, phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
             h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known,
-            far = far, incident = incident(), ped_model = if task == "swat" then "0xE30935864A8FDB5A" else C.GHOST_MODEL } -- vise-validate: model-hash
+            far = far, incident = incident(), ped_model = offer.ped, preset = offer.preset }
         if task == "swat" then nb.unit = "NOOSE" end
-        if task == "swat" then call("STREAMING::REQUEST_MODEL", "u64->", nb.ped_model) end
+        call("STREAMING::REQUEST_MODEL", "u64->", nb.ped_model)
         V.backups[task] = nb
         if nb.far ~= nil then
             how = how .. ", then moved to a road point ~" .. string.format("%.0f", math.sqrt((nb.far[1] - (x :: number)) ^ 2 + (nb.far[2] - (y :: number)) ^ 2)) .. " m away"
@@ -807,7 +892,7 @@ return function(M: any)
             local c = V.backups.chase
             if c == nil then
                 V.want_second = false
-            elseif c.phase ~= "load" and c.phase ~= "find_car" and c.phase ~= "find_ped" and not spawning() then
+            elseif not spawning() then
                 V.want_second = false
                 V.request_backup(me, "chase2")
             end
@@ -1063,10 +1148,14 @@ return function(M: any)
         b.t += dt
         if b.phase == "load" then
             local ok_l, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", b.model)
-            if b.task == "swat" then
-                local ok_p, ready = call("STREAMING::HAS_MODEL_LOADED", "u64->b", b.ped_model)
-                loaded = loaded == true and ok_p and ready == true
+            local ok_p, ready = call("STREAMING::HAS_MODEL_LOADED", "u64->b", b.ped_model)
+            if loaded == true and not (ok_p and ready == true) and b.t > 4 and b.task ~= "swat" and b.ped_model ~= C.GHOST_MODEL then
+                -- this uniform does not come: the officer every session has loaded
+                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", b.ped_model)
+                b.ped_model = C.GHOST_MODEL
+                call("STREAMING::REQUEST_MODEL", "u64->", b.ped_model)
             end
+            loaded = loaded == true and ok_p and ready == true
             if ok_l and loaded == true then
                 if not b.asked and (b.task == "chase" or b.task == "chase2") then
                     local sp = chase_spot(me, 25, 32, 45, me, 12) -- not into standing traffic
@@ -1140,7 +1229,7 @@ return function(M: any)
             if ped ~= nil and vehicle_of(ped) == nil then
                 b.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
-                call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+                call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true) -- only while the unit is being set down, see below
                 call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, false)
                 V.keep_driver(ped, true)
                 call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", ped, b.car, -1)
@@ -1153,18 +1242,34 @@ return function(M: any)
             return
         end
         if b.ped == nil or b.car == nil or not valid(b.ped) or not valid(b.car) or is_dead(b.ped) then
-            V.release_backup(nil, true, b)
+            -- an officer who was shot stays where he fell, the unit is cleared away once you have left
+            if not V.backup_crew_promote(b) then
+                V.release_backup(nil, not b.visible and not b.recruited, b)
+                return
+            end
+        end
+        if b.phase == "crew" then
+            if V.backup_crew_spawn(me, dt, b) then
+                b.phase, b.t, b.crew_ready = "seat", 0, true
+            end
             return
         end
         if b.phase == "seat" then
             if driver_of(b.car) == b.ped then
+                if b.task == "swat" and not b.crew_ready then
+                    b.phase, b.t = "crew", 0
+                    return
+                end
                 call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", b.car, true, true, false)
                 b.phase, b.t, b.task_t = "lights", 0, 99
                 V.shop_touched[b.car] = true
-                local preset = C.SHOP_PRESETS and C.SHOP_PRESETS[b.model]
-                if preset == nil or not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", b.car, preset.preset) then
+                local shop = C.SHOP_PRESETS and C.SHOP_PRESETS[b.model]
+                local preset = b.preset or (shop ~= nil and shop.preset or nil)
+                if preset == nil or not call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", b.car, preset) then
                     local okd, job = pcall(V.shop_dress_fast, b.car, b.model)
                     if okd and job ~= nil then b.dress, b.phase, b.t = job, "dress", 0 end
+                elseif b.task ~= "swat" then
+                    b.check_lights = true
                 end
                 hint("RADIO", b.unit .. ": 10-4, en route vers votre position.", 5)
             elseif b.t > 5 then
@@ -1182,6 +1287,23 @@ return function(M: any)
                 b.phase, b.t, b.dress = "lights", 0, nil
             end
             return
+        end
+        if b.phase == "lights" and b.check_lights then
+            if b.t < 0.7 then return end -- let the vehicle preset settle
+            b.check_lights = nil
+            local shop = C.SHOP_PRESETS and C.SHOP_PRESETS[b.model]
+            local fitted = false
+            for _, slot in C.EMERGENCY_SLOTS do
+                local ok, item = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", b.car, slot)
+                fitted = fitted or (ok and type(item) == "number" and item ~= 0 and item ~= 0xFFFFFFFF)
+            end
+            if not fitted or (shop ~= nil and shop.complete) then
+                local okd, job = pcall(V.shop_dress_service, b.car, b.model)
+                if okd and job ~= nil then
+                    b.dress, b.phase, b.t = job, "dress", 0
+                    return
+                end
+            end
         end
         if b.phase == "lights" and (b.task == "chase" or b.task == "chase2") and not b.cruised then
             -- user 2026-12-17: it starts far behind and drives like a normal patrol before it joins
@@ -1219,12 +1341,28 @@ return function(M: any)
                 if current ~= 0x9F8F7F78 then call("VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE", "h,u32,b->", b.car, 0x9F8F7F78, false) end
             end
             V.stage_unit_vehicle(b.car, false)
-            call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", b.ped, true)
-            if V.show_spawned_ped ~= nil then V.show_spawned_ped(b.ped) end
+            for _, m in V.backup_members(b) do
+                call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", m.ped, true)
+                if V.show_spawned_ped ~= nil then V.show_spawned_ped(m.ped) end
+            end
             b.visible = true
+        end
+        if b.visible and not b.vulnerable then
+            -- protected while the car is put down and the ground loads, then an officer like any other
+            b.visible_t = (b.visible_t or 0) + dt
+            if b.visible_t >= C.BACKUP_VULNERABLE_S or b.phase == "scene" then
+                b.vulnerable = true
+                for _, m in V.backup_members(b) do
+                    call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", m.ped, false)
+                end
+            end
         end
         b.rs = true
         rs_step(me, dt, b)
+        if b.task == "swat" and V.backups[b.task] == b then
+            V.backup_crew_arm(dt, b)
+            V.backup_crew_scene(dt, b)
+        end
     end
 
     -- ---------------------------------------------------------------------

@@ -662,21 +662,30 @@ return function(M: any)
         end
         for _, task in { "assist", "assist2", "assist3", "swat" } do
             local unit = if V.backups ~= nil then V.backups[task] else nil
-            if not (s.prep_done and s.pending == nil and unit ~= nil and unit.phase == "scene" and valid(unit.ped) and not is_dead(unit.ped) and M.vehicle_of(unit.ped) == nil) then continue end
-            local best, target = math.huge, nil
-            for _, actor in active do
-                if actor.team ~= 3 then
-                    local d = M.dist_between(unit.ped, actor.ped)
-                    if d < best then best, target = d, actor.ped end
+            if not (s.prep_done and s.pending == nil and unit ~= nil and unit.phase == "scene") then continue end
+            unit.scene_orders = unit.scene_orders or {}
+            local sent = false
+            for _, member in (if V.backup_members ~= nil then V.backup_members(unit, true) else { { ped = unit.ped } }) do
+                local ped = member.ped
+                if not valid(ped) or is_dead(ped) or M.vehicle_of(ped) ~= nil then continue end
+                local best, target = math.huge, nil
+                for _, actor in active do
+                    if actor.team ~= 3 then
+                        local d = M.dist_between(ped, actor.ped)
+                        if d < best then best, target = d, actor.ped end
+                    end
+                end
+                local order = unit.scene_orders[ped] or { refresh = 0 }
+                unit.scene_orders[ped] = order
+                if target ~= nil and (order.target ~= target or order.refresh <= s.elapsed)
+                    and (V.native_fighting == nil or not V.native_fighting(ped)) then
+                    V.native_give(ped, if task == "swat" then "rifle" else "pistol", { fight = true, target = target, seconds = 12 })
+                    order.target, order.refresh = target, s.elapsed + 3
+                    sent = true
+                    break
                 end
             end
-            if target ~= nil and (unit.scene_target ~= target or (unit.scene_refresh or 0) <= s.elapsed) then
-                if V.native_fighting == nil or not V.native_fighting(unit.ped) then
-                    V.native_give(unit.ped, if task == "swat" then "rifle" else "pistol", { fight = true, target = target, seconds = 12 })
-                end
-                unit.scene_target, unit.scene_refresh = target, s.elapsed + 3
-                break -- one weapon request per tick
-            end
+            if sent then break end -- one weapon request per tick
         end
         for _, actor in active do
             local target = if actor.team == 3 then nil else me

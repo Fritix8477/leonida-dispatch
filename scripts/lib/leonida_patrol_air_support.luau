@@ -147,7 +147,7 @@ return function(M: any)
             if V.air_support_wait > 0 then return end
             V.air_support_wait = 2
             for _, b in V.backups or {} do
-                if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" then return end
+                if b.phase == "load" or b.phase == "find_car" or b.phase == "find_ped" or b.phase == "crew" then return end
             end
             V.air_support_want = false
             job = spawn_point(me)

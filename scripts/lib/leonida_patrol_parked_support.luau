@@ -168,10 +168,10 @@ return function(M: any)
             elseif not unloading then pending.t=0; table.insert(late,pending) end
             pending=nil
         end
-        remove(me,job.ped,officer_model,"ped")
+        remove(me,job.ped,job.officer_model,"ped")
         remove(me,job.car,job.model,"vehicle")
         call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED","u64->",job.model)
-        if job.officer then call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED","u64->",officer_model) end
+        if job.officer then call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED","u64->",job.officer_model) end
         sync_busy()
     end
 
@@ -181,13 +181,14 @@ return function(M: any)
         table.clear(jobs);table.clear(late);pending=nil;sync_busy()
     end
 
-    function V.request_park_support(owner: any,anchor: any,model: string,officer: boolean)
+    function V.request_park_support(owner: any,anchor: any,model: string,officer: boolean,look: any?)
         if owner.parked_unit~=nil or model==nil or (officer and V.create_ped==nil) then return end
-        local job={owner=owner,anchor=anchor,model=model,officer=officer,phase="plan",age=0,tries=0}
+        local job={owner=owner,anchor=anchor,model=model,officer=officer,phase="plan",age=0,tries=0,
+            preset=if look~=nil then look.preset else nil,officer_model=if look~=nil then look.ped else officer_model}
         owner.parked_unit=job
         table.insert(jobs,job)
         call("STREAMING::REQUEST_MODEL","u64->",model)
-        if officer then call("STREAMING::REQUEST_MODEL","u64->",officer_model) end
+        if officer then call("STREAMING::REQUEST_MODEL","u64->",job.officer_model) end
     end
 
     local function defer(job: any)
@@ -209,8 +210,9 @@ return function(M: any)
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY","h,b,i32,b->b",h,false,0,false)
             call("ENTITY::FREEZE_ENTITY_POSITION","h,b->",h,true)
             call("ENTITY::SET_ENTITY_COLLISION","h,b,b,b->",h,true,true,false)
-            local preset=C.SHOP_PRESETS and C.SHOP_PRESETS[job.model]
-            if preset~=nil then call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH","h,u32->",h,preset.preset) end
+            local shop=C.SHOP_PRESETS and C.SHOP_PRESETS[job.model]
+            local preset=job.preset or (shop~=nil and shop.preset or nil)
+            if preset~=nil then call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH","h,u32->",h,preset) end
             call("VEHICLE::SET_VEHICLE_DOORS_LOCKED","h,i32->",h,2)
             call("ENTITY::SET_ENTITY_VISIBLE","h,b->",h,true)
             call("ENTITY::SET_ENTITY_ALPHA","h,i32,b->",h,255,false)
@@ -242,7 +244,7 @@ return function(M: any)
     local function can_spawn(kind: string): boolean
         if pending~=nil or #late>0 or V.sp~=nil then return false end
         for _,b in V.backups or {} do
-            if b.phase=="load" or b.phase=="find_car" or b.phase=="find_ped" then return false end
+            if b.phase=="load" or b.phase=="find_car" or b.phase=="find_ped" or b.phase=="crew" then return false end
         end
         if kind=="ped" and V.shootout~=nil and V.shootout.pending~=nil then return false end
         return true
@@ -275,7 +277,7 @@ return function(M: any)
             if job.car~=nil and not model_is(job.car,job.model) and (pending==nil or pending.job~=job) then
                 local player=point(me)
                 if (job.rebuilds or 0)<1 and player~=nil and distance(player,job.anchor)<110 then
-                    remove(me,job.ped,officer_model,"ped")
+                    remove(me,job.ped,job.officer_model,"ped")
                     job.rebuilds=(job.rebuilds or 0)+1
                     job.car,job.ped,job.destination,job.phase,job.tries=nil,nil,nil,"plan",0
                     M.log("parked support: reacquiring unit within streaming range")
@@ -301,8 +303,13 @@ return function(M: any)
             if me_at==nil or distance(me_at,job.anchor)>200 then continue end
             if job.destination==nil then job.destination=destination(me,job) end
             if job.destination==nil then defer(job);continue end
-            local model=if kind=="ped" then officer_model else job.model
+            local model=if kind=="ped" then job.officer_model else job.model
             local _,loaded=call("STREAMING::HAS_MODEL_LOADED","u64->b",model)
+            if loaded~=true and kind=="ped" and model~=officer_model and job.age>12 then
+                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED","u64->",model) -- this uniform does not come
+                job.officer_model=officer_model
+                call("STREAMING::REQUEST_MODEL","u64->",officer_model)
+            end
             if loaded~=true then continue end
             local at=stage(me,job,kind)
             if at==nil then defer(job);continue end

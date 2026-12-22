@@ -193,8 +193,8 @@ return function(M: any)
         end)
         local backup: { [string]: boolean } = {} -- a backup unit's officer cannot be taken along
         for _, b in V.backups do
-            if b.ped ~= nil then
-                backup[b.ped] = true
+            for _, m in V.backup_members(b) do
+                backup[m.ped] = true
             end
         end
         local list: { string } = {}

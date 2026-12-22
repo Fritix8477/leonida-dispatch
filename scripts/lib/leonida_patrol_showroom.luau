@@ -49,7 +49,7 @@ return function(M: any)
         ["0x006FB8715D528CAE"] = { name = "Bravado Buffalo Police", category = "Muscle cars", price = 1250, xp = 1250, presets = { 0x845C4327, 0x84F29776, 0x6FCFC207 } }, -- vise-validate: model-hash
         ["0x4A107770FE63D53A"] = { name = "Bravado Buffalo Classic Police", category = "Muscle cars", price = 650, xp = 450, presets = { 0x1FD2CC6C } }, -- vise-validate: model-hash
         ["0x1E4C5B339626C217"] = { name = "Bravado Gauntlet Hellfire Police", category = "Muscle cars", price = 3000, xp = 5000, presets = { 0x087D0BC4, 0x829DF565 } }, -- vise-validate: model-hash
-        ["0xAB8A9425D879B1C4"] = { name = "Vapid Montagne Police", category = "SUV et 4x4", price = 750, xp = 500, presets = { 0xB6213FB3 } }, -- vise-validate: model-hash
+        ["0xAB8A9425D879B1C4"] = { name = "Vapid Montagne Police", category = "SUV et 4x4", price = 750, xp = 500, presets = { 0x38332F67, 0x9C9F68DE }, complete = true }, -- vise-validate: model-hash
         ["0x1226EFAFEE3CCE80"] = { name = "Declasse Granger Police", category = "SUV et 4x4", price = 775, xp = 600, presets = { 0xF6263CCA } }, -- vise-validate: model-hash
         ["0xEAA63C6E490A96D5"] = { name = "Declasse Granger 3600LX", category = "SUV et 4x4", price = 900, xp = 750, presets = { 0x09BB8533 } }, -- vise-validate: model-hash
         ["0x0969E976D376E60B"] = { name = "Dundreary Landstalker XL Police", category = "SUV et 4x4", price = 1250, xp = 1250, presets = { 0x82D4A58C } }, -- vise-validate: model-hash
@@ -513,7 +513,7 @@ return function(M: any)
         local offer = s.offers[model]
         s.variant = variants_of(offer)[s.variants[model]]
         s.look_key = look_key(model, offer, s.variant)
-        s.preset_attempts = 0
+        s.preset_attempts, s.completed = 0, nil
         s.blocked_since = nil
         s.livery_attempts, s.livery_removed = 0, false
         s.phase, s.wait, s.note, s.total_s, s.poll = "load", 0.0, nil, 0, 0.4
@@ -679,6 +679,11 @@ return function(M: any)
                 s.phase, s.wait = "swat_livery", 0
             elseif preset ~= nil and preset.swat_only then
                 s.phase = "look_start"
+            elseif preset ~= nil and preset.complete and s.variant.preset == preset.preset and not s.completed then
+                -- the police recipe, then every service part of a real patrol car: the roof bar only lights with all of them
+                s.completed = true
+                s.dress = V.shop_dress_service(s.car, model)
+                s.phase, s.wait = if s.dress ~= nil then "dress" else "settle", 0
             elseif preset ~= nil then
                 local verified = false
                 -- A police variant may use roof, grille or other emergency hardware, or a factory livery.
@@ -733,7 +738,7 @@ return function(M: any)
         elseif s.phase == "dress" then
             if V.shop_dress_fast_step(s.dress, C.SHOP_DRESS_PER_TICK) then
                 s.dress = nil
-                s.phase = "look_start"
+                s.phase, s.wait = if s.completed then "settle" else "look_start", 0
             elseif s.wait > 30 then
                 fail(s, "Equipement trop long a charger. Reessayez.", "part job timed out")
             end

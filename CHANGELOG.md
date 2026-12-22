@@ -11,6 +11,11 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Anglais, espagnol et chinois : les phrases dont le sens était faux sont corrigées.
 - Réponse du central après un contrôle d'identité, état de l'ambulance et de la dépanneuse sur un accident, tenues NOOSE et livrées : ces messages sont maintenant traduits dans les quatre langues.
 - Les grades et les coéquipiers s'appellent désormais « Agent » au lieu d'« Officier » en français.
+- Renforts : à la fin d'une intervention, les agents remontent et repartent. Un véhicule que personne ne peut reprendre est retiré au lieu de rester sur place.
+- Renforts de patrouille plus variés : surtout des Stanier et des Lowline, parfois un Buffalo ou un Montagne, avec plusieurs livrées et les uniformes de six services. Les voitures des barrages en profitent aussi.
+- Renfort SWAT : trois agents par blindé, chacun avec un Duke 556. Ils descendent ensemble sur place et engagent les suspects *(experimental)*.
+- Les agents en renfort ne sont plus invincibles.
+- Vapid Montagne : la version de police remplace une version de garde-côtes dont la rampe de toit restait éteinte. Reprenez le véhicule au garage pour l'obtenir *(experimental)*.
 
 ## FR 1.1.12-fr.3.35
 

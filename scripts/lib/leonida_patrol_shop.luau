@@ -323,6 +323,20 @@ return function(M: any)
         end
         return { car = car, ops = ops, at = 1, fast = true }
     end
+    -- The service parts of the kit on top of a police recipe: its livery, paint, chassis and wear stay
+    function V.shop_dress_service(car: string, model: string): any?
+        local job = V.shop_dress_fast(car, model)
+        if job == nil then return nil end
+        local ops: { any } = {}
+        for _, op in job.ops do
+            if op.slot ~= C.SHOP_LIVERY_SLOT and not C.SHOP_PAINT_LAYERS[op.slot] and table.find(C.MODCMP_KEEP or {}, op.slot) == nil then
+                table.insert(ops, op)
+            end
+        end
+        job.ops = ops
+        return job
+    end
+
     -- The Rust plugin (leonida_rs, "shop" in lp.rs.pong) makes the part calls once it has answered: the rest of a job
     -- goes to it in one message, at the same rate per tick. Planning and checking the car stay here.
     local rs_ready, rs_last = false, 0

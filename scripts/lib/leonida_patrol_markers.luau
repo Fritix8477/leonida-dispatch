@@ -139,7 +139,7 @@ return function(M: any): any
                     if ok_c and cop == true then
                         learn_police_model(model)
                     end
-                elseif not V.unlocked[veh] then
+                elseif not V.unlocked[veh] and not (V.is_backup_car ~= nil and V.is_backup_car(veh)) then -- its officer must get back in
                     if V.police_models[model] then
                         -- parked patrol cars stay locked; only your car from the shop (or the one you drove last) is open
                         local ok_v, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")

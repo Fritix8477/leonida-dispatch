@@ -38,3 +38,17 @@ T.test("garage: Montagne exposes the original 22 liveries even when the slot is 
     local job = V.shop_look_job("car","0xAB8A9425D879B1C4","D879B1C4")
     T.equal(job.ops[#job.ops][2],0x66413F71)
 end)
+
+T.test("garage: the service parts of the Montagne keep the livery and the paint of the chosen recipe", function()
+    local C,V = {MODCMP_KEEP={0xD418625E}},{hex=function(s)return s end,unhex=function(s)return s end}
+    require("leonida_patrol_shop")({C=C,V=V,log=function()end,hint=function()end,valid=function()return true end,
+        call=function()return true,true end})
+    local job = V.shop_dress_service("car","0xAB8A9425D879B1C4")
+    local bar = false
+    T.truthy(#job.ops > 100)
+    for _, op in job.ops do
+        T.truthy(op.slot ~= 0x805D8F10 and op.slot ~= 0xD418625E and not C.SHOP_PAINT_LAYERS[op.slot])
+        if op.slot == 0x3B15E7E2 then bar = op.item == 0xB7EC0DD7 end
+    end
+    T.truthy(bar)
+end)

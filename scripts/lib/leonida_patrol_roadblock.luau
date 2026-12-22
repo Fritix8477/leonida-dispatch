@@ -269,8 +269,9 @@ return function(M: any)
                 end
             end
         end
-        local patrol=C.PATROL_CARS and C.PATROL_CARS[1]
-        if patrol~=nil then V.request_park_support(b,site,patrol,true) end
+        local unit=if V.pick_patrol_unit~=nil then V.pick_patrol_unit() else nil
+        local patrol=if unit~=nil then unit.model else C.PATROL_CARS and C.PATROL_CARS[1]
+        if patrol~=nil then V.request_park_support(b,site,patrol,true,unit) end
         b.phase,b.index="deploy",1
         return true
     end
