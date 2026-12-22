@@ -10,6 +10,7 @@ tools/*
 !tools/build-voices.py
 !tools/build-plugins.ps1
 !tools/verifier.ps1
+!tools/noms-inconnus.py
 scripts/leonida_patrol/voice/lengths.txt
 scripts/leonida_patrol/voice/*/lengths.txt
 

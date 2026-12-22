@@ -87,6 +87,14 @@ try {
         $report | Select-Object -Last 3 | Write-Host
         if ($code -ne 0) { $failed += "validation statique"; $report | Write-Host }
 
+        # --- noms oublies : ils valent nil et ne se voient qu'en jeu, le validateur ne les signale pas
+        $ErrorActionPreference = "Continue"
+        $report = @(& python (Join-Path $PSScriptRoot "noms-inconnus.py") @files)
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = "Stop"
+        $report | Select-Object -Last 1 | Write-Host
+        if ($code -ne 0) { $failed += "noms inconnus"; $report | Write-Host }
+
         # --- taille : VISE refuse un script de plus de 262 144 octets
         $limit = 262144
         foreach ($f in Get-ChildItem (Join-Path $root "scripts") -Recurse -Filter "*.luau") {
