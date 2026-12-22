@@ -106,6 +106,7 @@
     "scripts/lib/leonida_patrol_shop.luau",
     "scripts/lib/leonida_patrol_showroom.luau",
     "scripts/lib/leonida_patrol_spawn.luau",
+    "scripts/lib/leonida_patrol_stop_page.luau",
     "scripts/lib/leonida_patrol_suspect.luau",
     "scripts/lib/leonida_patrol_talk.luau",
     "scripts/lib/leonida_patrol_teleport.luau",
