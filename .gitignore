@@ -12,6 +12,7 @@ tools/*
 !tools/verifier.ps1
 !tools/noms-inconnus.py
 !tools/adapter-plugin-natif.py
+!tools/build-hud.mjs
 scripts/leonida_dispatch/voice/lengths.txt
 scripts/leonida_dispatch/voice/*/lengths.txt
 
