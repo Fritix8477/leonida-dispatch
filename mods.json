@@ -124,6 +124,7 @@
     "scripts/lib/leonida_patrol_voice_packs.luau",
     "plugins/leonida_ui.asi",
     "scripts/lib/leonida_patrol_interactions.luau",
+    "scripts/lib/leonida_patrol_officer.luau",
     "scripts/lib/leonida_patrol_ownui.luau",
     "scripts/lib/leonida_patrol_air_support.luau",
     "scripts/lib/leonida_patrol_shopdata.luau",
