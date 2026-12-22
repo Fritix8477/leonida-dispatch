@@ -17,6 +17,11 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Radio > Renforts : situation des unités, avec le renvoi d'une seule unité, et agent en détresse (10-78).
 - Radio > Service : consignes de patrouille avec primes, suivies sur le HUD, et bilan du service en direct.
 - Radio > Véhicule : itinéraires GPS vers les commissariats et l'intervention en cours.
+- Renforts plus rapides : ils partent de plus près, chacun de son côté, doublent les bouchons et prennent la voie d'en face. Une unité bloquée hors de votre vue repart d'un point plus proche, et si le trafic ne bouge plus à la fin, les agents terminent à pied. Même conduite pour les secours, le transport et la dépanneuse.
+- Une intervention ne s'arrête plus au bout de quelques minutes quand vous êtes dessus. Elle n'est reprise par une autre unité que si vous quittez le secteur ; pour une fusillade, un message vous prévient avant.
+- Une poursuite à pied n'est perdue que si vous restez loin derrière le suspect.
+- Moins de freezes : beaucoup moins d'enregistrements sur le disque, presque aucun pendant une fusillade ou une poursuite. Les renforts ne reprennent plus leur arme toutes les 12 secondes.
+- Nouveau dessin des notifications, dans le style du HUD : couleur et icône selon le type de message, ligne du temps restant, boutons sous l'appel proposé.
 
 ## FR 1.1.12-fr.3.38
 

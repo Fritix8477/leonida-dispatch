@@ -50,6 +50,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | --- | --- |
 | `hud` | Messages du central, boutons et affichage de secours |
 | `hud_unit` | Le HUD de patrouille, en haut à droite |
+| `notifications` | Le dessin des notifications (lame, icône, couleur selon le message) |
 | `hud_atlas` | Position des dessins et des lettres du HUD (fichier généré) |
 | `menu` | Menu F4 |
 | `screens` | Grands panneaux : vestiaire, armurerie, rapport de service |

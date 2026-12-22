@@ -43,17 +43,20 @@ return function(M: any)
     end
 
     -- a blade of any width: both slanted ends keep their shape, only the middle is stretched
-    local function tag(x: number, y: number, w: number)
-        local s = A.sprites.tag
-        local pad, h, cut = s[5], s[4] / U, 24
+    local function stretch(name: string, x: number, y: number, w: number, cut: number, cut_right: number)
+        local s = A.sprites[name]
+        local pad, h = s[5], s[4] / U
         local full = s[3] / U
         local function part(px: number, pw: number, from: number, to: number)
             V.UI.draw.image(picture, px, y - pad, pw, h, WHITE, { (s[1] + from * U) / A.width, s[2] / A.height,
                 (s[1] + to * U) / A.width, (s[2] + s[4]) / A.height })
         end
         part(x - pad, cut, 0, cut)
-        part(x - pad + cut, w + pad * 2 - cut * 2, cut, full - cut)
-        part(x + w + pad - cut, cut, full - cut, full)
+        part(x - pad + cut, w + pad * 2 - cut - cut_right, cut, full - cut_right)
+        part(x + w + pad - cut_right, cut_right, full - cut_right, full)
+    end
+    local function tag(x: number, y: number, w: number)
+        stretch("tag", x, y, w, 24, 24)
     end
 
     local function upper(code: number): number
@@ -68,8 +71,9 @@ return function(M: any)
     local line_count = 0
 
     -- the letters of a translated text; false = a letter is missing (Chinese): the kit writes it
-    local function letters(text: string, font: string): Line | false
-        local words = V.locale.text(text)
+    -- ready = the text is translated already: looking a whole message up again costs thousands of steps
+    local function letters(text: string, font: string, ready: boolean?): Line | false
+        local words = if ready then text else V.locale.text(text)
         local key = font .. words
         local known = lines[key]
         if known ~= nil then
@@ -103,9 +107,53 @@ return function(M: any)
         return (l :: Line).width * cap / A.fonts[font].cap
     end
 
+    -- a translated text in lines no wider than `room`, in one pass over its letters, and the widest of them.
+    -- nil: a letter is missing, or it takes more than `most` lines
+    local function break_lines(words: string, cap: number, font: string, room: number, most: number): ({ string }?, number)
+        local set, scale = A.fonts[font].glyphs, cap / A.fonts[font].cap
+        local out, widest = {}, 0
+        local line, line_w, word, word_w = "", 0, "", 0
+        local space = set[32][7] * scale
+        local function flush()
+            if word == "" then
+                return
+            end
+            if line ~= "" and line_w + space + word_w > room then
+                table.insert(out, line)
+                widest = math.max(widest, line_w)
+                line, line_w = word, word_w
+            elseif line ~= "" then
+                line, line_w = line .. " " .. word, line_w + space + word_w
+            else
+                line, line_w = word, word_w
+            end
+            word, word_w = "", 0
+        end
+        for _, ch in V.locale.characters(words) do
+            if ch[1] == " " or ch[1] == "\n" or ch[1] == "\t" then
+                flush()
+                if #out >= most then
+                    return nil, 0
+                end
+            else
+                local g = set[if ch[2] == 0xA0 or ch[2] == 0x202F then 32 else ch[2]]
+                if g == nil then
+                    return nil, 0
+                end
+                word, word_w = word .. ch[1], word_w + g[7] * scale
+            end
+        end
+        flush()
+        if line ~= "" then
+            table.insert(out, line)
+            widest = math.max(widest, line_w)
+        end
+        return out, widest
+    end
+
     -- y = top of the capitals. Too long: a bit smaller first (down to 78 %), then cut with "..."
-    local function write(text: string, x: number, y: number, cap: number, font: string, col: any?, align: string?, room: number?): number
-        local l = letters(text, font)
+    local function write(text: string, x: number, y: number, cap: number, font: string, col: any?, align: string?, room: number?, ready: boolean?): number
+        local l = letters(text, font, ready)
         if l == false then
             V.put(text, x, y, cap, "condensed", col or WHITE, align, room)
             return if room ~= nil then math.min(room, measure(text, cap, font)) else measure(text, cap, font)
@@ -539,12 +587,20 @@ return function(M: any)
         V.unit_bottom = y
     end
 
-    function V.draw_unit()
+    local function ready(): boolean
         if picture == nil and V.UI ~= nil then
             picture = V.UI.draw.picture(PATH, "ld_hud_atlas") or false
             M.log("hud: atlas " .. (if picture then "loaded" else "not loaded, plain card"))
         end
-        if picture and V.UI.draw.backend() ~= "overlay" then -- the kit's overlay cannot cut pieces out of a picture
+        return picture and V.UI.draw.backend() ~= "overlay" -- the kit's overlay cannot cut pieces out of a picture
+    end
+    -- for the messages (affichage/notifications.luau)
+    V.hud_kit = { ready = ready, piece = piece, stretch = stretch, write = write, measure = measure, prompts = draw_prompts,
+        break_lines = break_lines,
+        slope = K, sprites = A.sprites, blue = BLUE, red = RED, amber = AMBER, soft = SOFT, dim = DIM, white = WHITE }
+
+    function V.draw_unit()
+        if ready() then
             local ok, err = pcall(draw_blades)
             if ok then
                 return

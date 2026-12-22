@@ -21,7 +21,7 @@ const font = readFileSync(join(root, "docs/assets/fonts/barlow-condensed-700.wof
 
 // --- execute dans la page
 async function paint() {
-    const W = 2048, H = 1024, U = 2, K = 0.21; // K : pente des lames et des lettres
+    const W = 2048, H = 1280, U = 2, K = 0.21; // K : pente des lames et des lettres
     const face = new FontFace("Hud", `url(data:font/woff2;base64,${FONT})`, { weight: "700" });
     document.fonts.add(await face.load());
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -51,11 +51,12 @@ async function paint() {
         g.save(); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 10; g.shadowOffsetY = 3; blade(0, 0, w, h); g.fillStyle = "rgba(9,11,16,.5)"; g.fill(); g.restore();
         blade(0, 0, w, h); g.fillStyle = lin(0, 0, 0, h, [0, top], [1, bottom]); g.fill();
         g.save(); blade(0, 0, w, h); g.clip();
-        if (stripes) for (let i = 0; i < 9; i++) { // hachures discretes a droite
+        if (stripes === true) for (let i = 0; i < 9; i++) { // hachures discretes a droite
             const x = w - 128 + i * 15;
             g.beginPath(); g.moveTo(x + 24, 0); g.lineTo(x + 30, 0); g.lineTo(x + 30 - h * .7, h); g.lineTo(x + 24 - h * .7, h); g.closePath();
             g.fillStyle = `rgba(255,255,255,${.008 + i * .004})`; g.fill();
         }
+        if (stripes === "court") for (let i = 0; i < 5; i++) { blade(w - 92 + i * 15, 0, 7 + K * h, h); g.fillStyle = `rgba(255,255,255,${.012 + i * .006})`; g.fill(); }
         g.fillStyle = "rgba(255,255,255,.20)"; g.fillRect(0, 0, w, 1);
         g.restore();
     }
@@ -73,6 +74,16 @@ async function paint() {
     sprite("foot", BW + K * 30, 30, 8, false, () => dark(BW + K * 30, 30, "rgba(14,17,23,.92)", "rgba(9,11,16,.88)", false));
     // lame de largeur libre : bout gauche, milieu, bout droit
     sprite("tag", 80, 34, 8, false, () => dark(80, 34, "rgba(17,20,27,.92)", "rgba(9,11,16,.88)", false));
+
+    // --- notifications : une lame et son bout colore par hauteur (1 a 5 lignes), etirees en largeur comme "tag"
+    const NOTE_H = (k) => 26 + 22 * k;
+    for (const k of [5, 4, 3, 2, 1]) {
+        const h = NOTE_H(k), w = 52 + K * h;
+        sprite("note" + k, 160, h, 8, false, () => dark(160, h, "rgba(23,26,34,.94)", "rgba(9,11,16,.92)", "court"));
+        sprite("cap" + k, w, h, 2, true, () => {
+            blade(0, 0, w, h); g.fillStyle = lin(0, 0, 0, h, [0, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,.78)"]); g.fill();
+        });
+    }
 
     // --- pieces blanches, colorees dans le jeu
     const step = (BW - 12) / LED_N;
@@ -117,6 +128,16 @@ async function paint() {
     icon("barrier", () => { g.fillRect(1, 4.6, 18, 7); g.fillRect(3.2, 11, 2.2, 7); g.fillRect(14.6, 11, 2.2, 7);
         g.globalCompositeOperation = "destination-out"; for (const x of [3.4, 9, 14.6]) { g.beginPath(); g.moveTo(x + 2.4, 5.8); g.lineTo(x + 4.6, 5.8); g.lineTo(x + 1.6, 10.4); g.lineTo(x - .6, 10.4); g.closePath(); g.fill(); } });
     icon("flag", () => { g.fillRect(3.4, 1.6, 1.9, 17); F("M6.4 2.6h10.8l-2.8 4 2.8 4H6.4z"); });
+
+    const cut = (draw) => { g.save(); g.globalCompositeOperation = "destination-out"; draw(); g.restore(); };
+    icon("radio", () => { g.fillRect(5, .8, 2, 6); F("M5 6h8.4a1.6 1.6 0 0 1 1.6 1.6v10a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 17.6zM7.2 8.2v3.4h5.6V8.2zM7.2 13.2v1.3h5.6v-1.3zM7.2 15.7V17h5.6v-1.3z");
+        g.lineWidth = 1.5; for (const r of [3, 5.8]) { g.beginPath(); g.arc(11, 4.6, r, -.75, .35); g.stroke(); } });
+    icon("alert", () => F("M10 1.4 19 17.6a.8.8 0 0 1-.7 1.2H1.7a.8.8 0 0 1-.7-1.2zM8.9 7.2l.3 5.6h1.6l.3-5.6zM10 14.1a1.2 1.2 0 1 0 .01 0z"));
+    icon("check", () => { g.lineWidth = 3.4; g.beginPath(); g.moveTo(3, 10.6); g.lineTo(8, 15.6); g.lineTo(17.2, 5); g.stroke(); });
+    icon("doc", () => F("M4 1.4h8.2L16.4 5.6v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.4a1 1 0 0 1 1-1zM6 7.2v1.7h7.4V7.2zM6 10.6v1.7h7.4v-1.7zM6 14v1.7h4.6V14z"));
+    icon("wrench", () => { g.lineWidth = 3.6; g.beginPath(); g.moveTo(4, 16); g.lineTo(11.6, 8.4); g.stroke(); g.beginPath(); g.arc(13.6, 6.4, 5, 0, 7); g.fill(); cut(() => { g.lineCap = "butt"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(13.4, 6.6); g.lineTo(20, 0); g.stroke(); }); });
+    icon("gun", () => F("M1.4 5h16.2l1 1.2v3.2h-7.2l-.8 2.4a1.4 1.4 0 0 1-1.3.9H7.2l-1.1 4.5H2l1.7-7.4H1.4zM8.2 9.4l-.5 1.8h1.2l.6-1.8z"));
+    icon("star", () => F("M10 1.2l2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L10 14.8l-5.5 3.1 1.3-6.1L1.2 7.6l6.2-.7z"));
 
     // --- lettres. big et small : capitales penchees ; body : texte droit
     const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,:;!?'\"%&()+-/#$*@_=<>[]|\u00b7\u2022\u2026\u2019\u2013\u2014\u00b0\u00ab\u00bb\u20ac\u00a1\u00bf"

@@ -1581,6 +1581,7 @@ require("leonida_dispatch/affichage/ownui")({ V = V, log = log })
 require("leonida_dispatch/affichage/hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return V.icon_draws end })
 require("leonida_dispatch/affichage/hud_unit")({ C = C, V = V, log = log, clock_s = function() return clock_s end, show_hud = function() return show_hud end,
     stop = function() return stop end, offer = function() return offer end, offer_timer = function() return offer_timer end, valid = valid, pos = pos })
+require("leonida_dispatch/affichage/notifications")({ C = C, V = V, log = log, clock_s = function() return clock_s end })
 
 
 -- The traffic stop page: lib/leonida_dispatch/affichage/stop_page.luau

@@ -447,6 +447,9 @@ return function(M: any)
     end
 
     local function draw_note(t: any)
+        if V.notify_skin ~= nil and V.notify_skin(t, toast_alpha(t), nil, t.title, false, true) then
+            return
+        end
         local Draw = V.UI.draw
         local W = 404
         local lines = toast_lines(t, V.cap(13, "plain"), W - 36)
@@ -472,6 +475,10 @@ return function(M: any)
         end
         local red = kicker == "DISPATCH" or kicker == "PURSUIT"
             or (head ~= nil and (string.find(head, "PURSUIT") ~= nil or string.find(head, "WARRANT") ~= nil))
+        if V.notify_skin ~= nil and V.notify_skin(t, toast_alpha(t), if head ~= nil and kicker ~= "LEONIDA DISPATCH" then kicker else nil,
+            head or t.title, red, false) then
+            return
+        end
         local W = 700
         local lines = toast_lines(t, V.cap(14, "plain"), W - 40)
         local H = 34 + 20 + (if head ~= nil then 22 else 0) + (if #lines > 0 then (if head ~= nil then 16 else 0)
