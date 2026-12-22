@@ -5,7 +5,7 @@
 #   .\tools\build-plugins.ps1 -Plugin swat -Installer   copie aussi le resultat dans plugins\
 #
 # leonida_native.asi n'est pas compile ici : la source de la version distribuee (0.4.23) n'est pas
-# dans le depot. plugin-src ne contient que la 0.4.6, utilisee pour leonida_fr_swat.asi.
+# dans le depot. plugins-source\leonida_fr_swat ne contient que la 0.4.6, utilisee pour leonida_fr_swat.asi.
 #
 # CMake n'est pas necessaire. Il faut Visual Studio Build Tools (C++), le SDK VISE et Rust.
 param(
@@ -47,7 +47,7 @@ if ($Plugin -in "swat", "tous") {
     Import-VcVars
     $obj = Join-Path $root "build\obj-swat"
     New-Item -ItemType Directory -Path $obj -Force | Out-Null
-    $src = Join-Path $root "plugin-src\src"
+    $src = Join-Path $root "plugins-source\leonida_fr_swat\src"
     # cl transmet mal a link les chemins avec des espaces : tout se compile depuis le dossier de sortie
     Push-Location $obj
     try {
@@ -56,7 +56,7 @@ if ($Plugin -in "swat", "tous") {
         if ($LASTEXITCODE -ne 0) { throw "La compilation de leonida_fr_swat a echoue" }
         # essais hors jeu du changement de tenue, sur une fausse image du jeu
         & cl.exe /nologo /std:c++20 /EHsc /O2 /MD /W4 /permissive- /utf-8 /I "$Sdk\include" `
-            "$root\plugin-src\tests\own_body_test.cpp" "$src\scarlett.cpp" /Fe:own_body_test.exe | Write-Host
+            "$root\plugins-source\leonida_fr_swat\tests\own_body_test.cpp" "$src\scarlett.cpp" /Fe:own_body_test.exe | Write-Host
         if ($LASTEXITCODE -ne 0) { throw "La compilation des essais a echoue" }
         & .\own_body_test.exe | Write-Host
         if ($LASTEXITCODE -ne 0) { throw "Les essais de leonida_fr_swat ont echoue" }
@@ -73,7 +73,7 @@ foreach ($p in @("rs", "ui") | Where-Object { $Plugin -in $_, "tous" }) {
     $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=u"
     $env:CARGO_TARGET_DIR = Join-Path $root "build\cargo-$p"
     $ErrorActionPreference = "Continue" # cargo ecrit son avancement sur stderr
-    & cargo.exe build --release --locked --manifest-path (Join-Path $root "plugin-$p\Cargo.toml")
+    & cargo.exe build --release --locked --manifest-path (Join-Path $root "plugins-source\leonida_$p\Cargo.toml")
     $code = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($code -ne 0) { throw "La compilation de leonida_$p a echoue" }

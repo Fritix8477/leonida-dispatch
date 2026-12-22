@@ -29,19 +29,21 @@ Les scripts sont écrits en Luau et les plugins comportent du code natif. Prése
 
 ## Code source
 
+Le [guide du mod](GUIDE-DU-MOD.md) décrit chaque dossier et chaque module.
+
 | Emplacement | Contenu |
 | --- | --- |
 | [scripts/leonida_patrol.luau](scripts/leonida_patrol.luau) | Entrée chargée par VISE, limitée à 262 144 octets : un nouveau système va dans son propre module |
-| [scripts/lib/](scripts/lib) | Appels, interactions, menus, garage, progression et autres modules Luau |
+| [scripts/lib/leonida_dispatch/](scripts/lib/leonida_dispatch) | Modules Luau, rangés par thème : missions, renforts, garage, radio, etc. |
 | [scripts/leonida_patrol/voice/](scripts/leonida_patrol/voice) | Voix radio au format Opus |
-| [plugin-src/](plugin-src) | `leonida_fr_swat.asi` en C++ : armes SWAT et lecture des tenues |
-| [plugin-rs/](plugin-rs) | `leonida_rs.asi` en Rust : renforts, vestiaire, circulation, partenaire, téléportation et voix radio |
-| [plugin-ui/](plugin-ui) | `leonida_ui.asi` en Rust : affichage |
+| [plugins-source/leonida_fr_swat/](plugins-source/leonida_fr_swat) | `leonida_fr_swat.asi` en C++ : armes SWAT et lecture des tenues |
+| [plugins-source/leonida_rs/](plugins-source/leonida_rs) | `leonida_rs.asi` en Rust : renforts, vestiaire, circulation, partenaire, téléportation et voix radio |
+| [plugins-source/leonida_ui/](plugins-source/leonida_ui) | `leonida_ui.asi` en Rust : affichage |
 | [tests/](tests) | Tests hors jeu, exécutés par le simulateur de VISE |
 | [tools/](tools) | Contrôle, compilation des plugins, traductions et voix |
 | [installer/](installer) | Lanceur Windows et script de compilation |
 
-`leonida_native.asi` est distribué en binaire (version 0.4.23). Le dépôt contient une version antérieure de ses sources, dans `plugin-src/` : ne le recompilez pas à partir de là.
+`leonida_native.asi` est distribué en binaire (version 0.4.23). Le dépôt contient une version antérieure de ses sources, dans `plugins-source/leonida_fr_swat/` : ne le recompilez pas à partir de là.
 
 ## Outils
 

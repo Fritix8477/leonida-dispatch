@@ -22,7 +22,8 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Source = Join-Path $RepoRoot "scripts"
 $ModFiles = @("leonida_patrol.luau")
 $ModDirs = @("leonida_patrol")
-$LibPattern = "leonida_patrol_*.luau" # the mod's require() modules in scripts\lib
+$LibDir = "leonida_dispatch" # the mod's require() modules in scripts\lib
+$OldLibPattern = "leonida_patrol_*.luau" # the same modules up to FR.3.36, flat in scripts\lib
 $IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144"; "tick_hz" = "144" }
 
 function Say([string]$text, [string]$color = "Gray") { Write-Host $text -ForegroundColor $color }
@@ -156,11 +157,17 @@ function Move-OldPlugin([string]$PluginFile) {
     }
 }
 
+function Remove-Modules {
+    Get-ChildItem -Path (Join-Path $Scripts "lib") -Filter $OldLibPattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    $p = Join-Path $Scripts "lib\$LibDir"
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+}
+
 # --- uninstall ------------------------------------------------------------------
 if ($Uninstall) {
     foreach ($f in $ModFiles) { $p = Join-Path $Scripts $f; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     foreach ($d in $ModDirs) { $p = Join-Path $Scripts $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
-    Get-ChildItem -Path (Join-Path $Scripts "lib") -Filter $LibPattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    Remove-Modules
     foreach ($name in $PluginNames) { Move-OldPlugin (Join-Path $Target ("plugins\" + $name)) }
     Say "Leonida Dispatch removed from $Scripts (your saved data in scripts\.data is kept)." "Green"
     exit 0
@@ -193,8 +200,9 @@ foreach ($name in $PluginNames) {
 }
 $libDest = Join-Path $Scripts "lib"
 New-Item -ItemType Directory -Force -Path $libDest | Out-Null
-$libFiles = @(Get-ChildItem -Path (Join-Path $Source "lib") -Filter $LibPattern -File)
-foreach ($l in $libFiles) { Copy-Item -LiteralPath $l.FullName -Destination $libDest -Force }
+Remove-Modules
+Copy-Item -LiteralPath (Join-Path $Source "lib\$LibDir") -Destination $libDest -Recurse -Force
+$libFiles = @(Get-ChildItem -LiteralPath (Join-Path $libDest $LibDir) -Recurse -File)
 Set-ViseIni (Join-Path $Target "vise.ini") $IniValues
 $count = (Get-ChildItem -LiteralPath (Join-Path $Scripts "leonida_patrol") -Recurse -File).Count + $ModFiles.Count + $libFiles.Count
 Say ""

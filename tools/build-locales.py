@@ -131,7 +131,7 @@ def font_assets(catalogs, font_path, license_path):
     for code, values in sorted(metrics.items()):
         lines.append(f"    [{code}] = {{ {', '.join(map(str, values))} }},")
     lines.extend(["} }", ""])
-    (ROOT / "scripts/lib/leonida_patrol_locale_glyphs.luau").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    (ROOT / "scripts/lib/leonida_dispatch/langues/locale_glyphs.luau").write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"{len(metrics)} glyphs, {page} atlas page(s)")
 
 
@@ -144,15 +144,15 @@ def main():
     for code, suffix in LANGUAGES.items():
         values = json.loads((ROOT / "locales" / f"{code}.json").read_text(encoding="utf-8"))
         catalogs[code] = values
-        path = ROOT / "scripts/lib" / f"leonida_patrol_lang_{suffix}.luau"
+        path = ROOT / "scripts/lib/leonida_dispatch/langues" / f"lang_{suffix}.luau"
         pack(values, path)
         print(f"{code}: {len(values)} messages, {path.stat().st_size} bytes")
     registry_lines = ["-- Generated from locales/languages.json.", "return {"]
     for item in REGISTRY:
         registry_lines.append("    { id = " + lua(item["id"]) + ", name = " + lua(item["name"]) +
-                              ", load = function() return require(" + lua("leonida_patrol_lang_" + item["suffix"]) + ") end },")
+                              ", load = function() return require(" + lua("leonida_dispatch/langues/lang_" + item["suffix"]) + ") end },")
     registry_lines.extend(["}", ""])
-    (ROOT / "scripts/lib/leonida_patrol_languages.luau").write_text("\n".join(registry_lines), encoding="utf-8", newline="\n")
+    (ROOT / "scripts/lib/leonida_dispatch/langues/languages.luau").write_text("\n".join(registry_lines), encoding="utf-8", newline="\n")
     launcher_catalogs = {}
     for item in REGISTRY:
         code = item["id"]
@@ -170,11 +170,11 @@ def main():
         "    public static readonly string[] Names = { " + names + " };\n}\n", encoding="utf-8-sig")
     manifest = ROOT / "mods.json"
     values = json.loads(manifest.read_text(encoding="utf-8"))
-    values["files"] = [name for name in values["files"] if not name.startswith("scripts/lib/leonida_patrol_lang_")]
-    required = ["scripts/lib/leonida_patrol_languages.luau", "scripts/lib/leonida_patrol_locale.luau",
-                "scripts/lib/leonida_patrol_locale_font.luau", "scripts/lib/leonida_patrol_locale_glyphs.luau",
+    values["files"] = [name for name in values["files"] if not name.startswith("scripts/lib/leonida_dispatch/langues/lang_")]
+    required = ["scripts/lib/leonida_dispatch/langues/languages.luau", "scripts/lib/leonida_dispatch/langues/locale.luau",
+                "scripts/lib/leonida_dispatch/langues/locale_font.luau", "scripts/lib/leonida_dispatch/langues/locale_glyphs.luau",
                 "scripts/leonida_patrol/locale/"]
-    required.extend("scripts/lib/leonida_patrol_lang_" + suffix + ".luau" for suffix in LANGUAGES.values())
+    required.extend("scripts/lib/leonida_dispatch/langues/lang_" + suffix + ".luau" for suffix in LANGUAGES.values())
     for name in required:
         if name not in values["files"]: values["files"].append(name)
     manifest.write_text(json.dumps(values, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

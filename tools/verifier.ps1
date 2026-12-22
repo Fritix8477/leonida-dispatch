@@ -35,7 +35,7 @@ try {
     $mod = Join-Path $tmp "scripts"
     New-Item -ItemType Directory -Path (Join-Path $mod "lib") -Force | Out-Null
     Copy-Item (Join-Path $root "scripts\*.luau") $mod
-    Copy-Item (Join-Path $root "scripts\lib\*.luau") (Join-Path $mod "lib")
+    Copy-Item (Join-Path $root "scripts\lib\leonida_dispatch") (Join-Path $mod "lib") -Recurse
 
     # --- tests, un processus par fichier
     $tests = @(Get-ChildItem (Join-Path $root "tests") -Filter "*.test.luau" | Where-Object { $_.Name -like "*$Filtre*" })
@@ -78,8 +78,8 @@ try {
         Get-ChildItem (Join-Path $Vise "scripts\lib") -Filter "*.luau" -File | Where-Object { $_.Name -notlike "leonida_patrol*" } |
             Copy-Item -Destination (Join-Path $static "lib")
         Copy-Item (Join-Path $mod "*.luau") $static
-        Copy-Item (Join-Path $mod "lib\*.luau") (Join-Path $static "lib")
-        $files = @(Join-Path $static "leonida_patrol.luau") + @(Get-ChildItem (Join-Path $static "lib") -Filter "leonida_patrol*.luau" | ForEach-Object FullName)
+        Copy-Item (Join-Path $mod "lib\leonida_dispatch") (Join-Path $static "lib") -Recurse
+        $files = @(Join-Path $static "leonida_patrol.luau") + @(Get-ChildItem (Join-Path $static "lib\leonida_dispatch") -Recurse -Filter "*.luau" | ForEach-Object FullName)
         $ErrorActionPreference = "Continue"
         $report = @(& python $validator --check @files)
         $code = $LASTEXITCODE

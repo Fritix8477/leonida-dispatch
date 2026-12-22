@@ -36,7 +36,7 @@ local function fixture()
     V.cap = function(size) return size end
     V.binding_text = function(name) return name end
     V.call_allowed_on_duty = function(kind) return not state.swat or kind.id == "armed" end
-    require("leonida_patrol_radio")({
+    require("leonida_dispatch/radio/radio")({
         C = C, V = V, log = vise.log,
         overlay = { draw_rect = function() end, draw_text = function(_, _, line) table.insert(overlay_lines, line) end },
         GameUI = { is_menu_open = function() return false end, menu = function() error("Unexpected native menu") end },
@@ -171,7 +171,7 @@ end)
 
 T.test("radio: commandes personnalisables et profils AZERTY/QWERTY", function()
     local C, V = { CONTROLS = {} }, {}
-    require("leonida_patrol_controls")({ C = C, V = V, now_s = function() return 1 end })
+    require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = function() return 1 end })
     V.reset_bindings()
     T.equal(V.binding_text("radio"), "F6")
     T.equal(V.binding_text("lights"), "A")
@@ -189,7 +189,7 @@ T.test("radio: commandes personnalisables et profils AZERTY/QWERTY", function()
     T.equal(V.binding_text("lights"), "A")
     T.equal(V.parse_bind("F4"), nil)
     local loaded = {}
-    require("leonida_patrol_controls")({ C = { CONTROLS = {} }, V = loaded, now_s = function() return 1 end })
+    require("leonida_dispatch/commandes/controls")({ C = { CONTROLS = {} }, V = loaded, now_s = function() return 1 end })
     T.equal(loaded.binding_text("radio"), "F8")
 end)
 
@@ -243,8 +243,8 @@ T.test("radio: les vrais controles pietons distinguent identite, alcool et depis
         rand_int = function(lo) return lo end, pick = function(list) return list[1] end,
         GameUI = { menu = function() error("Native list should not be used") end },
     }
-    require("leonida_patrol_checks")(env)
-    require("leonida_patrol_foot")(env)
+    require("leonida_dispatch/controles/checks")(env)
+    require("leonida_dispatch/suspects/foot")(env)
     local doc_drawn = 0
     V.draw_doc = function(left, top)
         T.equal(left, 30)

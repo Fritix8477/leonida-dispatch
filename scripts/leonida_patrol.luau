@@ -34,7 +34,7 @@ local V: any = {}
 -- took the player's seat (2026-12-12).
 C.SEAT_FREE_NATIVE = "0x355B131B1FAD3E4E"
 
-V.locale = require("leonida_patrol_locale")
+V.locale = require("leonida_dispatch/langues/locale")
 local GameUI = V.locale.game_ui(require("game_ui"))
 -- Every map blip of this mod is kept in storage "our_blips" when it is made or
 -- removed. Blips left over from an older version (a reload that did not remove
@@ -169,8 +169,8 @@ C.RANKS = {
     { xp = 8000, name = "Captain" },
 }
 
--- the dispatch calls are data: lib/leonida_patrol_calls.luau (fields explained there)
-C.CALLOUTS = require("leonida_patrol_calls")
+-- the dispatch calls are data: lib/leonida_dispatch/missions/calls.luau (fields explained there)
+C.CALLOUTS = require("leonida_dispatch/missions/calls")
 
 C.FIRST_NAMES = {
     "Marco", "Denise", "Tyrell", "Ashley", "Ramon", "Kayla", "Dwayne", "Brianna",
@@ -210,7 +210,7 @@ end
 local function log(msg: string)
     vise.log("leonida_patrol: " .. msg)
 end
-local MT = require("leonida_patrol_measure")({ C = C, V = V, log = log }) -- measurement only
+local MT = require("leonida_dispatch/technique/measure")({ C = C, V = V, log = log }) -- measurement only
 
 local function call(name: string, sig: string, ...: any): (boolean, any, any, any)
     local ok, a, b, c = pcall(vise.native.call, name, sig, ...)
@@ -589,7 +589,7 @@ local function add_xp(amount: number, why: string)
     vise.storage.set("xp", xp)
     local after = rank_of(xp)
     local sign = if amount >= 0 then "+" else ""
-    -- duty pay goes with the XP (lib/leonida_patrol_locker.luau)
+    -- duty pay goes with the XP (lib/leonida_dispatch/carriere/locker.luau)
     local cash = if V.earn ~= nil then V.earn(amount) else 0
     local money = if cash > 0 then string.format("  ·  +$%d", cash)
         elseif cash < 0 then string.format("  ·  -$%d", -cash) else ""
@@ -665,8 +665,8 @@ type Stop = {
     news_timer: number, -- seconds to the next dispatch update in a pursuit
     news_x: number?, -- where the last update saw the car
     news_y: number?,
-    stype: string?, -- driver type (lib/leonida_patrol_types.luau)
-    foot: boolean?, -- a call on foot: vehicle = driver = the person (lib/leonida_patrol_foot.luau)
+    stype: string?, -- driver type (lib/leonida_dispatch/suspects/types.luau)
+    foot: boolean?, -- a call on foot: vehicle = driver = the person (lib/leonida_dispatch/suspects/foot.luau)
     twist_done: boolean?, -- the call's twist (kind.twists) was told
     cited: { [string]: boolean }?, -- offences already cited in this stop (several tickets are possible)
     ticketed: boolean?,
@@ -682,7 +682,7 @@ type Prisoner = {
     timer: number,
     seat_try: number,
     name: string,
-    case: any?, -- charges for court (lib/leonida_patrol_career.luau)
+    case: any?, -- charges for court (lib/leonida_dispatch/carriere/career.luau)
 }
 
 local on_duty = false
@@ -962,8 +962,8 @@ local function save_stations()
     vise.storage.set("hidden_builtin_stations", hidden)
 end
 
--- The search and the driver records: lib/leonida_patrol_traffic.luau
-local traffic_mod: any = require("leonida_patrol_traffic")({
+-- The search and the driver records: lib/leonida_dispatch/suspects/traffic.luau
+local traffic_mod: any = require("leonida_dispatch/suspects/traffic")({
     C = C, V = V, MT = MT, rand = rand, rand_int = rand_int, pick = pick, log = log, call = call, valid = valid, pos = pos,
     vehicle_of = vehicle_of, is_dead = is_dead, speed = speed, driver_of = driver_of, is_cop_quiet = is_cop_quiet, hint = hint })
 local mask_flags, tflags_text, nearby_vehicles, start_search = traffic_mod.mask_flags, traffic_mod.tflags_text, traffic_mod.nearby_vehicles, traffic_mod.start_search
@@ -1470,7 +1470,7 @@ end
 -- a menu to open on the next tick (one menu closes before the next opens)
 V.menu_next = nil
 
-require("leonida_patrol_interactions")({ C = C, V = V, call = call, hint = hint, valid = valid, pos = pos, is_dead = is_dead,
+require("leonida_dispatch/controles/interactions")({ C = C, V = V, call = call, hint = hint, valid = valid, pos = pos, is_dead = is_dead,
     vehicle_of = vehicle_of, player_ped = player_ped, dist_between = dist_between, pick = pick, remove_prompt = remove_prompt, stop = function() return stop end })
 
 local function open_talk_menu()
@@ -1571,14 +1571,14 @@ local function open_talk_menu()
 end
 
 
--- Patrol HUD, messages and screen markers (drawn by the UI kit): lib/leonida_patrol_hud.luau
-require("leonida_patrol_device")({ C = C, V = V, log = log }) -- which hints: pad or keyboard
-require("leonida_patrol_ownui")({ V = V, log = log })
-require("leonida_patrol_hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return V.icon_draws end })
+-- Patrol HUD, messages and screen markers (drawn by the UI kit): lib/leonida_dispatch/affichage/hud.luau
+require("leonida_dispatch/commandes/device")({ C = C, V = V, log = log }) -- which hints: pad or keyboard
+require("leonida_dispatch/affichage/ownui")({ V = V, log = log })
+require("leonida_dispatch/affichage/hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return V.icon_draws end })
 
 
--- The traffic stop page: lib/leonida_patrol_stop_page.luau
-require("leonida_patrol_stop_page")({
+-- The traffic stop page: lib/leonida_dispatch/affichage/stop_page.luau
+require("leonida_dispatch/affichage/stop_page")({
     C = C, V = V, log = log, valid = valid, wrap = wrap, hint = hint, finish_with_arrest = finish_with_arrest,
     finish_with_citation = finish_with_citation, finish_with_release = finish_with_release, open_talk_menu = open_talk_menu,
     stop = function(): any return stop end })
@@ -1739,8 +1739,8 @@ function V.use_of_force(me: string, stage_in: string, r: any)
     hint("AFFAIRES INTERNES", why .. " Penalite d'XP et de reputation.", 10)
 end
 
--- Reputation, evidence in court, shift report: lib/leonida_patrol_career.luau
-require("leonida_patrol_career")({ C = C, V = V, log = log, hint = hint, add_xp = add_xp })
+-- Reputation, evidence in court, shift report: lib/leonida_dispatch/carriere/career.luau
+require("leonida_dispatch/carriere/career")({ C = C, V = V, log = log, hint = hint, add_xp = add_xp })
 
 local function begin_stop(kind: any, veh: string, drv: string, stage: string)
     local blip = follow_blip(veh, C.COLOR_RED, "suspect")
@@ -1877,7 +1877,7 @@ local function accept_offer(me: string)
 end
 
 -- Calls spread over the map (2026-12-11): dispatch names a real place (shop,
--- gas station, bar, bank from the VISE POI catalog, lib/leonida_patrol_places)
+-- gas station, bar, bank from the VISE POI catalog, lib/leonida_dispatch/missions/places)
 -- between C.CALL_MIN_M and C.CALL_MAX_M away. The player drives there (yellow
 -- map marker + on-screen marker); within C.CALL_ARRIVE_M the usual search for a
 -- driver in the traffic starts. Without a place in range the call is local.
@@ -1890,7 +1890,7 @@ C.CALL_ARRIVE_SHOOTOUT_M = 36 -- last try when the ground around a scene is not 
 C.CALL_RESPOND_S = 300
 C.BLIP_YELLOW = 0x96085F9C
 do
-    local ok, places = pcall(require, "leonida_patrol_places")
+    local ok, places = pcall(require, "leonida_dispatch/missions/places")
     V.places = if ok and type(places) == "table" then places else {}
     if not ok then
         log("call places not available, calls stay local: " .. tostring(places))
@@ -1908,7 +1908,7 @@ function V.fmt_dist(m: number): string
     return string.format(if ft < 5280 then "%.2f MI" else "%.1f MI", ft / 5280)
 end
 
-V.dispatch_rotation = require("leonida_patrol_dispatch_rotation")({
+V.dispatch_rotation = require("leonida_dispatch/missions/dispatch_rotation")({
     places = V.places, position = pos, min_distance = C.CALL_MIN_M, max_distance = C.CALL_MAX_M,
     weight = function(k, night) return V.kind_weight(k, night) * V.rep_weight(k) end,
     load = function() return vise.storage.get("dispatch_rotation") end,
@@ -2112,7 +2112,7 @@ local function update_search(me: string)
     V.suspect_found(me, kind, veh, drv)
 end
 
--- a suspect car with its driver exists (found in the traffic or made by lib/leonida_patrol_suspect.luau)
+-- a suspect car with its driver exists (found in the traffic or made by lib/leonida_dispatch/suspects/suspect.luau)
 function V.suspect_found(me: string, kind: any, veh: string, drv: string)
     begin_stop(kind, veh, drv, "locate")
     V.say({ V.voice_pick("accept") }, true) -- "suspect is marked on your map": only now it is
@@ -2128,7 +2128,7 @@ function V.suspect_found(me: string, kind: any, veh: string, drv: string)
     end
 end
 
--- Where the suspect of a call comes from: dispatch makes its own (lib/leonida_patrol_suspect.luau); the old search of
+-- Where the suspect of a call comes from: dispatch makes its own (lib/leonida_dispatch/suspects/suspect.luau); the old search of
 -- the traffic / the people around is the fallback. true: a suspect or a search is under way.
 function V.hunt(me: string, kind: any, place: any?): boolean
     if V.spawn_suspect ~= nil and V.spawn_suspect(me, kind, place) then
@@ -2144,16 +2144,16 @@ function V.hunt_old(me: string, kind: any, place: any?): boolean
     return start_search(me, "callout", kind)
 end
 
--- Calls on foot: lib/leonida_patrol_foot.luau
-require("leonida_patrol_foot")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, pick = pick, rand = rand,
+-- Calls on foot: lib/leonida_dispatch/suspects/foot.luau
+require("leonida_dispatch/suspects/foot")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, pick = pick, rand = rand,
     call = call, valid = valid, is_dead = is_dead, vehicle_of = vehicle_of, dist_between = dist_between, pos = pos,
     is_cop_quiet = is_cop_quiet, ctl = ctl, begin_stop = begin_stop, clear_stop = clear_stop,
     start_pursuit = start_pursuit, driver_of = driver_of, handle_buf = handle_buf, finish_with_arrest = finish_with_arrest, finish_with_citation = finish_with_citation,
     finish_with_release = finish_with_release, add_xp = add_xp, speed = speed,
     stop = function() return stop end, prisoners = function() return prisoners end })
 
--- Own suspects: lib/leonida_patrol_suspect.luau (car_spot fix 2026-12-17; street level for people, officer cap logged)
-require("leonida_patrol_suspect")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, vehicle_of = vehicle_of,
+-- Own suspects: lib/leonida_dispatch/suspects/suspect.luau (car_spot fix 2026-12-17; street level for people, officer cap logged)
+require("leonida_dispatch/suspects/suspect")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, vehicle_of = vehicle_of,
     driver_of = driver_of, dist_between = dist_between, is_dead = is_dead, rand = rand, pick = pick,
     nearby_vehicles = nearby_vehicles, speed = speed,
     found = function(me: string, kind: any, veh: string, drv: string) V.suspect_found(me, kind, veh, drv) end,
@@ -2164,14 +2164,14 @@ require("leonida_patrol_suspect")({ C = C, V = V, log = log, call = call, pos = 
     end })
 
 -- Multi-suspect dispatch calls.
-require("leonida_patrol_air_support")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
+require("leonida_dispatch/renforts/air_support")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
     is_dead = is_dead, dist_between = dist_between, vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles,
     on_duty = function() return on_duty end, stop = function() return stop end,
     mark = function(car: string) return follow_blip(car, C.COLOR_WHITE, "backup") end, remove_blip = remove_blip })
-require("leonida_patrol_roadblock")({ C=C,V=V,log=log,call=call,hint=hint,pos=pos,valid=valid,speed=speed,handle_buf=handle_buf,
+require("leonida_dispatch/renforts/roadblock")({ C=C,V=V,log=log,call=call,hint=hint,pos=pos,valid=valid,speed=speed,handle_buf=handle_buf,
     vehicle_of=vehicle_of,driver_of=driver_of,nearby_vehicles=nearby_vehicles,on_duty=function()return on_duty end,stop=function()return stop end,
     mark=function(p)return GameUI.blip({coords={x=p.x,y=p.y,z=p.z},style=C.BLIP_STYLE_WAYPOINT,color=C.BLIP_YELLOW,icon="backup"})end,remove_blip=remove_blip })
-require("leonida_patrol_shootout")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
+require("leonida_dispatch/missions/shootout")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
     is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist, vehicle_of = vehicle_of,
     mark_enemy=function(ped)return follow_blip(ped,C.COLOR_RED,"suspect_foot")end,remove_enemy=remove_blip,
     mark_search = function(p: any)
@@ -2185,22 +2185,22 @@ require("leonida_patrol_shootout")({ V = V, log = log, call = call, hint = hint,
     end,
     add_xp = add_xp, next_call = function() next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S) end })
 
--- Personalities, bigger answer pools, more questions, running people on foot: lib/leonida_patrol_talk.luau
-require("leonida_patrol_talk")({ C = C, V = V, log = log, pick = pick, rand = rand })
--- Animal filter (spawn interception, VISE 0.5.0): lib/leonida_patrol_spawn.luau
-require("leonida_patrol_spawn")({ C = C, V = V, log = log })
--- Stress and warning signs before a person on foot runs: lib/leonida_patrol_mind.luau
-require("leonida_patrol_mind")({ C = C, V = V, log = log, hint = hint, pick = pick, rand = rand, call = call, valid = valid,
+-- Personalities, bigger answer pools, more questions, running people on foot: lib/leonida_dispatch/controles/talk.luau
+require("leonida_dispatch/controles/talk")({ C = C, V = V, log = log, pick = pick, rand = rand })
+-- Animal filter (spawn interception, VISE 0.5.0): lib/leonida_dispatch/technique/spawn.luau
+require("leonida_dispatch/technique/spawn")({ C = C, V = V, log = log })
+-- Stress and warning signs before a person on foot runs: lib/leonida_dispatch/suspects/mind.luau
+require("leonida_dispatch/suspects/mind")({ C = C, V = V, log = log, hint = hint, pick = pick, rand = rand, call = call, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of })
 
--- Emergency lights and siren, light bar kept on while the player is out (engine kept running): lib/leonida_patrol_lights.luau (repair: last car first, refuel)
+-- Emergency lights and siren, light bar kept on while the player is out (engine kept running): lib/leonida_dispatch/gyrophares/lights.luau (repair: last car first, refuel)
 local lights_mod: any = { C = C, V = V, log = log, call = call, valid = valid, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, hint = hint, pos = pos, handle_buf = handle_buf }
-require("leonida_patrol_lights")(lights_mod)
+require("leonida_dispatch/gyrophares/lights")(lights_mod)
 local toggle_emergency = lights_mod.toggle_emergency
 
 
--- Taking over an officer at the station: lib/leonida_patrol_officer.luau
-local officer_mod: any = require("leonida_patrol_officer")({
+-- Taking over an officer at the station: lib/leonida_dispatch/carriere/officer.luau
+local officer_mod: any = require("leonida_dispatch/carriere/officer")({
     C = C, V = V, log = log, call = call, valid = valid, player_ped = player_ped, pos = pos, dist_between = dist_between,
     vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, on_duty = function(): any return on_duty end })
 local officer_spots, scan_officers, find_officer, become_officer = officer_mod.officer_spots, officer_mod.scan_officers, officer_mod.find_officer, officer_mod.become_officer
@@ -2210,7 +2210,7 @@ local become_story_character, update_return = officer_mod.become_story_character
 -- Duty
 -- ---------------------------------------------------------------------------
 
--- The duty kit: full health, body armour (lib/leonida_patrol_locker.luau, boosts counted), a full magazine.
+-- The duty kit: full health, body armour (lib/leonida_dispatch/carriere/locker.luau, boosts counted), a full magazine.
 -- Luau cannot hand out weapons (vise-menu does); the uniform is below (0.4.0).
 local function issue_duty_kit(me: string)
     local ok_max, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
@@ -2222,19 +2222,19 @@ local function issue_duty_kit(me: string)
     call("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", me)
 end
 
--- Locker room (gear for duty pay, patrol car): lib/leonida_patrol_locker.luau
-require("leonida_patrol_locker")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos,
+-- Locker room (gear for duty pay, patrol car): lib/leonida_dispatch/carriere/locker.luau
+require("leonida_dispatch/carriere/locker")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos,
     valid = valid, driver_of = driver_of, dist_between = dist_between, vehicle_of = vehicle_of,
     nearby_vehicles = nearby_vehicles, go_off_duty = function() want_duty = true end,
     get_xp = function() return xp end })
 
--- Weapon parts and the Modify panel: lib/leonida_patrol_modify.luau
-require("leonida_patrol_modify")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid,
+-- Weapon parts and the Modify panel: lib/leonida_dispatch/carriere/modify.luau
+require("leonida_dispatch/carriere/modify")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid,
     clock_s = function() return clock_s end, on_duty = function() return on_duty end,
     screen = function() return V.screen_w, V.screen_h end })
 
--- Uniform on duty and the police settings (ignore flags): lib/leonida_patrol_uniform.luau
-require("leonida_patrol_uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
+-- Uniform on duty and the police settings (ignore flags): lib/leonida_dispatch/carriere/uniform.luau
+require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
 
 
 local function set_duty(me: string, on: boolean)
@@ -2453,7 +2453,7 @@ end
 -- Menu (F4 -> Extensions & Custom Menus)
 -- ---------------------------------------------------------------------------
 
--- The pages: lib/leonida_patrol_menu.luau (built on the first ticks, not at load: every entry costs VM steps)
+-- The pages: lib/leonida_dispatch/affichage/menu.luau (built on the first ticks, not at load: every entry costs VM steps)
 function V.cheat_xp(n: number)
     local before = rank_of(xp)
     xp = math.max(0, xp + n)
@@ -2471,7 +2471,7 @@ function V.cheat_pay(n: number)
     log("cheat: " .. n .. " $ -> " .. V.pay)
     hint("PATROUILLE", string.format("%s$%d paiement des droits (menu). Maintenant $%d.", if n >= 0 then "+" else "-", math.abs(n), V.pay), 4)
 end
-require("leonida_patrol_menu")({ C = C, V = V, log = log, MenuBridge = MenuBridge, screen_name = screen_preset_name,
+require("leonida_dispatch/affichage/menu")({ C = C, V = V, log = log, MenuBridge = MenuBridge, screen_name = screen_preset_name,
     get = function(what: string): boolean
         if what == "duty" then
             return on_duty
@@ -2516,7 +2516,7 @@ local function now_s(): number
     local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
-require("leonida_patrol_controls")({ C = C, V = V, now_s = now_s })
+require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = now_s })
 local function key_duty(): boolean return V.bind_hit("duty") end
 local function key_accept(): boolean return V.bind_hit("accept") end
 local function key_stop(): boolean return V.bind_hit("stop") end
@@ -2596,8 +2596,8 @@ local function update_station_prompts(me: string)
     end
 end
 
--- Screen markers, police cars, news of a chase: lib/leonida_patrol_markers.luau
-local markers_mod: any = require("leonida_patrol_markers")({
+-- Screen markers, police cars, news of a chase: lib/leonida_dispatch/affichage/markers.luau
+local markers_mod: any = require("leonida_dispatch/affichage/markers")({
     C = C, V = V, log = log, call = call, valid = valid, pos = pos, dist = dist, vehicle_of = vehicle_of, speed = speed,
     driver_of = driver_of, hint = hint, stations = stations, follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
     nearby_vehicles = nearby_vehicles, nearest_station = nearest_station, stop = function(): any return stop end,
@@ -2966,7 +2966,7 @@ local function update_prisoners(me: string, dt: number)
     prisoners = keep
 end
 
--- a van drives up and takes them (lib/leonida_patrol_scene.luau); they wait where they stand
+-- a van drives up and takes them (lib/leonida_dispatch/missions/scene.luau); they wait where they stand
 function V.send_transport(p: Prisoner)
     if vehicle_of(p.ped) ~= nil then
         call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped)
@@ -2991,41 +2991,41 @@ local function call_transport()
     hint("DISPATCH", "Vous n'avez aucun prisonnier en attente de transport.", 4)
 end
 
--- Patrol partner: talk to officers, ride together: lib/leonida_patrol_partner.luau
-require("leonida_patrol_partner")({ C = C, V = V, GameUI = GameUI, pick = pick, log = log, call = call, valid = valid, handle_buf = handle_buf, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, follow_blip = follow_blip, remove_blip = remove_blip, remove_prompt = remove_prompt, task_call = task_call, officer_spots = officer_spots, scan_officers = scan_officers, seat_free = seat_free, stop = function() return stop end })
+-- Patrol partner: talk to officers, ride together: lib/leonida_dispatch/renforts/partner.luau
+require("leonida_dispatch/renforts/partner")({ C = C, V = V, GameUI = GameUI, pick = pick, log = log, call = call, valid = valid, handle_buf = handle_buf, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, follow_blip = follow_blip, remove_blip = remove_blip, remove_prompt = remove_prompt, task_call = task_call, officer_spots = officer_spots, scan_officers = scan_officers, seat_free = seat_free, stop = function() return stop end })
 
--- Backup unit and radio traffic: lib/leonida_patrol_backup.luau
+-- Backup unit and radio traffic: lib/leonida_dispatch/renforts/backup.luau
 -- 2026-12-17: backup tasks, two pursuit units, transport officer, lane at any standing car, backup siren ; 2026-12-19: group, yield and shop dressing run in the Rust plugin; showroom without the part scan; measurement off ; 2026-12-19: backup driving runs in the Rust plugin ; measurement on again, into vise.log, GameUI parts timed; no native prompt groups (frame drops); command line stays beside document cards; lights without a hidden driver (test); command group back bottom right; command group removed again (lag); command group back, never polled; voice through the Rust plugin, group kept after a press (modules reload only when this file changes)
-require("leonida_patrol_backup")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
+require("leonida_dispatch/renforts/backup")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf,
     follow_blip = follow_blip, remove_blip = remove_blip, driver_of = driver_of, rand = rand, pick = pick,
     nearby_vehicles = nearby_vehicles, speed = speed, stop = function() return stop end, clock = function() return clock_s end })
 
--- Accident scene, tow truck, ambulance: lib/leonida_patrol_scene.luau
-require("leonida_patrol_scene")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos, valid = valid,
+-- Accident scene, tow truck, ambulance: lib/leonida_dispatch/missions/scene.luau
+require("leonida_dispatch/missions/scene")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf,
     follow_blip = follow_blip, remove_blip = remove_blip, driver_of = driver_of, rand = rand, pick = pick,
     add_xp = add_xp, make_record = make_record, is_cop_quiet = is_cop_quiet, nearby_vehicles = nearby_vehicles, speed = speed,
     stop = function() return stop end })
 
--- Traffic makes room for the light bar and at a stop: lib/leonida_patrol_yield.luau (cars react staggered, stop at the side)
-require("leonida_patrol_yield")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, dist_between = dist_between,
+-- Traffic makes room for the light bar and at a stop: lib/leonida_dispatch/gyrophares/yield.luau (cars react staggered, stop at the side)
+require("leonida_dispatch/gyrophares/yield")({ C = C, V = V, log = log, call = call, pos = pos, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, driver_of = driver_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet,
     nearby_vehicles = nearby_vehicles, speed = speed, clock = function() return clock_s end,
     stop = function() return stop end, prisoners = function() return prisoners end })
 
--- Patrol car showroom (camera, browse, buy by rank; car reads spread over ticks by time): lib/leonida_patrol_showroom.luau
-require("leonida_patrol_showroom")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
+-- Patrol car showroom (camera, browse, buy by rank; car reads spread over ticks by time): lib/leonida_dispatch/garage/showroom.luau
+require("leonida_dispatch/garage/showroom")({ C = C, V = V, log = log, hint = hint, call = call, pos = pos, valid = valid,
     vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf, driver_of = driver_of,
     nearby_vehicles = nearby_vehicles, xp = function() return xp end, GameUI = GameUI,
     on_duty = function() return on_duty end })
--- Police parts and paint of a bought patrol car: lib/leonida_patrol_shop.luau
-require("leonida_patrol_shop")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, driver_of = driver_of,
+-- Police parts and paint of a bought patrol car: lib/leonida_dispatch/garage/shop.luau
+require("leonida_dispatch/garage/shop")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, driver_of = driver_of,
     nearby_vehicles = nearby_vehicles })
 
 
--- Dispatch and officer radio voice clips: lib/leonida_patrol_voice.luau
-require("leonida_patrol_voice")({ C = C, V = V, log = log, hint = hint, player_ped = player_ped, pos = pos, on_duty = function() return on_duty end })
+-- Dispatch and officer radio voice clips: lib/leonida_dispatch/radio/voice.luau
+require("leonida_dispatch/radio/voice")({ C = C, V = V, log = log, hint = hint, player_ped = player_ped, pos = pos, on_duty = function() return on_duty end })
 
 
 local function update_dispatch(dt: number)
@@ -3104,42 +3104,42 @@ C.STAGE_NEXT = {
     stopped = "Walk up and talk to the driver",
 }
 
--- Armed drivers who get out after the stop (fists or a run on foot): lib/leonida_patrol_armed.luau
-require("leonida_patrol_armed")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
+-- Armed drivers who get out after the stop (fists or a run on foot): lib/leonida_dispatch/suspects/armed.luau
+require("leonida_dispatch/suspects/armed")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
     dist_between = dist_between, vehicle_of = vehicle_of, rand = rand, pick = pick, add_xp = add_xp, clear_stop = clear_stop })
 
--- Driver types (how they flee and give up): lib/leonida_patrol_types.luau
-require("leonida_patrol_types")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, vehicle_of = vehicle_of,
+-- Driver types (how they flee and give up): lib/leonida_dispatch/suspects/types.luau
+require("leonida_dispatch/suspects/types")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, vehicle_of = vehicle_of,
     dist_between = dist_between, pos = pos, rand = rand, clock = function() return clock_s end })
 
--- A gun pointed at a person: fear, hands up, arrest (+ probe), and the command button (X): lib/leonida_patrol_command.luau
+-- A gun pointed at a person: fear, hands up, arrest (+ probe), and the command button (X): lib/leonida_dispatch/controles/command.luau
 V.open_talk = open_talk_menu
-require("leonida_patrol_command")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
+require("leonida_dispatch/controles/command")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
     dist_between = dist_between, vehicle_of = vehicle_of, rand = rand, pos = pos, stop = function() return stop end })
 
--- Bridge to our own native plugin (give weapons): lib/leonida_patrol_native.luau
+-- Bridge to our own native plugin (give weapons): lib/leonida_dispatch/technique/native.luau
 -- 2026-12-19: teleport can run in the Rust plugin
-require("leonida_patrol_teleport")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of,
+require("leonida_dispatch/technique/teleport")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of,
     get_stations = function(): { Station } return stations end, station_name = station_name })
-require("leonida_patrol_modscan")({ C = C, V = V, log = log, hint = hint, pos = pos, handle_buf = handle_buf, call = call, valid = valid, dist_between = dist_between,
+require("leonida_dispatch/garage/modscan")({ C = C, V = V, log = log, hint = hint, pos = pos, handle_buf = handle_buf, call = call, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles })
-require("leonida_patrol_native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between,
+require("leonida_dispatch/technique/native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between,
     is_cop_quiet = is_cop_quiet, hex = function(h: string): string return V.hex(h) end,
     on_duty = function() return on_duty end })
-require("leonida_patrol_group")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, dist_between = dist_between,
+require("leonida_dispatch/renforts/group")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, driver_of = driver_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, handle_buf = handle_buf,
     stop = function() return stop end })
 
--- Backup menu, design Backup-HUD, small, framed, fast van, chase units with the chase task, driver skill, siren, shipped police kit, ram only when close, mind the traffic (hold D-pad Up): lib/leonida_patrol_backupmenu.luau
-require("leonida_patrol_backupmenu")({ C = C, V = V, log = log, stop = function() return stop end,
+-- Backup menu, design Backup-HUD, small, framed, fast van, chase units with the chase task, driver skill, siren, shipped police kit, ram only when close, mind the traffic (hold D-pad Up): lib/leonida_dispatch/renforts/backupmenu.luau
+require("leonida_dispatch/renforts/backupmenu")({ C = C, V = V, log = log, stop = function() return stop end,
     screen = function() return V.screen_w, V.screen_h end })
--- Full panels: locker room, weapon store, shift report (UI kit): lib/leonida_patrol_screens.luau
-require("leonida_patrol_screens")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end,
+-- Full panels: locker room, weapon store, shift report (UI kit): lib/leonida_dispatch/affichage/screens.luau
+require("leonida_dispatch/affichage/screens")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end,
     on_duty = function() return on_duty end, vehicle_of = vehicle_of, get_xp = function() return xp end,
     screen = function() return V.screen_w, V.screen_h end })
 
 -- Unified police radio: all actions use the existing gameplay state and requests.
-require("leonida_patrol_radio")({ C = C, V = V, log = log, GameUI = GameUI,
+require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = GameUI,
     vehicle_of = vehicle_of, valid = valid, distance = dist_between,
     latest_message = function(): any return toasts[1] end,
     offer_message = function(): any return V.offer_toast end,
@@ -3239,8 +3239,8 @@ require("leonida_patrol_radio")({ C = C, V = V, log = log, GameUI = GameUI,
         return nil
     end })
 
--- First tasks for new players: lib/leonida_patrol_intro.luau
-require("leonida_patrol_intro")({ C = C, V = V, log = log, hint = hint, on_duty = function() return on_duty end,
+-- First tasks for new players: lib/leonida_dispatch/affichage/intro.luau
+require("leonida_dispatch/affichage/intro")({ C = C, V = V, log = log, hint = hint, on_duty = function() return on_duty end,
     stop = function() return stop end, vehicle_of = vehicle_of, get_xp = function() return xp end,
     show_hud = function() return show_hud end,
     station = function(me: string): (any, number)
@@ -3248,8 +3248,8 @@ require("leonida_patrol_intro")({ C = C, V = V, log = log, hint = hint, on_duty 
         return if i ~= nil then stations[i] else nil, d
     end })
 
--- Patrol radar and random traffic events: lib/leonida_patrol_radar.luau
-require("leonida_patrol_radar")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
+-- Patrol radar and random traffic events: lib/leonida_dispatch/missions/radar.luau
+require("leonida_dispatch/missions/radar")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
     pos = pos, speed = speed, rand_int = rand_int, pick = pick, driver_of = driver_of, vehicle_of = vehicle_of,
     dist_between = dist_between, follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
     nearby_vehicles = nearby_vehicles, is_cop_quiet = is_cop_quiet, add_xp = add_xp, free = free_vehicle_and_driver,
@@ -3446,8 +3446,8 @@ function V.run_test(me: string)
     hint("ESSAYER", t.label .. ": le central recherche un chauffeur.", 4)
 end
 
--- Work survives a script reload (stop, prisoners, partner, call): lib/leonida_patrol_resume.luau
-require("leonida_patrol_resume")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
+-- Work survives a script reload (stop, prisoners, partner, call): lib/leonida_dispatch/technique/resume.luau
+require("leonida_dispatch/technique/resume")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
     begin_stop = begin_stop, clear_stop = clear_stop, move_blip = move_blip, follow_blip = follow_blip,
     hold_vehicle = hold_vehicle, lock_vehicle = lock_vehicle,
     stop = function(): any return stop end, prisoners = function(): any return prisoners end })

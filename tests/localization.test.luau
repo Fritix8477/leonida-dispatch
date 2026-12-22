@@ -1,7 +1,7 @@
 local T = require("vise_test")
 
 T.test("localization: four languages, dynamic values, Chinese glyphs and persistence", function()
-    local L = require("leonida_patrol_locale")
+    local L = require("leonida_dispatch/langues/locale")
     T.truthy(L.select("en"))
     T.equal(L.text("Vehicule vole"), "Stolen vehicle")
     T.equal(L.text("PRISE DE SERVICE"), "GO ON DUTY")
@@ -18,7 +18,7 @@ T.test("localization: four languages, dynamic values, Chinese glyphs and persist
     local lines = L.wrap("警务指挥中心与任务", 6)
     T.equal(#lines, 3)
     T.equal(table.concat(lines), "警务指挥中心与任务")
-    local glyphs = require("leonida_patrol_locale_glyphs").glyphs
+    local glyphs = require("leonida_dispatch/langues/locale_glyphs").glyphs
     for _, ch in L.characters(L.text("Vehicule vole")) do T.truthy(glyphs[ch[2]] ~= nil) end
     T.equal(L.text("Nolan 123"), "Nolan 123")
     T.truthy(L.select("fr"))
@@ -64,8 +64,8 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
 end)
 
 T.test("localization: Chinese glyphs draw through the mod atlas with correct UV coordinates", function()
-    local L = require("leonida_patrol_locale")
-    local font = require("leonida_patrol_locale_font")(L)
+    local L = require("leonida_dispatch/langues/locale")
+    local font = require("leonida_dispatch/langues/locale_font")(L)
     local drawn = 0
     local draw = {
         backend = function() return "record" end,
@@ -83,7 +83,7 @@ T.test("localization: Chinese glyphs draw through the mod atlas with correct UV 
 end)
 
 T.test("localization: messages that used to stay in English or had the wrong meaning", function()
-    local L = require("leonida_patrol_locale")
+    local L = require("leonida_dispatch/langues/locale")
     T.truthy(L.select("fr"))
     T.equal(L.text("Subject has an active warrant (parole violation). Use caution."),
         "Mandat d'arrêt actif (parole violation). Soyez prudent.")

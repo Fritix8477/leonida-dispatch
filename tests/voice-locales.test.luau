@@ -1,6 +1,6 @@
 local T = require("vise_test")
-local new_voice = require("leonida_patrol_voice")
-local packs = require("leonida_patrol_voice_packs")
+local new_voice = require("leonida_dispatch/radio/voice")
+local packs = require("leonida_dispatch/radio/voice_packs")
 
 T.test("voice: each language has its own files and measured queue durations", function()
     local language, hash = "fr", 0x072B3FF4

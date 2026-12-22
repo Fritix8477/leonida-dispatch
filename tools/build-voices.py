@@ -253,7 +253,7 @@ def main():
     if args.engine == "verify":
         data = manifest(args.output, entries)
         (args.output / "lengths.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        write_luau_manifest(data, args.output / "leonida_patrol_voice_packs.luau")
+        write_luau_manifest(data, args.output / "voice_packs.luau")
         print(f"Verified all {total} localized audio files", flush=True)
         return
     if args.engine == "qwen":

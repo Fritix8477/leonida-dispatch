@@ -1629,7 +1629,9 @@ class MainForm : Form
         if (Directory.Exists(d)) Directory.Delete(d, true);
         string lib = Path.Combine(scripts, "lib");
         if (Directory.Exists(lib))
-            foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l);
+            foreach (var l in Directory.GetFiles(lib, "leonida_patrol_*.luau")) File.Delete(l); // up to FR.3.36, one flat folder
+        string modules = Path.Combine(lib, "leonida_dispatch");
+        if (Directory.Exists(modules)) Directory.Delete(modules, true);
     }
 
     // Install or remove each plugin independently.
