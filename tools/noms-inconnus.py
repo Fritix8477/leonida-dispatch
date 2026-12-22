@@ -346,7 +346,13 @@ def check(path):
 def main(paths):
     bad = 0
     for path in paths:
-        for line, n in check(path):
+        try:
+            found = check(path)
+        except SyntaxError as e:
+            print(e)
+            bad += 1
+            continue
+        for line, n in found:
             print(f"{path}:{line}: nom inconnu '{n}'")
             bad += 1
     print(f"Noms : {len(paths)} fichier(s), {bad} inconnu(s)")

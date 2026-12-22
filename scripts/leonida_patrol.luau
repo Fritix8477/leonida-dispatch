@@ -744,11 +744,11 @@ local show_icons = vise.storage.get("show_station_icons") ~= false
 local hud_lines: { string } = {}
 -- fx, fy: the same point as screen fractions (the UI kit draws in its own units); klabel: its label in the kit
 type IconDraw = { x: number, y: number, size: number, image: string, label: string, fx: number?, fy: number?, klabel: string?, d: number?, edge: boolean?, call: boolean? }
-local icon_draws: { IconDraw } = {}
+V.icon_draws = {}
 -- the red on-screen marker over the suspect car (nil when none)
 V.suspect_draw = nil
 V.follow_accum = 0.0
-local screen_w, screen_h = 1920, 1080
+V.screen_w, V.screen_h = 1920, 1080
 -- The overlay draws in output pixels, but on LarpCity the game reports its own
 -- 3840x2160 render target, so icons landed 1.5x too far right and down. The
 -- player picks their resolution in the menu; 1 = trust the game.
@@ -1572,7 +1572,7 @@ end
 -- Patrol HUD, messages and screen markers (drawn by the UI kit): lib/leonida_patrol_hud.luau
 require("leonida_patrol_device")({ C = C, V = V, log = log }) -- which hints: pad or keyboard
 require("leonida_patrol_ownui")({ V = V, log = log })
-require("leonida_patrol_hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return icon_draws end })
+require("leonida_patrol_hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return V.icon_draws end })
 
 
 -- The traffic stop page: lib/leonida_patrol_stop_page.luau
@@ -2229,7 +2229,7 @@ require("leonida_patrol_locker")({ C = C, V = V, GameUI = GameUI, log = log, hin
 -- Weapon parts and the Modify panel: lib/leonida_patrol_modify.luau
 require("leonida_patrol_modify")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid,
     clock_s = function() return clock_s end, on_duty = function() return on_duty end,
-    screen = function() return screen_w, screen_h end })
+    screen = function() return V.screen_w, V.screen_h end })
 
 -- Uniform on duty and the police settings (ignore flags): lib/leonida_patrol_uniform.luau
 require("leonida_patrol_uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
@@ -2594,363 +2594,13 @@ local function update_station_prompts(me: string)
     end
 end
 
-C.ICON_MAX_M = 100 -- icons show up to this far away (only near the station)
-C.ICON_MIN_M = 6 -- and hide when you stand at the station (the prompt is there)
-local ICON_NEAR_PX, ICON_FAR_PX = 56, 26
-local proj_x, proj_y = buffer.create(8), buffer.create(8)
-
-V.screen_check_t = 0.0
-V.screen_from = ""
--- Auto: the size of the overlay window (vise.ui.viewport_size) is what icons are drawn in. The game's own number is a
--- render target (3840x2160 on LarpCity and VODKA) and put icons 1.5x too far right/down on a 2560x1440 screen (2026-12-14).
-local function read_screen_size()
-    local bw, bh = buffer.create(8), buffer.create(8)
-    local ok, err = pcall(vise.native.call, "GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION", "buf,buf->", bw, bh)
-    local w, h = buffer.readi32(bw, 0), buffer.readi32(bh, 0)
-    local preset = C.SCREEN_PRESETS[V.screen_preset]
-    local old_w, old_h, old_from, from = screen_w, screen_h, V.screen_from, V.screen_from
-    local okv, vw, vh = pcall(vise.ui.viewport_size)
-    if preset.w > 0 then
-        screen_w, screen_h, from = preset.w, preset.h, "preset"
-    elseif okv and type(vw) == "number" and type(vh) == "number" and vw >= 320 and vh >= 200 and vw <= 16384 and vh <= 16384 then
-        screen_w, screen_h, from = vw, vh, "overlay window"
-    elseif ok and w >= 320 and h >= 200 and w <= 16384 and h <= 16384 then
-        screen_w, screen_h, from = w, h, "game"
-    end
-    V.screen_from = from
-    if old_w ~= screen_w or old_h ~= screen_h or from ~= old_from then
-        log(string.format("screen size: game says %s, overlay says %s, icons use %dx%d (%s)",
-            if ok then string.format("%dx%d", w, h) else "error " .. tostring(err),
-            if okv then string.format("%sx%s", tostring(vw), tostring(vh)) else "error", screen_w, screen_h, from))
-    end
-end
-
-V.icon_log_accum = 0.0
-
--- where each station's icon goes on screen this frame
--- every 0.25 s: map markers follow the suspect and prisoners; the on-screen
--- suspect marker is placed every tick
--- On duty, police cars near you are unlocked, so you get in instead of
--- breaking a window. No police model list exists for 1.0.2.1, so the mod
--- learns models: any car a cop is driving is a police model (storage
--- "police_models"), and empty cars parked at one of your stations count too.
-V.saved_models = vise.storage.get("police_models")
-V.police_models = {}
--- the two patrol cars of the car shop (also backup and locker) are known from the start (a fresh install has seen no patrol car yet, 2026-12-14)
-C.PATROL_CARS = { "0xAB8A9425D879B1C4", "0xE72C86983FEF4C16" } -- vise-validate: model-hash
-for _, m in C.PATROL_CARS do
-    V.police_models[m] = true
-end
-C.NOT_PATROL_CAR = "0x6D2E53BDC0867BE1" -- vise-validate: model-hash; our transport Burrito: its officer must not teach it
-if type(V.saved_models) == "table" then
-    for _, m in V.saved_models do
-        if type(m) == "string" and m ~= C.NOT_PATROL_CAR then
-            V.police_models[m] = true
-        end
-    end
-end
-V.unlock_accum = 0.0
-V.unlocked = {}
--- Parked police cars stay locked; yours comes from the patrol car shop.
-V.owned_models = {}
-do
-    local saved = vise.storage.get("owned_models")
-    if type(saved) == "table" then
-        for _, m in saved do
-            if type(m) == "string" then
-                V.owned_models[m] = true
-            end
-        end
-    end
-end
-function V.own_model(model: string)
-    V.owned_models[model] = true
-    local list = {}
-    for m in V.owned_models do
-        table.insert(list, m)
-    end
-    table.sort(list)
-    vise.storage.set("owned_models", list)
-    V.unlocked = {} -- every parked car of the model is looked at again
-end
-C.STATION_LOT_M = 70
-
-local function learn_police_model(model: string)
-    if V.police_models[model] or model == C.NOT_PATROL_CAR then
-        return
-    end
-    V.police_models[model] = true
-    local list = {}
-    for m in V.police_models do
-        table.insert(list, m)
-    end
-    table.sort(list)
-    vise.storage.set("police_models", list)
-    log("learned police car model " .. model)
-end
-
--- police car? (a learned police model, or its light bar is on right now)
-function V.is_police_car(veh: string): boolean
-    if veh ~= nil and veh == V.my_car then
-        return true
-    end
-    local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
-    if ok_m and type(model) == "string" and V.police_models[model] then
-        return true
-    end
-    local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
-    return ok and on == true
-end
-
-function V.learn_car(veh: string)
-    local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
-    if ok_m and type(model) == "string" then
-        learn_police_model(model)
-    end
-end
-
-local function update_police_cars(me: string, dt: number)
-    V.unlock_accum += dt
-    if not on_duty or V.unlock_accum < 1.0 or vehicle_of(me) ~= nil then
-        return
-    end
-    V.unlock_accum = 0
-    local _, station_d = nearest_station(me)
-    for _, veh in nearby_vehicles(me) do
-        local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
-        if ok_m and type(model) == "string" then
-            local drv = driver_of(veh)
-            if drv ~= nil then
-                local ok_c, cop = pcall(vise.native.call, "PED::_IS_PED_A_COP", "h->b", drv)
-                if ok_c and cop == true then
-                    learn_police_model(model)
-                end
-            elseif not V.unlocked[veh] then
-                if V.police_models[model] then
-                    -- parked patrol cars stay locked; only your car from the shop (or the one you drove last) is open
-                    local ok_v, last = call("PLAYER::GET_PLAYERS_LAST_VEHICLE", "->h")
-                    local want = if veh == V.my_car or (ok_v and veh == last) then 1 else 2
-                    local ok_l, lock = call("VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS", "h->i32", veh)
-                    if not ok_l or lock ~= want then
-                        call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", veh, want)
-                        log(string.format("police car %s: %s (lock was %s)", model,
-                            if want == 1 then "unlocked, your car" else "locked",
-                            if ok_l then tostring(lock) else "?"))
-                    end
-                    V.unlocked[veh] = true
-                end
-            end
-        end
-    end
-end
-
--- target not on screen and far away: a dot at the screen edge with the distance
-function V.edge_draw(x: number, y: number, z: number, d: number, name: string): any
-    if d <= C.MARKER_NEAR_M or V.edge_off then
-        return nil
-    end
-    local ok_c, cx, cy = pcall(vise.native.call, "CAMERA::GET_GAMEPLAY_CAM_COORD", "->v3")
-    local ok_r, _rx, _ry, yaw = pcall(vise.native.call, "CAMERA::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2) -- radians
-    if not ok_c or not ok_r then
-        V.edge_off = true
-        log("edge marker off: " .. tostring(if ok_c then _rx else cx))
-        return nil
-    end
-    local fx, fy = V.edge_point(yaw, x - cx, y - cy)
-    return { x = fx * screen_w, y = fy * screen_h, fx = fx, fy = fy, d = d, edge = true,
-        label = name .. "  " .. V.fmt_dist(d), klabel = name .. "  ·  " .. V.fmt_dist(d) }
-end
-
-local function update_targets(me: string, dt: number)
-    V.follow_accum += dt
-    if V.follow_accum >= 0.25 then
-        V.follow_accum = 0
-        local st = stop
-        if st ~= nil and st.blip ~= nil then
-            local h = if st.driver_out then st.driver else st.vehicle
-            V.followed[st.blip] = h
-            -- a suspect on foot (or out of the car) must not wear the car symbol
-            local foot = st.driver_out == true or st.vehicle == st.driver
-            if foot ~= (st.blip_foot == true) then
-                local id = follow_blip(h, C.COLOR_RED, if foot then "suspect_foot" else "suspect")
-                if id ~= nil then
-                    remove_blip(st.blip)
-                    st.blip, st.blip_foot = id, foot
-                end
-            end
-        end
-        -- every follow_blip: partner, backup, service units, prisoners, events
-        for id, h in V.followed do
-            move_blip(id, h)
-        end
-    end
-    local st = stop
-    local rc = V.respond
-    if st == nil and rc ~= nil then
-        local pl = rc.place
-        local ok, on = pcall(vise.native.call, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b",
-            pl.x, pl.y, pl.z + 6, proj_x, proj_y)
-        if ok and on == true then
-            local sx, sy = buffer.readf32(proj_x, 0), buffer.readf32(proj_y, 0)
-            if sx >= 0 and sx <= 1 and sy >= 0 and sy <= 1 then
-                local d = V.place_dist(me, pl)
-                V.suspect_draw = { x = sx * screen_w, y = sy * screen_h, fx = sx, fy = sy, call = true, d = d,
-                    label = "APPEL  " .. V.fmt_dist(d), klabel = "CALL  ·  " .. V.fmt_dist(d) }
-                return
-            end
-        end
-        V.suspect_draw = nil
-        return
-    end
-    if st == nil or not valid(st.vehicle) then
-        V.suspect_draw = nil
-        return
-    end
-    local target = if st.driver_out and valid(st.driver) then st.driver else st.vehicle
-    local tx, ty, tz = pos(target)
-    local px, py, pz = pos(me)
-    if tx == nil or px == nil then
-        V.suspect_draw = nil
-        return
-    end
-    local d = dist(px :: number, py :: number, pz :: number, tx :: number, ty :: number, tz :: number)
-    local ok, on = pcall(vise.native.call, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b",
-        tx, ty, (tz :: number) + 2.2, proj_x, proj_y)
-    if ok and on == true then
-        local sx, sy = buffer.readf32(proj_x, 0), buffer.readf32(proj_y, 0)
-        if sx >= 0 and sx <= 1 and sy >= 0 and sy <= 1 then
-            V.suspect_draw = { x = sx * screen_w, y = sy * screen_h, fx = sx, fy = sy, d = d,
-                label = "SUSPECT  " .. V.fmt_dist(d),
-                klabel = "SUSPECT  ·  " .. V.fmt_dist(d) }
-            return
-        end
-    end
-    V.suspect_draw = V.edge_draw(tx :: number, ty :: number, tz :: number, d, "SUSPECT")
-end
-
-local function update_station_icons(me: string, dt: number)
-    V.icon_log_accum += dt
-    if not show_icons or #stations == 0 then
-        icon_draws = {}
-        return
-    end
-    local x, y, z = pos(me)
-    if x == nil then
-        icon_draws = {}
-        return
-    end
-    local draws: { IconDraw } = {}
-    for _, s in stations do
-        local d = dist(x :: number, y :: number, z :: number, s.x, s.y, s.z)
-        if d >= C.ICON_MIN_M and d <= C.ICON_MAX_M then
-            local ok, on = pcall(vise.native.call, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b",
-                s.x, s.y, s.z + 4.0, proj_x, proj_y)
-            if ok and on == true then
-                local sx, sy = buffer.readf32(proj_x, 0), buffer.readf32(proj_y, 0)
-                if V.icon_log_accum > 3 then -- diagnostics for the icon position, every 3 s
-                    V.icon_log_accum = 0
-                    log(string.format("icon: %.0f m away, projected (%.3f, %.3f) -> pixel (%.0f, %.0f)",
-                        d, sx, sy, sx * screen_w, sy * screen_h))
-                end
-                if sx >= 0 and sx <= 1 and sy >= 0 and sy <= 1 then
-                    local t = math.clamp((d - 20) / 80, 0, 1)
-                    local label = V.fmt_dist(d)
-                    table.insert(draws, {
-                        x = sx * screen_w,
-                        y = sy * screen_h,
-                        size = ICON_NEAR_PX + (ICON_FAR_PX - ICON_NEAR_PX) * t,
-                        image = if s.kind == "sheriff" then "leonida_patrol/sheriff_station.png" else "leonida_patrol/police_station.png",
-                        label = label,
-                        fx = sx,
-                        fy = sy,
-                        klabel = (if s.kind == "sheriff" then "SHERIFF  ·  " else "POLICE  ·  ") .. string.upper(label),
-                    })
-                end
-            end
-        end
-    end
-    icon_draws = draws
-end
-
--- Dispatch talks during a chase: every C.NEWS_S the suspect's heading, area and
--- speed (from its own movement since the last update).
-C.NEWS_S = 15
-C.COMPASS = { "est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest", "sud", "sud-est" }
--- the flee style never stops for cars (that got it boxed in), so it rear-ends them at speed:
--- brake by hand for a car right ahead, but stay fast enough to steer around it
-V.brake = { t = 0, allowed = math.huge }
-
-function V.flee_brake(s: Stop, me: string, v: number, dt: number): boolean
-    local b = V.brake
-    b.t -= dt
-    if b.t <= 0 then
-        b.t, b.allowed = 0.15, math.huge
-        local x, y, z = pos(s.vehicle)
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", s.vehicle)
-        if x ~= nil and ok and type(fx) == "number" and type(fy) == "number" then
-            local look = v * 2 + 10
-            -- the driver's and the officer's lists: either one alone may miss a car
-            for _, list in { nearby_vehicles(s.driver), nearby_vehicles(me) } do
-                for _, o in list do
-                    local ox, oy, oz = pos(o)
-                    if o ~= s.vehicle and ox ~= nil then
-                        local dx, dy = (ox :: number) - (x :: number), (oy :: number) - (y :: number)
-                        local ahead = dx * fx + dy * fy
-                        if ahead > 0 and ahead < look and math.abs(dx * fy - dy * fx) < 2.2
-                            and math.abs((oz :: number) - (z :: number)) < 3 then
-                            local ok_o, gx, gy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", o)
-                            local lead = 0
-                            if ok_o and type(gx) == "number" and type(gy) == "number" then
-                                lead = math.max(0, speed(o) * (gx * fx + gy * fy))
-                            end
-                            -- 6 m = two half car lengths, 12 m/s2 = a hard but believable stop
-                            b.allowed = math.min(b.allowed, math.max(10, lead + math.sqrt(24 * math.max(0, ahead - 6))))
-                        end
-                    end
-                end
-            end
-        end
-    end
-    local allowed = math.min(if V.type_reckless(s) then math.huge else b.allowed, V.type_cap(s, me, dt))
-    if v <= allowed then
-        return false
-    end
-    local ok_w, grounded = call("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS", "h->b", s.vehicle)
-    if ok_w and grounded == true then
-        call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", s.vehicle, math.max(allowed, v - 25 * dt), false)
-    end
-    return true
-end
-
-function V.pursuit_news(s: Stop, dt: number)
-    s.news_timer -= dt
-    if s.news_timer > 0 then
-        return
-    end
-    s.news_timer = C.NEWS_S
-    local x, y = pos(s.vehicle)
-    if x == nil then
-        return
-    end
-    local lx, ly = s.news_x, s.news_y
-    s.news_x, s.news_y = x, y
-    if lx == nil or ly == nil then
-        return
-    end
-    local dx, dy = (x :: number) - lx, (y :: number) - ly
-    if dx * dx + dy * dy < 400 then
-        if s.stage == "pursuit" then
-            hint("DISPATCH", "Le vehicule suspect a arrete de rouler. Abordez avec prudence.", 5)
-        end
-        return
-    end
-    local a = math.atan2(dy, dx) -- 0 = east (+x), counter-clockwise; +y is north on the map
-    local i = (math.floor(a / (math.pi / 4) + 0.5) % 8) + 1
-    local place = V.voice_place(x :: number, y :: number)
-    local area = C.PLACE_NAMES[place] or "le secteur"
-    hint("DISPATCH", string.format("Le suspect se dirige vers %s via %s, a environ %d mph.", C.COMPASS[i], area,
-        math.floor(speed(s.vehicle) * 2.23694 / 5 + 0.5) * 5), 5)
-end
+-- Screen markers, police cars, news of a chase: lib/leonida_patrol_markers.luau
+local markers_mod: any = require("leonida_patrol_markers")({
+    C = C, V = V, log = log, call = call, valid = valid, pos = pos, dist = dist, vehicle_of = vehicle_of, speed = speed,
+    driver_of = driver_of, hint = hint, stations = stations, follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
+    nearby_vehicles = nearby_vehicles, nearest_station = nearest_station, stop = function(): any return stop end,
+    on_duty = function(): any return on_duty end, show_icons = function(): any return show_icons end })
+local read_screen_size, update_police_cars, update_targets, update_station_icons = markers_mod.read_screen_size, markers_mod.update_police_cars, markers_mod.update_targets, markers_mod.update_station_icons
 
 local function update_stop(me: string, dt: number)
     local s = stop
@@ -3480,11 +3130,11 @@ require("leonida_patrol_group")({ C = C, V = V, log = log, hint = hint, call = c
 
 -- Backup menu, design Backup-HUD, small, framed, fast van, chase units with the chase task, driver skill, siren, shipped police kit, ram only when close, mind the traffic (hold D-pad Up): lib/leonida_patrol_backupmenu.luau
 require("leonida_patrol_backupmenu")({ C = C, V = V, log = log, stop = function() return stop end,
-    screen = function() return screen_w, screen_h end })
+    screen = function() return V.screen_w, V.screen_h end })
 -- Full panels: locker room, weapon store, shift report (UI kit): lib/leonida_patrol_screens.luau
 require("leonida_patrol_screens")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end,
     on_duty = function() return on_duty end, vehicle_of = vehicle_of, get_xp = function() return xp end,
-    screen = function() return screen_w, screen_h end })
+    screen = function() return V.screen_w, V.screen_h end })
 
 -- Unified police radio: all actions use the existing gameplay state and requests.
 require("leonida_patrol_radio")({ C = C, V = V, log = log, GameUI = GameUI,
@@ -4656,13 +4306,13 @@ vise.ui.on_hud(function()
         V.draw_showroom() -- only the fallback renderer draws here; the kit owns its own frame
         return
     end
-    if V.radio_draw_panel(screen_w, screen_h) then return end
+    if V.radio_draw_panel(V.screen_w, V.screen_h) then return end
     if V.ui_busy then
         return -- the stop page covers the screen; its card shows the results
     end
     -- labels and the suspect marker come from the UI kit (V.draw_markers) when it runs
     local kit = V.kit_hud_on and not V.hud_failed and V.UI ~= nil
-    for _, icon in icon_draws do
+    for _, icon in V.icon_draws do
         local half = icon.size / 2
         if not kit then
             vise.ui.draw_image(icon.image, icon.x - half, icon.y - icon.size, icon.size, icon.size, 1, 1, 1, 0.95)
@@ -4791,7 +4441,7 @@ local function cleanup(reason: string?)
     V.forget_cop_near()
     clear_station_markers()
     clear_station_labels()
-    icon_draws = {}
+    V.icon_draws = {}
     if V.return_ped ~= nil then
         V.story_ped, V.return_ped = V.return_ped, nil
     end

@@ -89,6 +89,7 @@
     "scripts/lib/leonida_patrol_kits.luau",
     "scripts/lib/leonida_patrol_lights.luau",
     "scripts/lib/leonida_patrol_locker.luau",
+    "scripts/lib/leonida_patrol_markers.luau",
     "scripts/lib/leonida_patrol_measure.luau",
     "scripts/lib/leonida_patrol_menu.luau",
     "scripts/lib/leonida_patrol_mind.luau",
