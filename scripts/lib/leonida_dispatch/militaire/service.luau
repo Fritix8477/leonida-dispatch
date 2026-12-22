@@ -342,22 +342,20 @@ return function(M: any)
         if S.pad == nil then return "Demandez d'abord un appareil a la base : sa place servira de retour." end
         if X.cur ~= nil and X.cur.phase ~= "back" and X.cur.begun then return "Terminez d'abord la mission." end
         if base_dist(me) > 3500 then return "Rapprochez-vous de la base." end
+        if not V.jump(plane, S.pad.x, S.pad.y, S.pad.z + 0.3) then return "Plugin leonida_rs.asi indisponible. Relancez le jeu." end
         S.hold, S.auto = nil, false
         call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", plane, 0, 0, 0)
         call("VEHICLE::CONTROL_LANDING_GEAR", "h,i32->", plane, 0)
         call("ENTITY::SET_ENTITY_ROTATION", "h,v3,i32,b->", plane, 0, 0, S.pad.h, 2, true)
-        vise.events.emit("lp.rs.tp", string.format("%s %.2f %.2f %.2f %d", V.hex(plane), S.pad.x, S.pad.y, S.pad.z + 0.3, 2500))
         return "Atterrissage automatique. Bon retour."
     end
 
     local function shuttle(me: string): string?
         if S.plane ~= nil then return "Indisponible en vol." end
         if base_dist(me) <= K.BASE.r then return "Vous etes deja a la base." end
-        if not V.mil_on then -- sans service, la base ouvre le feu : l'accreditation part avec la navette
-            if M.on_duty() then return "Quittez d'abord votre service de police." end
-            begin(me)
-        end
-        vise.events.emit("lp.rs.tp", string.format("%s %.2f %.2f %.2f %d", V.hex(M.vehicle_of(me) or me), K.SHUTTLE.x, K.SHUTTLE.y, K.SHUTTLE.z, 3000))
+        if M.on_duty() then return "Quittez d'abord votre service de police." end
+        if not V.jump(M.vehicle_of(me) or me, K.SHUTTLE.x, K.SHUTTLE.y, K.SHUTTLE.z) then return "Plugin leonida_rs.asi indisponible. Relancez le jeu." end
+        if not V.mil_on then begin(me) end -- sans service, la base ouvre le feu : l'accreditation part avec la navette
         return "La navette vous depose a la base."
     end
 

@@ -42,6 +42,7 @@ local function game(w: any): any
     V.show_spawned_ped = function() end
     V.keep_driver = function() end
     V.ai = function() return true end
+    V.jump = function(h, x, y, z) w.at[h] = { x, y, z }; return w.no_plugin ~= true end
     V.hex = function(h) return "x" .. h end
     V.unhex = function(t) return string.sub(t, 2) end
     V.ground_z = function() return w.ground end
@@ -438,6 +439,8 @@ T.test("militaire: hangar, appareil pres du joueur, decollage assiste et retour 
     T.truthy(V.mil_hud("me").units[1].n == 6)
     w.at.me = w.at[jet]
     T.truthy(string.find(V.mil_action("mil_land", nil, "me"), "Atterrissage") ~= nil)
+    T.truthy(w.at[jet][3] < 5, "revenu a sa place")
+    T.truthy((V.mil_action("mil_plane", "buzzard", "me") :: string) ~= nil, "refuse, deja dans un appareil")
 end)
 
 T.test("militaire: propositions variees et adaptees a l'appareil", function()

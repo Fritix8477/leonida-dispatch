@@ -186,6 +186,11 @@ def main():
         font_assets(catalogs, args.font, args.license)
     elif args.font or args.license:
         parser.error("--font and --license must be used together")
+    # a character without its picture shows as "?" in the game
+    known = {int(code) for code in re.findall(r"^    \[(\d+)\] =", (ROOT / "scripts/lib/leonida_dispatch/langues/locale_glyphs.luau").read_text(encoding="utf-8"), re.M)}
+    missing = sorted({c for values in catalogs.values() for text in values.values() for c in text if ord(c) >= 32 and ord(c) not in known})
+    if missing:
+        raise SystemExit("Glyphs missing, rebuild with --font and --license (locales/README.md): " + " ".join(missing))
 
 
 if __name__ == "__main__":

@@ -126,6 +126,16 @@ return function(M: any)
         end
     end)
 
+    -- any place, for the military shuttle and landing; false when the plugin cannot do it now
+    function V.jump(ent: string, x: number, y: number, z: number): boolean
+        if not rs_ready or rs_job ~= nil then
+            return false
+        end
+        vise.events.emit("lp.rs.tp", string.format("%s %.2f %.2f %.2f %d", V.hex(ent), x, y, z, math.floor(C.TP_FREEZE_S * 1000)))
+        rs_job = { ent = ent, t = 0.0 }
+        return true
+    end
+
     function V.update_teleport(me: string, dt: number)
         if not rs_ready then
             rs_waited += dt

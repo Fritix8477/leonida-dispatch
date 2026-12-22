@@ -64,6 +64,14 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 - Véhicules blindés **Brute Police Riot**, **Hauners Brigade Police** et **Hauners APC Police**, avec choix de livrée.
 - Interventions armées, sécurisation du périmètre et saisie des armes.
 
+### Service militaire (expérimental)
+
+À la base **Mile Zero Air Station**, devenez pilote : un service séparé de la police, avec son HUD, ses grades et ses missions.
+
+- Avion de chasse et quatre hélicoptères, avec missiles guidés, bombes et leurres.
+- 18 missions variées : avion de ligne détourné, frappe aérienne, blindés volés, duel aérien, escorte, sauvetage en mer…
+- Négociation par radio avec les pirates de l'air. Bien menée, elle sauve l'avion. Sinon, l'ordre de tir tombe.
+
 ### Garage, armurerie et vestiaire
 
 - Catalogue de 17 modèles de police, répartis en catégories, avec sélection des livrées.
@@ -125,6 +133,16 @@ Les raccourcis suivants restent disponibles pour les joueurs qui souhaitent acc�
 | Gyrophares | RB + croix haut ou L3 | A (AZERTY) / Q (QWERTY) |
 | Sirène | RB + croix bas | G |
 | Donner un ordre en visant | X | Alt + G |
+
+En service militaire, les mêmes boutons servent au pilote :
+
+| Action | Manette | Clavier |
+| --- | --- | --- |
+| Accepter / refuser une mission | Croix droite / LB + croix gauche | Alt + Y / Alt + N |
+| Tirer un missile guidé | RB + croix droite | Alt + T |
+| Bombe, ou leurres si un missile approche | RB + croix bas | Alt + B |
+| Répondre à un équipage par radio | Croix gauche, haut ou droite | 1, 2 ou 3 |
+| Abandonner la mission (deux fois) | LB + croix gauche | Alt + X |
 
 Pour naviguer dans les menus à la manette, utilisez la croix directionnelle, **A** pour valider et **B** pour revenir. Dans le garage, utilisez **LB/RB** ou gauche/droite pour changer de catégorie, **X** pour choisir la livrée et **A** pour afficher le véhicule sélectionné.
 

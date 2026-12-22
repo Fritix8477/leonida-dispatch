@@ -9,6 +9,17 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ## FR 1.1.12-fr.3.39 (en préparation)
 
+### Service militaire *(expérimental)*
+
+- Nouveau service à part : pilote militaire à la base Mile Zero Air Station. Radio > Service militaire, avec navette ou itinéraire GPS vers la base. Il n'a aucun lien avec la patrouille ni le SWAT.
+- Hangar : avion de chasse P-996 LAZER et quatre hélicoptères (Buzzard, Annihilator, Valkyrie, Cargobob).
+- 18 missions : avion de ligne détourné ou silencieux, aéronef inconnu, camp à bombarder, blindés et hélicoptère volés, duel aérien, défense de la base, convoi, vedettes, escorte, reconnaissance, ravitaillement en vol, sauvetage en mer, extraction de soldats, etc.
+- Négociation par radio avec les pirates de l'air : trois réponses à la croix directionnelle, quatre caractères de pirates. Selon vos choix, l'avion se pose ou l'état-major ordonne de l'abattre.
+- Missiles guidés, bombes avec point d'impact affiché, leurres, ailier, décollage assisté, atterrissage et pilote automatiques.
+- HUD, notifications et radio aux couleurs militaires, grades de pilote séparés, tenue de pilote.
+
+### Patrouille
+
 - Nouveau HUD de patrouille, dessiné pour Leonida Dispatch : une rampe lumineuse, le code radio de la situation (10-8, 10-51, 10-80…), une flèche vers l'objectif, les étapes de l'intervention et les unités qui vous accompagnent.
 - La rampe du HUD suit la situation : gyrophares, temps restant pour répondre à un appel, poursuite, progression de l'expérience.
 - En patrouille calme, le HUD se replie. Réglage : Radio > Paramètres > HUD discret en patrouille.
