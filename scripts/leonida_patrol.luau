@@ -5,9 +5,11 @@
 -- check licenses, search cars, write citations, chase suspects who run, arrest
 -- them and drive them back to the station for booking. You earn XP and ranks.
 --
--- Built for VISE 0.3.2 on game build 1.0.2.1. VISE 0.3.2 cannot spawn new peds
--- or vehicles from Luau, so every suspect is a real driver from the traffic
--- around you. Only natives with verified 1.0.2.1 signatures are called.
+-- Needs VISE 0.8.0 or newer on game build 1.0.2.1. Suspects and officers are spawned; a real driver from the traffic
+-- is the fallback. Only natives with verified 1.0.2.1 signatures are called.
+--
+-- This file wires the modules in lib/ together (C constants, V shared state, M what a module is given) and runs the
+-- tick. VISE refuses a script over 262144 bytes: a new system belongs in its own module, listed in mods.json.
 --
 -- Keyboard (hold Alt)          Controller (hold LB)
 --   F6     police radio          LB + D-pad Down

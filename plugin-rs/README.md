@@ -2,6 +2,14 @@
 
 Source of `plugins/leonida_rs.asi` (backup driving, locker room, traffic, partner, car parts, teleport, radio voice).
 
+From the root of the repository, on Windows, tests included:
+
+```powershell
+.\tools\build-plugins.ps1 -Plugin rs
+```
+
+The build goes to `build\plugins`; `-Installer` copies it to `plugins/`. By hand:
+
 ```
 cargo test --release
 cargo build --release
