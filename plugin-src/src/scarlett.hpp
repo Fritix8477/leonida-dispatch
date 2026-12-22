@@ -76,6 +76,18 @@ struct OutfitItem {
 // The items of a live outfit collection, categories filled in. False when the handle or the layout does not check out.
 [[nodiscard]] bool read_outfit(std::uint32_t collection, std::vector<OutfitItem>& out) noexcept;
 
+// Several outfits with a single walk of the item catalogs.
+struct OutfitRead {
+    std::uint32_t collection = 0u;
+    bool ok = false;
+    std::vector<OutfitItem> items;
+};
+void read_outfits(std::vector<OutfitRead>& outfits) noexcept;
+
+// The outfit again after changes: categories come from `known`, the catalogs are only walked for items not in there.
+[[nodiscard]] bool reread_outfit(std::uint32_t collection, const std::vector<OutfitRead>& known,
+                                 std::vector<OutfitItem>& out) noexcept;
+
 // The raw 0x80-byte record of a collection, for analysis.
 [[nodiscard]] bool read_outfit_record(std::uint32_t collection, std::uint8_t (&out)[0x80]) noexcept;
 

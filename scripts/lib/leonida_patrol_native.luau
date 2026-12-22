@@ -107,10 +107,33 @@ return function(M: any)
     end
 
     -- The uniform on the player's own body: dst = a copy of the player as they are now, own = their own clothes (says what
-    -- is body), src = a copy of an officer (the clothes). Item lists: .data/leonida_native_uniform_list.txt.
+    -- is body), src = a copy of an officer (the clothes). leonida_fr_swat does it in a few ms and answers with an event;
+    -- without an answer the same job goes to leonida_native, which froze the game for 2-3 s (one memory check per item tag).
+    C.UNIFORM_ANSWER_S = 1.0
+    V.uniform_pending = nil :: any -- { seq, t, job, old = the old plugin has it }
     function V.native_uniform(own: number, dst: number, src: number, pieces: string?)
-        send({ op = "uniform", own = own, dst = dst, src = src, pieces = pieces or "" })
+        local job = { op = "uniform", own = own, dst = dst, src = src, pieces = pieces or "" }
+        send(table.clone(job), "uniform_cmd")
+        V.uniform_pending = { seq = V.native_seq, t = 0.0, job = job, old = false }
         log(string.format("native: uniform own %d, officer %d -> %d (seq %d)", own, src, dst, V.native_seq))
+    end
+
+    -- each tick while a uniform is being put together: true once it can be put on
+    function V.uniform_ready(dt: number): boolean
+        local p = V.uniform_pending
+        if p == nil then
+            return true
+        end
+        p.t += dt
+        if not p.old and p.t >= C.UNIFORM_ANSWER_S then
+            log("native: no answer for uniform seq " .. tostring(p.seq) .. ", asking leonida_native")
+            send(p.job)
+            p.old, p.t = true, 0.0
+        elseif p.old and p.t >= C.HEAD_WAIT_S then
+            V.uniform_pending = nil
+            return true
+        end
+        return false
     end
 
     function V.native_ping()
@@ -149,6 +172,15 @@ return function(M: any)
         V.swat_object_fallback = false
     end
     if vise.events ~= nil and type(vise.events.on) == "function" then
+        vise.events.on("leonida.uniform.finished", function(payload: any)
+            local p = V.uniform_pending
+            if p == nil or p.old or type(payload) ~= "table" or payload.seq ~= p.seq then return end
+            if payload.ok == true then
+                V.uniform_pending = nil
+            else
+                p.t = C.UNIFORM_ANSWER_S -- could not read the outfits: the old plugin gets its try
+            end
+        end)
         vise.events.on("leonida.swat_weapon.finished", function(payload: any)
             local pending = V.swat_weapon_pending
             if pending == nil or type(payload) ~= "table" or payload.seq ~= pending.seq then return end

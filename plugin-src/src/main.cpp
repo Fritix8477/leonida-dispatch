@@ -8,6 +8,7 @@
 // The result is visible in game state (HAS_PED_GOT_WEAPON) and in vise.log (lines "leonida_native: ...").
 #include <vise.hpp>
 
+#include "own_body.hpp"
 #include "scarlett.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -36,6 +37,8 @@ vise_handle_t g_tick{};
 ln::SwatWeaponJob g_swat_weapon{};
 double g_swat_seq = 0;
 bool g_swat_primed = false;
+double g_body_seq = 0;
+bool g_body_primed = false;
 
 // ---- logging -------------------------------------------------------------------------------------------
 
@@ -454,6 +457,88 @@ void run_uniform(const std::string& obj, double seq)
          saved ? "saved clothes" : "officer", in, refused, out);
 }
 
+// {"seq":9,"own":<collection>,"dst":<collection>,"src":<collection>,"pieces":"<coll>:<slot>,<slot>;..."}  key "uniform_cmd"
+// dst is a copy of the player as they are now: the clothes go out, the ones of src (an officer copy) and the chosen pieces
+// go in, the body stays the player's own (own_body.hpp). The answer is the event "leonida.uniform.finished"; without it
+// the Luau side asks leonida_native, which knows the same operation but reads the catalogs four times without a cache.
+void run_own_body(const std::string& obj, double seq)
+{
+    LARGE_INTEGER freq{}, t0{}, t1{}, t2{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&t0);
+    const auto num = [&obj](const char* key) {
+        return static_cast<std::uint32_t>(std::strtoll(field(obj, key).c_str(), nullptr, 10));
+    };
+    const std::uint32_t dst = num("dst");
+    const std::vector<ln::Piece> pieces = ln::parse_pieces(field(obj, "pieces"));
+    std::vector<ln::OutfitRead> read(3);
+    read[0].collection = num("own");
+    read[1].collection = dst;
+    read[2].collection = num("src");
+    for (const ln::Piece& p : pieces)
+        if (p.coll != 0u) {
+            read.emplace_back();
+            read.back().collection = p.coll;
+        }
+    ln::BodyResult result;
+    if (ln::game_ready()) {
+        ln::read_outfits(read);
+        QueryPerformanceCounter(&t1);
+        struct Ops {
+            std::uint32_t dst;
+            double seq;
+            const std::vector<ln::OutfitRead>& read;
+            bool insert(std::uint32_t item, std::uint32_t variant) { return insert_item(dst, item, variant); }
+            bool remove(std::uint32_t item) { return remove_item(dst, item); }
+            bool piece(std::uint32_t coll, std::vector<ln::OutfitItem>& items)
+            {
+                for (std::size_t i = 3u; i < read.size(); ++i)
+                    if (read[i].collection == coll && read[i].ok) {
+                        items = read[i].items;
+                        return true;
+                    }
+                return false;
+            }
+            bool now(std::vector<ln::OutfitItem>& items) { return ln::reread_outfit(dst, read, items); }
+            void left_out(const ln::OutfitItem&) {} // normal: skin and rig items of the officer
+            void refused(const ln::OutfitItem& it)
+            {
+                logf(VISE_LOG_WARN, "leonida_fr_swat: uniform seq %.0f: refused item %08X slot %08X", seq, it.item, it.slot);
+            }
+        } ops{dst, seq, read};
+        if (dst != 0u && dst != read[0].collection)
+            result = ln::dress_own_body(read[0].items, read[1].items, read[2].items, pieces, ops);
+    } else {
+        QueryPerformanceCounter(&t1);
+    }
+    QueryPerformanceCounter(&t2);
+    const auto ms = [&freq](const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
+        return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+    };
+    logf(result.changed ? VISE_LOG_INFO : VISE_LOG_WARN,
+         "leonida_fr_swat: uniform seq %.0f %s: %d in, %d refused, %d out (items %u/%u/%u, read %.1f ms, total %.1f ms)", seq,
+         result.changed ? "ready" : "nothing changed", result.in, result.refused, result.out,
+         static_cast<unsigned>(read[0].items.size()), static_cast<unsigned>(read[1].items.size()),
+         static_cast<unsigned>(read[2].items.size()), ms(t0, t1), ms(t0, t2));
+    char payload[160]{};
+    std::snprintf(payload, sizeof(payload), "{\"seq\":%.0f,\"ok\":%s,\"in\":%d,\"refused\":%d,\"out\":%d,\"ms\":%.1f}", seq,
+                  result.changed ? "true" : "false", result.in, result.refused, result.out, ms(t0, t2));
+    (void)g_host.emit_event("leonida.uniform.finished", payload, VISE_EVENT_EMIT_DEFERRED);
+}
+
+void poll_uniform_request(const std::string& obj)
+{
+    const double seq = obj.empty() ? 0 : std::atof(field(obj, "seq").c_str());
+    if (!g_body_primed) { // whatever is in the file at load is old
+        g_body_primed = true;
+        g_body_seq = seq;
+        return;
+    }
+    if (obj.empty() || seq == g_body_seq) return;
+    g_body_seq = seq;
+    run_own_body(obj, seq);
+}
+
 void handle_command(const std::string& obj)
 {
     const double seq = std::atof(field(obj, "seq").c_str());
@@ -564,6 +649,7 @@ void poll_command_file(double dt)
     g_last_size = size;
 
     poll_swat_request(find_object(text, "swat_weapon_cmd"));
+    poll_uniform_request(find_object(text, "uniform_cmd"));
 #ifndef LEONIDA_SWAT_ONLY
     const std::string obj = find_object(text, "native_cmd");
     if (obj.empty()) {
@@ -632,7 +718,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
 #ifdef LEONIDA_SWAT_ONLY
-    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.4.7", "Leonida Patrol FR"); st != VISE_OK)
+    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.5.0", "Leonida Patrol FR"); st != VISE_OK)
 #else
     if (const auto st = vise::fill_info(info, "leonida_native", "0.4.6", "Leonida Patrol"); st != VISE_OK)
 #endif

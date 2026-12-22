@@ -564,7 +564,7 @@ return function(M: any)
             return
         end
         j.t += dt
-        if j.t < C.HEAD_WAIT_S then
+        if not V.uniform_ready(dt) then
             return
         end
         V.head_job = nil

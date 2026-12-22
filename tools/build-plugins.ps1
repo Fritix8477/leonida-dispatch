@@ -53,8 +53,14 @@ if ($Plugin -in "swat", "tous") {
     try {
         & cl.exe /nologo /std:c++20 /EHsc /LD /O2 /MD /W4 /permissive- /utf-8 /DLEONIDA_SWAT_ONLY /I "$Sdk\include" `
             "$src\main.cpp" "$src\scarlett.cpp" /link /OUT:leonida_fr_swat.asi | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "La compilation de leonida_fr_swat a echoue" }
+        # essais hors jeu du changement de tenue, sur une fausse image du jeu
+        & cl.exe /nologo /std:c++20 /EHsc /O2 /MD /W4 /permissive- /utf-8 /I "$Sdk\include" `
+            "$root\plugin-src\tests\own_body_test.cpp" "$src\scarlett.cpp" /Fe:own_body_test.exe | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "La compilation des essais a echoue" }
+        & .\own_body_test.exe | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "Les essais de leonida_fr_swat ont echoue" }
     } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw "La compilation de leonida_fr_swat a echoue" }
     Save-Result "$obj\leonida_fr_swat.asi" "leonida_fr_swat.asi"
 }
 

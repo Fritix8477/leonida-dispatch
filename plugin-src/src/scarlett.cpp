@@ -86,6 +86,27 @@ bool read_cached(std::uintptr_t addr, void* dst, std::size_t len, RegionCache& c
     }
 }
 
+// VirtualQuery walks the whole region it reports: about 7 ms per GB in use. The game keeps its item data in such
+// regions, so a check per read froze the game for seconds. The last few regions are remembered instead (one command
+// only; a region that goes away in between is caught by the guarded copy).
+struct RegionSet {
+    RegionCache regions[8]{};
+    unsigned next = 0u;
+
+    bool read(std::uintptr_t addr, void* dst, std::size_t len) noexcept
+    {
+        for (RegionCache& c : regions)
+            if (c.end != 0u && addr >= c.base && addr < c.end && len <= c.end - addr) return read_cached(addr, dst, len, c);
+        RegionCache& c = regions[next];
+        c = {};
+        if (!read_cached(addr, dst, len, c)) return false;
+        next = (next + 1u) % 8u;
+        return true;
+    }
+    template <typename T>
+    bool val(std::uintptr_t addr, T& out) noexcept { return read(addr, &out, sizeof(T)); }
+};
+
 bool read_bytes(std::uintptr_t addr, void* dst, std::size_t len) noexcept
 {
     if (!readable(addr, len)) return false;
@@ -736,6 +757,10 @@ constexpr Category kCategories[] = {
     {0xDAE98552u, 1, "utilitybelts"},
     {0x2759A58Bu, 1, "altutilitybelts"},
     {0x6E8D4267u, 1, "proxyutilitybelts"},
+    {0xCB9390D3u, 1, "beltattachment"},
+    {0xE193801Eu, 1, "legholster"},
+    {0x62835DE4u, 1, "armorloadout"},
+    {0xBF718B3Au, 1, "balaclava"},
     {0x378AD10Cu, 2, "heads"},
     {0xC43CD230u, 2, "altheads"},
     {0x61326BC9u, 2, "proxyheads"},
@@ -846,43 +871,45 @@ constexpr Category kCategories[] = {
     {0x1414113Eu, 2, "proxysideburns"},
 };
 
-// Walks the item catalogs once and fills in the category of every item in the list.
-void fill_categories(std::uintptr_t base, std::vector<OutfitItem>& items) noexcept
+// Walks the item catalogs once and fills in the category of every item in the lists.
+void fill_categories(std::uintptr_t base, const std::vector<OutfitItem*>& items, RegionSet& mem) noexcept
 {
     std::uint32_t n = 0u;
     std::uintptr_t cats = 0u;
-    if (!read_val(base + kRvaOutfitCatalogCount, n) || n == 0u || n > 4u ||
-        !read_val(base + kRvaOutfitCatalogs, cats) || cats < 0x10000u)
+    if (items.empty() || !mem.val(base + kRvaOutfitCatalogCount, n) || n == 0u || n > 4u ||
+        !mem.val(base + kRvaOutfitCatalogs, cats) || cats < 0x10000u)
         return;
-    RegionCache groups_rc{}, items_rc{};
+    // most catalog entries are not worn: a small bit filter answers for them without going through the list
+    std::uint64_t filter[64]{};
+    const auto bit = [](std::uint32_t hash) { return hash & 4095u; };
+    for (const OutfitItem* it : items) filter[bit(it->item) / 64u] |= 1ull << (bit(it->item) % 64u);
     for (std::uint32_t b = 0u; b < n; ++b) {
         RawOutfitCatalog cat{};
-        if (!read_val(cats + static_cast<std::uintptr_t>(b) * sizeof(cat), cat) || cat.ready != 1u ||
+        if (!mem.val(cats + static_cast<std::uintptr_t>(b) * sizeof(cat), cat) || cat.ready != 1u ||
             cat.groups < 0x10000u || cat.dense_array < 0x10000u || cat.groups_n == 0u || cat.groups_n > 65536u)
             continue;
         for (std::uint32_t g = 0u; g < cat.groups_n; ++g) {
             std::uint8_t raw[0xD0]{};
-            if (!read_cached(cat.groups + static_cast<std::uintptr_t>(g) * 0xD0u, raw, sizeof(raw), groups_rc)) break;
+            if (!mem.read(cat.groups + static_cast<std::uintptr_t>(g) * 0xD0u, raw, sizeof(raw))) break;
             for (std::uint32_t s = 0u; s < 16u; ++s) {
                 if (raw[s] >= 0x80u) continue;
                 std::uint32_t hash = 0u, dense = 0u;
                 std::memcpy(&hash, raw + 0x10u + s * 12u, 4u);
                 std::memcpy(&dense, raw + 0x14u + s * 12u, 4u);
-                if (hash == 0u || dense >= cat.count) continue;
-                for (OutfitItem& it : items) {
-                    if (it.item != hash || it.slot != 0u) continue;
+                if (hash == 0u || dense >= cat.count || (filter[bit(hash) / 64u] >> (bit(hash) % 64u) & 1u) == 0u) continue;
+                for (OutfitItem* it : items) {
+                    if (it->item != hash || it->slot != 0u) continue;
                     std::uint8_t rec[0x40]{};
-                    if (!read_cached(cat.dense_array + static_cast<std::uintptr_t>(dense) * 0x58u, rec, sizeof(rec), items_rc))
-                        continue;
+                    if (!mem.read(cat.dense_array + static_cast<std::uintptr_t>(dense) * 0x58u, rec, sizeof(rec))) continue;
                     std::uintptr_t tag_ptr = 0u;
                     std::uint16_t tag_n = 0u;
-                    std::memcpy(&it.slot, rec + 0x18u, 4u);
+                    std::memcpy(&it->slot, rec + 0x18u, 4u);
                     std::memcpy(&tag_ptr, rec + 0x30u, 8u);
                     std::memcpy(&tag_n, rec + 0x38u, 2u);
-                    for (std::uint32_t k = 0u; k < tag_n && k < 8u; ++k) {
+                    for (std::uint32_t k = 0u; k < tag_n && k < 8u && it->tag_count < 8u; ++k) {
                         std::uint32_t tag = 0u;
-                        if (read_val(tag_ptr + static_cast<std::uintptr_t>(k) * 0x18u, tag) && tag != 0u)
-                            it.tags[it.tag_count++] = tag;
+                        if (mem.val(tag_ptr + static_cast<std::uintptr_t>(k) * 0x18u, tag) && tag != 0u)
+                            it->tags[it->tag_count++] = tag;
                     }
                 }
             }
@@ -890,29 +917,27 @@ void fill_categories(std::uintptr_t base, std::vector<OutfitItem>& items) noexce
     }
 }
 
-} // namespace
-
-bool read_outfit(std::uint32_t collection, std::vector<OutfitItem>& out) noexcept
+// The item/variant pairs of a live collection, no categories yet.
+bool read_pairs(std::uintptr_t base, std::uint32_t collection, std::vector<OutfitItem>& out, RegionSet& mem) noexcept
 {
     out.clear();
-    const std::uintptr_t base = image_base();
     if (base == 0u || (collection & 0xFFFFu) == 0xFFFFu) return false;
     std::uint32_t pool_n = 0u;
     const std::uint32_t index = collection & 0xFFFFu;
-    if (!read_val(base + kRvaOutfitPool + 4u, pool_n) || pool_n == 0u || pool_n > 4096u || index >= pool_n) return false;
+    if (!mem.val(base + kRvaOutfitPool + 4u, pool_n) || pool_n == 0u || pool_n > 4096u || index >= pool_n) return false;
     const std::uintptr_t entry = base + kRvaOutfitPool + 8u + static_cast<std::uintptr_t>(index) * 0x80u;
     std::uint16_t gen = 0u;
     std::uint8_t ready = 0u;
     std::uint32_t count = 0u;
     std::uintptr_t pairs = 0u;
-    if (!read_val(entry + 0x78u, gen) || gen != static_cast<std::uint16_t>(collection >> 16) ||
-        !read_val(entry + 0x7Bu, ready) || ready != 1u || !read_val(entry + 0x4Cu, count) ||
-        !read_val(entry + 0x50u, pairs) || count > kMaxOutfitItems)
+    if (!mem.val(entry + 0x78u, gen) || gen != static_cast<std::uint16_t>(collection >> 16) ||
+        !mem.val(entry + 0x7Bu, ready) || ready != 1u || !mem.val(entry + 0x4Cu, count) ||
+        !mem.val(entry + 0x50u, pairs) || count > kMaxOutfitItems)
         return false;
     try {
         for (std::uint32_t i = 0u; i < count; ++i) {
             std::uint32_t pair[2]{};
-            if (!read_val(pairs + static_cast<std::uintptr_t>(i) * 8u, pair)) return false;
+            if (!mem.val(pairs + static_cast<std::uintptr_t>(i) * 8u, pair)) return false;
             if (pair[0] == 0u) continue;
             OutfitItem it{};
             it.item = pair[0];
@@ -922,8 +947,57 @@ bool read_outfit(std::uint32_t collection, std::vector<OutfitItem>& out) noexcep
     } catch (...) {
         return false;
     }
-    fill_categories(base, out);
     return true;
+}
+
+} // namespace
+
+void read_outfits(std::vector<OutfitRead>& outfits) noexcept
+{
+    const std::uintptr_t base = image_base();
+    RegionSet mem;
+    try {
+        std::vector<OutfitItem*> all;
+        for (OutfitRead& o : outfits) o.ok = read_pairs(base, o.collection, o.items, mem);
+        for (OutfitRead& o : outfits)
+            if (o.ok)
+                for (OutfitItem& it : o.items) all.push_back(&it);
+        fill_categories(base, all, mem);
+    } catch (...) {
+        for (OutfitRead& o : outfits) o.ok = false;
+    }
+}
+
+bool reread_outfit(std::uint32_t collection, const std::vector<OutfitRead>& known, std::vector<OutfitItem>& out) noexcept
+{
+    const std::uintptr_t base = image_base();
+    RegionSet mem;
+    if (!read_pairs(base, collection, out, mem)) return false;
+    try {
+        std::vector<OutfitItem*> open;
+        for (OutfitItem& it : out) {
+            const OutfitItem* seen = nullptr;
+            for (const OutfitRead& o : known)
+                for (const OutfitItem& k : o.items)
+                    if (seen == nullptr && k.item == it.item && k.slot != 0u) seen = &k;
+            if (seen == nullptr) {
+                open.push_back(&it);
+                continue;
+            }
+            const std::uint32_t variant = it.variant;
+            it = *seen;
+            it.variant = variant;
+        }
+        fill_categories(base, open, mem);
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
+bool read_outfit(std::uint32_t collection, std::vector<OutfitItem>& out) noexcept
+{
+    return reread_outfit(collection, {}, out);
 }
 
 bool read_outfit_record(std::uint32_t collection, std::uint8_t (&out)[0x80]) noexcept
