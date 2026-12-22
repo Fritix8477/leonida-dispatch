@@ -52,10 +52,18 @@ return function(M: any)
         return okc and carry == true
     end
 
+    local vt: any = (vise :: any).time
+    local clock: any = if vt ~= nil then vt.clock else nil
+
     local function send(cmd: any, channel: string?)
         V.native_seq += 1
         cmd.seq = V.native_seq
+        local t0 = if clock ~= nil then clock() else 0
         vise.storage.set(channel or "native_cmd", cmd)
+        local ms = if clock ~= nil then (clock() - t0) * 1000 else 0
+        if ms >= 30 then
+            log(string.format("native: disk busy, the command took %.0f ms", ms))
+        end
     end
 
     -- VISE::_CREATE_PED; when it says 0 (VISE 0.8.0 does not find its task token) the plugin spawns instead.
@@ -84,6 +92,7 @@ return function(M: any)
     -- opts (all optional): fight = true -> the ped attacks `target` (default: the officer) for C.NATIVE_FIGHT_S seconds
     -- fit: "swap" (default) throws out what is in the weapon's carry class, "keep" only takes a free place.
     -- once armed; target = ped handle; on_done = function(has) called once the weapon is there (or the wait ran out).
+    -- hold = true: the fight goes on until the target is down (no new order, no new weapon every few seconds).
     -- timeout = seconds to wait (default C.NATIVE_GIVE_TIMEOUT_S); with it the weapon is not taken in hand blindly.
     function V.native_give(ped: string, id: string, opts: any?): boolean
         opts = opts or {}
@@ -93,13 +102,13 @@ return function(M: any)
         end
         if owns_weapon(ped, w.key) then
             log("native: ped already has " .. w.name)
-            table.insert(V.native_jobs, { ped = ped, id = id, t = 0.0, fight = opts.fight == true, target = opts.target, on_done = opts.on_done, seconds = opts.seconds, timeout = opts.timeout })
+            table.insert(V.native_jobs, { ped = ped, id = id, t = 0.0, fight = opts.fight == true, target = opts.target, on_done = opts.on_done, seconds = opts.seconds, timeout = opts.timeout, hold = opts.hold })
             return true
         end
         local via = if V.story_ped == nil then w.via else nil -- an officer body takes the normal give
         send({ op = "give", ped = M.hex(ped), item = string.format("%08X", w.key), fit = opts.fit or "swap", via = via,
             qty = if via ~= nil then w.ammo else nil })
-        table.insert(V.native_jobs, { ped = ped, id = id, t = 0.0, fight = opts.fight == true, target = opts.target, on_done = opts.on_done, seconds = opts.seconds, timeout = opts.timeout })
+        table.insert(V.native_jobs, { ped = ped, id = id, t = 0.0, fight = opts.fight == true, target = opts.target, on_done = opts.on_done, seconds = opts.seconds, timeout = opts.timeout, hold = opts.hold })
         log("native: give " .. w.name .. " requested (seq " .. tostring(V.native_seq) .. ")")
         return true
     end
@@ -246,7 +255,7 @@ return function(M: any)
         local ok = V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", j.ped, target, 0, 16, 6000, 0)
         log("native: fight task " .. (ok and "started" or "FAILED (group combat now off)"))
         if ok then
-            table.insert(V.native_fights, { ped = j.ped, target = target, t = 0.0, logged = false, dur = j.seconds })
+            table.insert(V.native_fights, { ped = j.ped, target = target, t = 0.0, logged = false, dur = j.seconds, hold = j.hold })
         end
     end
 
@@ -608,14 +617,23 @@ return function(M: any)
         for i = #fights, 1, -1 do
             local f = fights[i]
             f.t += dt
-            local stop = not valid(f.ped) or f.t >= (f.dur or C.NATIVE_FIGHT_S)
+            local fighting = f.hold and valid(f.ped) and valid(f.target) and not M.is_dead(f.target) and not M.is_dead(f.ped)
+            if fighting and f.t >= (f.dur or C.NATIVE_FIGHT_S) then
+                f.t = 0.0
+                local ok, inc = call("PED::IS_PED_IN_COMBAT", "h,h->b", f.ped, f.target)
+                if not ok or inc ~= true then
+                    V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", f.ped, f.target, 0, 16, 6000, 0)
+                end
+            end
+            local stop = (f.hold and not fighting) or not valid(f.ped) or f.t >= (f.dur or C.NATIVE_FIGHT_S)
             if valid(f.ped) and not f.logged and f.t >= 2.0 then
                 f.logged = true
                 local ok, inc = call("PED::IS_PED_IN_COMBAT", "h,h->b", f.ped, f.target or me)
                 log("native: fight check at 2 s: in_combat=" .. tostring(ok and inc))
             end
             if stop then
-                if valid(f.ped) then
+                -- a held one gets his next order at once; clearing him threw the weapon out of his hand
+                if valid(f.ped) and not f.hold then
                     call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", f.ped, false, false)
                 end
                 log("native: fight over")

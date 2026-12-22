@@ -40,7 +40,7 @@ T.test("manette: Y parle au conducteur arrete, une seule fois par pression", fun
     T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -2770.49, -6238.07, 3.83)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
-    T.wait(4000) -- la file d'ecriture du demarrage doit etre vide avant de toucher a la sauvegarde
+    T.wait(12000) -- la file d'ecriture du demarrage doit etre vide avant de toucher a la sauvegarde
     resume_stop()
     combo("LB", "Y")
     combo("RB", "Y")
@@ -66,10 +66,13 @@ T.test("manette: LB + gauche termine le controle, RB + gauche non", function()
 end)
 
 T.test("manette: croix haut maintenue ouvre les renforts, une pression courte non", function()
-    local radio = "panel: radio open"
-    local before = T.log_count(radio)
+    -- le petit menu du HUD quand il est pret, sinon la page Renforts de la radio
+    local function opened(): number
+        return T.log_count("panel: radio open") + T.log_count("backup: menu requested")
+    end
+    local before = opened()
     pad("DPAD_UP")
-    T.equal(T.log_count(radio), before, "pression courte")
+    T.equal(opened(), before, "pression courte")
     -- la duree de maintien se mesure en temps reel, pas en temps de jeu simule
     local function hold_real(seconds: number)
         T.pad_hold("DPAD_UP")
@@ -86,7 +89,7 @@ T.test("manette: croix haut maintenue ouvre les renforts, une pression courte no
     hold_real(0.45)
     T.pad_release("RB")
     T.wait(60)
-    T.equal(T.log_count(radio), before, "RB + haut maintenu : les feux, pas les renforts")
+    T.equal(opened(), before, "RB + haut maintenu : les feux, pas les renforts")
     hold_real(0.45)
-    T.equal(T.log_count(radio), before + 1, "croix haut maintenue")
+    T.equal(opened(), before + 1, "croix haut maintenue")
 end)

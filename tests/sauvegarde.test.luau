@@ -5,6 +5,19 @@ local store = require("leonida_dispatch/technique/store")
 local FRAME = 1 / 40
 local KEYS = { "xp", "duty_pay", "reputation", "shift", "misconduct", "duty_mode", "on_duty_saved", "our_blips" }
 
+-- `n` images, en rendant la main au simulateur de temps en temps (budget d'execution par image)
+local function frames_pass(n: number, fn: ((number) -> ())?)
+    for i = 1, n do
+        if fn ~= nil then
+            fn(i)
+        end
+        store.tick(FRAME)
+        if i % 100 == 0 then
+            T.wait(16)
+        end
+    end
+end
+
 local function on_disk(): number
     local n = 0
     for _, key in KEYS do
@@ -30,12 +43,15 @@ T.test("sauvegarde: huit valeurs d'un coup, jamais deux ecritures dans une image
     T.equal(on_disk(), 0, "rien pendant l'image de l'action")
     T.equal(store.get("reputation"), 3, "la lecture rend deja la nouvelle valeur")
     local before, frames = 0, 0
-    while on_disk() < #KEYS and frames < 400 do
+    while on_disk() < #KEYS and frames < 2400 do
         store.tick(FRAME)
         frames += 1
         local now = on_disk()
         T.truthy(now - before <= 1, "ecritures dans l'image " .. frames .. " : " .. (now - before))
         before = now
+        if frames % 100 == 0 then
+            T.wait(16)
+        end
     end
     T.equal(on_disk(), #KEYS)
 end)
@@ -49,9 +65,7 @@ T.test("sauvegarde: derniere valeur, copie, suppression", function()
     store.remove("duty_pay")
     T.equal(store.get("duty_pay"), nil)
     T.equal(#store.get("liste"), 2)
-    for _ = 1, 400 do
-        store.tick(FRAME)
-    end
+    frames_pass(800)
     T.equal(vise.storage.get("xp"), 75)
     T.equal(#vise.storage.get("liste"), 2)
     T.equal(vise.storage.get("duty_pay"), nil)
@@ -65,4 +79,38 @@ T.test("sauvegarde: la fermeture du jeu ecrit tout ce qui attend", function()
     T.equal(vise.storage.get("xp"), 1234)
     T.equal(vise.storage.get("shift").arrests, 2)
     T.equal(vise.storage.get("misconduct"), nil)
+end)
+
+T.test("sauvegarde: les reperes qui changent sans arret font une seule ecriture par minute", function()
+    local writes, last = 0, nil
+    for i = 1, 2400 do -- 60 s, un repere cree ou retire quatre fois par seconde
+        if i % 10 == 0 then
+            store.set("our_blips", { i })
+        end
+        frames_pass(1)
+        if i % 100 == 0 then
+            T.wait(16)
+        end
+        local now = vise.storage.get("our_blips")
+        now = if type(now) == "table" then now[1] else nil
+        if now ~= last then
+            writes, last = writes + 1, now
+        end
+    end
+    T.truthy(writes >= 1 and writes <= 2, "ecritures : " .. writes)
+    store.flush()
+    T.equal(vise.storage.get("our_blips")[1], 2400)
+end)
+
+T.test("sauvegarde: rien pendant un combat, tout de suite apres", function()
+    store.busy = true
+    store.set("xp", 4321)
+    frames_pass(1200) -- 30 s
+    T.truthy(vise.storage.get("xp") ~= 4321)
+    T.equal(store.get("xp"), 4321)
+    store.busy = false
+    for _ = 1, 4 do
+        store.tick(FRAME)
+    end
+    T.equal(vise.storage.get("xp"), 4321)
 end)

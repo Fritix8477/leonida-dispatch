@@ -3128,7 +3128,7 @@ require("leonida_dispatch/technique/teleport")({ C = C, V = V, log = log, hint =
     get_stations = function(): { Station } return stations end, station_name = station_name })
 require("leonida_dispatch/garage/modscan")({ C = C, V = V, log = log, hint = hint, pos = pos, handle_buf = handle_buf, call = call, valid = valid, dist_between = dist_between,
     vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles })
-require("leonida_dispatch/technique/native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between,
+require("leonida_dispatch/technique/native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between, is_dead = is_dead,
     is_cop_quiet = is_cop_quiet, hex = function(h: string): string return V.hex(h) end,
     on_duty = function() return on_duty end })
 require("leonida_dispatch/renforts/group")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, dist_between = dist_between,
@@ -4302,7 +4302,13 @@ do
         end
     end)
 end
-vise.on_tick(V.store.tick) -- the save file: one write at a time
+-- the save file: one write at a time, and as few as possible while shots are fired or a car is chased
+vise.on_tick(function(dt: number)
+    local fight = V.shootout ~= nil and V.shootout.phase == "fight"
+    local stage = if stop ~= nil then stop.stage else nil
+    V.store.busy = fight or stage == "pursuit" or stage == "armed_fight" or stage == "armed_run"
+    V.store.tick(dt)
+end)
 -- Patrol car shop: its own handler and step budget (a patrol car has ~150 parts to read and compare).
 vise.on_tick(function(dt: number)
     V.shop_beat = 0

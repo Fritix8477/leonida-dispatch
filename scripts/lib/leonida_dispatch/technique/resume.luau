@@ -123,7 +123,7 @@ return function(M: any)
         end
         local r = V.respond
         if r ~= nil then
-            data.respond = { kind = r.kind.id, place = r.place, timer = math.floor((r.timer or 0) / 10) * 10 }
+            data.respond = { kind = r.kind.id, place = r.place, timer = math.floor((r.timer or 0) / 60) * 60 }
         end
         if next(data) == nil then
             if saved_work ~= "" then
