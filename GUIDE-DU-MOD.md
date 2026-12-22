@@ -40,6 +40,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | Fichier | Rôle |
 | --- | --- |
 | `radio` | Le menu de la radio et ses actions |
+| `central` | Services du central : fichier des plaques, avis de recherche, consignes, détresse, GPS |
 | `voice` | Lecture des voix du central, du personnage et des unités |
 | `voice_packs` | Durée de chaque voix (fichier généré) |
 
@@ -47,7 +48,9 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 
 | Fichier | Rôle |
 | --- | --- |
-| `hud` | Affichage de patrouille et messages |
+| `hud` | Messages du central, boutons et affichage de secours |
+| `hud_unit` | Le HUD de patrouille, en haut à droite |
+| `hud_atlas` | Position des dessins et des lettres du HUD (fichier généré) |
 | `menu` | Menu F4 |
 | `screens` | Grands panneaux : vestiaire, armurerie, rapport de service |
 | `stop_page` | Page du contrôle routier et fiche du conducteur |
@@ -158,6 +161,8 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | Les grades | `scripts/leonida_dispatch.luau` : `C.RANKS` |
 | Les raccourcis clavier par défaut | `commandes/controls.luau` : `C.KEYBIND_DEFAULTS` |
 | Un texte ou une traduction | `locales/*.json`, puis `python tools/build-locales.py` |
+| Le dessin ou les lettres du HUD | `tools/build-hud.mjs`, puis `node tools/build-hud.mjs` |
+| Les consignes de patrouille et leurs primes | `radio/central.luau` : `ORDERS` |
 | L'apparence du launcher | `installer/Installer.cs` |
 
 Après un changement, lancez `.\tools\verifier.ps1` : il contrôle tout le mod en une dizaine de secondes.

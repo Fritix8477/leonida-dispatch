@@ -18,6 +18,8 @@ return function(M: any)
         missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", transmissions = "TRANSMISSIONS RADIO",
     }
     local parents = { languages = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
+    for id, title in V.central_titles or {} do categories[id] = title end
+    for id, parent in V.central_parents or {} do parents[id] = parent end
     local transition_allowed = false
     local expected_dialog = false
     local processing_dialog = false
@@ -37,7 +39,7 @@ return function(M: any)
         return { label = label, id = id, description = description, enabled = enabled ~= false, value = value, badge = badge }
     end
 
-    local function rows_for(category: string, s: any): { any }
+    local function own_rows(category: string, s: any): { any }?
         if category == "root" then
             return {
                 row("Central et missions", "page", "Appels, statut de l'unite et codes radio.", s.duty, "central", if s.offer then "APPEL" else nil),
@@ -160,7 +162,16 @@ return function(M: any)
             table.insert(list, row("Reinitialiser les touches", "reset", "Restaurer les raccourcis par defaut.", true))
             return list
         end
-        return {}
+        return nil
+    end
+
+    -- the pages above, with the services of radio/central.luau at their end (the advice on top of the first page)
+    local function rows_for(category: string, s: any): { any }
+        local list = own_rows(category, s)
+        if V.central_rows == nil then return list or {} end
+        if list == nil then return V.central_rows(category, s, row) or {} end
+        V.central_rows(category, s, row, list)
+        return list
     end
 
     local function ready(): boolean
@@ -185,12 +196,23 @@ return function(M: any)
         end
     end
 
+    -- the cursor starts on "Central et missions" on duty (the advice is one step up), on "Service" off duty
+    local function first_row(state: any): number
+        if not state.duty then return 4 end
+        return if V.central_rows ~= nil then 2 else 1
+    end
+
     local function change_page(p: any, category: string)
-        if p.category == "root" then p.root_sel = p.sel end
+        if p.category == "root" then p.root_page = category end
         p.category = category
         M.log("radio: page " .. category)
-        p.sel, p.notice, p.capture = if category == "root" then (p.root_sel or 1) else 1, nil, nil
+        p.sel, p.notice, p.capture = if category == "root" then first_row(p.state) else 1, nil, nil
         refresh(p, p.state)
+        if category == "root" then -- back on the page we come from: its place changes with the service
+            for i, r in p.rows do
+                if r.id == "page" and r.value == p.root_page then p.sel = i end
+            end
+        end
     end
 
     local function press(p: any, dt: number): boolean
@@ -438,7 +460,7 @@ return function(M: any)
         if not can_open() then return false end
         local state = M.context()
         local page = category or "root"
-        local sel = if page == "root" and not state.duty then 4 else 1
+        local sel = if page == "root" then first_row(state) else 1
         return open({ category = page, sel = sel }, state)
     end
 

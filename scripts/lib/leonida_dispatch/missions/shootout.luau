@@ -507,6 +507,7 @@ return function(M: any)
             return true
         end
         M.add_xp(if s.swat then 130 else 80, "intervention terminee")
+        V.note("secured")
         V.clear_shootout(me, "Armes saisies. Code 4, le secteur est securise.")
         return true
     end
@@ -637,6 +638,7 @@ return function(M: any)
                     hint("DISPATCH", "Menace neutralisee. Rejoignez le repere et saisissez les armes.", 7)
                 else
                     M.add_xp(80, "secteur securise")
+                    V.note("secured")
                     V.clear_shootout(me, "Code 4. Le secteur est securise.")
                 end
                 return

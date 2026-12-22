@@ -1576,6 +1576,8 @@ end
 require("leonida_dispatch/commandes/device")({ C = C, V = V, log = log }) -- which hints: pad or keyboard
 require("leonida_dispatch/affichage/ownui")({ V = V, log = log })
 require("leonida_dispatch/affichage/hud")({ C = C, V = V, log = log, toasts = toasts, clock_s = function() return clock_s end, show_hud = function() return show_hud end, icon_draws = function() return V.icon_draws end })
+require("leonida_dispatch/affichage/hud_unit")({ C = C, V = V, log = log, clock_s = function() return clock_s end, show_hud = function() return show_hud end,
+    stop = function() return stop end, offer = function() return offer end, offer_timer = function() return offer_timer end, valid = valid, pos = pos })
 
 
 -- The traffic stop page: lib/leonida_dispatch/affichage/stop_page.luau
@@ -1744,10 +1746,11 @@ end
 require("leonida_dispatch/carriere/career")({ C = C, V = V, log = log, hint = hint, add_xp = add_xp })
 
 local function begin_stop(kind: any, veh: string, drv: string, stage: string)
+    kind = V.known_kind(kind, veh) -- a car whose plate was checked, or the wanted one
     local blip = follow_blip(veh, C.COLOR_RED, "suspect")
     stop = {
         kind = kind, stage = stage, vehicle = veh, driver = drv,
-        record = make_record(kind), blip = blip, prompt = nil,
+        record = V.known_record(kind, veh) or make_record(kind), blip = blip, prompt = nil,
         timer = 0, lost_timer = 0, boxed_timer = 0, driver_out = false,
         ai_ok = false, ai_timer = 0, held = false,
         mood = V.roll_mood(kind), mood_done = false, stall_tries = 0,
@@ -2273,6 +2276,7 @@ local function set_duty(me: string, on: boolean)
         V.clear_scene(false, nil)
         V.clear_shootout(me, nil)
         V.clear_services(true)
+        V.central_off()
         -- their updates only run on duty, so their markers would stay on the map
         V.end_event("off duty")
         if V.car_mark ~= nil then
@@ -3052,7 +3056,7 @@ local function update_dispatch(dt: number)
     end
     local requested = V.radio_force_dispatch == true
     V.radio_force_dispatch = false
-    if (covered and not requested) or stop ~= nil or V.search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil or ((not callouts_enabled or V.radio_hold_dispatch) and not requested) then
+    if (covered and not requested) or stop ~= nil or V.search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil or ((not callouts_enabled or V.radio_hold_dispatch or V.bolo ~= nil) and not requested) then
         return
     end
     next_callout -= dt
@@ -3139,6 +3143,14 @@ require("leonida_dispatch/affichage/screens")({ C = C, V = V, log = log, toasts 
     on_duty = function() return on_duty end, vehicle_of = vehicle_of, get_xp = function() return xp end,
     screen = function() return V.screen_w, V.screen_h end })
 
+-- Plate file, wanted car, shift orders, distress call, GPS routes: lib/leonida_dispatch/radio/central.luau
+require("leonida_dispatch/radio/central")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, is_dead = is_dead,
+    rand = rand, rand_int = rand_int, pick = pick, driver_of = driver_of, vehicle_of = vehicle_of, dist_between = dist_between,
+    nearby_vehicles = nearby_vehicles, is_cop_quiet = is_cop_quiet, make_record = make_record, add_xp = add_xp, free = free_vehicle_and_driver,
+    follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
+    point_blip = function(p: any) return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW }) end,
+    clock = function() return clock_s end, on_duty = function() return on_duty end, stop = function() return stop end, offer = function() return offer end,
+    stations = function() return stations end, station_name = station_name })
 -- Unified police radio: all actions use the existing gameplay state and requests.
 require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = GameUI,
     vehicle_of = vehicle_of, valid = valid, distance = dist_between,
@@ -3170,6 +3182,8 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         }
     end,
     action = function(id: string, value: any, me: string): string?
+        local mine, note = V.central_action(id, value, me)
+        if mine then return note end
         if id=="roadblock" or id=="roadblock_clear" or id=="air" or id=="dismiss_units" or id=="availability" or id=="read_transmission" then return V.extra_radio_action(id,value,me)
         elseif id == "duty" then want_duty = true
         elseif id == "accept" then want_accept = true
@@ -3351,6 +3365,7 @@ local function update_hud(me: string)
             h.alert = true
             h.alert_text = string.format("APPEL EN ATTENTE  %d S", math.ceil(offer_timer))
             h.prompt = { key = "accept", label = "Accepter" }
+            h.prompt2 = { key = "decline", label = "Refuser" }
         else
             table.insert(lines, "Patrouille. " .. ctl("stop") .. " arrete la voiture devant vous.")
             h.head = if V.duty_mode == "swat" then "PATROUILLE SWAT" else "EN PATROUILLE"
@@ -3359,8 +3374,9 @@ local function update_hud(me: string)
                 h.prompt = { key = if V.pad then "talk" else "stop", label = "Parler a l'agent" }
             else
                 h.status = "Faites ranger le vehicule devant vous"
-                h.prompt = { key = "radio", label = "Ouvrir la radio" }
+                h.prompt = if V.bolo ~= nil then { key = "finish", label = "Abandonner la recherche" } else { key = "radio", label = "Ouvrir la radio" }
             end
+            h.order = V.shift_order()
         end
         if #prisoners > 0 then
             table.insert(lines, string.format("Detenus en detention : %d", #prisoners))
@@ -3374,6 +3390,7 @@ local function update_hud(me: string)
     if pt ~= nil then
         h.partner = string.upper(pt.name) .. (if pt.waiting then "  ·  WAITING" else "")
     end
+    V.hud_state(h, me)
     hud_lines = lines
 end
 
@@ -4131,6 +4148,8 @@ V.tick_body = function(dt: number)
                 V.cancel_spawn_suspect()
                 next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
                 hint("CENTRAL", "Recherche annulee.", 4)
+            elseif V.bolo ~= nil then
+                V.clear_bolo("Recherche abandonnee.")
             end
         end
         if want_transport then
@@ -4165,6 +4184,7 @@ V.tick_body = function(dt: number)
         V.update_native(me, step)
         V.update_radar(me, step)
         V.update_events(me, step)
+        V.update_central(me, step)
         V.shop_me, V.shop_dt = me, step -- done by the shop's own handler below
         MT.lap("modules")
         if V.shootout == nil then V.update_chatter(step) end
@@ -4434,6 +4454,7 @@ local function cleanup(reason: string?)
     V.clear_roadblock(player_ped(),nil,true)
     V.clear_scene(true, nil)
     V.clear_shootout(player_ped(), nil, true)
+    V.central_off()
     if V.yield_release_all ~= nil then
         V.yield_release_all("unload")
     end

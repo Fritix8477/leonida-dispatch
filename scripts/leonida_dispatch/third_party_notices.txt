@@ -87,6 +87,11 @@ Kokoro-82M and Kokoro-82M-v1.1-zh: Hexgrad, Apache License 2.0, Mandarin trainin
 https://huggingface.co/hexgrad/Kokoro-82M
 https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
 
+Patrol HUD lettering (scripts/leonida_dispatch/hud/atlas.png)
+
+Barlow Condensed, Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow), SIL Open Font License 1.1, see hud/OFL.txt.
+
 VISE plugin ABI attribution (leonida_rs and leonida_ui)
 
 src/ffi.rs is a hand-written Rust version of the plugin ABI in vise.h from VISE

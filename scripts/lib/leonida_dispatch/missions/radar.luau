@@ -143,7 +143,7 @@ return function(M: any)
     V.end_event = end_event
 
     local function busy(): boolean
-        return M.stop() ~= nil or M.search() ~= nil or M.offer() ~= nil or V.respond ~= nil or V.scene ~= nil
+        return M.stop() ~= nil or M.search() ~= nil or M.offer() ~= nil or V.respond ~= nil or V.scene ~= nil or V.bolo ~= nil
     end
 
     local function start_event(me: string)

@@ -39,10 +39,10 @@ T.test("rechargement: une poursuite reprend et son helicoptere est retire", func
     pad("DPAD_DOWN")
     pad("DPAD_DOWN")
     pad("A") -- Renforts
-    for _ = 1, 5 do
+    for _ = 1, 7 do
         pad("DPAD_UP")
     end
-    pad("A") -- Soutien aerien, cinquieme ligne en partant du bas
+    pad("A") -- Soutien aerien, septieme ligne en partant du bas
     T.wait(1500)
     T.logged("RADIO: Central : soutien aerien demande.")
     local before = T.log_count("air support: cleared")

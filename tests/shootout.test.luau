@@ -95,6 +95,8 @@ end)
 T.test("shootout: both patrol types must collect evidence before the call completes", function()
     for _, swat in {false,true} do
         local V, _, dead, positions, result = fixture()
+        local secured = 0
+        V.note = function(event) if event == "secured" then secured += 1 end end
         dead.suspect = true
         positions.player = {0,0,0}
         V.shootout = { phase="fight", elapsed=0, check=0, prep_done=true, place={x=0,y=0,z=0},
@@ -109,5 +111,6 @@ T.test("shootout: both patrol types must collect evidence before the call comple
         T.equal(V.shootout,nil)
         local _, xp = result()
         T.equal(xp,if swat then 130 else 80)
+        T.equal(secured,1)
     end
 end)

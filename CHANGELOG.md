@@ -7,6 +7,17 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.39 (en préparation)
+
+- Nouveau HUD de patrouille, dessiné pour Leonida Dispatch : une rampe lumineuse, le code radio de la situation (10-8, 10-51, 10-80…), une flèche vers l'objectif, les étapes de l'intervention et les unités qui vous accompagnent.
+- La rampe du HUD suit la situation : gyrophares, temps restant pour répondre à un appel, poursuite, progression de l'expérience.
+- En patrouille calme, le HUD se replie. Réglage : Radio > Paramètres > HUD discret en patrouille.
+- Radio, première ligne : l'action la plus utile du moment.
+- Radio > Central : fichier des plaques, pour vérifier la voiture devant vous sans l'arrêter, et avis de recherche, pour retrouver un véhicule volé qui circule dans le secteur.
+- Radio > Renforts : situation des unités, avec le renvoi d'une seule unité, et agent en détresse (10-78).
+- Radio > Service : consignes de patrouille avec primes, suivies sur le HUD, et bilan du service en direct.
+- Radio > Véhicule : itinéraires GPS vers les commissariats et l'intervention en cours.
+
 ## FR 1.1.12-fr.3.38
 
 - Moins de saccades : la carrière et les réglages s'enregistrent maintenant une valeur à la fois. Une prise de service, une faute ou la fin d'une intervention pouvait déclencher une dizaine d'écritures dans la même image.
