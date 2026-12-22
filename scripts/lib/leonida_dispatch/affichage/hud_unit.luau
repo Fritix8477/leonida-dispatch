@@ -19,6 +19,9 @@ return function(M: any)
     local BLUE, RED, AMBER, GREY = { 14, 104, 255, 1 }, { 226, 34, 46, 1 }, { 255, 174, 44, 1 }, { 74, 90, 112, 1 }
     local WHITE, SOFT, DIM, INK = { 255, 255, 255, 1 }, { 214, 221, 232, 1 }, { 150, 163, 182, 1 }, { 18, 20, 26, 1 }
     local TONES: { [string]: any } = { blue = BLUE, red = RED, amber = AMBER, grey = GREY }
+    -- military service: olive camouflage blades (m_*) and olive instead of police blue
+    local OLIVE = { 122, 150, 56, 1 }
+    local prime, skin = BLUE, ""
     C.HUD_QUIET_S = 12 -- nothing new for this long on patrol: the blade slides away
     C.HUD_XP_S = 6
     C.HUD_FLASH_HZ = 2.4 -- one LED never flashes faster (photosensitivity: 3 a second is the limit)
@@ -56,7 +59,7 @@ return function(M: any)
         part(x + w + pad - cut_right, cut_right, full - cut_right, full)
     end
     local function tag(x: number, y: number, w: number)
-        stretch("tag", x, y, w, 24, 24)
+        stretch(skin .. "tag", x, y, w, 24, 24)
     end
 
     local function upper(code: number): number
@@ -371,30 +374,30 @@ return function(M: any)
         local beat = math.floor(now * C.HUD_FLASH_HZ * 2)
         if h.tone == "red" then -- both ends to the middle, crossing over
             local out = if left then i - 1 else LEDS - i
-            return if (out // 2 + beat) % 2 == 0 then (if left then BLUE else RED) else nil
-        elseif V.lights_veh ~= nil then
+            return if (out // 2 + beat) % 2 == 0 then (if h.mil then (if (out // 2) % 2 == 0 then AMBER else RED) elseif left then BLUE else RED) else nil
+        elseif V.lights_veh ~= nil and not h.mil then
             return if (beat % 2 == 0) == left then (if left then BLUE else RED) else nil
         end
         -- quiet: two LEDs breathe in the middle, one light runs across every few seconds
         local run = (now % 7) / 1.1 * (LEDS + 2)
         if math.abs(i - run) < 1.1 then
-            return fade(BLUE, 0.95)
+            return fade(prime, 0.95)
         end
-        return if i == LEDS / 2 or i == LEDS / 2 + 1 then fade(BLUE, 0.55 + 0.25 * math.sin(now * 1.6)) else nil
+        return if i == LEDS / 2 or i == LEDS / 2 + 1 then fade(prime, 0.55 + 0.25 * math.sin(now * 1.6)) else nil
     end
 
     local function draw_bar(h: any, x: number, y: number, now: number, xp_t: number, room: number)
         local cell = (BW - 12) / LEDS
-        if room > 40 and (h.tone == "red" or V.lights_veh ~= nil) and h.countdown == nil then -- halo behind the bar
+        if room > 40 and (h.tone == "red" or (V.lights_veh ~= nil and not h.mil)) and h.countdown == nil then -- halo behind the bar
             for side = 1, 2 do
                 local at = if side == 1 then 2 else LEDS - 1
                 if h.tone == "red" or led(h, at, now, xp_t) ~= nil then
-                    piece("glow", x + (if side == 1 then 10 else BW / 2 + 6), y - 24, fade(if side == 1 then BLUE else RED, 0.75),
+                    piece("glow", x + (if side == 1 then 10 else BW / 2 + 6), y - 24, fade(if side == 1 then (if h.mil then AMBER else BLUE) else RED, 0.75),
                         BW / 2 - 16, 64)
                 end
             end
         end
-        piece("bar", x, y)
+        piece(skin .. "bar", x, y)
         for i = 1, LEDS do
             local col = led(h, i, now, xp_t)
             if col ~= nil and (room > 40 or i % 2 == 0) then
@@ -404,12 +407,12 @@ return function(M: any)
     end
 
     local function draw_main(h: any, x: number, y: number, now: number, room: number, quiet_room: boolean)
-        local tone = TONES[h.tone] or BLUE
+        local tone = if h.tone == "blue" then prime else TONES[h.tone] or prime
         local ink = if h.tone == "amber" then INK else WHITE
         local edge = function(at: number): number -- left edge of the blade at this height
             return x + K * (88 - at)
         end
-        piece("main", x, y)
+        piece(skin .. "main", x, y)
         local since = now - look.tile_t
         if since < 0.7 then
             piece("sweep", x + 110 + (BW - 200) * math.clamp(since / 0.7, 0, 1), y, fade(WHITE, 1 - since / 0.7))
@@ -457,13 +460,13 @@ return function(M: any)
     end
 
     local function draw_foot(h: any, x: number, y: number, xp_t: number)
-        piece("foot", x, y)
+        piece(skin .. "foot", x, y)
         local from, to = x + K * 15 + 16, x + BW + K * 15 - 16
         if xp_t < C.HUD_XP_S then
             local gain = if look.gain ~= 0 then string.format("%s%d XP", if look.gain > 0 then "+" else "", look.gain) else h.rank
             write(gain, from, y + 9.5, 11, "small", if look.gain < 0 then AMBER else WHITE)
             write((if h.next_xp ~= nil then string.format("%d / %d XP", h.xp, h.next_xp) else string.format("%d XP", h.xp))
-                .. "  ·  " .. V.money(h.pay or 0) .. "  ·  REP " .. tostring(h.rep or 50), to, y + 9.5, 10, "small", SOFT, "right")
+                .. (if h.mil then "" else "  ·  " .. V.money(h.pay or 0) .. "  ·  REP " .. tostring(h.rep or 50)), to, y + 9.5, 10, "small", SOFT, "right")
             return
         end
         if h.clock ~= nil then
@@ -477,11 +480,11 @@ return function(M: any)
             piece("i_" .. u.icon, to - 17, y + 6.5, SOFT, 17, 17)
             to -= 17 + 9
         end
-        piece("i_shield", from - 2, y + 6.5, if h.tone == "red" then RED else BLUE, 17, 17)
+        piece(if h.mil then "i_jet" else "i_shield", from - 2, y + 6.5, if h.tone == "red" then RED else prime, 17, 17)
         from += 21
-        from += write("UNITE 1-4", from, y + 9.5, 10.5, "small", WHITE) + 9
+        from += write(if h.mil then "FAUCON 1-1" else "UNITE 1-4", from, y + 9.5, 10.5, "small", WHITE) + 9
         if to - from > 60 then
-            piece("tick", from, y + 8, BLUE)
+            piece("tick", from, y + 8, prime)
             write(h.area or "LEONIDA", from + 15, y + 9.5, 10.5, "small", DIM, nil, to - from - 18)
         end
     end
@@ -516,6 +519,7 @@ return function(M: any)
             look.t, look.sum = nil, nil
             return
         end
+        prime, skin = if h.mil then OLIVE else BLUE, if h.mil then "m_" else ""
         local Draw = V.UI.draw
         local now = M.clock_s()
         local dt = math.clamp(now - (look.t or now), 0, 0.1)
@@ -597,7 +601,7 @@ return function(M: any)
     -- for the messages (affichage/notifications.luau)
     V.hud_kit = { ready = ready, piece = piece, stretch = stretch, write = write, measure = measure, prompts = draw_prompts,
         break_lines = break_lines,
-        slope = K, sprites = A.sprites, blue = BLUE, red = RED, amber = AMBER, soft = SOFT, dim = DIM, white = WHITE }
+        slope = K, sprites = A.sprites, blue = BLUE, olive = OLIVE, red = RED, amber = AMBER, soft = SOFT, dim = DIM, white = WHITE }
 
     function V.draw_unit()
         if ready() then

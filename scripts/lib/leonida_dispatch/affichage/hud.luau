@@ -662,6 +662,7 @@ return function(M: any)
                 part("report", V.draw_report_card, 160)
                 part("unit", V.draw_unit, if V.card ~= nil then 300 else 200)
                 part("radar", V.draw_radar_glass, 300)
+                part("military", V.draw_military, 300)
                 part("intro", V.draw_intro, 220)
             end
             V.hud_count_frames += 1

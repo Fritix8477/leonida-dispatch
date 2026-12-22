@@ -24,6 +24,11 @@ KOKORO_VOICES = {
     "zh-CN": {"dispatch": "zf_002", "jason": "zm_010", "lucia": "zf_001", "unit1": "zm_011",
               "unit2": "zm_012", "unit3": "zf_003", "unit4": "zm_014", "unit5": "zm_015"},
 }
+# Military service: hijackers, passenger, thief, skipper... keep one voice each in every language.
+MILITARY_ROLES = {"mil_pd": "unit3", "mil_pc": "unit4", "mil_pa": "unit1", "mil_pf": "unit2", "mil_t1": "unit1", "mil_t2": "unit1",
+                  "mil_t3": "unit1", "mil_t4": "unit1", "mil_t5": "unit1", "mil_t6": "unit4", "mil_t7": "unit4", "mil_t8": "unit2",
+                  "mil_t9": "unit2", "mil_wing": "unit1", "mil_hit": "unit2", "mil_support": "unit2", "mil_extract": "unit2",
+                  "mil_refuel": "unit4", "mil_boats": "unit4", "mil_coast": "unit4", "mil_authorized": "unit4", "mil_duel": "unit4"}
 PIPER_SPEAKERS = {
     "fr": {"jason": ("fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx", 1),
            "lucia": ("fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx", 0)},
@@ -45,7 +50,8 @@ def load_entries(catalog):
                 role = "unit" + clip[4]
                 entries.append((language, role, clip, text))
             else:
-                entries.append((language, "dispatch", clip, text))
+                role = MILITARY_ROLES.get(clip) or MILITARY_ROLES.get(clip[:6], "dispatch")
+                entries.append((language, role, clip, text))
     return entries
 
 

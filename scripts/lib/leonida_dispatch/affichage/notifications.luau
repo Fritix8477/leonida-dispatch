@@ -41,12 +41,37 @@ return function(M: any)
         return "shield", if red then kit.red else kit.blue
     end
 
+    -- military service: its own words, and olive wherever the police cards are blue
+    local MILITARY = {
+        { "ALERTE", "missile", kit.red }, { "MISSION ECHOUEE", "alert", kit.red }, { "MISSION ACCOMPLIE", "star", kit.olive },
+        { "MISSION ANNULEE", "flag", kit.amber }, { "MISSION", "crosshair", kit.amber }, { "PIRATE", "alert", kit.red },
+        { "CABINE", "jet", kit.amber }, { "VOLEUR", "heli", kit.red }, { "ETAT-MAJOR", "star", kit.amber },
+        { "HANGAR", "wrench", kit.olive }, { "ARMEMENT", "missile", kit.amber }, { "AILIER", "jet", kit.olive },
+        { "FAUCON", "jet", kit.olive }, { "RAVITAILLEUR", "fuel", kit.olive }, { "EQUIPE AU SOL", "partner", kit.olive },
+        { "PILOTE", "jet", kit.amber }, { "PASSAGER", "partner", kit.amber }, { "SKIPPER", "boat", kit.amber },
+        { "GARDE-COTES", "boat", kit.olive }, { "OBSERVATEUR", "camera", kit.olive }, { "RENSEIGNEMENT", "camera", kit.olive },
+        { "DELEGATION", "jet", kit.olive }, { "TOUR DE CONTROLE", "radio", kit.olive }, { "CONTROLE AERIEN", "radio", kit.olive },
+        { "AVANCEMENT", "star", kit.olive }, { "MILITAIRE", "jet", kit.olive },
+    }
+    local function look_of(t: any, red: boolean, offer: boolean): (string, any)
+        if not V.mil_on then
+            return kind_of(t.title, red, offer)
+        end
+        for _, k in MILITARY do
+            if string.find(t.title, k[1], 1, true) ~= nil then
+                return k[2], k[3]
+            end
+        end
+        local icon, tone = kind_of(t.title, red, offer)
+        return icon, if tone == kit.blue then kit.olive else tone
+    end
+
     -- everything that does not change while the message is up is worked out once per message and language
     local function layout(t: any, kicker: string?, head: string, red: boolean, note: boolean): any
         local words = table.concat(t.lines, " ") -- translated already
         local offer = kicker ~= nil and t.prompt ~= nil
-        local icon, tone = kind_of(t.title, red, offer)
-        local l: any = { icon = icon, tone = tone, own = true, cap = if note then 11.5 else 13, head_cap = if note then 13 else 18,
+        local icon, tone = look_of(t, red, offer)
+        local l: any = { skin = if V.mil_on then "m_note" else "note", icon = icon, tone = tone, own = true, cap = if note then 11.5 else 13, head_cap = if note then 13 else 18,
             left = 52 + (if note then 13 else 18), lines = {} }
         local widest = if note then 404 else 700
         local room = widest - l.left - K * (26 + LINE * 3) - 26
@@ -92,7 +117,7 @@ return function(M: any)
             y = Draw.height() - 62 - h - (if #list > 0 then 38 else 0) + (1 - a) * 14
         end
         Draw.set_alpha(a)
-        kit.stretch("note" .. rows, x, y, w, 46, 108)
+        kit.stretch(l.skin .. rows, x, y, w, 46, 108)
         -- the coloured end lights up white for a moment, then takes its colour
         local age = M.clock_s() - (t.born or 0)
         local white = math.clamp(1 - age / 0.4, 0, 1) * 0.7

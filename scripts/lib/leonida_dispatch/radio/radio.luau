@@ -11,6 +11,12 @@ return function(M: any)
         dim = { 111, 130, 142, 1 }, cyan = { 126, 223, 236, 1 },
         green = { 126, 219, 164, 1 }, amber = { 255, 202, 111, 1 },
     }
+    local police = palette
+    local military = { -- olive case, amber focus
+        body = { 24, 28, 18, 0.98 }, rim = { 66, 74, 46, 1 }, screen = { 17, 24, 13, 1 }, header = { 40, 50, 28, 1 },
+        row = { 35, 44, 25, 1 }, focus = { 110, 128, 48, 1 }, white = { 248, 250, 240, 1 }, muted = { 188, 198, 160, 1 },
+        dim = { 128, 138, 104, 1 }, cyan = { 255, 190, 84, 1 }, green = { 172, 214, 98, 1 }, amber = { 255, 190, 84, 1 },
+    }
     local categories = {
         central = "CENTRAL ET MISSIONS", citizen = "INTERACTION CITOYEN",
         support = "RENFORTS ET SECOURS", duty = "SERVICE ET EQUIPEMENT",
@@ -19,7 +25,9 @@ return function(M: any)
     }
     local parents = { languages = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
     for id, title in V.central_titles or {} do categories[id] = title end
+    for id, title in V.mil_titles or {} do categories[id] = title end
     for id, parent in V.central_parents or {} do parents[id] = parent end
+    for id, parent in V.mil_parents or {} do parents[id] = parent end
     local transition_allowed = false
     local expected_dialog = false
     local processing_dialog = false
@@ -40,7 +48,19 @@ return function(M: any)
     end
 
     local function own_rows(category: string, s: any): { any }?
-        if category == "root" then
+        if category == "root" and not s.duty then
+            local military = row("Service militaire", "page", "Avion de chasse, helicoptere et missions aeriennes.", true, "military", if s.mil then "ON" else nil)
+            local settings = row("Parametres", "page", "Reglages et raccourcis modifiables.", true, "settings")
+            if s.mil then return { military, settings } end -- a pilot has no use for the police pages
+            return {
+                row("Central et missions", "page", "Appels, statut de l'unite et codes radio.", false, "central"),
+                row("Interaction citoyen", "page", "Controles, suspects, agents et scenes.", false, "citizen"),
+                row("Renforts et secours", "page", "Police, poursuite, secours et depannage.", false, "support"),
+                row("Service et equipement", "page", "Prise de service, vestiaire et garage.", true, "duty"),
+                row("Vehicule", "page", "Gyrophares, sirene et modes lumineux.", false, "vehicle"),
+                settings, military,
+            }
+        elseif category == "root" then
             return {
                 row("Central et missions", "page", "Appels, statut de l'unite et codes radio.", s.duty, "central", if s.offer then "APPEL" else nil),
                 row("Interaction citoyen", "page", "Controles, suspects, agents et scenes.", s.duty, "citizen"),
@@ -113,7 +133,7 @@ return function(M: any)
             return {
                 row(if s.duty then "Quitter le service" else "Prendre son service", "duty",
                     if s.duty then "Terminer la patrouille et consulter le bilan." else "Choisir patrouille classique ou SWAT au poste.",
-                    s.duty or s.station),
+                    s.duty or (s.station and not s.mil)),
                 row("Vestiaire", "locker", "Uniformes, protection, munitions et soins.", s.duty and s.station),
                 row("Armurerie", "armory", "Equiper et personnaliser les armes de service.", s.duty and s.station and not s.in_car),
                 row("Garage de police", "garage", "Choisir un vehicule ou rejoindre le garage.", s.duty and not s.in_car),
@@ -168,6 +188,10 @@ return function(M: any)
     -- the pages above, with the services of radio/central.luau at their end (the advice on top of the first page)
     local function rows_for(category: string, s: any): { any }
         local list = own_rows(category, s)
+        if list == nil and V.mil_rows ~= nil then
+            local mine = V.mil_rows(category, s, row)
+            if mine ~= nil then return mine end
+        end
         if V.central_rows == nil then return list or {} end
         if list == nil then return V.central_rows(category, s, row) or {} end
         V.central_rows(category, s, row, list)
@@ -198,6 +222,7 @@ return function(M: any)
 
     -- the cursor starts on "Central et missions" on duty (the advice is one step up), on "Service" off duty
     local function first_row(state: any): number
+        if state.mil then return 1 end
         if not state.duty then return 4 end
         return if V.central_rows ~= nil then 2 else 1
     end
@@ -332,7 +357,7 @@ return function(M: any)
             rows = p.rows, sel = p.sel, notice = p.notice, language = language, capture = p.capture, offer = p.state.offer,
             entries = visible, detail = detail_lines,
             title = short(translated(p.title or categories[p.category] or "RADIO DE SERVICE"), 33),
-            status = translated(if p.state.duty then (if p.state.swat then "NOOSE / SWAT" else "EN SERVICE") else "HORS SERVICE"),
+            status = translated(if p.state.mil then "SERVICE MILITAIRE" elseif p.state.duty then (if p.state.swat then "NOOSE / SWAT" else "EN SERVICE") else "HORS SERVICE"),
             page = string.format("%02d / %02d", p.sel, count),
         }
         return p.display
@@ -340,15 +365,16 @@ return function(M: any)
 
     local function render(p: any, box: any, text: any, native: boolean)
         local data = layout(p)
+        palette = if p.state.mil then military else police
         box(0, 0, 364, 506, palette.body)
         box(6, 6, 352, 494, palette.rim)
         box(11, 11, 342, 484, palette.body)
         box(26, -24, 16, 29, palette.rim)
         box(304, -12, 30, 17, palette.rim)
         text("LEONIDA DISPATCH", 23, 24, 17, palette.white)
-        text("FRITIX", 275, 24, 13, palette.muted)
+        text(if p.state.mil then "FAUCON" else "FRITIX", 275, 24, 13, palette.muted)
         box(19, 53, 326, 350, palette.screen)
-        text(data.status, 29, 65, 14, if p.state.duty then palette.green else palette.dim)
+        text(data.status, 29, 65, 14, if p.state.duty or p.state.mil then palette.green else palette.dim)
         if p.state.offer then text(translated("APPEL"), 271, 65, 14, palette.amber) end
         text(data.title, 29, 89, 17, palette.white, 305)
         box(29, 114, 306, 1, palette.rim)

@@ -21,7 +21,7 @@ const font = readFileSync(join(root, "docs/assets/fonts/barlow-condensed-700.wof
 
 // --- execute dans la page
 async function paint() {
-    const W = 2048, H = 1280, U = 2, K = 0.21; // K : pente des lames et des lettres
+    const W = 2048, H = 2048, U = 2, K = 0.21; // K : pente des lames et des lettres
     const face = new FontFace("Hud", `url(data:font/woff2;base64,${FONT})`, { weight: "700" });
     document.fonts.add(await face.load());
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -85,6 +85,37 @@ async function paint() {
         });
     }
 
+    // --- service militaire (m_*) : les memes lames, tole olive et camouflage, bande de danger au lieu des hachures
+    let seed = 1;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    function camo(w, h, a, edge, seedling) {
+        seed = seedling;
+        g.save(); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 10; g.shadowOffsetY = 3; blade(0, 0, w, h); g.fillStyle = "rgba(12,15,8,.5)"; g.fill(); g.restore();
+        blade(0, 0, w, h); g.fillStyle = `rgba(37,45,25,${a})`; g.fill();
+        g.save(); blade(0, 0, w, h); g.clip();
+        for (const [color, count, size] of [["rgba(60,72,38,.62)", w * h / 1500, 20], ["rgba(20,25,14,.72)", w * h / 1900, 17], ["rgba(84,74,46,.42)", w * h / 3400, 13]])
+            for (let i = 0; i < Math.max(2, count); i++) { // taches allongees, bord irregulier
+                const x = rnd() * w, y = rnd() * h, n = 9, r = size * (.5 + rnd() * .8), pts = [];
+                for (let k = 0; k < n; k++) { const t = k / n * 6.283, q = r * (.55 + rnd() * .6); pts.push([x + Math.cos(t) * q * 1.7, y + Math.sin(t) * q * .62]); }
+                g.beginPath(); g.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+                pts.forEach((p, k) => { const o = pts[(k + 1) % n]; g.quadraticCurveTo(p[0], p[1], (p[0] + o[0]) / 2, (p[1] + o[1]) / 2); });
+                g.fillStyle = color; g.fill();
+            }
+        blade(0, 0, w, h); g.fillStyle = lin(0, 0, 0, h, [0, "rgba(10,13,6,.30)"], [1, "rgba(6,8,4,.62)"]); g.fill(); // le texte reste lisible
+        if (edge) for (let i = 0; i < 6; i++) { blade(w - 98 + i * 15, 0, 7 + K * h, h); g.fillStyle = `rgba(214,178,74,${.02 + i * .012})`; g.fill(); }
+        g.fillStyle = "rgba(220,232,176,.28)"; g.fillRect(0, 0, w, 1);
+        g.restore();
+    }
+    sprite("m_bar", BW + K * BAR_H, BAR_H, 8, false, () => {
+        camo(BW + K * BAR_H, BAR_H, .97, false, 11);
+        for (let i = 0; i < LED_N; i++) { const s = (BW - 12) / LED_N; blade(6 + i * s + K * 4, 4, s - 3 + K * LED_H, LED_H); g.fillStyle = i % 2 ? "rgba(16,20,10,.95)" : "rgba(26,32,16,.95)"; g.fill(); }
+    });
+    sprite("m_main", BW + K * 88, 88, 8, false, () => camo(BW + K * 88, 88, .95, true, 23));
+    sprite("m_foot", BW + K * 30, 30, 8, false, () => camo(BW + K * 30, 30, .94, false, 37));
+    sprite("m_tag", 80, 34, 8, false, () => camo(80, 34, .94, false, 41));
+    sprite("m_gauge", 280, 46, 8, false, () => camo(280, 46, .92, false, 53));
+    for (const k of [5, 4, 3, 2, 1]) sprite("m_note" + k, 236, NOTE_H(k), 8, false, () => camo(236, NOTE_H(k), .95, true, 60 + k));
+
     // --- pieces blanches, colorees dans le jeu
     const step = (BW - 12) / LED_N;
     sprite("led", step - 3 + K * LED_H, LED_H, 2, true, () => {
@@ -138,6 +169,19 @@ async function paint() {
     icon("wrench", () => { g.lineWidth = 3.6; g.beginPath(); g.moveTo(4, 16); g.lineTo(11.6, 8.4); g.stroke(); g.beginPath(); g.arc(13.6, 6.4, 5, 0, 7); g.fill(); cut(() => { g.lineCap = "butt"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(13.4, 6.6); g.lineTo(20, 0); g.stroke(); }); });
     icon("gun", () => F("M1.4 5h16.2l1 1.2v3.2h-7.2l-.8 2.4a1.4 1.4 0 0 1-1.3.9H7.2l-1.1 4.5H2l1.7-7.4H1.4zM8.2 9.4l-.5 1.8h1.2l.6-1.8z"));
     icon("star", () => F("M10 1.2l2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L10 14.8l-5.5 3.1 1.3-6.1L1.2 7.6l6.2-.7z"));
+
+    // service militaire
+    icon("jet", () => F("M10 .8c.9 1 1.3 2.6 1.3 4.4v2.2l7.2 5.4v1.9l-7.2-1.8-.3 3.2 2.6 1.8v1.3L10 18.4l-3.6.8v-1.3L9 16.1l-.3-3.2-7.2 1.8v-1.9l7.2-5.4V5.2C8.7 3.4 9.1 1.8 10 .8z"));
+    icon("missile", () => { g.translate(10, 10); g.rotate(Math.PI / 4); F("M0-10.4c1.5 1.6 2 3.2 2 5V5l3 3v2.4L1.6 9.2H-1.6L-5 10.4V8l3-3v-10.4c0-1.8.5-3.4 2-5z"); });
+    icon("bomb", () => { g.translate(10, 10); g.rotate(-Math.PI / 5); F("M-3.2-9.4h6.4L2-6.2C4-4.6 4.7-2 4.7 1c0 4-2 7-4.7 9-2.7-2-4.7-5-4.7-9 0-3 .7-5.6 2.7-7.200zM-3.9-1.400v1.500h7.800v-1.500z"); });
+    icon("flare", () => { g.lineWidth = 1.9; for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4, r = i % 2 ? 6.6 : 8.6; g.beginPath(); g.moveTo(10 + Math.cos(t) * 4.2, 10 + Math.sin(t) * 4.2); g.lineTo(10 + Math.cos(t) * r, 10 + Math.sin(t) * r); g.stroke(); } g.beginPath(); g.arc(10, 10, 2.6, 0, 7); g.fill(); });
+    icon("tank", () => { F("M6 5h6.600l1 1.200H19.400v1.700h-5.500L13.6 9.600H5zM2.6 10.400h14.200l2 2.2-1.8 3.600a1.5 1.5 0 0 1-1.3.8H4.200a1.5 1.5 0 0 1-1.3-.8L1 12.600z"); cut(() => { for (const x of [5, 8.4, 11.8, 15.2]) { g.beginPath(); g.arc(x, 14, 1.1, 0, 7); g.fill(); } }); });
+    icon("truck", () => { F("M1 4.600h10.400v9.600H1zM12.4 7.200h3.800l2.8 3.400v3.600h-6.600zM13.7 8.500v2.300h3.500l-1.7-2.300z"); for (const x of [5, 15]) { cut(() => { g.beginPath(); g.arc(x, 14.8, 3.1, 0, 7); g.fill(); }); g.beginPath(); g.arc(x, 14.8, 2.1, 0, 7); g.fill(); } });
+    icon("boat", () => { F("M7.4 3.600h3.200l1 2.600h2.600l1.2 3.400h3.400l-2.6 5H3.600L1 9.600h5.200z"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(1.4, 17.4); g.quadraticCurveTo(4, 15.6, 6.4, 17.4); g.quadraticCurveTo(9, 19, 11.4, 17.4); g.quadraticCurveTo(14, 15.6, 18.6, 17.4); g.stroke(); });
+    icon("camera", () => F("M7 3.400h6l1.3 2.200H18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3.700zM10 7.200a4 4 0 1 0 .01 0zM10 9a2.2 2.2 0 1 1-.01 0z"));
+    icon("fuel", () => { F("M3 2.400a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v14.800h1v1.500H2v-1.500h1zM5 3.600v4h5v-4z"); g.lineWidth = 1.7; g.beginPath(); g.moveTo(12, 10.4); g.lineTo(14, 10.4); g.lineTo(14, 14.4); g.quadraticCurveTo(15.6, 16.4, 17, 14.4); g.lineTo(17, 7.6); g.lineTo(14.6, 4.8); g.stroke(); });
+    icon("parachute", () => { F("M10 1.200c5 0 8.6 3 8.8 7-1.4-1.1-3-1.1-4.4 0-1.3-1.1-3-1.1-4.4 0-1.4-1.1-3.1-1.1-4.4 0-1.4-1.1-3-1.1-4.4 0 .2-4 3.8-7 8.8-7z"); g.lineWidth = 1.1; for (const x of [1.6, 7, 13, 18.4]) { g.beginPath(); g.moveTo(x, 8.4); g.lineTo(10, 15); g.stroke(); } g.fillRect(7.8, 14.4, 4.4, 4.4); });
+    icon("crosshair", () => { g.lineWidth = 1.9; g.beginPath(); g.arc(10, 10, 6, 0, 7); g.stroke(); for (const [x, y] of [[10, 0], [10, 14.4], [0, 10], [14.4, 10]]) x === 10 ? g.fillRect(9.1, y + .6, 1.8, 5) : g.fillRect(x + .6, 9.1, 5, 1.8); g.beginPath(); g.arc(10, 10, 1.4, 0, 7); g.fill(); });
 
     // --- lettres. big et small : capitales penchees ; body : texte droit
     const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,:;!?'\"%&()+-/#$*@_=<>[]|\u00b7\u2022\u2026\u2019\u2013\u2014\u00b0\u00ab\u00bb\u20ac\u00a1\u00bf"

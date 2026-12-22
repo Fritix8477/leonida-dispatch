@@ -36,6 +36,10 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $mod "lib") -Force | Out-Null
     Copy-Item (Join-Path $root "scripts\*.luau") $mod
     Copy-Item (Join-Path $root "scripts\lib\leonida_dispatch") (Join-Path $mod "lib") -Recurse
+    # les tests marques "@sans-script-principal" simulent de longues missions : les modules seuls, vingt fois plus vite
+    $alone = Join-Path $tmp "modules"
+    New-Item -ItemType Directory -Path (Join-Path $alone "lib") -Force | Out-Null
+    Copy-Item (Join-Path $mod "lib\leonida_dispatch") (Join-Path $alone "lib") -Recurse
 
     # --- tests, un processus par fichier
     $tests = @(Get-ChildItem (Join-Path $root "tests") -Filter "*.test.luau" | Where-Object { $_.Name -like "*$Filtre*" })
@@ -49,7 +53,8 @@ try {
             New-Item -ItemType Directory -Path $dir | Out-Null
             Copy-Item -LiteralPath $t.FullName $dir
             $log = Join-Path $dir "sortie.txt"
-            $arguments = '"{0}" --tests "{1}" --lib "{2}" --natives "{3}"' -f $mod, $dir, (Join-Path $Vise "scripts\lib"), $natives
+            $where = if (Select-String -LiteralPath $t.FullName -Pattern "@sans-script-principal" -SimpleMatch -Quiet) { $alone } else { $mod }
+            $arguments = '"{0}" --tests "{1}" --lib "{2}" --natives "{3}" --seconds 300' -f $where, $dir, (Join-Path $Vise "scripts\lib"), $natives
             $p = Start-Process $runner -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
             $null = $p.Handle # sans cela, Windows PowerShell perd le code de sortie
             $running += [pscustomobject]@{ Name = $t.Name; Process = $p; Log = $log }

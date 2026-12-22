@@ -50,6 +50,10 @@ return function(M: any)
         log("uniform on duty is on: 'become a station officer' switched off")
     end
     V.dress = nil -- the outfit being loaded: { coll, req, waited, what }
+    -- NOOSE and military pilot: the donor's complete outfit, not a mix with the player's own clothes
+    local function whole_outfit(): boolean
+        return V.duty_mode == "swat" or V.mil_on == true
+    end
     -- the department uniforms of the locker: the officer model per sex (kit_asset in Library\library\Uniform-items.csv)
     C.UNIFORMS = {
         { name = "Key Lento Patrol",
@@ -209,6 +213,10 @@ return function(M: any)
             m = "0x9840711075AE2DD8" }, -- vise-validate: model-hash
         { name = "Highway Patrol", -- reported by a player (NPC Inspector), no female model known yet
             m = "0xCA1803977EEBCB17" }, -- vise-validate: model-hash
+        -- military service only: V.mil_on looks it up as the last entry
+        { name = "Pilote militaire", swat_only = true,
+            m = "0x6CDD53B4F85A54FC", -- vise-validate: model-hash
+            f = "0x6CDD53B4F85A54FC" }, -- vise-validate: model-hash
     }
     V.law_models = {}
     for _, uniform in C.UNIFORMS do
@@ -244,7 +252,7 @@ return function(M: any)
         { id = "reapply", text = "Reequiper la tenue", info = "Remet la tenue NOOSE selectionnee, casque et masque inclus." },
     }
     function V.uniform_rows(): { any }
-        return if V.duty_mode == "swat" then swat_shop else C.SHOP
+        return if whole_outfit() then swat_shop else C.SHOP
     end
     V.pieces = store.get("uniform_pieces") or {} -- row id -> department number, 0 = left off
     V.fetch = nil :: any -- { need, n, sex, colls, model, x, y, waited, ped } officers being copied
@@ -311,7 +319,7 @@ return function(M: any)
 
     -- starts loading a collection onto the player; what = "uniform" | "own"
     function V.outfit_put_on(coll: number, what: string): boolean
-        if what == "uniform" and V.vest_item ~= nil and V.duty_mode ~= "swat" then
+        if what == "uniform" and V.vest_item ~= nil and not whole_outfit() then
             add_vest(coll)
         end
         local ok, taken = pcall(vise.native.call, "VISE::_LOAD_OUTFIT_COLLECTION", "i32->b", coll)
@@ -366,6 +374,7 @@ return function(M: any)
     end
 
     local function base_dept(sex: string): number
+        if V.mil_on then return #C.UNIFORMS end -- the pilot, last in the list
         if V.duty_mode == "swat" then return V.swat_uniform_pick end
         return if model_of(V.uniform_pick, sex) ~= nil then V.uniform_pick else 1
     end
@@ -451,12 +460,12 @@ return function(M: any)
     local function make_look(me: string): boolean
         local sex = sex_of(me)
         local need = { base_dept(sex) }
-        for _, dept in (if V.duty_mode == "swat" then {} else V.pieces) do
+        for _, dept in (if whole_outfit() then {} else V.pieces) do
             if dept > 0 and model_of(dept, sex) ~= nil and table.find(need, dept) == nil then
                 table.insert(need, dept)
             end
         end
-        local j = { need = need, n = 1, sex = sex, colls = {}, swat = V.duty_mode == "swat" }
+        local j = { need = need, n = 1, sex = sex, colls = {}, swat = whole_outfit() }
         if not fetch_next(me, j) then
             return false
         end
@@ -585,14 +594,14 @@ return function(M: any)
         if id == "full" then
             return C.UNIFORMS[base_dept("m")].name
         end
-        if id == "reapply" and V.duty_mode == "swat" then return "Reequiper" end
+        if id == "reapply" and whole_outfit() then return "Reequiper" end
         local dept = V.pieces[id]
         return if dept == nil then "Standard" elseif dept == 0 then "Aucun" else C.UNIFORMS[dept].name
     end
 
     -- uniform shop: the next (dir 1) or previous (-1) choice of a row, shown at once, put on by the tick
     function V.change_piece(me: string, row: any, dir: number)
-        if V.duty_mode == "swat" then
+        if whole_outfit() then
             if V.uniform_off or V.story_ped ~= nil then
                 hint("UNIFORME", "Vous ne pouvez pas changer de tenue pour le moment.", 3)
                 return
@@ -651,7 +660,7 @@ return function(M: any)
     end
 
     local function apply_look(me: string)
-        local swat = V.duty_mode == "swat"
+        local swat = whole_outfit()
         if V.uniform_off or V.story_ped ~= nil or (not swat and V.morph_enabled) or not M.on_duty() then
             return
         end
@@ -669,7 +678,7 @@ return function(M: any)
     end
 
     function V.wear_uniform(me: string)
-        local swat = V.duty_mode == "swat"
+        local swat = whole_outfit()
         if (not swat and not V.uniform_enabled) or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
             return
         end
@@ -768,7 +777,7 @@ return function(M: any)
         update_fetch(me, dt)
         update_head(dt)
         -- A tactical uniform must never be rebuilt by copying the protagonist's inventory vest.
-        if V.duty_mode == "swat" then
+        if whole_outfit() then
             V.vest_item, V.vest_want = nil, false
         end
         -- bought on duty: the current look again, this time with the vest
@@ -842,7 +851,7 @@ return function(M: any)
             end
             if d.what == "uniform" then
                 V.uniform_worn = true
-                hint("UNIFORME", if V.duty_mode == "swat" then "Tenue NOOSE equipee." else "Uniforme equipe.", 3)
+                hint("UNIFORME", if V.mil_on then "Combinaison de pilote equipee." elseif V.duty_mode == "swat" then "Tenue NOOSE equipee." else "Uniforme equipe.", 3)
             else
                 V.uniform_worn = false
                 V.outfit_release(V.own_coll) -- only after the ped is dressed

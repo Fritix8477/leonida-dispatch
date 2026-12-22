@@ -2246,7 +2246,7 @@ require("leonida_dispatch/carriere/modify")({ C = C, V = V, log = log, hint = hi
     screen = function() return V.screen_w, V.screen_h end })
 
 -- Uniform on duty and the police settings (ignore flags): lib/leonida_dispatch/carriere/uniform.luau
-require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty end })
+require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty or V.mil_on end })
 
 
 local function set_duty(me: string, on: boolean)
@@ -2386,6 +2386,10 @@ function V.at_station(me: string): boolean
 end
 
 local function toggle_duty(me: string, mode: string?)
+    if V.mil_on then -- one duty at a time; the key that ends a shift ends this one
+        V.mil_action("mil_duty", nil, me)
+        return
+    end
     if not on_duty and clock_s < V.suspended_until then
         hint("AFFAIRES INTERNES", string.format("Vous etes suspendu pour un autre %d s.",
             math.ceil(V.suspended_until - clock_s)), 5)
@@ -3159,6 +3163,11 @@ require("leonida_dispatch/radio/central")({ C = C, V = V, log = log, hint = hint
     point_blip = function(p: any) return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW }) end,
     clock = function() return clock_s end, on_duty = function() return on_duty end, stop = function() return stop end, offer = function() return offer end,
     stations = function() return stations end, station_name = station_name })
+-- Military service (jets and helicopters at Mile Zero Air Station), a duty of its own: lib/leonida_dispatch/militaire/service.luau
+require("leonida_dispatch/militaire/service")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead, pos = pos,
+    speed = speed, rand = rand, rand_int = rand_int, pick = pick, vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles, banner = banner,
+    follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
+    on_duty = function() return on_duty end, show_hud = function() return show_hud end })
 -- Unified police radio: all actions use the existing gameplay state and requests.
 require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = GameUI,
     vehicle_of = vehicle_of, valid = valid, distance = dist_between,
@@ -3177,7 +3186,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             elseif not in_car and V.cop_near ~= nil then "Parler a l'agent"
             else "Faire ranger le vehicule"
         return {
-            duty = on_duty, swat = V.duty_mode == "swat", suspended = clock_s < V.suspended_until,
+            duty = on_duty, mil = V.mil_on, swat = V.duty_mode == "swat", suspended = clock_s < V.suspended_until,
             station = me ~= nil and near_station(me), in_car = in_car,
             offer = offer ~= nil, offer_title = if offer ~= nil then offer.title else nil,
             busy = s ~= nil or V.search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil,
@@ -3190,6 +3199,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         }
     end,
     action = function(id: string, value: any, me: string): string?
+        if string.sub(id, 1, 4) == "mil_" then return V.mil_action(id, value, me) end
         local mine, note = V.central_action(id, value, me)
         if mine then return note end
         if id=="roadblock" or id=="roadblock_clear" or id=="air" or id=="dismiss_units" or id=="availability" or id=="read_transmission" then return V.extra_radio_action(id,value,me)
@@ -3289,7 +3299,7 @@ local function update_hud(me: string)
     -- the patrol box only shows during a shift
     if not on_duty then
         hud_lines = {}
-        V.hud = nil
+        V.hud = if V.mil_on then V.mil_hud(me) else nil
         return
     end
     local lines = {}
@@ -3577,6 +3587,13 @@ V.tick_body = function(dt: number)
     if not menu_busy and (radio_key or radio_pad) then
         V.radio_request = true
         V.radio_request_pad = radio_pad
+    elseif not menu_busy and V.mil_on then -- the pilot's keys instead of the police ones
+        V.mil_keys()
+        V.up_held(false)
+        if key_hud() then
+            show_hud = not show_hud
+            V.store.set("show_hud", show_hud)
+        end
     elseif not menu_busy then
         if key_duty() then want_duty = true end
         local plain_left = on_duty and not vise.input.pad_is_down("LB")
@@ -3639,7 +3656,7 @@ V.tick_body = function(dt: number)
         local _, d = nearest_station(me)
         V.station_near, V.station_check_t = d <= 110 and #stations > 0, 0.25
     end
-    V.keep_station_area(me, V.station_near == true, on_duty, step)
+    V.keep_station_area(me, V.station_near == true or V.mil_on, on_duty or V.mil_on, step)
     V.update_teleport(me, step) -- works on and off duty (the menu click is handled here)
     V.update_group(me, step) -- the partner (or the F4 test officer) in the player's ped group
 
@@ -3713,7 +3730,8 @@ V.tick_body = function(dt: number)
     if not started then
         started = true
         log("first tick: sweep blips")
-        V.sweep_blips(V.same_session())
+        V.mil_same_game = V.same_session()
+        V.sweep_blips(V.mil_same_game)
         log("first tick: screen size")
         read_screen_size()
         log("first tick: station labels")
@@ -3743,6 +3761,7 @@ V.tick_body = function(dt: number)
         else
             V.store.remove("work") -- a new game: the people of the last one are gone
         end
+        V.mil_ready = true -- the military handler may start
     end
 
     if V.want_screen_read then
@@ -4215,7 +4234,8 @@ V.tick_body = function(dt: number)
             V.calm_timer = 1.5
             V.calm_cops(me)
         end
-        if want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
+        if V.mil_on then V.test = nil
+        elseif want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
             V.test = nil
             hint("PATROUILLE", "Vous n'etes pas en service. Prenez d'abord votre service (" .. ctl("duty") .. ").", 4)
         end
@@ -4310,11 +4330,15 @@ do
         end
     end)
 end
+-- the military service, with its own step budget
+vise.on_tick(function(dt: number)
+    V.mil_tick(dt)
+end)
 -- the save file: one write at a time, and as few as possible while shots are fired or a car is chased
 vise.on_tick(function(dt: number)
     local fight = V.shootout ~= nil and V.shootout.phase == "fight"
     local stage = if stop ~= nil then stop.stage else nil
-    V.store.busy = fight or stage == "pursuit" or stage == "armed_fight" or stage == "armed_run"
+    V.store.busy = fight or (V.mil_on and #V.mil.W.threats > 0) or stage == "pursuit" or stage == "armed_fight" or stage == "armed_run"
     V.store.tick(dt)
 end)
 -- Patrol car shop: its own handler and step budget (a patrol car has ~150 parts to read and compare).
@@ -4423,6 +4447,7 @@ end)
 -- ---------------------------------------------------------------------------
 
 local function cleanup(reason: string?)
+    pcall(V.mil_unload, reason)
     V.drop_command_prompt()
     V.drop_officers()
     if reason == "reload" then
