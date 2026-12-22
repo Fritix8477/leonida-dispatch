@@ -110,13 +110,13 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 
 | Fichier | Rôle |
 | --- | --- |
-| `catalogue` | Base, appareils, grades, lieux et liste des 18 missions : le premier fichier à ouvrir pour régler quelque chose |
+| `catalogue` | Base, points de service et de garage, appareils, grades, lieux et liste des 18 missions : le premier fichier à ouvrir pour régler quelque chose |
 | `service` | Prise et fin de service, hangar, ailier, propositions, touches, pages de la radio, HUD |
 | `missions` | Déroulement de chaque mission |
 | `dialogues` | Négociations par radio : caractères des pirates, réponses, score |
 | `acteurs` | Création, vol et nettoyage des avions, bateaux et véhicules |
-| `armement` | Accrochage, missiles, bombes, leurres, missiles adverses |
-| `affichage` | Repères de cibles, point d'impact, instruments, panneau de réponses |
+| `armement` | Cadre sur la cible, détection des tirs du jeu qui portent, leurres, missiles adverses |
+| `affichage` | Repères de cibles, instruments, panneau de réponses |
 
 ### `garage/` : les véhicules
 

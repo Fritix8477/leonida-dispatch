@@ -5,7 +5,7 @@ T.test("militaire: prise et fin de service a la radio, sans melange avec la poli
     T.fake("CAMERA::IS_SCREEN_FADED_IN", "b", true)
     T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
     T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
-    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -7170, -6800, 4.1)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -6974.585, -6601.077, 3.103)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
     local function pad(key: string, n: number?)
         for _ = 1, n or 1 do

@@ -2,15 +2,14 @@
 -- Un service a part, sans lien avec la patrouille et le SWAT : on est policier ou militaire, jamais les deux.
 -- Ce module tient le service (prise, fin, protection, tenue), l'appareil, l'ailier, les propositions de mission, la carriere,
 -- les touches, la radio et le HUD. Il tourne dans son propre vise.on_tick : une erreur ici ne touche pas la police.
---   catalogue    donnees         acteurs    creation et vol        armement   missiles, bombes, leurres
+--   catalogue    donnees         acteurs    creation et vol        armement   tirs qui portent, leurres
 --   dialogues    negociations    missions   deroulement            affichage  reperes et reponses a l'ecran
 return function(M: any)
     local C: any, V: any, call, valid, pos, log, hint = M.C, M.V, M.call, M.valid, M.pos, M.log, M.hint
     local store = V.store
     local K = require("leonida_dispatch/militaire/catalogue")
 
-    C.CONTROLS.mil_fire = { "Alt+T", "RB + D-pad Right" }
-    C.CONTROLS.mil_bomb = { "Alt+B", "RB + D-pad Down" }
+    C.CONTROLS.mil_flare = { "Alt+B", "RB + D-pad Down" }
     C.CONTROLS.mil_1 = { "1", "D-pad Left" }
     C.CONTROLS.mil_2 = { "2", "D-pad Up" }
     C.CONTROLS.mil_3 = { "3", "D-pad Right" }
@@ -108,6 +107,68 @@ return function(M: any)
         return base_dist(me) <= K.BASE.r
     end
 
+    -- ---------------------------------------------------------------------------
+    -- Les deux points de la base : prise de service et garage. Sur la carte, sur place et avec un bouton, comme la police.
+    -- ---------------------------------------------------------------------------
+    local DUTY_R, SAFE_R = 30, 250 -- rayon de prise de service ; rayon ou l'on peut venir sans etre pris pour un intrus
+    local function point_dist(me: string, p: any): number
+        local x, y, z = pos(me)
+        if x == nil then return math.huge end
+        return math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2 + (z - p.z) ^ 2)
+    end
+    function V.mil_at_duty(me: string): boolean
+        return point_dist(me, K.DUTY) <= DUTY_R
+    end
+    function V.mil_area(me: string): boolean -- le script principal y protege le joueur, comme autour d'un commissariat
+        return point_dist(me, K.DUTY) <= SAFE_R
+    end
+    local places: { any } = {
+        { at = K.DUTY, icon = "military_station", label = "BASE", x = K.DUTY.x, y = K.DUTY.y, z = K.DUTY.z, press = function() S.want.duty = true end,
+            text = function(): string? return if V.mil_on then "QUITTER LE SERVICE" elseif M.on_duty() then nil else "PRENDRE SON SERVICE" end },
+        { at = K.GARAGE, icon = "hangar", label = "GARAGE", x = K.GARAGE.x, y = K.GARAGE.y, z = K.GARAGE.z, press = function() V.open_radio("mil_craft") end,
+            text = function(): string? return if V.mil_on then "GARAGE MILITAIRE" else nil end },
+    }
+    V.mil_places = places -- markers.luau en dessine les icones
+    local places_t, places_check = 0, 0
+    local function drop_prompt(p: any)
+        if p.prompt ~= nil then M.remove_prompt(p.prompt); p.prompt = nil end
+    end
+    local function update_places(me: string, dt: number)
+        places_t -= dt
+        places_check -= dt
+        if places_t > 0 then return end
+        places_t = 0.25
+        local check = places_check <= 0
+        if check then places_check = 10 end
+        local lang = if V.locale ~= nil then V.locale.current() else nil
+        for _, p in places do
+            if check then -- une sauvegarde chargee peut effacer les reperes de la carte
+                local ok, bx = false, nil
+                if p.blip ~= nil then ok, bx = call("MAP::GET_BLIP_COORDS", "i32->v3", p.blip) end
+                if not ok or type(bx) ~= "number" or math.abs(bx - p.x) > 5 then
+                    if p.blip ~= nil then M.GameUI.remove_blip(p.blip) end
+                    p.blip = M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = p.icon })
+                end
+            end
+            local d = point_dist(me, p.at)
+            local text = p.text()
+            if text == nil or d > 60 or V.panel ~= nil or M.vehicle_of(me) ~= nil then
+                drop_prompt(p)
+            else
+                if p.lang ~= lang or p.shown ~= text or (p.prompt ~= nil and not p.prompt:exists()) then drop_prompt(p) end
+                if p.prompt == nil then
+                    p.lang, p.shown = lang, text
+                    p.prompt = M.GameUI.prompt_at(p.x, p.y, p.z, text, function()
+                        if V.panel == nil and not V.radio_active() then p.press() end
+                    end)
+                end
+            end
+        end
+        if V.route ~= nil and point_dist(me, K.DUTY) < 45 and math.abs(V.route.x - K.DUTY.x) + math.abs(V.route.y - K.DUTY.y) < 5 then
+            V.clear_route() -- arrive
+        end
+    end
+
     -- les gardes de la base tirent sur tout intrus : ceux qui sont pres du pilote restent tranquilles
     local calmed: { [string]: boolean } = {}
     local function calm_guards(me: string)
@@ -137,8 +198,8 @@ return function(M: any)
     -- Prise et fin de service
     -- ---------------------------------------------------------------------------
     local function begin(me: string, resumed: boolean?)
+        V.leave_station_protection(me) -- rend d'abord la vraie limite d'etoiles, pour noter la bonne
         local ok, cap = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
-        V.leave_station_protection(me)
         if store.get("mil_cap") == nil then
             store.set("mil_cap", if ok and type(cap) == "number" and cap > 0 then cap else 5)
         end
@@ -190,16 +251,16 @@ return function(M: any)
             V.mil_end(me)
         elseif M.on_duty() then
             hint("SERVICE MILITAIRE", "Quittez d'abord votre service de police.")
-        elseif base_dist(me) > K.BASE.r then
+        elseif not V.mil_at_duty(me) then
             hint("SERVICE MILITAIRE", "Le service se prend a la base Mile Zero Air Station. Elle est indiquee sur votre GPS.")
-            V.set_route(K.BASE.x, K.BASE.y, K.BASE.z)
+            V.set_route(K.DUTY.x, K.DUTY.y, K.DUTY.z)
         else
             begin(me)
         end
     end
 
     -- ---------------------------------------------------------------------------
-    -- Appareil : une place plate et libre pres du joueur, cherchee deux essais par image
+    -- Appareil : une place plate et libre devant le garage (ou pres du joueur s'il en est loin), deux essais par image
     -- ---------------------------------------------------------------------------
     local function flat_ground(x: number, y: number, z: number, r: number): number?
         local mid = V.ground_z(x, y, z + 3)
@@ -215,10 +276,14 @@ return function(M: any)
         local s = S.spot
         local x, y, z = pos(me)
         if x == nil then return end
+        local front = math.pi / 2 -- angle du premier essai
+        local garage = point_dist(me, K.GARAGE) < 120
+        if garage then x, y, z, front = K.GARAGE.x, K.GARAGE.y, K.GARAGE.z, K.GARAGE.h + math.pi / 2 end
         for _ = 1, 2 do
             s.i += 1
             if s.i > 24 then break end
-            local a = (s.i - 1) * 0.785 + (if s.i > 8 then 0.39 else 0)
+            local n = (s.i - 1) % 8 -- devant d'abord, puis de chaque cote
+            local a = front + (if n % 2 == 1 then 1 else -1) * math.ceil(n / 2) * 0.785 + (if s.i > 8 then 0.39 else 0)
             local d = s.craft.r + (if s.i <= 8 then 14 elseif s.i <= 16 then 28 else 44)
             local cx, cy = x + math.cos(a) * d, y + math.sin(a) * d
             local gz = flat_ground(cx, cy, z, s.craft.r)
@@ -234,10 +299,11 @@ return function(M: any)
                 if ok and seen == false then clear = false end -- derriere un mur ou un hangar
             end
             if clear then
-                -- le nez vers la plus longue bande plate
-                local best, best_n = 0, -1
+                -- le nez vers la plus longue bande plate, dans l'axe du garage si elle convient
+                local first = if garage then K.GARAGE.h else 0
+                local best, best_n = first, -1
                 for k = 0, 7 do
-                    local h = k * 0.785
+                    local h = A.angle(first + k * 0.785)
                     local n = 0
                     for _, ahead in { 30, 70, 120 } do
                         local g = V.ground_z(cx - math.sin(h) * ahead, cy + math.cos(h) * ahead, (gz :: number) + 3)
@@ -290,6 +356,7 @@ return function(M: any)
         end
         S.seen_veh, S.plane = veh, nil
         if veh == nil then return end
+        if S.own ~= nil and S.own.h == veh then A.unblip(S.own) end -- a bord : son repere quitte la carte
         local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
         local craft = if ok then K.craft_of_model(model) else nil
         if craft == nil then return end
@@ -305,7 +372,7 @@ return function(M: any)
     local function service_stop(me: string, dt: number)
         local craft = W.craft
         if S.plane == nil or craft == nil or S.up > 5 or M.speed(S.plane) > 1.5 or base_dist(me) > K.BASE.r + 300
-            or (W.missiles >= craft.missiles and W.bombs >= craft.bombs and W.flares >= craft.flares and W.hull >= 100) then
+            or (W.flares >= craft.flares and W.hull >= 100) then
             S.pit = 0
             return
         end
@@ -352,9 +419,9 @@ return function(M: any)
 
     local function shuttle(me: string): string?
         if S.plane ~= nil then return "Indisponible en vol." end
-        if base_dist(me) <= K.BASE.r then return "Vous etes deja a la base." end
+        if point_dist(me, K.DUTY) < 100 then return "Vous etes deja a la base." end
         if M.on_duty() then return "Quittez d'abord votre service de police." end
-        if not V.jump(M.vehicle_of(me) or me, K.SHUTTLE.x, K.SHUTTLE.y, K.SHUTTLE.z) then return "Plugin leonida_rs.asi indisponible. Relancez le jeu." end
+        if not V.jump(M.vehicle_of(me) or me, K.DUTY.x, K.DUTY.y, K.DUTY.z + 0.2) then return "Plugin leonida_rs.asi indisponible. Relancez le jeu." end
         if not V.mil_on then begin(me) end -- sans service, la base ouvre le feu : l'accreditation part avec la navette
         return "La navette vous depose a la base."
     end
@@ -457,8 +524,7 @@ return function(M: any)
     -- ---------------------------------------------------------------------------
     local function fits(def: any): boolean
         return W.craft ~= nil and S.plane ~= nil and (def.craft == "any" or def.craft == W.craft.kind)
-            and not (def.id == "strike" and W.craft.bombs == 0)
-            and not (W.craft.missiles == 0 and def.family ~= "vol" and def.family ~= "sauvetage" and def.id ~= "coast")
+            and not (not W.armed and def.family ~= "vol" and def.family ~= "sauvetage" and def.id ~= "coast")
     end
 
     function S.choose(): any
@@ -546,8 +612,7 @@ return function(M: any)
         end
         if V.bind_hit("accept") or with_lb("DPAD_RIGHT") then w.accept = true end
         if V.bind_hit("decline") or V.bind_hit("finish") or with_lb("DPAD_LEFT") then w.stop = true end
-        if V.bind_hit("transport") or with_rb("DPAD_RIGHT") then w.fire = true end
-        if V.bind_hit("backup") or with_rb("DPAD_DOWN") then w.bomb = true end
+        if V.bind_hit("backup") or with_rb("DPAD_DOWN") then w.flare = true end
         if V.bind_hit("duty") then w.duty = true end
     end
 
@@ -577,14 +642,8 @@ return function(M: any)
                 end
             end
         end
-        if S.plane ~= nil then
-            local say: string? = nil
-            if w.fire then
-                say = if X.cur ~= nil and X.cur.def.family == "ligne" and X.cur.phase ~= "assault" then "Tir interdit : attendez l'ordre." else W.fire(S.plane)
-            end
-            if w.bomb then
-                say = if #W.threats > 0 or W.craft.bombs == 0 then W.flare() else W.bomb(S.plane)
-            end
+        if w.flare and S.plane ~= nil and #W.threats > 0 then
+            local say = W.flare()
             if say ~= nil then hint("ARMEMENT", say, 3) end
         end
     end
@@ -600,13 +659,14 @@ return function(M: any)
         if V.mil_titles[category] == nil then return nil end
         local me = V.tick_me
         local near = me ~= nil and V.mil_near_base(me)
+        local far = me == nil or point_dist(me, K.DUTY) >= 100
         local on = V.mil_on
         if category == "military" then
             if not on then
                 return {
-                    row("Prendre le service militaire", "mil_duty", if near then "Devenir pilote de la base Mile Zero." else "Rendez-vous d'abord a la base Mile Zero.",
-                        near and not M.on_duty()),
-                    row("Navette vers la base", "mil_shuttle", "Prise de service et transport immediat a la base.", not M.on_duty() and not near),
+                    row("Prendre le service militaire", "mil_duty", if me ~= nil and V.mil_at_duty(me) then "Devenir pilote de la base Mile Zero." else "Rendez-vous d'abord a la base Mile Zero.",
+                        me ~= nil and V.mil_at_duty(me) and not M.on_duty()),
+                    row("Navette vers la base", "mil_shuttle", "Prise de service et transport immediat a la base.", not M.on_duty() and far),
                     row("Itineraire vers la base", "mil_route", "Afficher la base Mile Zero sur le GPS.", true),
                     row("Dossier du pilote", "page", "Grade, missions et cibles detruites.", true, "mil_record"),
                 }
@@ -626,7 +686,7 @@ return function(M: any)
                 S.plane ~= nil and S.up > 60 or S.wing ~= nil))
             table.insert(list, row("Missions automatiques", "mil_auto", "Recevoir des missions pendant le vol.", true, nil, if V.mil_auto then "ON" else "OFF"))
             table.insert(list, row("Dossier du pilote", "page", "Grade, missions et cibles detruites.", true, "mil_record"))
-            table.insert(list, row("Navette vers la base", "mil_shuttle", "Transport immediat a la base.", S.plane == nil and not near))
+            table.insert(list, row("Navette vers la base", "mil_shuttle", "Transport immediat a la base.", S.plane == nil and far))
             table.insert(list, row("Itineraire vers la base", "mil_route", "Afficher la base Mile Zero sur le GPS.", true))
             table.insert(list, row("Quitter le service militaire", "mil_duty", "Rendre l'appareil et reprendre vos vetements.", S.plane == nil or S.up <= 15))
             return list
@@ -677,7 +737,7 @@ return function(M: any)
         elseif id == "mil_reply" then w.reply = value
         elseif id == "mil_plane" then return order_craft(me, value)
         elseif id == "mil_route" then
-            V.set_route(K.BASE.x, K.BASE.y, K.BASE.z)
+            V.set_route(K.DUTY.x, K.DUTY.y, K.DUTY.z)
             return "Base Mile Zero indiquee sur le GPS."
         elseif id == "mil_shuttle" then return shuttle(me)
         elseif id == "mil_wing" then return call_wing()
@@ -702,7 +762,7 @@ return function(M: any)
     function V.mil_hud(_me: string): any
         if D.open() ~= nil and not V.own_ui_ready() then return nil end -- sans notre rendu, le jeu n'a pas la place pour les deux
         local rank, next_xp = K.rank(S.xp)
-        local h: any = { mil = true, head = "BASE MILE ZERO", status = "Choisissez un appareil a la radio", code = "BASE", code_name = "AU SOL", tone = "blue",
+        local h: any = { mil = true, head = "BASE MILE ZERO", status = "Choisissez un appareil au garage ou a la radio", code = "BASE", code_name = "AU SOL", tone = "blue",
             step = 0, units = {}, prisoners = 0, xp = S.xp, next_xp = next_xp, rank = rank, pay = S.stats.done or 0, rep = S.stats.kills or 0,
             area = string.upper(K.BASE.name), prompt = { key = "radio", label = "Ouvrir la radio" } }
         local cur, o = X.cur, S.offer
@@ -710,8 +770,6 @@ return function(M: any)
             if n > 0 then table.insert(h.units, { icon = icon, n = n }) end
         end
         if S.plane ~= nil then
-            unit("missile", W.missiles)
-            unit("bomb", W.bombs)
             unit("flare", W.flares)
         end
         unit("jet", if S.wing ~= nil then 1 else 0)
@@ -752,11 +810,7 @@ return function(M: any)
         if S.plane ~= nil then
             if #W.threats > 0 then
                 h.code, h.code_name, h.tone = "MSL", "MISSILE", "red"
-                h.prompt, h.prompt2 = { key = "mil_bomb", label = "Leurres" }, nil
-            elseif cur ~= nil and W.points ~= nil and W.bombs > 0 then
-                h.prompt2 = { key = "mil_bomb", label = "Larguer une bombe" }
-            elseif W.lock ~= nil and cur ~= nil and cur.alert ~= nil then
-                h.prompt2 = { key = "mil_fire", label = if W.lock.on then "Tirer un missile" else "Accrochage..." }
+                h.prompt, h.prompt2 = { key = "mil_flare", label = "Leurres" }, nil
             end
         end
         local ok_h, hour = call("CLOCK::GET_CLOCK_HOURS", "->i32")
@@ -786,8 +840,14 @@ return function(M: any)
                 end
             end
         end
+        update_places(me, dt)
         if not V.mil_on then
             if next(S.want) ~= nil then run_keys(me) end
+            slow -= dt
+            if slow <= 0 then -- venir a pied ou en voiture jusqu'au point de service sans etre pris pour un intrus
+                slow = 1
+                if V.mil_area(me) then calm_guards(me) elseif next(calmed) ~= nil then release_guards() end
+            end
             if #A.late > 0 or #A.list > 0 then A.update(me, dt) end -- les derniers retardataires
             return
         end
@@ -854,6 +914,10 @@ return function(M: any)
         A.clear()
         A.save()
         release_guards()
+        for _, p in places do
+            drop_prompt(p)
+            if p.blip ~= nil then M.GameUI.remove_blip(p.blip); p.blip = nil end
+        end
         if V.mil_on and reason ~= "reload" then V.mil_end(V.tick_me, true) end
     end
 end

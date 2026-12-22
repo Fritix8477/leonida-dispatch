@@ -246,7 +246,7 @@ return function(M: any): any
 
     local function update_station_icons(me: string, dt: number)
         V.icon_log_accum += dt
-        if not M.show_icons() or #stations == 0 then
+        if not M.show_icons() then
             V.icon_draws = {}
             return
         end
@@ -256,7 +256,7 @@ return function(M: any): any
             return
         end
         local draws: { IconDraw } = {}
-        for _, s in stations do
+        local function add(s: any, image: string, name: string)
             local d = dist(x :: number, y :: number, z :: number, s.x, s.y, s.z)
             if d >= C.ICON_MIN_M and d <= C.ICON_MAX_M then
                 local ok, on = pcall(vise.native.call, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b",
@@ -275,15 +275,25 @@ return function(M: any): any
                             x = sx * V.screen_w,
                             y = sy * V.screen_h,
                             size = ICON_NEAR_PX + (ICON_FAR_PX - ICON_NEAR_PX) * t,
-                            image = if s.kind == "sheriff" then "leonida_dispatch/sheriff_station.png" else "leonida_dispatch/police_station.png",
+                            image = image,
                             label = label,
                             fx = sx,
                             fy = sy,
-                            klabel = (if s.kind == "sheriff" then "SHERIFF  ·  " else "POLICE  ·  ") .. string.upper(label),
+                            klabel = name .. "  ·  " .. string.upper(label),
                         })
                     end
                 end
             end
+        end
+        for _, s in stations do
+            if s.kind == "sheriff" then
+                add(s, "leonida_dispatch/sheriff_station.png", "SHERIFF")
+            else
+                add(s, "leonida_dispatch/police_station.png", "POLICE")
+            end
+        end
+        for _, p in V.mil_places or {} do
+            if p.text() ~= nil then add(p, "leonida_dispatch/" .. p.icon .. ".png", p.label) end
         end
         V.icon_draws = draws
     end

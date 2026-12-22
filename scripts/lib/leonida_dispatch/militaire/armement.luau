@@ -1,26 +1,28 @@
--- Leonida Dispatch, service militaire : l'armement de l'appareil du joueur et les menaces.
---   missile guide  accroche la cible devant le nez, puis la poursuit (stock limite, vise au radar du mod)
---   bombe          tombe selon la vitesse et l'altitude ; le point d'impact est affiche avant le largage
---   leurres        trompent un missile qui approche ; un virage serre peut suffire
--- Les armes propres au jeu (canon, missiles du LAZER) marchent en plus : un acteur detruit compte, peu importe avec quoi.
+-- Leonida Dispatch, service militaire : ce que touchent les armes de l'appareil, et les menaces.
+-- Les tirs sont ceux du jeu (canon et missiles du LAZER et des helicopteres). Le mod ne tire pas : il regarde ce qui est touche.
+--   missile du jeu   suivi jusqu'a la cible ;            explosion  tout pres d'une cible ;
+--   degats           la sante de la cible baisse ;       canon      rafale tenue sur la cible (elle peut etre trop loin
+--                                                                   pour que le jeu calcule ses impacts)
+--   leurres          trompent un missile qui approche ; un virage serre peut suffire
 return function(M: any)
     local V: any, call, valid, pos, log = M.V, M.call, M.valid, M.pos, M.log
     local A = M.A
-    local W: any = { missiles = 0, bombs = 0, flares = 0, shots = {}, drops = {}, threats = {}, hull = 100, lock = nil, floor = 0 }
+    local W: any = { flares = 0, shots = {}, threats = {}, hull = 100, lock = nil, armed = false, booms = {}, rockets = {} }
     local sqrt, max, min = math.sqrt, math.max, math.min
-    local G = 9.81
-    local ROCKET, SHELL = 38, 40 -- numeros d'explosion du jeu (GTA VI)
+    local ROCKET = 38 -- numero d'explosion du jeu (GTA VI)
 
     function W.arm(craft: any)
-        W.craft = craft
-        W.missiles, W.bombs, W.flares, W.hull = craft.missiles, craft.bombs, craft.flares, 100
+        W.craft, W.armed = craft, craft.armed == true
+        W.flares, W.hull = craft.flares, 100
     end
 
     function W.calm() -- entre deux missions et en fin de service
-        W.shots, W.drops, W.threats, W.lock, W.points, W.on_impact, W.floor = {}, {}, {}, nil, nil, nil, 0
+        W.shots, W.threats, W.rockets, W.lock, W.points, W.on_impact, W.pulse = {}, {}, {}, nil, nil, nil, nil
     end
 
     function W.boom(me: string?, x: number, y: number, z: number, tag: number, damage: number, shake: number)
+        table.insert(W.booms, { x = x, y = y, z = z, t = M.clock() }) -- pour ne pas prendre nos effets pour un tir du joueur
+        if #W.booms > 8 then table.remove(W.booms, 1) end
         if me ~= nil and damage > 0
             and call("FIRE::ADD_OWNED_EXPLOSION", "h,v3,i32,f32,b,b,f32->", me, x, y, z, tag, damage, true, false, shake) then
             return
@@ -39,8 +41,9 @@ return function(M: any)
         return t.x, t.y, t.z
     end
 
-    -- un acteur touche par une arme du mod
+    -- un acteur perd de la resistance ; a zero il est detruit
     function W.hit(me: string?, e: any, force: number)
+        e.hit_at, e.seen, e.loss, e.gun = M.clock(), nil, 0, 0
         e.hp = (e.hp or 1) - force
         if e.hp > 0 then
             call("VEHICLE::SET_VEHICLE_ENGINE_HEALTH", "h,f32->", e.h, 220.0) -- il fume, il vole encore
@@ -52,7 +55,7 @@ return function(M: any)
     end
 
     -- ---------------------------------------------------------------------------
-    -- Accrochage
+    -- Cadre sur la cible : rouge quand elle est bien dans l'axe
     -- ---------------------------------------------------------------------------
     local function candidates(): { any }
         local out = {}
@@ -66,11 +69,11 @@ return function(M: any)
     end
     W.targets = candidates
 
-    local function update_lock(me: string, plane: string, dt: number)
-        if W.missiles <= 0 then W.lock = nil; return end
+    local function update_lock(plane: string, dt: number)
         local x, y, z = pos(plane)
         local ok, fx, fy, fz = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", plane)
-        if x == nil or not ok or type(fx) ~= "number" then W.lock = nil; return end
+        if x == nil or not ok or type(fx) ~= "number" then W.lock, W.nose = nil, nil; return end
+        W.nose = { x = x, y = y, z = z, fx = fx, fy = fy, fz = fz }
         local heli = W.craft ~= nil and W.craft.kind == "heli"
         local range, cone = if heli then 1300 else 1900, if heli then 0.80 else 0.86
         local best, score, best_d = nil, -math.huge, 0
@@ -98,23 +101,210 @@ return function(M: any)
         end
     end
 
-    -- rend la phrase a afficher, ou nil quand le tir est parti
-    function W.fire(plane: string): string?
-        if W.missiles <= 0 then return "Plus de missiles. Rearmez-vous a la base." end
-        local l = W.lock
-        if l == nil then return "Aucune cible devant l'appareil." end
-        if not l.on then return "Accrochage en cours. Gardez la cible devant vous." end
-        if M.clock() - (W.fired or -9) < 0.7 then return nil end
-        local x, y, z = pos(plane)
-        if x == nil then return nil end
-        W.fired = M.clock()
-        W.missiles -= 1
-        table.insert(W.shots, { t = l.t, x = x, y = y, z = z - 1.5, v = max(M.speed(plane) + 190, 300), age = 0,
-            miss = M.rand() < (l.t.evade or 0) })
-        log("military: missile fired at " .. tostring(l.t.label or "point"))
+    -- ---------------------------------------------------------------------------
+    -- Les tirs du joueur
+    -- ---------------------------------------------------------------------------
+    -- tout ce qu'un tir peut toucher : cibles, mais aussi l'avion de ligne, qu'il ne fallait pas viser
+    local function in_range(): { any }
+        local out = {}
+        for _, e in A.list do
+            if not e.dead and e.owner ~= "wing" and e.owner ~= "craft" then table.insert(out, e) end
+        end
+        for _, p in W.points or {} do
+            if not p.done then table.insert(out, p) end
+        end
+        return out
+    end
+
+    local function touch(me: string, t: any, how: string)
+        local now = M.clock()
+        if t.cool ~= nil and now < t.cool then return end
+        t.cool, t.hurt, t.hit_at = now + 0.8, true, now
+        log("military: hit on " .. tostring(t.label or "target") .. " (" .. how .. ")")
+        if t.h == nil then
+            if W.on_impact ~= nil then W.on_impact(t.x, t.y, t.z) end
+        elseif t.hostile or t.target then
+            W.hit(me, t, 1)
+        end
+    end
+    W.touch = touch
+
+    function W.recent(seconds: number): boolean -- le joueur vient-il de tirer ?
+        return W.fired_at ~= nil and M.clock() - W.fired_at < seconds
+    end
+
+    -- distance entre un point et le segment a-b
+    local function gap(px: number, py: number, pz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number
+        local dx, dy, dz = bx - ax, by - ay, bz - az
+        local n = dx * dx + dy * dy + dz * dz
+        local k = if n > 0.01 then math.clamp(((px - ax) * dx + (py - ay) * dy + (pz - az) * dz) / n, 0, 1) else 0
+        return sqrt((ax + dx * k - px) ^ 2 + (ay + dy * k - py) ^ 2 + (az + dz * k - pz) ^ 2)
+    end
+
+    -- missiles du jeu : suivis un par un
+    local function update_rockets(me: string, list: { any })
+        local ok, h = call("WEAPON::_GET_PROJECTILE_LAUNCHED_BY_PED", "h->h", me)
+        if ok and type(h) == "string" and valid(h) then
+            local new = #W.rockets < 6
+            for _, r in W.rockets do
+                if r.h == h then new = false end
+            end
+            local x, y, z = pos(h)
+            if new and x ~= nil then
+                if not W.rocket_seen then log("military: following the game's own missiles") end
+                W.rocket_seen, W.fired_at = true, M.clock()
+                table.insert(W.rockets, { h = h, x = x, y = y, z = z, near = math.huge })
+            end
+        end
+        for i = #W.rockets, 1, -1 do
+            local r = W.rockets[i]
+            local x, y, z = nil, nil, nil
+            if valid(r.h) then x, y, z = pos(r.h) end
+            local gone = x == nil
+            local done = gone
+            for _, t in list do
+                local tx, ty, tz = where(t)
+                if tx ~= nil then
+                    if gone then -- disparu : il a explose la ou il allait
+                        if r.t == t and r.near < 70 then touch(me, t, "missile"); break end
+                    else
+                        local d = gap(tx, ty, tz, r.x, r.y, r.z, x, y, z)
+                        if d < r.near then r.near, r.t = d, t end
+                        if d < 16 then touch(me, t, "missile"); done = true; break end
+                    end
+                end
+            end
+            if done then table.remove(W.rockets, i) else r.x, r.y, r.z = x, y, z end
+        end
+    end
+
+    -- canon : la ligne de tir passe-t-elle par la cible, ou un peu devant elle ?
+    local function aimed(t: any): boolean
+        local n = W.nose
+        local tx, ty, tz = where(t)
+        if n == nil or tx == nil then return false end
+        local d = sqrt((tx - n.x) ^ 2 + (ty - n.y) ^ 2 + (tz - n.z) ^ 2)
+        if d > 1200 then return false end
+        local vx, vy, vz = 0, 0, 0
+        if t.fly ~= nil then
+            vx, vy, vz = -math.sin(t.fly.h) * t.fly.v, math.cos(t.fly.h) * t.fly.v, t.fly.vz
+        end
+        for _, lead in { 0, d / 1600, d / 800 } do
+            local x, y, z = tx + vx * lead, ty + vy * lead, tz + vz * lead
+            if gap(x, y, z, n.x, n.y, n.z, n.x + n.fx * 1300, n.y + n.fy * 1300, n.z + n.fz * 1300) < 7 + d * 0.012 then return true end
+        end
+        return false
+    end
+
+    -- le jeu ne signale pas forcement les armes d'un appareil comme un tir du pilote : la commande de tir compte aussi
+    local ATTACK = { 0xE61EDB7C, 0x1D71D7AA, 0xF4330038 } -- INPUT_VEH_PLANE_ATTACK, INPUT_VEH_FLY_ATTACK, INPUT_VEH_ATTACK
+    local function firing(me: string, aboard: boolean): string?
+        local ok, yes = call("PED::IS_PED_SHOOTING", "h->b", me)
+        if ok and yes == true then return "shots" end
+        if not aboard or not W.armed or V.panel ~= nil then return nil end
+        for _, h in ATTACK do
+            local ok_c, down = call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, h)
+            if ok_c and down == true then return string.format("control 0x%08X", h) end
+        end
         return nil
     end
 
+    local function update_fire(me: string, list: { any }, dt: number, aboard: boolean)
+        local now = M.clock()
+        local how = firing(me, aboard)
+        if how ~= nil then
+            if W.fire_seen ~= how then
+                W.fire_seen = how
+                log("military: player's fire seen by " .. how)
+            end
+            if W.gun_at == nil or now - W.gun_at > 0.5 then W.pulse = { t = now, lock = if W.lock ~= nil and W.lock.on then W.lock.t else nil } end
+            W.gun_at, W.fired_at, W.armed = now, now, true
+        end
+        if W.gun_at ~= nil and now - W.gun_at < 0.15 then
+            for _, t in list do
+                -- un appareil a ne pas viser : seul un tir confirme par le jeu l'accuse, pas la simple commande
+                if (t.h == nil or t.hostile or t.target or W.fire_seen == "shots") and aimed(t) then
+                    t.gun = (t.gun or 0) + dt
+                    if t.gun > 0.6 then
+                        t.gun = 0
+                        touch(me, t, "cannon")
+                    end
+                end
+            end
+        end
+        -- un tir bref sur une cible encadree en rouge, trop loin pour que le jeu calcule l'impact : un missile, on l'emmene
+        local p = W.pulse
+        if p ~= nil and now - p.t > 0.4 then
+            W.pulse = nil
+            if W.gun_at - p.t < 0.2 and not W.rocket_seen and p.lock ~= nil and p.lock.fly ~= nil and p.lock.fly.coords
+                and A.alive(p.lock) and W.nose ~= nil then
+                table.insert(W.shots, { t = p.lock, x = W.nose.x, y = W.nose.y, z = W.nose.z - 1.5, v = 330, age = 0, quiet = true })
+            end
+        end
+    end
+
+    -- explosions et degats
+    local function ours(x: number, y: number, z: number): boolean -- un de nos effets ?
+        local now = M.clock()
+        for _, b in W.booms do
+            if now - b.t < 3 and (b.x - x) ^ 2 + (b.y - y) ^ 2 + (b.z - z) ^ 2 < 70 ^ 2 then return true end
+        end
+        return false
+    end
+
+    local READ = { { "ENTITY::GET_ENTITY_HEALTH", "h->i32" }, { "VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32" },
+        { "VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32" }, { "VEHICLE::GET_VEHICLE_PETROL_TANK_HEALTH", "h->f32" } }
+    local function lost_health(e: any): number -- points perdus depuis la derniere lecture, sur 1000
+        local seen = e.seen
+        local now: { number }, worst = {}, 0
+        for i, r in READ do
+            if e.is_ped and i > 1 then break end
+            local ok, v = call(r[1], r[2], e.h)
+            now[i] = if ok and type(v) == "number" then v else 0
+            if i == 1 and e.full == nil then e.full = max(now[1], 1) end
+            if seen ~= nil and seen[i] ~= nil then
+                worst = max(worst, (seen[i] - now[i]) * (if i == 1 then 1000 / e.full else 1))
+            end
+        end
+        e.seen = now
+        return worst
+    end
+
+    local function by_player(e: any, me: string, plane: string?): boolean
+        for _, by in { me, plane or me } do
+            local ok, yes = call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", e.h, by, true, false)
+            if ok and yes == true then return true end
+        end
+        return false
+    end
+
+    local function update_damage(me: string, plane: string?, list: { any })
+        for _, t in list do
+            local x, y, z = where(t)
+            if x ~= nil then
+                local r = if t.h == nil then 24 elseif t.air then 22 else 12
+                local ok, yes = call("FIRE::IS_EXPLOSION_IN_SPHERE", "i32,v3,f32->b", -1, x, y, z, r)
+                local blast = ok and yes == true and not ours(x, y, z)
+                if blast and not t.blast then touch(me, t, "explosion") end
+                t.blast = blast
+                if t.h ~= nil and not t.dead then
+                    local loss = lost_health(t)
+                    if t.cool ~= nil and M.clock() < t.cool then loss = 0 end -- le meme coup, deja compte
+                    if loss > 1 then
+                        if W.recent(8) or by_player(t, me, plane) or (not W.fire_seen and W.lock ~= nil and W.lock.t == t) then
+                            t.loss, t.hurt = (t.loss or 0) + loss, true
+                            if t.loss >= 180 then touch(me, t, "damage") end
+                        elseif not t.noted then
+                            t.noted = true
+                            log(string.format("military: %s lost %.0f health, not from the player", tostring(t.label), loss))
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- missiles menes par le mod : ceux de l'ailier, et ceux du joueur vers une cible hors de la simulation
     local function update_shots(me: string, dt: number)
         for i = #W.shots, 1, -1 do
             local s = W.shots[i]
@@ -125,17 +315,15 @@ return function(M: any)
                 local dx, dy, dz = (tx :: number) - s.x, ty - s.y, tz - s.z
                 local d = sqrt(dx * dx + dy * dy + dz * dz)
                 local step = s.v * dt
-                s.d = d
                 if s.miss and d < 90 then
                     W.boom(nil, s.x, s.y, s.z, ROCKET, 0, 0)
-                    M.tell("ARMEMENT", "Missile leurre par la cible. Retentez votre chance.")
                     over = true
                 elseif d <= step + 8 then
                     W.boom(me, tx :: number, ty, tz, ROCKET, 1.0, 0.4)
-                    if s.t.h ~= nil then
+                    if s.quiet then
+                        touch(me, s.t, "far missile")
+                    elseif s.t.h ~= nil then
                         W.hit(me, s.t, 1)
-                    elseif W.on_impact ~= nil then
-                        W.on_impact(tx :: number, ty, tz)
                     end
                     over = true
                 else
@@ -145,74 +333,6 @@ return function(M: any)
                 end
             end
             if over then table.remove(W.shots, i) end
-        end
-    end
-
-    -- ---------------------------------------------------------------------------
-    -- Bombes
-    -- ---------------------------------------------------------------------------
-    local function velocity(plane: string): (number, number, number)
-        local ok, x, y, z = call("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", plane, 0)
-        if ok and type(x) == "number" then return x, y, z end
-        return 0, 0, 0
-    end
-
-    -- ou tomberait une bombe lachee maintenant
-    function W.impact_point(plane: string): (number?, number, number)
-        local x, y, z = pos(plane)
-        if x == nil then return nil, 0, 0 end
-        local h = z - 2 - W.floor
-        if h < 15 then return nil, 0, 0 end
-        local vx, vy, vz = velocity(plane)
-        local t = (vz + sqrt(vz * vz + 2 * G * h)) / G
-        return x + vx * t, y + vy * t, W.floor
-    end
-
-    function W.bomb(plane: string): string?
-        if W.bombs <= 0 then return "Plus de bombes. Rearmez-vous a la base." end
-        if M.clock() - (W.dropped or -9) < 0.3 then return nil end
-        local x, y, z = pos(plane)
-        if x == nil then return nil end
-        if z - W.floor < 40 then return "Trop bas pour larguer. Prenez de l'altitude." end
-        W.dropped = M.clock()
-        W.bombs -= 1
-        local vx, vy, vz = velocity(plane)
-        table.insert(W.drops, { x = x, y = y, z = z - 2, vx = vx, vy = vy, vz = vz, poll = 0, g = W.floor, age = 0 })
-        log("military: bomb released")
-        return nil
-    end
-
-    local function burst(me: string, x: number, y: number, z: number)
-        W.boom(me, x, y, z + 0.5, SHELL, 1.0, 0.6)
-        W.boom(me, x + 6, y + 3, z + 0.5, ROCKET, 1.0, 0)
-        W.boom(me, x - 5, y - 5, z + 0.5, ROCKET, 1.0, 0)
-        for _, e in A.list do
-            if e.hostile and not e.dead then
-                local ex, ey, ez = pos(e.h)
-                if ex ~= nil and (ex - x) ^ 2 + (ey - y) ^ 2 + (ez - z) ^ 2 < 30 ^ 2 then W.hit(me, e, 3) end
-            end
-        end
-        if W.on_impact ~= nil then W.on_impact(x, y, z) end
-    end
-
-    local function update_drops(me: string, dt: number)
-        for i = #W.drops, 1, -1 do
-            local b = W.drops[i]
-            b.age += dt
-            b.vz -= G * dt
-            b.x += b.vx * dt
-            b.y += b.vy * dt
-            b.z += b.vz * dt
-            b.poll -= dt
-            if b.poll <= 0 then
-                b.poll = 0.12
-                local g = V.ground_z(b.x, b.y, b.z)
-                b.g = if g ~= nil then g else W.floor
-            end
-            if b.z <= b.g + 0.5 or b.age > 25 then
-                table.remove(W.drops, i)
-                if b.age <= 25 then burst(me, b.x, b.y, max(b.g, b.z)) end
-            end
         end
     end
 
@@ -287,27 +407,30 @@ return function(M: any)
     end
 
     -- plane = l'appareil dont le joueur tient les commandes
+    local poll = 0
     function W.update(me: string, plane: string?, dt: number)
         if plane ~= nil then
-            update_lock(me, plane, dt)
+            update_lock(plane, dt)
         else
-            W.lock = nil
+            W.lock, W.nose = nil, nil
+        end
+        local list = in_range()
+        if #list > 0 and (plane ~= nil or W.recent(10)) then
+            update_rockets(me, list)
+            update_fire(me, list, dt, plane ~= nil)
+            poll -= dt
+            if poll <= 0 then
+                poll = 0.1
+                update_damage(me, plane, list)
+            end
         end
         update_shots(me, dt)
-        update_drops(me, dt)
         update_threats(me, plane, dt)
     end
 
     -- le joueur (ou son appareil) a-t-il touche cet acteur ?
     function W.shot_at(e: any, me: string, plane: string?): boolean
-        for _, s in W.shots do
-            if s.t == e and (s.d or 999) < 60 then return true end
-        end
-        for _, by in { me, plane or me } do
-            local ok, yes = call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", e.h, by, true, false)
-            if ok and yes == true then return true end
-        end
-        return false
+        return e.hurt == true or by_player(e, me, plane)
     end
 
     return W

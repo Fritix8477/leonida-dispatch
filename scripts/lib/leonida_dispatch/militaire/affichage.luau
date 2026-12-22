@@ -1,6 +1,6 @@
 -- Leonida Dispatch, service militaire : ce qui se dessine par-dessus le vol.
---   cadres sur les cibles (losange qui se ferme pendant l'accrochage), point d'impact des bombes, missiles, objectif ;
---   vitesse, altitude, coque et armes en bas ; les trois reponses radio.
+--   cadres sur les cibles (rouges quand elles sont dans l'axe, « TOUCHE » quand un tir porte), missiles, objectif ;
+--   vitesse, altitude, coque et leurres en bas ; les trois reponses radio.
 -- compute() tourne avec la logique et range des positions a l'ecran ; draw() ne fait que dessiner.
 return function(M: any)
     local C: any, V: any, call, pos = M.C, M.V, M.call, M.pos
@@ -20,7 +20,7 @@ return function(M: any)
         return nil, 0
     end
 
-    local FIRST: { [string]: number } = { threat = 1, impact = 2, foe = 3, point = 4, friend = 5, goal = 6 }
+    local FIRST: { [string]: number } = { threat = 1, foe = 3, point = 4, friend = 5, goal = 6 }
     function F.compute(me: string, plane: string?, dt: number)
         F.flash = math.max(0, F.flash - dt * 2.5)
         local marks = {}
@@ -49,12 +49,13 @@ return function(M: any)
         local lock = W.lock
         local shown = 0
         for _, e in A.list do
-            if not e.dead and shown < 6 and (e.hostile or (cur ~= nil and cur.goal ~= nil and cur.goal.e == e) or e.owner == "wing") then
+            local alive = not e.dead or (e.hit_at ~= nil and M.clock() - e.hit_at < 1.2) -- detruit : le cadre reste un instant, « TOUCHE »
+            if alive and shown < 6 and (e.hostile or (cur ~= nil and cur.goal ~= nil and cur.goal.e == e) or e.owner == "wing") then
                 local x, y, z = pos(e.h)
                 if x ~= nil then
                     shown += 1
                     add(if e.hostile then "foe" elseif e.owner == "wing" then "wing" else "friend", x, y, z, {
-                        edge_ok = e.owner ~= "wing", lock = if lock ~= nil and lock.t == e then (if lock.on then 2 else 1) else 0,
+                        edge_ok = e.owner ~= "wing", hit = e.hit_at, lock = if lock ~= nil and lock.t == e then (if lock.on then 2 else 1) else 0,
                     })
                 end
             end
@@ -68,14 +69,11 @@ return function(M: any)
             local g = cur.goal
             if g ~= nil and g.e == nil then add("goal", g.x, g.y, g.z + 12, { edge_ok = true }) end
         end
-        for _, s in W.shots do add("missile", s.x, s.y, s.z) end
-        for _, b in W.drops do add("bomb", b.x, b.y, b.z) end
+        for _, s in W.shots do
+            if not s.quiet then add("missile", s.x, s.y, s.z) end
+        end
         for _, t in W.threats do
             if not t.lost then add("threat", t.x, t.y, t.z, { edge_ok = true }) end
-        end
-        if plane ~= nil and W.bombs > 0 and (cur == nil or W.points ~= nil) and M.up() > 60 then
-            local x, y, z = W.impact_point(plane)
-            if x ~= nil then add("impact", x, y, z) end
         end
         table.sort(marks, function(a, b) return (FIRST[a.kind] or 9) < (FIRST[b.kind] or 9) end) -- la place peut manquer
         F.marks = marks
@@ -109,11 +107,8 @@ return function(M: any)
         for _, m in F.marks do
             if Draw.count() > 300 then return end -- le HUD et les messages passent d'abord
             local x, y = m.x * W0, m.y * H0
-            if m.kind == "missile" or m.kind == "bomb" then
-                Draw.shape("circle", x - 5, y - 5, 10, 10, if m.kind == "bomb" then WHITE else AMBER)
-            elseif m.kind == "impact" then
-                corners(x, y, 17, WHITE)
-                Draw.shape("circle", x - 3.5, y - 3.5, 7, 7, RED)
+            if m.kind == "missile" then
+                Draw.shape("circle", x - 5, y - 5, 10, 10, AMBER)
             elseif m.kind == "threat" then
                 if now % 0.5 < 0.32 then -- deux clignotements par seconde au plus
                     Draw.shape("tri_down", x - 15, y - 28, 30, 27, RED)
@@ -131,12 +126,16 @@ return function(M: any)
                 local r = math.clamp(5000 / math.max(m.d, 60), 18, 40)
                 if lock == 1 then r += 10 * (1 - (now * 1.6) % 1) end
                 corners(x, y, r, col)
+                if m.hit ~= nil and now - m.hit < 1.2 then
+                    corners(x, y, r + 7, WHITE)
+                    put("TOUCHE", x, y - r - 24, 12, RED, "center")
+                end
                 put(m.dist, x, y + r + 6, 11, if lock == 2 then RED else WHITE, "center")
             end
         end
     end
 
-    -- vitesse, altitude, coque ; missiles, bombes, leurres
+    -- vitesse, altitude, coque, leurres
     local function draw_gauges()
         local g = F.gauges
         if g == nil or D.open() ~= nil or not M.show_hud() then return end
@@ -154,15 +153,9 @@ return function(M: any)
         put(string.format("%d FT", math.floor(g.z * 3.281 / 20 + 0.5) * 20), x + 140, cy, 13, if g.up < 60 then AMBER else WHITE)
         put(string.format("COQUE %d %%", g.hull), x + 250, cy, 13, if g.hull < 50 then RED else OLIVE)
         local at = x + w - 34
-        for _, s in { { "flare", W.flares }, { "bomb", W.bombs }, { "missile", W.missiles } } do
-            if s[1] ~= "bomb" or (W.craft ~= nil and W.craft.bombs > 0) then
-                put(tostring(s[2]), at, cy, 13, if s[2] == 0 then RED else WHITE, "right")
-                at -= 24
-                if V.hud_kit ~= nil and V.hud_kit.ready() and V.hud_kit.sprites["i_" .. s[1]] ~= nil then
-                    V.hud_kit.piece("i_" .. s[1], at - 16, cy - 3, OLIVE, 18, 18)
-                end
-                at -= 30
-            end
+        put(tostring(W.flares), at, cy, 13, if W.flares == 0 then RED else WHITE, "right")
+        if V.hud_kit ~= nil and V.hud_kit.ready() and V.hud_kit.sprites.i_flare ~= nil then
+            V.hud_kit.piece("i_flare", at - 40, cy - 3, OLIVE, 18, 18)
         end
     end
 

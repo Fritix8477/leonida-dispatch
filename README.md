@@ -68,7 +68,8 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 
 À la base **Mile Zero Air Station**, devenez pilote : un service séparé de la police, avec son HUD, ses grades et ses missions.
 
-- Avion de chasse et quatre hélicoptères, avec missiles guidés, bombes et leurres.
+- Avion de chasse et quatre hélicoptères, avec leurs propres armes et des leurres. Le mod reconnaît les cibles que vous détruisez.
+- Deux points à la base : prise de service et garage militaire, indiqués sur la carte.
 - 18 missions variées : avion de ligne détourné, frappe aérienne, blindés volés, duel aérien, escorte, sauvetage en mer…
 - Négociation par radio avec les pirates de l'air. Bien menée, elle sauve l'avion. Sinon, l'ordre de tir tombe.
 
@@ -139,8 +140,8 @@ En service militaire, les mêmes boutons servent au pilote :
 | Action | Manette | Clavier |
 | --- | --- | --- |
 | Accepter / refuser une mission | Croix droite / LB + croix gauche | Alt + Y / Alt + N |
-| Tirer un missile guidé | RB + croix droite | Alt + T |
-| Bombe, ou leurres si un missile approche | RB + croix bas | Alt + B |
+| Tirer, changer d'arme | Commandes de vol du jeu | Commandes de vol du jeu |
+| Leurres, quand un missile approche | RB + croix bas | Alt + B |
 | Répondre à un équipage par radio | Croix gauche, haut ou droite | 1, 2 ou 3 |
 | Abandonner la mission (deux fois) | LB + croix gauche | Alt + X |
 

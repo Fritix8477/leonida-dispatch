@@ -93,7 +93,9 @@ return function(M: any)
         e.blip = M.follow_blip(e.h, color, icon)
     end
 
-    local function drop_blip(e: any)
+    local drop_blip
+    function A.unblip(e: any) drop_blip(e) end
+    function drop_blip(e: any)
         if e.blip ~= nil then
             M.remove_blip(e.blip)
             e.blip = nil
@@ -337,6 +339,12 @@ return function(M: any)
         local off = (rx - f.x) ^ 2 + (ry - f.y) ^ 2 + (rz - f.z) ^ 2
         if f.coords then
             f.stuck = 0
+            -- le joueur s'est approche et le jeu le fait de nouveau avancer tout seul : on lui rend la main, ses armes portent mieux
+            f.live = if f.v > 10 and off > (f.v * dt * 0.3) ^ 2 and off < 60 ^ 2 then (f.live or 0) + dt else 0
+            if f.live > 0.5 then
+                f.coords, f.live = false, 0
+                log("military: aircraft back in the simulation")
+            end
         elseif off < 60 ^ 2 then
             -- la physique suit : on repart de la vraie position. Immobile alors qu'il devrait avancer = hors simulation.
             local moved = (rx - (f.rx or rx)) ^ 2 + (ry - (f.ry or ry)) ^ 2
@@ -406,13 +414,21 @@ return function(M: any)
         local ok_e, hp = call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", e.h)
         if ok_e and type(hp) == "number" and hp <= 0 then return true end
         if e.ped ~= nil and valid(e.ped) and M.is_dead(e.ped) then return true end
+        local ok_d, runs = call("VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b,b->b", e.h, false, false)
+        if ok_d and runs == true then
+            e.ran = true
+        elseif ok_d and runs == false and e.ran and (e.hostile or e.target) then
+            return true -- une epave : il roulait ou volait encore juste avant
+        end
         return false
     end
 
     -- la verite sur l'acteur : detruit (epave gardee un moment) ou disparu
     local function look(e: any)
         if e.dead then return end
-        if not valid(e.h) then
+        if not valid(e.h) and e.hurt and (e.hostile or e.target) then
+            A.kill(e) -- touche par le joueur puis disparu : c'est une victoire
+        elseif not valid(e.h) then
             e.dead, e.lost, e.dead_t = true, true, A.clock
             drop_blip(e)
         elseif destroyed(e) then

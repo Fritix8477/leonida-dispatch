@@ -142,7 +142,9 @@ return function(M: any)
         return n
     end
     local function downed(m: any, e: any)
-        if not e.lost then m.kills = (m.kills or 0) + 1 end
+        if e.lost then return end
+        m.kills = (m.kills or 0) + 1
+        if hostiles(m) > 0 then tell("OBSERVATEUR", "Coup au but ! Objectif detruit.", "mil_hit") end
     end
 
     -- la mission ne peut plus avoir lieu : aucun acteur n'est venu
@@ -471,7 +473,7 @@ return function(M: any)
                 local a = turn + i * 2.09
                 table.insert(m.points, { x = zone.x + cos(a) * 58, y = zone.y + sin(a) * 58, z = zone.z, label = "Objectif " .. i })
             end
-            W.points, W.floor = m.points, zone.z
+            W.points = m.points
             W.on_impact = function(x: number, y: number)
                 for _, p in m.points do
                     if not p.done and flat(p.x, p.y, x, y) < 45 then
@@ -482,7 +484,7 @@ return function(M: any)
                 end
             end
             m.phase, m.step, m.sam = "go", 3, rand() < 0.6
-            m.status = "Alignez le repere d'impact sur un objectif, puis larguez"
+            m.status = "Detruisez les objectifs avec les armes de l'appareil"
             goal(m, zone.x, zone.y, zone.z, zone.name)
             tell("ETAT-MAJOR", "Le camp est evacue. Rasez les trois objectifs.", "mil_strike")
         end,
@@ -500,14 +502,15 @@ return function(M: any)
             end
             if not m.dressed and d < 850 then -- de vrais camions a detruire, si le sol est charge
                 m.dressed = true
-                local g = V.ground_z(m.zone.x, m.zone.y, m.zone.z + 40)
-                if g ~= nil then W.floor = g end
                 for _, p in m.points do
                     local gz = V.ground_z(p.x, p.y, m.zone.z + 40)
                     if gz ~= nil then
                         p.z = gz
                         A.request({ model = pick({ K.MODEL.truck, K.MODEL.mesa }), x = p.x, y = p.y, z = gz + 1.1, h_rad = range(0, 6), hold = true,
-                            label = "Vehicule du camp", owner = m })
+                            label = "Vehicule du camp", owner = m, on_ready = function(e)
+                                e.target = true
+                                e.on_dead = function() if X.cur == m then W.on_impact(p.x, p.y) end end
+                            end })
                     end
                 end
             end
@@ -517,10 +520,6 @@ return function(M: any)
                     m.sam_t = range(16, 26)
                     W.threat(m.zone.x, m.zone.y, m.zone.z + 5)
                 end
-            end
-            if W.bombs <= 0 and W.missiles <= 0 and #W.drops == 0 and #W.shots == 0 and not m.dry then
-                m.dry = true
-                tell("ETAT-MAJOR", "Soute vide. Rearmez-vous a la base et revenez.")
             end
         end,
     }

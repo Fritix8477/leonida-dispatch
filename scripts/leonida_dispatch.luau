@@ -3167,6 +3167,7 @@ require("leonida_dispatch/radio/central")({ C = C, V = V, log = log, hint = hint
 require("leonida_dispatch/militaire/service")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead, pos = pos,
     speed = speed, rand = rand, rand_int = rand_int, pick = pick, vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles, banner = banner,
     follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
+    GameUI = GameUI, remove_prompt = remove_prompt,
     on_duty = function() return on_duty end, show_hud = function() return show_hud end })
 -- Unified police radio: all actions use the existing gameplay state and requests.
 require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = GameUI,
@@ -3654,7 +3655,7 @@ V.tick_body = function(dt: number)
     V.station_check_t = (V.station_check_t or 0) - step
     if V.station_check_t <= 0 then
         local _, d = nearest_station(me)
-        V.station_near, V.station_check_t = d <= 110 and #stations > 0, 0.25
+        V.station_near, V.station_check_t = d <= 110 and #stations > 0 or V.mil_area(me), 0.25
     end
     V.keep_station_area(me, V.station_near == true or V.mil_on, on_duty or V.mil_on, step)
     V.update_teleport(me, step) -- works on and off duty (the menu click is handled here)

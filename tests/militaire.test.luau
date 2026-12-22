@@ -6,7 +6,7 @@ local LAZER, BUZZARD = "0x6C0088BE0B1440A1", "0x964E35F77D2E6F77"
 
 local function world(): any
     local w: any = { at = {}, vel = {}, dead = {}, model = {}, peds = {}, cars = {}, sets = {}, n = 0, ground = 0, booms = 0, titles = {}, hints = {},
-        blips = 0, store = {}, engine = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, wanted = {}, ask = {} }
+        blips = 0, store = {}, engine = {}, health = {}, blasts = {}, marks = {}, prompts = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, wanted = {}, ask = {} }
     w.at.me, w.at.plane = { -7000, -6500, 500 }, { -7000, -6500, 500 }
     w.model.plane, w.inside.me = LAZER, "plane"
     w.vel.plane = { 0, 90, 0 }
@@ -54,6 +54,7 @@ local function game(w: any): any
     V.wear_uniform, V.take_off_uniform = function() w.uniform = true end, function() w.uniform = false end
     V.radio_active = function() return w.radio == true end
     V.bind_hit = function() return false end
+    V.open_radio = function(page) w.page = page; return true end
     V.edge_point = function() return 0.5, 0.5 end
     V.create_ped = function(model, x, y, z)
         if w.hide <= 0 then add(w, "ped", model, x, y, z) else w.hide -= 1 end
@@ -93,6 +94,17 @@ local function game(w: any): any
         elseif name == "VEHICLE::EXPLODE_VEHICLE" then w.dead[a[1]] = true
         elseif name == "VEHICLE::GET_VEHICLE_ENGINE_HEALTH" then return true, w.engine[a[1]] or 1000
         elseif name == "VEHICLE::SET_VEHICLE_ENGINE_HEALTH" then w.engine[a[1]] = a[2]
+        elseif name == "ENTITY::GET_ENTITY_HEALTH" then return true, w.health[a[1]] or 1000
+        elseif name == "PED::IS_PED_SHOOTING" then return true, w.shooting == true
+        elseif name == "PAD::IS_CONTROL_PRESSED" then return true, w.trigger == true
+        elseif name == "WEAPON::_GET_PROJECTILE_LAUNCHED_BY_PED" then return true, w.rocket
+        elseif name == "VEHICLE::IS_VEHICLE_DRIVEABLE" then return true, w.wreck ~= a[1]
+        elseif name == "FIRE::IS_EXPLOSION_IN_SPHERE" then
+            for _, b in w.blasts do
+                if (b[1] - a[2]) ^ 2 + (b[2] - a[3]) ^ 2 + (b[3] - a[4]) ^ 2 < a[5] ^ 2 then return true, true end
+            end
+            return true, false
+        elseif name == "MAP::GET_BLIP_COORDS" then return true, if w.marks[a[1]] ~= nil then w.marks[a[1]].x else nil
         elseif name == "ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND" then return true, w.at[a[1]][3] - w.ground
         elseif name == "ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY" then return true, w.hit == a[1]
         elseif name == "ENTITY::HAS_ENTITY_CLEAR_LOS_TO_COORD" then return true, true
@@ -125,6 +137,16 @@ local function game(w: any): any
         vehicle_of = function(h) local v = w.inside[h]; return if valid(v) then v else nil end, nearby_vehicles = function() return w.cars end,
         banner = function(t) table.insert(w.titles, t) end,
         follow_blip = function() w.blips += 1; blip += 1; return blip end, move_blip = function() end, remove_blip = function() w.blips -= 1 end,
+        GameUI = {
+            blip = function(o) blip += 1; w.marks[blip] = { x = o.coords.x, icon = o.icon }; return blip end,
+            remove_blip = function(id) w.marks[id] = nil; return true end,
+            prompt_at = function(x, _y, _z, text, press)
+                local p = { x = x, text = text, press = press, exists = function() return true end }
+                table.insert(w.prompts, p)
+                return p
+            end,
+        },
+        remove_prompt = function(p) local i = table.find(w.prompts, p); if i ~= nil then table.remove(w.prompts, i) end end,
         on_duty = function() return w.police == true end, show_hud = function() return true end })
     V.tick_me, V.mil_ready, V.mil_same_game = "me", true, true
     -- le lanceur ne connait pas nos poignees : la verification de VISE est faite ici par le monde simule
@@ -156,8 +178,11 @@ local function on_duty(id: string?, model: string?, seed: number?): (any, any)
     local V = game(w)
     if seed ~= nil then w.seed(seed) end
     V.mil_auto = false
+    local at = w.at.plane
+    w.at.me, w.at.plane = { -6974.5, -6601, 3.1 }, nil -- le service se prend au point de la base, a pied
     V.mil_action("mil_duty", nil, "me")
     run(w, V, 0.2)
+    w.at.plane, w.at.me = at, at
     T.truthy(V.mil_on, "en service")
     if id ~= nil then
         V.mil_action("mil_mission", id, "me")
@@ -184,7 +209,7 @@ local function chase(gap: number, high: number?, speed: number?): any
         local n = math.max(math.sqrt(dx * dx + dy * dy + dz * dz), 0.01)
         w.face = { dx / n, dy / n, dz / n }
         if #V.mil.W.threats > 0 then V.mil.W.flare(); V.mil.W.flares = 9 end
-        V.mil.W.hull, V.mil.W.missiles = 100, 6
+        V.mil.W.hull = 100
     end
 end
 local function fight(gap: number, high: number?): any
@@ -192,7 +217,7 @@ local function fight(gap: number, high: number?): any
     return function(w, V, dt)
         go(w, V, dt)
         local m = V.mil.X.cur
-        if m ~= nil and m.alert ~= nil and #V.mil.W.shots == 0 then V.mil.W.fire("plane") end
+        w.shooting = m ~= nil and m.alert ~= nil -- le canon du jeu, le nez sur la cible
     end
 end
 -- repond toujours par le meilleur (ou le pire) choix
@@ -233,18 +258,28 @@ local OK, LOST = "MISSION ACCOMPLIE", "MISSION ECHOUEE"
 T.test("militaire: le service se prend a la base, pas pendant un service de police", function()
     local w = world()
     local V = game(w)
-    w.at.plane = { 0, 0, 100 }
+    w.inside.me, w.at.plane, w.at.me = nil, nil, { 0, 0, 100 }
     V.mil_action("mil_duty", nil, "me")
     run(w, V, 0.2)
     T.equal(V.mil_on, false, "trop loin")
     T.truthy(w.route, "la base est indiquee")
-    w.at.plane, w.police = { -7100, -6700, 5 }, true
+    T.equal(#w.prompts, 0)
+    w.at.me, w.police = { -6980, -6605, 3 }, true
     V.mil_action("mil_duty", nil, "me")
     run(w, V, 0.2)
     T.equal(V.mil_on, false, "deja policier")
+    T.equal(#w.prompts, 0, "pas de bouton pour un policier")
     w.police = false
-    V.mil_action("mil_duty", nil, "me")
-    run(w, V, 0.2)
+    run(w, V, 0.5)
+    T.equal({ #w.prompts, w.prompts[1].text }, { 1, "PRENDRE SON SERVICE" })
+    w.prompts[1].press()
+    run(w, V, 0.5)
+    T.equal(#w.prompts, 2, "fin de service et garage")
+    for _, p in w.prompts do if p.text == "GARAGE MILITAIRE" then p.press() end end
+    T.equal(w.page, "mil_craft", "le garage ouvre le choix des appareils")
+    local icons = {}
+    for _, m in w.marks do icons[m.icon] = true end
+    T.equal(icons, { military_station = true, hangar = true })
     T.equal({ V.mil_on, w.joined, w.uniform, w.store.mil_on_saved }, { true, true, true, true })
     V.mil_action("mil_duty", nil, "me")
     run(w, V, 0.2)
@@ -272,6 +307,14 @@ T.test("militaire: tirer sur l'avion de ligne avant l'ordre est une faute", func
     T.equal(outcome(w), LOST)
 end)
 
+T.test("militaire: la commande de tir seule n'accuse pas le joueur d'avoir vise l'avion de ligne", function()
+    local w, V = on_duty("hijack")
+    run(w, V, 30, chase(300), function() return V.mil.X.cur.phase == "talk" end)
+    w.trigger = true
+    run(w, V, 3, chase(300))
+    T.truthy(V.mil.X.cur ~= nil, "la mission continue")
+end)
+
 T.test("militaire: un avion detourne que personne n'arrete atteint sa cible", function()
     play("hijack", LAZER, talk(false, chase(400)), 500, LOST, 11)
 end)
@@ -284,31 +327,113 @@ T.test("militaire: aeronef inconnu, touriste ou trafiquant", function()
     for seed = 1, 5 do play("unknown", LAZER, talk(true, fight(250)), 300, OK, seed * 77) end
 end)
 
-T.test("militaire: frappe aerienne, bombes sur les trois objectifs", function()
+T.test("militaire: frappe aerienne, explosions des missiles du jeu sur les trois objectifs", function()
     local steer = function(w, V, dt)
         local m = V.mil.X.cur
         if m == nil or m.points == nil then return end
-        local goal = nil
-        for _, p in m.points do if not p.done then goal = goal or p end end
-        if goal == nil or #V.mil.W.drops > 0 then return end
-        -- vers l'objectif a 90 m/s : on largue quand le repere d'impact passe dessus
-        local p = w.at.plane
-        local dx, dy = goal.x - p[1], goal.y - p[2]
-        local d = math.sqrt(dx * dx + dy * dy)
-        if d < 600 then -- depasse : on refait une passe
-            w.at.plane = { goal.x, goal.y - 1200, V.mil.W.floor + 300 }
-            return
+        chase(300, 200)(w, V, dt)
+        w.blasts = {}
+        if (w.at.plane[1] - m.zone.x) ^ 2 + (w.at.plane[2] - m.zone.y) ^ 2 > 500 ^ 2 then return end
+        for _, p in m.points do
+            if not p.done then w.blasts = { { p.x + 10, p.y, p.z } }; break end
         end
-        w.at.plane = if d > 900 then { p[1] + dx / d * 260 * dt, p[2] + dy / d * 260 * dt, V.mil.W.floor + 300 }
-            else { p[1] + dx / d * 90 * dt, p[2] + dy / d * 90 * dt, V.mil.W.floor + 300 }
-        w.vel.plane = { dx / d * 90, dy / d * 90, 0 }
-        w.ground = V.mil.W.floor
-        local x, y = V.mil.W.impact_point("plane")
-        if x ~= nil and (x - goal.x) ^ 2 + (y - goal.y) ^ 2 < 15 ^ 2 then V.mil.W.bomb("plane") end
-        V.mil.W.threats = {}
     end
     local _, V = play("strike", LAZER, steer, 400, OK)
-    T.truthy(V.mil.S.stats.kills >= 3)
+    T.equal(V.mil.S.stats.kills, 3)
+end)
+
+T.test("militaire: frappe aerienne, un camion detruit compte aussi", function()
+    local w, V = on_duty("strike")
+    run(w, V, 60, chase(300, 200), function() return #V.mil.A.list == 3 end)
+    w.dead[V.mil.A.list[1].h] = true
+    run(w, V, 0.5)
+    T.equal(V.mil.X.cur.kills, 1)
+end)
+
+-- chaque facon de toucher une cible avec les armes du jeu
+local function duel(): (any, any, any)
+    local w, V = on_duty("duel")
+    run(w, V, 5, nil, function() return #V.mil.A.list > 0 end)
+    local e = V.mil.A.list[1]
+    w.face = { 0, 0, 1 } -- le nez ailleurs : le canon seul ne doit rien compter
+    run(w, V, 0.5)
+    return w, V, e
+end
+
+T.test("militaire: une explosion pres de la cible l'abat, une explosion ailleurs non", function()
+    local w, V, e = duel()
+    w.blasts = { { 0, 0, 0 } }
+    run(w, V, 1)
+    T.equal(e.dead, nil)
+    run(w, V, 1, function() local p = w.at[e.h]; if p ~= nil then w.blasts = { { p[1] + 5, p[2], p[3] } } end end)
+    T.equal(e.dead, true)
+    T.equal(outcome(w), OK)
+end)
+
+T.test("militaire: le missile du jeu est suivi jusqu'a la cible", function()
+    local w, V, e = duel()
+    w.rocket = "rocket"
+    w.at.rocket = { -7000, -6500, 500 }
+    run(w, V, 20, function()
+        local p, t = w.at.rocket, w.at[e.h]
+        if p == nil or t == nil then return end
+        local d = math.sqrt((t[1] - p[1]) ^ 2 + (t[2] - p[2]) ^ 2 + (t[3] - p[3]) ^ 2)
+        local k = math.min(1, 40 / d)
+        w.at.rocket = { p[1] + (t[1] - p[1]) * k, p[2] + (t[2] - p[2]) * k, p[3] + (t[3] - p[3]) * k }
+    end, function() return e.dead == true end)
+    T.equal(e.dead, true)
+end)
+
+T.test("militaire: les degats comptent quand le joueur vient de tirer, pas sinon", function()
+    local w, V, e = duel()
+    V.mil.W.fire_seen = true
+    w.health[e.h] = 700 -- un choc quelconque
+    run(w, V, 1)
+    T.equal({ e.dead, e.hurt }, {})
+    w.shooting = true
+    run(w, V, 0.2)
+    w.shooting = false
+    w.health[e.h] = 400
+    run(w, V, 0.5)
+    T.equal(e.dead, true)
+end)
+
+T.test("militaire: tir de missile du jeu vers une cible hors simulation, encadree en rouge", function()
+    local w, V, e = duel()
+    e.fly.coords = true
+    local aim = function()
+        local p, t = w.at.plane, w.at[e.h]
+        if t == nil then return end
+        w.at.plane = { t[1], t[2] - 900, t[3] }
+        w.face, p = { 0, 1, 0 }, p
+        e.fly.coords = true
+    end
+    run(w, V, 1.5, aim)
+    T.truthy(V.mil.W.lock ~= nil and V.mil.W.lock.on, "cadre rouge")
+    w.shooting = true
+    run(w, V, 0.1, aim)
+    w.shooting = false
+    run(w, V, 8, aim, function() return e.dead == true end)
+    T.equal(e.dead, true)
+end)
+
+T.test("militaire: le canon du jeu compte par la seule commande de tir, nez sur la cible", function()
+    local w, V, e = duel()
+    w.trigger = true
+    run(w, V, 2)
+    T.equal(e.dead, nil, "le nez ailleurs")
+    run(w, V, 4, function()
+        local t = w.at[e.h]
+        if t ~= nil then w.at.plane, w.face = { t[1], t[2] - 500, t[3] }, { 0, 1, 0 } end
+    end, function() return e.dead == true end)
+    T.equal(e.dead, true)
+end)
+
+T.test("militaire: une epave que le jeu garde entiere compte", function()
+    local w, V, e = duel()
+    w.wreck = e.h
+    run(w, V, 0.5)
+    T.equal(e.dead, true)
 end)
 
 T.test("militaire: cibles au sol et en mer", function()
@@ -424,28 +549,33 @@ end)
 T.test("militaire: hangar, appareil pres du joueur, decollage assiste et retour au garage", function()
     local w, V = on_duty()
     w.inside.me, w.at.plane = nil, nil
-    w.at.me = { -7100, -6700, 0 }
+    w.at.me = { -6972, -6628, 3 }
+    w.ground = 2.5
     run(w, V, 0.2)
     T.truthy(string.find(V.mil_action("mil_plane", "lazer", "me"), "LAZER") ~= nil)
     run(w, V, 4, nil, function() return V.mil.S.own ~= nil end)
     local jet = V.mil.S.own.h
     T.equal(w.model[jet], LAZER)
+    local p = w.at[jet]
+    T.truthy(p[2] < -6640 and math.abs(p[1] + 6965) < 12, "devant le garage : " .. p[1] .. ", " .. p[2])
+    T.equal(w.blips, 1, "repere pour le trouver")
     w.inside.me = jet
     run(w, V, 0.2)
-    T.equal({ V.mil.W.missiles, V.mil.W.bombs }, { 6, 12 })
+    T.equal(w.blips, 0, "a bord, le repere disparait")
     V.mil_action("mil_takeoff", nil, "me")
     run(w, V, 1)
     T.truthy(w.at[jet][3] > 250, "en l'air")
-    T.truthy(V.mil_hud("me").units[1].n == 6)
+    T.truthy(V.mil_hud("me").units[1].n == 8)
     w.at.me = w.at[jet]
     T.truthy(string.find(V.mil_action("mil_land", nil, "me"), "Atterrissage") ~= nil)
-    T.truthy(w.at[jet][3] < 5, "revenu a sa place")
+    T.truthy(w.at[jet][3] < 6, "revenu a sa place")
     T.truthy((V.mil_action("mil_plane", "buzzard", "me") :: string) ~= nil, "refuse, deja dans un appareil")
 end)
 
 T.test("militaire: propositions variees et adaptees a l'appareil", function()
     for _, model in { LAZER, BUZZARD } do
-        local _, V = on_duty(nil, model)
+        local w, V = on_duty(nil, model)
+        run(w, V, 0.2) -- a bord
         local S, seen, kinds = V.mil.S, {}, 0
         for _ = 1, 40 do
             local def = S.choose()

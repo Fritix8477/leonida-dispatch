@@ -3,21 +3,23 @@
 local K: any = {}
 
 K.BASE = { name = "Mile Zero Air Station", x = -7170, y = -6800, z = 4.1, r = 1000 }
-K.SHUTTLE = { x = -7177.9, y = -6867.5, z = 4.7 } -- arrivee de la navette, a cote des hangars
+K.DUTY = { x = -6974.585, y = -6601.077, z = 3.103, h = 3.358287 } -- prise de service et arrivee de la navette
+K.GARAGE = { x = -6972.772, y = -6628.762, z = 3.101, h = 3.483454 } -- choix de l'appareil, qui apparait devant
 K.AIRPORT = { name = "H J Edwards Airport", x = -5918.5, y = -2384.3, z = 2.7 }
 
 -- kind : "jet" = avion de chasse, "heli" = helicoptere. lift : hauteur de creation au-dessus du sol
+-- armed : le pilote a des armes dans le jeu. Sinon, pas de mission de combat (sauf si on le voit tirer).
 K.CRAFT = {
-    { id = "lazer", name = "P-996 LAZER", kind = "jet", brief = "Avion de chasse : missiles guides, bombes, leurres.",
-        model = "0x6C0088BE0B1440A1", lift = 2.2, r = 9, missiles = 6, bombs = 12, flares = 8 }, -- vise-validate: model-hash
+    { id = "lazer", name = "P-996 LAZER", kind = "jet", brief = "Avion de chasse arme : missiles, canon et leurres.",
+        model = "0x6C0088BE0B1440A1", lift = 2.2, r = 9, armed = true, flares = 8 }, -- vise-validate: model-hash
     { id = "buzzard", name = "Buzzard", kind = "heli", brief = "Helicoptere d'attaque leger, rapide et maniable.",
-        model = "0x964E35F77D2E6F77", lift = 1.4, r = 6, missiles = 8, bombs = 0, flares = 6 }, -- vise-validate: model-hash
+        model = "0x964E35F77D2E6F77", lift = 1.4, r = 6, armed = true, flares = 6 }, -- vise-validate: model-hash
     { id = "annihilator", name = "Annihilator", kind = "heli", brief = "Helicoptere arme avec places pour les soldats.",
-        model = "0x1D2791CEE56C976B", lift = 1.8, r = 8, missiles = 8, bombs = 0, flares = 8 }, -- vise-validate: model-hash
-    { id = "valkyrie", name = "Valkyrie", kind = "heli", brief = "Transport de troupes arme, ideal pour les extractions.",
-        model = "0x8BE72B3190F3264E", lift = 1.8, r = 8, missiles = 4, bombs = 0, flares = 8 }, -- vise-validate: model-hash
+        model = "0x1D2791CEE56C976B", lift = 1.8, r = 8, armed = true, flares = 8 }, -- vise-validate: model-hash
+    { id = "valkyrie", name = "Valkyrie", kind = "heli", brief = "Transport de troupes, ideal pour les extractions.",
+        model = "0x8BE72B3190F3264E", lift = 1.8, r = 8, armed = false, flares = 8 }, -- vise-validate: model-hash
     { id = "cargobob", name = "Cargobob", kind = "heli", brief = "Helicoptere lourd pour le transport et le sauvetage.",
-        model = "0x27169B29EB40B641", lift = 2.6, r = 11, missiles = 0, bombs = 0, flares = 10 }, -- vise-validate: model-hash
+        model = "0x27169B29EB40B641", lift = 2.6, r = 11, armed = false, flares = 10 }, -- vise-validate: model-hash
 }
 
 K.RANKS = {
@@ -125,7 +127,7 @@ K.MISSIONS = {
     { id = "unknown", title = "Aeronef non identifie", family = "police", craft = "any", weight = 11, xp = 100, icon = "jet",
         brief = "Identifiez l'appareil entre dans l'espace aerien militaire." },
     { id = "strike", title = "Frappe aerienne", family = "sol", craft = "jet", weight = 13, xp = 140, icon = "bomb",
-        brief = "Bombardez les objectifs d'un camp clandestin evacue." },
+        brief = "Detruisez les objectifs d'un camp clandestin evacue." },
     { id = "tank", title = "Blindes voles", family = "sol", craft = "any", weight = 12, xp = 130, icon = "tank",
         brief = "Des blindes de la base ont ete voles. Detruisez-les." },
     { id = "heli_theft", title = "Helicoptere vole", family = "air", craft = "any", weight = 9, xp = 120, icon = "heli",
