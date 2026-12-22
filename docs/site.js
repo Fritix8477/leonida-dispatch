@@ -41,7 +41,7 @@ if (languageGroup && audio && audioLabel) {
 const downloads = document.querySelectorAll('[data-download]');
 const versions = document.querySelectorAll('[data-version]');
 if (downloads.length || versions.length) {
-  const repo = 'Fritix8477/leonida-patrol-fr';
+  const repo = 'Fritix8477/leonida-dispatch';
   const downloadPrefix = `https://github.com/${repo}/releases/download/`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -52,7 +52,7 @@ if (downloads.length || versions.length) {
     })
     .then((release) => {
       const installer = release.assets?.find((asset) =>
-        /^LeonidaPatrolLauncher-.*\.exe$/i.test(asset.name) &&
+        /^LeonidaDispatchLauncher-.*\.exe$/i.test(asset.name) &&
         typeof asset.browser_download_url === 'string' &&
         asset.browser_download_url.startsWith(downloadPrefix)
       );

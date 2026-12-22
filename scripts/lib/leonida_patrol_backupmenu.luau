@@ -1,4 +1,4 @@
--- Leonida Patrol: backup menu along the bottom of the screen (hold D-pad Up), design "Backup-HUD" (2026-12-17).
+-- Leonida Dispatch: backup menu along the bottom of the screen (hold D-pad Up), design "Backup-HUD" (2026-12-17).
 -- It does NOT take the UI focus: steering and gas stay with the player, only D-pad, A and B are read.
 -- Panel, text and icons are drawn by the UI kit (V.draw_backup_menu).
 -- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.

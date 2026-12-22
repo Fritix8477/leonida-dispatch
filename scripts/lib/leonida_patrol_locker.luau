@@ -1,4 +1,4 @@
--- Leonida Patrol: the locker room at the station (2026-12-11). On duty the
+-- Leonida Dispatch: the locker room at the station (2026-12-11). On duty the
 -- station prompt reads LOCKER ROOM and opens the game's list menu: buy gear
 -- with duty pay (earned with every XP the mod hands out, see add_xp), or go
 -- off duty. Weapons come from the weapon store: bought once, kept, and the picked

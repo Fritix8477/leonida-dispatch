@@ -1,4 +1,4 @@
--- Leonida Patrol: what people say and how they behave when they are stopped.
+-- Leonida Dispatch: what people say and how they behave when they are stopped.
 -- Every person gets a personality (polite, annoyed, panicked, cocky, tired, chatty,
 -- drunk) the first time they talk. It colours every answer. A person who lies tells
 -- a different story when asked twice; an honest one sticks to it. More questions than

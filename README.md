@@ -1,20 +1,20 @@
-# Leonida Patrol FR — Mod police GTA VI sur PC en français
+# Leonida Dispatch — Mod police GTA VI sur PC en français
 
 <p align="center">
-  <img src=".github/banner-skyline.jpg" alt="Bannière de Leonida Patrol" width="100%">
+  <img src=".github/banner-leonida-dispatch.jpg" alt="Bannière de Leonida Dispatch" width="100%">
 </p>
 
-**Leonida Patrol FR** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
+**Leonida Dispatch** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
 
 Prenez votre service, équipez-vous au commissariat, partez en patrouille et gérez les incidents selon la situation. Vous pouvez également intégrer une unité SWAT du NOOSE pour les interventions les plus dangereuses.
 
-[![Dernière version du mod](https://img.shields.io/github/v/release/Fritix8477/leonida-patrol-fr?label=Version&color=3675be)](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest)
-[![Téléchargements des releases](https://img.shields.io/github/downloads/Fritix8477/leonida-patrol-fr/total?label=T%C3%A9l%C3%A9chargements&color=147b88)](https://github.com/Fritix8477/leonida-patrol-fr/releases)
-[![Étoiles GitHub](https://img.shields.io/github/stars/Fritix8477/leonida-patrol-fr?label=%C3%89toiles&color=ba8a32)](https://github.com/Fritix8477/leonida-patrol-fr/stargazers)
+[![Dernière version du mod](https://img.shields.io/github/v/release/Fritix8477/leonida-dispatch?label=Version&color=3675be)](https://github.com/Fritix8477/leonida-dispatch/releases/latest)
+[![Téléchargements des releases](https://img.shields.io/github/downloads/Fritix8477/leonida-dispatch/total?label=T%C3%A9l%C3%A9chargements&color=147b88)](https://github.com/Fritix8477/leonida-dispatch/releases)
+[![Étoiles GitHub](https://img.shields.io/github/stars/Fritix8477/leonida-dispatch?label=%C3%89toiles&color=ba8a32)](https://github.com/Fritix8477/leonida-dispatch/stargazers)
 
-### [⬇ Télécharger Leonida Patrol FR pour Windows (.exe)](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest)
+### [⬇ Télécharger Leonida Dispatch pour Windows (.exe)](https://github.com/Fritix8477/leonida-dispatch/releases/latest)
 
-[Site du mod](https://fritix8477.github.io/leonida-patrol-fr/) · [English overview](https://fritix8477.github.io/leonida-patrol-fr/en/) · [Communauté](https://github.com/Fritix8477/leonida-patrol-fr/discussions)
+[Site du mod](https://fritix8477.github.io/leonida-dispatch/) · [English overview](https://fritix8477.github.io/leonida-dispatch/en/) · [Communauté](https://github.com/Fritix8477/leonida-dispatch/discussions)
 
 ## Fonctionnalités
 
@@ -85,13 +85,13 @@ Les menus, notifications, objectifs, interactions et appels du central sont disp
 
 Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://github.com/letilav0/VISE) 0.8.0 ou plus récent. Le launcher se charge de configurer VISE si nécessaire.
 
-1. Téléchargez le dernier installateur [.exe](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest) et fermez le jeu.
+1. Téléchargez le dernier installateur [.exe](https://github.com/Fritix8477/leonida-dispatch/releases/latest) et fermez le jeu.
 2. Ouvrez le launcher et sélectionnez votre dossier de jeu ou de runner.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
 Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
 
-![Launcher de Leonida Patrol FR développé par Fritix](docs/assets/launcher-current.png)
+![Launcher de Leonida Dispatch développé par Fritix](docs/assets/launcher-dispatch.png)
 
 [Instructions d'installation manuelle](CONTRIBUTING.md#installation-manuelle)
 
@@ -103,7 +103,7 @@ Le launcher permet également de personnaliser les paramètres, modifier les com
 4. Suivez le repère sur la carte, gérez l'intervention et demandez des renforts si nécessaire.
 5. Terminez votre mission pour faire progresser votre carrière.
 
-Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extensions & Custom Menus → Leonida Patrol : Lieux**, par exemple pour installer votre poste à Vice City.
+Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extensions & Custom Menus → Leonida Dispatch : Lieux**, par exemple pour installer votre poste à Vice City.
 
 ## Commandes
 
@@ -138,17 +138,17 @@ Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de tra
 
 ## Communauté et assistance
 
-- [Dernière version et mises à jour](https://github.com/Fritix8477/leonida-patrol-fr/releases).
-- [Discuter du mod et proposer des idées](https://github.com/Fritix8477/leonida-patrol-fr/discussions).
-- [Signaler un problème](https://github.com/Fritix8477/leonida-patrol-fr/issues/new/choose).
+- [Dernière version et mises à jour](https://github.com/Fritix8477/leonida-dispatch/releases).
+- [Discuter du mod et proposer des idées](https://github.com/Fritix8477/leonida-dispatch/discussions).
+- [Signaler un problème](https://github.com/Fritix8477/leonida-dispatch/issues/new/choose).
 - [Contribuer au projet](CONTRIBUTING.md).
 
-En cas de problème, précisez votre runner et les versions du mod et de VISE. Le journal `vise.log` permet de vérifier le chargement du mod. L'avertissement `host DLL: outside the host policy, refused dll="rpcrt4.dll"` provient de la couche HLE de LARP. Il apparaît également dans des [rapports de parties fonctionnelles](https://github.com/larpcity/larp/issues/4242). Les quatre plugins Leonida Patrol n'importent pas directement cette DLL. Si le jeu bloque, joignez le journal complet `play.log` de LARP, `vise.log`, les versions de LARP et de VISE, et précisez si le même blocage survient lors du lancement du runner sans le mod. Conservez les fichiers système et la politique de chargement officielle du runner. Certains textes peuvent apparaître sans accents et quelques libellés secondaires restent en anglais.
+En cas de problème, précisez votre runner et les versions du mod et de VISE. Le journal `vise.log` permet de vérifier le chargement du mod. L'avertissement `host DLL: outside the host policy, refused dll="rpcrt4.dll"` provient de la couche HLE de LARP. Il apparaît également dans des [rapports de parties fonctionnelles](https://github.com/larpcity/larp/issues/4242). Les quatre plugins Leonida Dispatch n'importent pas directement cette DLL. Si le jeu bloque, joignez le journal complet `play.log` de LARP, `vise.log`, les versions de LARP et de VISE, et précisez si le même blocage survient lors du lancement du runner sans le mod. Conservez les fichiers système et la politique de chargement officielle du runner. Certains textes peuvent apparaître sans accents et quelques libellés secondaires restent en anglais.
 
 Si vous appréciez le mod, n'hésitez pas à lui laisser une étoile sur GitHub !
 
 ## Crédits et licence
 
-Les personnes, projets et ressources qui ont contribué au développement de Leonida Patrol FR sont présentés sur la [page des crédits](https://fritix8477.github.io/leonida-patrol-fr/credits/).
+Les personnes, projets et ressources qui ont contribué au développement de Leonida Dispatch sont présentés sur la [page des crédits](https://fritix8477.github.io/leonida-dispatch/credits/).
 
 Code sous licence [GPL-3.0](LICENSE). [Mentions des composants tiers](scripts/leonida_patrol/third_party_notices.txt).

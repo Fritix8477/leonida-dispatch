@@ -1,4 +1,4 @@
--- Leonida Patrol: play as a police officer in GTA VI (VISE Luau mod)
+-- Leonida Dispatch: play as a police officer in GTA VI (VISE Luau mod)
 -- voice clips per character, 2026-12-17d (pursuit units patrol first) (scene map symbols)
 --
 -- Go on duty at your police station, take dispatch callouts, pull drivers over,
@@ -3276,7 +3276,7 @@ local function update_hud(me: string)
         pursuits = pursuits_won, prisoners = #prisoners, status = "", alert = false,
     }
     V.hud = h
-    table.insert(lines, "PATROUILLE LEONIDA - EN SERVICE")
+    table.insert(lines, "LEONIDA DISPATCH - EN SERVICE")
     if next_xp ~= nil then
         table.insert(lines, string.format("%s %d / %d XP", rank, xp, next_xp))
     else
@@ -3366,7 +3366,7 @@ local function update_hud(me: string)
         end
     end
     if #stations == 0 then
-        table.insert(lines, "Aucune station definie : F4 > Extensions > Leonida Patrol : Lieux")
+        table.insert(lines, "Aucune station definie : F4 > Extensions > Leonida Dispatch : Lieux")
     end
     h.area = string.upper(V.voice_place_name())
     local pt = V.partner

@@ -1,4 +1,4 @@
--- Leonida Patrol: places dispatch can send you to (shops, gas stations, bars, banks).
+-- Leonida Dispatch: places dispatch can send you to (shops, gas stations, bars, banks).
 -- Taken from the VISE world POI catalog (plugins/vise-menu/src/world_poi_catalog.hpp):
 -- name, x, y, z, kind (gas, shop, bank, bar, auto, gym). Data only; loaded with require().
 return {

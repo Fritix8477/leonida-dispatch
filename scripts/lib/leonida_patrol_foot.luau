@@ -1,4 +1,4 @@
--- Leonida Patrol: calls on foot (shoplifting, public intoxication, disturbance,
+-- Leonida Dispatch: calls on foot (shoplifting, public intoxication, disturbance,
 -- suspicious person). The suspect is a pedestrian from the game's nearby-people
 -- list near the call's place; the officer walks up, the person stops (tasks
 -- cleared, kept with V.keep_driver) and the talk menu opens like at a car.

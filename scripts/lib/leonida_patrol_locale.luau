@@ -19,7 +19,7 @@ local function load_language(id: string): boolean
                 cache, count = {}, 0
                 return true
             end
-            vise.log("Leonida Patrol: language pack unavailable: " .. id .. " " .. tostring(data))
+            vise.log("Leonida Dispatch: language pack unavailable: " .. id .. " " .. tostring(data))
             return false
         end
     end

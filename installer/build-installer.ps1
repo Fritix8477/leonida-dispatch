@@ -1,9 +1,9 @@
-# Builds LeonidaPatrolLauncher.exe (one self-contained window, mod files + logo embedded).
+# Builds LeonidaDispatchLauncher.exe (one self-contained window, mod files + logo embedded).
 # Needs only the .NET Framework compiler that ships with Windows.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $tmpRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-$tmp = Join-Path $tmpRoot ("lp-installer-build-" + [Guid]::NewGuid().ToString("N"))
+$tmp = Join-Path $tmpRoot ("ld-installer-build-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Drawing
 
@@ -17,10 +17,10 @@ Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne "lengths.txt" -an
 }
 $zip.Dispose()
 
-# logo: shrink the banner to 1416 px wide (2x the window) as JPEG
+# logo: banner as JPEG, 2000 px wide at most
 $logoPath = Join-Path $tmp "logo.jpg"
 $img = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot "logo.png"))
-$w = 1416; $h = [int]($img.Height * $w / $img.Width)
+$w = 2000; $h = [int]($img.Height * $w / $img.Width)
 $bmp = New-Object Drawing.Bitmap $w, $h
 $g = [Drawing.Graphics]::FromImage($bmp)
 $g.InterpolationMode = "HighQualityBicubic"
@@ -36,7 +36,7 @@ $cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw -Encoding UTF8)
 $csPath = Join-Path $tmp "Installer.cs"
 [IO.File]::WriteAllText($csPath, $cs, (New-Object Text.UTF8Encoding($true)))
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$out = Join-Path $root "LeonidaPatrolLauncher.exe"
+$out = Join-Path $root "LeonidaDispatchLauncher.exe"
 $refs = @("/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll", "/r:System.Web.Extensions.dll")
 $viseZip = Join-Path $PSScriptRoot "vise-bundle.zip"
 if (-not (Test-Path $viseZip)) { throw "installer\vise-bundle.zip is missing (the VISE Runner Bundle zip, see CONTRIBUTING.md)" }

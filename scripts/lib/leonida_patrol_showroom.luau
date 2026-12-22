@@ -1,4 +1,4 @@
--- Leonida Patrol: patrol car shop at one fixed place (v4, 2026-12-12, untested in game).
+-- Leonida Dispatch: patrol car shop at one fixed place (v4, 2026-12-12, untested in game).
 -- One place is enough: the prompt and the car share it. While the shop is open the player is hidden and held still, so it
 -- does not matter where he stands; taking a car puts him at the wheel. The catalogue browses models and factory
 -- variants without streaming them. A opens the selected preview, B returns to the list. Park your patrol car near the
@@ -204,7 +204,7 @@ return function(M: any)
     function V.shop_route()
         local d = door_of()
         if d == nil then
-            hint("GARAGE DE POLICE", "Garage introuvable. Dans F4, ouvrez Leonida Patrol : Lieux, puis \" Placer le garage ici \".", 7)
+            hint("GARAGE DE POLICE", "Garage introuvable. Dans F4, ouvrez Leonida Dispatch : Lieux, puis \" Placer le garage ici \".", 7)
             return
         end
         V.set_route(d.x, d.y, d.z)

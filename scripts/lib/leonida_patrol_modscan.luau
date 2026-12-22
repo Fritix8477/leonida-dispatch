@@ -1,4 +1,4 @@
--- Leonida Patrol: read-only scan of a vehicle's mod items (experiment, user approved 2026-12-12).
+-- Leonida Dispatch: read-only scan of a vehicle's mod items (experiment, user approved 2026-12-12).
 -- GTA VI 1.0.2.1 has no SET_VEHICLE_LIVERY / _EXTRA / _COLOURS; looks are mod items (hashes) added with
 -- VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE. Before a car shop can offer paints and parts we need to know the hashes of
 -- the cop cars. This only READS: it asks the car for its mod slots, fitted items and kit items. The natives that

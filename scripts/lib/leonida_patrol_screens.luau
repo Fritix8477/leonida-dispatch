@@ -1,4 +1,4 @@
--- Leonida Patrol: full panels in the style of the patrol computer (design C, 2026-12-12): locker room, weapon store,
+-- Leonida Dispatch: full panels in the style of the patrol computer (design C, 2026-12-12): locker room, weapon store,
 -- shift report. They take the UI kit's focus, so the game ignores the buttons while one is open (the character does
 -- not walk or shoot). The panels only show and pick: a pick goes to the same code as the old list menus
 -- (V.locker_pick / V.store_pick). Without the kit, or after an error here, the old list menus and the text notice

@@ -1,4 +1,4 @@
--- Leonida Patrol: which patrol car and uniform a backup unit gets, and the crew of a NOOSE vehicle.
+-- Leonida Dispatch: which patrol car and uniform a backup unit gets, and the crew of a NOOSE vehicle.
 -- Loaded by leonida_patrol_backup.luau with the same helpers. The Rust plugin only knows the car and its driver:
 -- the two other tactical officers are spawned, armed, taken out and put back here.
 

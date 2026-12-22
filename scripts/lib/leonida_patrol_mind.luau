@@ -1,4 +1,4 @@
--- Leonida Patrol: stress and warning signals for people on foot (roadmap phase 2.1 / 2.5).
+-- Leonida Dispatch: stress and warning signals for people on foot (roadmap phase 2.1 / 2.5).
 -- A person who is stopped on foot is no longer a dice roll at the moment the officer comes
 -- close: they carry a stress value (0-100) that rises as the officer approaches, when the siren
 -- is on, with a second unit near, and faster for a guilty or panicky person. Before they bolt they

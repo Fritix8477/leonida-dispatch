@@ -1,16 +1,16 @@
-# Contribuer à Leonida Patrol FR
+# Contribuer à Leonida Dispatch
 
-Les retours de joueurs, les idées de missions et les contributions au code sont les bienvenus. Leonida Patrol FR est maintenu par Fritix. Les contributions et ressources utilisées sont présentées sur la [page des crédits](https://fritix8477.github.io/leonida-patrol-fr/credits/).
+Les retours de joueurs, les idées de missions et les contributions au code sont les bienvenus. Leonida Dispatch est maintenu par Fritix. Les contributions et ressources utilisées sont présentées sur la [page des crédits](https://fritix8477.github.io/leonida-dispatch/credits/).
 
 ## Participer à la communauté
 
-- [Discussions](https://github.com/Fritix8477/leonida-patrol-fr/discussions) pour les questions, échanges entre joueurs et idées générales.
-- [Issues](https://github.com/Fritix8477/leonida-patrol-fr/issues) pour signaler un bug reproductible ou proposer une amélioration précise.
-- [Releases](https://github.com/Fritix8477/leonida-patrol-fr/releases/latest) pour télécharger la dernière version.
+- [Discussions](https://github.com/Fritix8477/leonida-dispatch/discussions) pour les questions, échanges entre joueurs et idées générales.
+- [Issues](https://github.com/Fritix8477/leonida-dispatch/issues) pour signaler un bug reproductible ou proposer une amélioration précise.
+- [Releases](https://github.com/Fritix8477/leonida-dispatch/releases/latest) pour télécharger la dernière version.
 
 ## Signaler un problème
 
-Indiquez les versions de Leonida Patrol FR et de VISE, le runner utilisé, le mode de service, les commandes utilisées et les étapes pour reproduire le problème. Le fichier `vise.log`, accessible depuis le launcher, permet d'ajouter les messages utiles au diagnostic. Retirez les informations personnelles et les chemins privés de vos extraits.
+Indiquez les versions de Leonida Dispatch et de VISE, le runner utilisé, le mode de service, les commandes utilisées et les étapes pour reproduire le problème. Le fichier `vise.log`, accessible depuis le launcher, permet d'ajouter les messages utiles au diagnostic. Retirez les informations personnelles et les chemins privés de vos extraits.
 
 ## Contribuer au code
 
@@ -62,7 +62,7 @@ Les plugins se compilent dans `build\plugins` avec Visual Studio Build Tools (C+
 .\tools\build-plugins.ps1 -Plugin tous
 ```
 
-Pour compiler l'installateur sous Windows, placez l'archive VISE Runner Bundle dans `installer/vise-bundle.zip`, puis exécutez la commande suivante depuis la racine du dépôt avec Windows PowerShell. Le script utilise le compilateur .NET Framework et produit `LeonidaPatrolLauncher.exe` à la racine.
+Pour compiler l'installateur sous Windows, placez l'archive VISE Runner Bundle dans `installer/vise-bundle.zip`, puis exécutez la commande suivante depuis la racine du dépôt avec Windows PowerShell. Le script utilise le compilateur .NET Framework et produit `LeonidaDispatchLauncher.exe` à la racine.
 
 ```powershell
 .\installer\build-installer.ps1

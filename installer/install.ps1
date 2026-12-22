@@ -1,15 +1,15 @@
 <#
-Leonida Patrol Launcher (script mode).
+Leonida Dispatch Launcher (script mode).
 
 Finds a VISE install (any game runner, any folder: the folder that holds
 vise_core.dll and vise.ini), copies the mod's scripts into its scripts
 folder and sets the vise.ini values the mod needs. Your saved mod data
 (scripts\.data\leonida_patrol.json) is never touched.
 
-  LeonidaPatrolLauncher.exe                       find VISE, ask which one, install
-  LeonidaPatrolLauncher.exe -Target "D:\Game"     install into that folder
-  LeonidaPatrolLauncher.exe -Uninstall            remove the mod (keeps your saved data)
-  LeonidaPatrolLauncher.exe -Yes                  no questions (first install found)
+  LeonidaDispatchLauncher.exe                       find VISE, ask which one, install
+  LeonidaDispatchLauncher.exe -Target "D:\Game"     install into that folder
+  LeonidaDispatchLauncher.exe -Uninstall            remove the mod (keeps your saved data)
+  LeonidaDispatchLauncher.exe -Yes                  no questions (first install found)
 #>
 param(
     [string]$Target = "",
@@ -110,7 +110,7 @@ function Set-ViseIni([string]$ini, $values) {
 
 # --- where to install ---------------------------------------------------------
 Say ""
-Say "  LEONIDA PATROL  -  police mod for GTA VI (VISE)" "White"
+Say "  LEONIDA DISPATCH  -  police mod for GTA VI (VISE)" "White"
 Say ""
 if (-not (Test-Path -LiteralPath (Join-Path $Source "leonida_patrol.luau"))) {
     Say "The mod files are missing next to the installer ($Source)." "Red"
@@ -162,13 +162,13 @@ if ($Uninstall) {
     foreach ($d in $ModDirs) { $p = Join-Path $Scripts $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
     Get-ChildItem -Path (Join-Path $Scripts "lib") -Filter $LibPattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
     foreach ($name in $PluginNames) { Move-OldPlugin (Join-Path $Target ("plugins\" + $name)) }
-    Say "Leonida Patrol removed from $Scripts (your saved data in scripts\.data is kept)." "Green"
+    Say "Leonida Dispatch removed from $Scripts (your saved data in scripts\.data is kept)." "Green"
     exit 0
 }
 
 # --- install --------------------------------------------------------------------
 if (-not $Yes) {
-    $ok = Read-Host "Install Leonida Patrol into $Scripts ? [Y/n]"
+    $ok = Read-Host "Install Leonida Dispatch into $Scripts ? [Y/n]"
     if ($ok -match '^[nN]') { Say "Nothing was changed."; exit 0 }
 }
 New-Item -ItemType Directory -Force -Path $Scripts | Out-Null

@@ -1,4 +1,4 @@
--- Leonida Patrol: patrol car shop, the equipment side (design A of the mockup; rework 2026-12-12, untested in game).
+-- Leonida Dispatch: patrol car shop, the equipment side (design A of the mockup; rework 2026-12-12, untested in game).
 -- Car shop (showroom module) -> A on a car you own (or right after buying one): take police parts off / put them back, change the paint.
 -- Changes show on the car at once; X pays and keeps them, B puts everything back.
 -- Parts are mod items (natives confirmed in game 2026-12-12): VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE h,u32-> /

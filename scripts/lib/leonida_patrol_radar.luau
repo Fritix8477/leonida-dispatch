@@ -1,4 +1,4 @@
--- Leonida Patrol: patrol radar (its numbers are drawn by V.draw_unit in the HUD module) and random events (user wish 2026-12-11, untested).
+-- Leonida Dispatch: patrol radar (its numbers are drawn by V.draw_unit in the HUD module) and random events (user wish 2026-12-11, untested).
 -- Radar: on duty in a car it shows the patrol car's speed, the speed of the car right ahead
 -- (same lane, up to 70 m) and its tag. No tag native is verified, so each car gets a made-up tag
 -- that stays the same for that car (V.plate_of) and is the one the stop's record uses later.

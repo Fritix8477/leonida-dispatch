@@ -1,4 +1,4 @@
--- Leonida Patrol: own suspects (user wish 2026-12-13). A call no longer picks a random car out of the traffic or a
+-- Leonida Dispatch: own suspects (user wish 2026-12-13). A call no longer picks a random car out of the traffic or a
 -- person standing around: dispatch makes its own suspect (VISE::_CREATE_VEHICLE / _CREATE_PED, as the backup unit),
 -- a civilian car with a driver (sporty ones for speed calls) on the road near the call, or a person at the place of a
 -- call on foot. When anything fails (model, spawn, entity not found) the old search of the traffic takes over, so a

@@ -176,7 +176,7 @@ return function(M)
         end
         V.nearby_peds = MT.list("peds", V.nearby_peds)
         install_ui()
-        out(string.format("START Leonida Patrol measurement, no gameplay effect, clock %s", if on then "ok" else "missing"))
+        out(string.format("START Leonida Dispatch measurement, no gameplay effect, clock %s", if on then "ok" else "missing"))
     end
 
     -- called at the end of each tick (after the mod's tick body), with the frame time dt in seconds

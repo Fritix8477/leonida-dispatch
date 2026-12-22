@@ -1,4 +1,4 @@
--- Leonida Patrol: driver types on top of the mood (V.roll_mood) and the persona (talk.luau). A type only changes how
+-- Leonida Dispatch: driver types on top of the mood (V.roll_mood) and the persona (talk.luau). A type only changes how
 -- a driver flees and gives up; drawing a gun or attacking stays in lib/leonida_patrol_armed.luau.
 -- Only verified or already user-approved natives (the TASK_VEHICLE_DRIVE_TO_COORD of the flee code). Untested in game.
 

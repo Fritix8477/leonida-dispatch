@@ -1,4 +1,4 @@
--- Leonida Patrol: patrol HUD, messages and screen markers (drawn by the UI kit).
+-- Leonida Dispatch: patrol HUD, messages and screen markers (drawn by the UI kit).
 -- Part of leonida_patrol.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.
@@ -465,7 +465,7 @@ return function(M: any)
         local Draw = V.UI.draw
         local kicker, head = string.match(t.title, "^(%u[%u ]*):%s*(.+)$")
         if kicker == nil or head == nil then
-            kicker, head = "LEONIDA PATROL", t.title
+            kicker, head = "LEONIDA DISPATCH", t.title
             if t.title == "DISPATCH" or t.title == "RADIO" then
                 kicker, head = t.title, nil
             end

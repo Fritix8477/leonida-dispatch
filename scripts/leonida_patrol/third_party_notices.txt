@@ -1,4 +1,4 @@
-Third-party code and data used by Leonida Patrol FR
+Third-party code and data used by Leonida Dispatch
 
 Historical code and resources from Leonida Patrol
 
@@ -14,7 +14,7 @@ The current localized radio voices use the separately credited models below.
 
 Florinida FR (ItsMK1 and contributors), version 0.7.0, GPL-3.0.
 The interactive radio, roadblock planning, spike strip and responder-management
-concepts informed the Leonida Patrol Luau implementation. The Florinida FR
+concepts informed the Leonida Dispatch Luau implementation. The Florinida FR
 roadblock model identifiers and the tyre crossing approach are credited here.
 
 Kerosene inventory and weapon catalog

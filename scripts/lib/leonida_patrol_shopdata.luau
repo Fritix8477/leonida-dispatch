@@ -1,4 +1,4 @@
--- Leonida Patrol: fixed data of the patrol car shop. It used to be learned in game (colours of passing cars, parts of cars
+-- Leonida Dispatch: fixed data of the patrol car shop. It used to be learned in game (colours of passing cars, parts of cars
 -- the player saw); since 2026-12-21 the shop learns nothing and these values (the learned state of 2026-12-21) are shipped.
 -- paints: the PAINT1 items of the 16 colours; items: model -> { slot = item } the shop knows besides the kits.
 return {

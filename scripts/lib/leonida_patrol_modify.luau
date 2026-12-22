@@ -1,4 +1,4 @@
--- Leonida Patrol: "Modify Weapon" (design by ChatGPT, 2560 x 1440). Parts are bought once and kept in the armory
+-- Leonida Dispatch: "Modify Weapon" (design by ChatGPT, 2560 x 1440). Parts are bought once and kept in the armory
 -- storage (mods[weapon] = { owned[part], on[slot] }) and mounted again on every new weapon object.
 -- Part ids are slot-mod ids (struct a5791c62), the only kind _ADD_WEAPON_OBJECT_COMPONENTS takes.
 -- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.

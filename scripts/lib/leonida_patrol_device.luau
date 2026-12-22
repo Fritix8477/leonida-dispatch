@@ -1,4 +1,4 @@
--- Leonida Patrol: which button hints to show, controller or keyboard and mouse: the device used last.
+-- Leonida Dispatch: which button hints to show, controller or keyboard and mouse: the device used last.
 -- Part of leonida_patrol.luau; the main script calls the returned function once.
 -- V.pad (true = controller labels) is set every tick; drawing code only reads it.
 

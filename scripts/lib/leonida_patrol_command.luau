@@ -1,4 +1,4 @@
--- Leonida Patrol: pointing a gun at a person, and shouting commands (user wish 2026-12-11, untested).
+-- Leonida Dispatch: pointing a gun at a person, and shouting commands (user wish 2026-12-11, untested).
 -- While the officer holds a gun (WEAPON::IS_PED_ARMED, verified) and aims (CAMERA::IS_AIM_CAM_ACTIVE,
 -- research signature) at the person of the stop or the accident scene, the person gets scared: by
 -- personality they raise their hands (TASK_HANDS_UP "h,i32,h,i32,i32->", research signature, group

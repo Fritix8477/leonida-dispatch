@@ -1,4 +1,4 @@
--- Leonida Patrol: an officer in the player's own ped group. Used by the patrol partner (leonida_patrol_partner.luau)
+-- Leonida Dispatch: an officer in the player's own ped group. Used by the patrol partner (leonida_patrol_partner.luau)
 -- and by the F4 test button. The game's group AI does the work: follow, get in, get out, fight along.
 -- This module gives NO task orders after the join; it only sets the officer up and watches.
 -- Same setup as the vise-menu bodyguards (VISE 0.4.0, trainer.cpp configure_bodyguard) plus two guards against

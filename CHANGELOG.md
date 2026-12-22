@@ -1,12 +1,17 @@
 # Changelog
 
-All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
+All notable changes to Leonida Dispatch. Versions follow `MAJOR.MINOR.PATCH`.
+
+Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les anciennes notes conservent ce nom.
 
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ## FR 1.1.12-fr.3.36
 
+- Le mod change de nom et devient **Leonida Dispatch**, avec une nouvelle bannière et une nouvelle icône. Carrière, réglages et raccourcis sont conservés.
+- Launcher entièrement redessiné : onglets en haut de la fenêtre, grande bannière, bouton de lancement plus visible et état de l'installation toujours affiché en bas.
+- Dépôt et site renommés : `github.com/Fritix8477/leonida-dispatch`. Depuis un ancien launcher, passez par la page de la release pour télécharger cette version.
 - Textes français relus en entier : phrases mal traduites, accents manquants et tutoiement mélangé au vouvoiement corrigés.
 - Anglais, espagnol et chinois : les phrases dont le sens était faux sont corrigées.
 - Réponse du central après un contrôle d'identité, état de l'ambulance et de la dépanneuse sur un accident, tenues NOOSE et livrées : ces messages sont maintenant traduits dans les quatre langues.

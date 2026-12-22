@@ -1,4 +1,4 @@
--- Leonida Patrol: traffic makes room (user wish 2026-12-14, "mach es" for new AI natives).
+-- Leonida Dispatch: traffic makes room (user wish 2026-12-14, "mach es" for new AI natives).
 -- On duty, while the player's car runs its light bar, cars ahead of it in the same direction pull to the right and wait
 -- until the patrol car has passed; at a traffic stop, cars that drive toward the stopped cars are halted for a few seconds.
 -- The game's nearby-vehicle list only reaches 50-66 m, so the range of 100 m is what the list gives (C.YIELD_RANGE_M caps it).

@@ -9,7 +9,7 @@ Les catalogues sont séparés du code et des commandes. Chaque langue utilise un
 5. Pour ajouter de nouveaux caractères Unicode, utilisez le fichier Noto Sans CJK SC sous licence SIL OFL et Pillow, puis exécutez `python tools/build-locales.py --font NotoSansCJKsc-Regular.otf --license OFL.txt`. Si une nouvelle langue utilise un alphabet absent de Noto Sans CJK SC, choisissez une police compatible avec une licence de redistribution appropriée.
 6. Compilez le lanceur avec `installer/build-installer.ps1`.
 
-La sélection de langue est sauvegardée dans les paramètres de Leonida Patrol. Les textes de gameplay sont localisés lors de leur affichage. Les caractères chinois et accentués utilisent les glyphes du mod, générés à partir de Noto Sans CJK SC, dont la licence figure dans le dossier `scripts/leonida_patrol/locale/`.
+La sélection de langue est sauvegardée dans les paramètres de Leonida Dispatch. Les textes de gameplay sont localisés lors de leur affichage. Les caractères chinois et accentués utilisent les glyphes du mod, générés à partir de Noto Sans CJK SC, dont la licence figure dans le dossier `scripts/leonida_patrol/locale/`.
 
 Les répliques audio sont dans `voice-lines.json`, avec les mêmes identifiants pour toutes les langues et deux voix de protagonistes. Pour reconstruire les fichiers, utilisez le générateur `tools/build-voices.py` et FFmpeg. Les trois moteurs de synthèse peuvent être installés dans des environnements Python distincts.
 

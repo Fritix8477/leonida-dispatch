@@ -1,4 +1,4 @@
--- Leonida Patrol: the introduction for new players (2026-12-12). Five small tasks above the map that tick off while
+-- Leonida Dispatch: the introduction for new players (2026-12-12). Five small tasks above the map that tick off while
 -- you play; nothing is blocked and nothing has to be closed. Starts by itself on a fresh save (no XP yet), F4 starts
 -- or stops it. Storage "intro_step": 1-5 = the task, 0 = done or stopped.
 -- Part of leonida_patrol.luau; the main script calls the returned function once with the helpers it needs.

@@ -1,4 +1,4 @@
--- Leonida Patrol: the F4 page "Leonida Patrol: Places": saved positions and teleport to a station.
+-- Leonida Dispatch: the F4 page "Leonida Dispatch: Places": saved positions and teleport to a station.
 -- "Save my position" writes x, y, z and the heading to storage "saved_places" and to the log ("position:"), so that a
 -- place can be used in the mod later.
 -- One menu entry per station you marked (the built-in one too). menu_bridge cannot remove entries, so the slots
@@ -129,7 +129,7 @@ return function(M: any)
             rs_waited += dt
             if rs_waited >= 15 and rs_waited - dt < 15 then
                 log("rust plugin not answering: plugins\\leonida_rs.asi is missing or was not loaded")
-                hint("LEONIDA PATROL", "Plugin leonida_rs.asi indisponible. Reinstallez le mod et relancez le jeu.", 10)
+                hint("LEONIDA DISPATCH", "Plugin leonida_rs.asi indisponible. Reinstallez le mod et relancez le jeu.", 10)
             end
             rs_ping -= dt
             if rs_ping <= 0 then

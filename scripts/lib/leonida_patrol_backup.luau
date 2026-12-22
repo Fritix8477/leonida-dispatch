@@ -1,4 +1,4 @@
--- Leonida Patrol: backup unit and radio traffic.
+-- Leonida Dispatch: backup unit and radio traffic.
 -- Part of leonida_patrol.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.

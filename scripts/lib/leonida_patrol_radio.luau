@@ -1,4 +1,4 @@
--- Leonida Patrol FR: a single handheld police radio using VISE's own UI kit.
+-- Leonida Dispatch: a single handheld police radio using VISE's own UI kit.
 -- The UI handler only records a selection. The gameplay tick verifies and executes it once.
 return function(M: any)
     local C, V = M.C, M.V
@@ -323,7 +323,7 @@ return function(M: any)
         box(11, 11, 342, 484, palette.body)
         box(26, -24, 16, 29, palette.rim)
         box(304, -12, 30, 17, palette.rim)
-        text("LEONIDA PATROL", 23, 24, 17, palette.white)
+        text("LEONIDA DISPATCH", 23, 24, 17, palette.white)
         text("FRITIX", 275, 24, 13, palette.muted)
         box(19, 53, 326, 350, palette.screen)
         text(data.status, 29, 65, 14, if p.state.duty then palette.green else palette.dim)

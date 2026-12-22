@@ -1,4 +1,4 @@
--- Leonida Patrol: armed drivers who do not simply sit there after a traffic stop
+-- Leonida Dispatch: armed drivers who do not simply sit there after a traffic stop
 -- (user wish 2026-12-11, untested). A driver who carries a gun (robbery suspect, a handgun found
 -- by the record) may, a few seconds after the car stopped, show a warning sign and then
 --   * get out and come at the officer with their fists (TASK_COMBAT_PED, research signature, the same

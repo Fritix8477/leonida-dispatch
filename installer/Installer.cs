@@ -1,7 +1,7 @@
-// Leonida Patrol Launcher: one self-contained, custom-drawn window.
+// Leonida Dispatch Launcher: one self-contained, custom-drawn window.
 // The mod files and the logo are embedded. Finds the VISE folder, installs or
 // removes the mod, sets the vise.ini values it needs and starts the game runner.
-// Silent use: LeonidaPatrolLauncher.exe -Target "D:\Game" [-Uninstall]
+// Silent use: LeonidaDispatchLauncher.exe -Target "D:\Game" [-Uninstall]
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,11 +21,21 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Leonida Patrol FR - Fritix")]
-[assembly: AssemblyDescription("Lanceur, installation et mises à jour de Leonida Patrol FR")]
+[assembly: AssemblyTitle("Leonida Dispatch - Fritix")]
+[assembly: AssemblyDescription("Lanceur, installation et mises à jour de Leonida Dispatch")]
 [assembly: AssemblyCompany("Fritix")]
-[assembly: AssemblyProduct("Leonida Patrol FR")]
+[assembly: AssemblyProduct("Leonida Dispatch")]
 [assembly: AssemblyInformationalVersion("@VERSION@")]
+
+// config.txt holds one key=value per line. Versions before the change of name kept it in another folder:
+// it is still read from there until this launcher writes its own.
+static class LauncherConfig
+{
+    static readonly string Root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public static readonly string WritePath = Path.Combine(Root, "LeonidaDispatchLauncher", "config.txt");
+    static readonly string Former = Path.Combine(Root, "LeonidaPatrolLauncher", "config.txt");
+    public static string ReadPath { get { return File.Exists(WritePath) || !File.Exists(Former) ? WritePath : Former; } }
+}
 
 // Localized launcher text is independent from game settings and command IDs.
 static class LauncherLocale
@@ -38,7 +48,7 @@ static class LauncherLocale
     {
         try
         {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher", "config.txt");
+            string path = LauncherConfig.ReadPath;
             if (File.Exists(path))
                 foreach (string line in File.ReadAllLines(path))
                     if (line.StartsWith("language="))
@@ -73,31 +83,42 @@ static class LauncherLocale
 }
 static class Theme
 {
-    public static readonly Color Bg = Color.FromArgb(12, 17, 26);
-    public static readonly Color Panel = Color.FromArgb(22, 30, 43);
-    public static readonly Color Border = Color.FromArgb(43, 56, 75);
-    public static readonly Color Text = Color.FromArgb(244, 247, 252);
-    public static readonly Color Muted = Color.FromArgb(166, 181, 202);
-    public static readonly Color Blue = Color.FromArgb(88, 153, 255);
-    public static readonly Color Pink = Color.FromArgb(81, 218, 228);
-    public static readonly Color Red = Color.FromArgb(246, 94, 111);
-    public static readonly Color Green = Color.FromArgb(81, 219, 152);
-    public static readonly Color Amber = Color.FromArgb(250, 192, 97);
+    // Colours of the Leonida Dispatch banner: asphalt black, white lettering, electric blue.
+    public static readonly Color Bg = Color.FromArgb(11, 12, 14);
+    public static readonly Color Bar = Color.FromArgb(5, 6, 7);
+    public static readonly Color Panel = Color.FromArgb(22, 23, 27);
+    public static readonly Color Field = Color.FromArgb(32, 34, 39);
+    public static readonly Color Border = Color.FromArgb(54, 57, 65);
+    public static readonly Color Text = Color.FromArgb(250, 250, 252);
+    public static readonly Color Muted = Color.FromArgb(171, 175, 184);
+    public static readonly Color Blue = Color.FromArgb(20, 105, 255);
+    public static readonly Color Sky = Color.FromArgb(122, 173, 255); // blue text on black
+    public static readonly Color Red = Color.FromArgb(255, 92, 92);
+    public static readonly Color Green = Color.FromArgb(76, 214, 134);
+    public static readonly Color Amber = Color.FromArgb(255, 186, 73);
 
-    public static GraphicsPath Round(RectangleF r, float rad)
+    // Leaning shape, same slant as the letters of the banner.
+    public static GraphicsPath Slant(RectangleF r, float lean)
     {
-        rad = Math.Min(rad, Math.Min(r.Width, r.Height) / 2f);
-        float d = Math.Max(0.1f, rad * 2);
         var p = new GraphicsPath();
-        p.AddArc(r.X, r.Y, d, d, 180, 90);
-        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure();
+        p.AddPolygon(new[] { new PointF(r.X + lean, r.Y), new PointF(r.Right, r.Y), new PointF(r.Right - lean, r.Bottom), new PointF(r.X, r.Bottom) });
         return p;
     }
 
-    // App icon: dark navy tile with a white and blue LP monogram.
+    // Panel with its top right corner cut off.
+    public static GraphicsPath Cut(RectangleF r, float cut)
+    {
+        var p = new GraphicsPath();
+        p.AddPolygon(new[] { new PointF(r.X, r.Y), new PointF(r.Right - cut, r.Y), new PointF(r.Right, r.Y + cut), new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom) });
+        return p;
+    }
+
+    public static Font Display(float size)
+    {
+        return LauncherLocale.Current == "zh-CN" ? new Font("Microsoft YaHei UI", size, FontStyle.Bold) : new Font("Segoe UI Black", size, FontStyle.Italic);
+    }
+
+    // App icon: blue tile, leaning white LD.
     public static Bitmap TileBitmap(int size)
     {
         var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
@@ -105,22 +126,26 @@ static class Theme
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            var r = new RectangleF(size * 0.03f, size * 0.03f, size * 0.94f, size * 0.94f);
-            using (var p = Round(r, size * 0.2f))
+            var r = new RectangleF(0, 0, size, size);
+            using (var p = Cut(new RectangleF(size * 0.02f, size * 0.02f, size * 0.96f, size * 0.96f), size * 0.2f))
+            using (var b = new LinearGradientBrush(r, Color.FromArgb(34, 120, 255), Color.FromArgb(0, 62, 190), 65f)) g.FillPath(b, p);
+            using (var letters = new GraphicsPath())
+            using (var family = new FontFamily("Segoe UI Black"))
             {
-                using (var b = new LinearGradientBrush(r, Color.FromArgb(14, 25, 42), Color.FromArgb(23, 57, 91), 60f)) g.FillPath(b, p);
-                using (var pen = new Pen(Color.FromArgb(200, Blue), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
+                letters.AddString("LD", family, (int)FontStyle.Italic, size, PointF.Empty, StringFormat.GenericTypographic);
+                var box = letters.GetBounds();
+                float scale = Math.Min(size * 0.76f / box.Width, size * 0.5f / box.Height);
+                using (var m = new Matrix())
+                {
+                    m.Translate(size * 0.5f, size * 0.46f);
+                    m.Scale(scale, scale);
+                    m.Translate(-box.X - box.Width / 2f, -box.Y - box.Height / 2f);
+                    letters.Transform(m);
+                }
+                using (var b = new SolidBrush(Color.White)) g.FillPath(b, letters);
             }
-            using (var f = new Font("Segoe UI Black", size * 0.46f, FontStyle.Italic, GraphicsUnit.Pixel))
-            {
-                var sf = StringFormat.GenericTypographic;
-                float wl = g.MeasureString("L", f, 9999, sf).Width, wp = g.MeasureString("P", f, 9999, sf).Width;
-                float x = (size - (wl + wp)) / 2f - size * 0.01f, y = size * 0.16f;
-                using (var b = new SolidBrush(Color.FromArgb(240, 244, 255))) g.DrawString("L", f, b, x, y, sf);
-                using (var b = new SolidBrush(Color.FromArgb(0, 144, 255))) g.DrawString("P", f, b, x + wl - size * 0.02f, y, sf);
-            }
-            using (var pen = new Pen(Blue, Math.Max(1.2f, size * 0.045f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawLine(pen, size * 0.2f, size * 0.8f, size * 0.8f, size * 0.8f);
+            using (var p = Slant(new RectangleF(size * 0.14f, size * 0.79f, size * 0.7f, Math.Max(1.5f, size * 0.07f)), size * 0.04f))
+            using (var b = new SolidBrush(Color.FromArgb(11, 12, 14))) g.FillPath(b, p);
         }
         return bmp;
     }
@@ -173,6 +198,7 @@ class PBtn : Control
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { down = true; Focus(); Invalidate(); } base.OnMouseDown(e); }
     protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
     protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
     protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
     protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
     protected override bool IsInputKey(Keys k) { return k == Keys.Enter || k == Keys.Space || base.IsInputKey(k); }
@@ -187,82 +213,55 @@ class PBtn : Control
         var g = pe.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        var r = new RectangleF(1, 1, Width - 3, Height - 3);
-        bool chrome = Kind == K.Minimize || Kind == K.Close;
-        float rad = chrome ? 7 : 9;
-        using (var path = Theme.Round(r, rad))
+        bool chrome = Kind == K.Minimize || Kind == K.Close, nav = Kind == K.Navigation;
+        Color ink = Theme.Text;
+        if (chrome)
         {
-            Color textCol = Theme.Text;
-            if (!Enabled)
+            if (hot) using (var b = new SolidBrush(Kind == K.Close ? (down ? Color.FromArgb(170, 30, 36) : Color.FromArgb(214, 44, 50)) : Color.FromArgb(down ? 30 : 48, 255, 255, 255))) g.FillRectangle(b, ClientRectangle);
+            using (var pen = new Pen(Color.FromArgb(hot || Focused ? 255 : 190, 255, 255, 255), 1.6f))
             {
-                using (var b = new SolidBrush(Color.FromArgb(29, 38, 51))) g.FillPath(b, path);
-                using (var p = new Pen(Theme.Border)) g.DrawPath(p, path);
-                textCol = Color.FromArgb(115, 130, 151);
+                float cx = Width / 2f, cy = Height / 2f;
+                if (Kind == K.Close) { g.DrawLine(pen, cx - 5, cy - 5, cx + 5, cy + 5); g.DrawLine(pen, cx - 5, cy + 5, cx + 5, cy - 5); }
+                else g.DrawLine(pen, cx - 5, cy + 3, cx + 5, cy + 3);
             }
-            else if (Kind == K.Primary)
-            {
-                Color fill = down ? Color.FromArgb(29, 76, 182) : hot ? Color.FromArgb(55, 116, 244) : Color.FromArgb(43, 97, 225);
-                using (var b = new LinearGradientBrush(r, fill, Color.FromArgb(30, 75, 186), 35f)) g.FillPath(b, path);
-                using (var p = new Pen(Color.FromArgb(100, 145, 210, 255))) g.DrawPath(p, path);
-            }
-            else if (Kind == K.Navigation)
-            {
-                if (Selected || hot)
-                    using (var b = new SolidBrush(Selected ? Color.FromArgb(32, 54, 80) : Theme.Panel)) g.FillPath(b, path);
-                if (Selected)
-                    using (var b = new SolidBrush(Theme.Pink)) g.FillRectangle(b, 1, 8, 3, Height - 16);
-                textCol = Selected ? Theme.Text : Theme.Muted;
-            }
-            else if (Kind == K.Accent)
-            {
-                int a = down ? 70 : hot ? 52 : 26;
-                using (var b = new SolidBrush(Color.FromArgb(a, Theme.Blue))) g.FillPath(b, path);
-                using (var p = new Pen(Theme.Blue, 1.5f)) g.DrawPath(p, path);
-                textCol = Color.FromArgb(173, 208, 255);
-            }
-            else if (Kind == K.Close)
-            {
-                if (hot) using (var b = new SolidBrush(down ? Color.FromArgb(180, 50, 60) : Theme.Red)) g.FillPath(b, path);
-            }
-            else if (Kind == K.Minimize)
-            {
-                if (hot) using (var b = new SolidBrush(Color.FromArgb(down ? 60 : 40, 255, 255, 255))) g.FillPath(b, path);
-            }
-            else
-            {
-                using (var b = new SolidBrush(down ? Color.FromArgb(27, 38, 54) : hot ? Color.FromArgb(36, 49, 68) : Color.FromArgb(29, 39, 54))) g.FillPath(b, path);
-                using (var p = new Pen(hot ? Theme.Blue : Theme.Border)) g.DrawPath(p, path);
-            }
-            if (Focused && Enabled && ShowFocusCues)
-                using (var fp = new Pen(Color.FromArgb(200, 255, 255, 255), 1.5f) { DashStyle = DashStyle.Dot })
-                using (var fpath = Theme.Round(new RectangleF(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), rad - 2)) g.DrawPath(fp, fpath);
-
-            if (chrome)
-            {
-                using (var pen = new Pen(Color.FromArgb(hot ? 255 : 190, 236, 238, 248), 1.6f))
-                {
-                    float cx = Width / 2f, cy = Height / 2f;
-                    if (Kind == K.Close) { g.DrawLine(pen, cx - 5, cy - 5, cx + 5, cy + 5); g.DrawLine(pen, cx - 5, cy + 5, cx + 5, cy - 5); }
-                    else g.DrawLine(pen, cx - 5, cy + 3, cx + 5, cy + 3);
-                }
-            }
-            else
-            {
-                bool nav = Kind == K.Navigation;
-                int iconWidth = Glyph.Length == 0 ? 0 : 25;
-                int textWidth = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width;
-                int x = nav ? 18 : Math.Max(5, (Width - textWidth - iconWidth) / 2);
-                if (iconWidth > 0)
-                {
-                    using (var iconFont = new Font("Segoe MDL2 Assets", nav ? 12f : 11f))
-                        TextRenderer.DrawText(g, Glyph, iconFont, new Rectangle(x, 0, iconWidth - 3, Height), nav && Selected ? Theme.Pink : textCol,
-                            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
-                    x += iconWidth;
-                }
-                TextRenderer.DrawText(g, Text, Font, new Rectangle(x, down ? 1 : 0, Width - x - 5, Height), textCol,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            }
+            return;
         }
+        float lean = Math.Min(12f, Height * 0.24f);
+        var r = new RectangleF(1, 1, Width - 3, Height - 3);
+        if (nav)
+        {
+            ink = Selected || hot ? Theme.Text : Theme.Muted;
+            if (Selected)
+                using (var p = Theme.Slant(new RectangleF(10, Height - 6, Width - 20, 5), 3)) using (var b = new SolidBrush(Theme.Blue)) g.FillPath(b, p);
+            if (Focused && ShowFocusCues) using (var pen = new Pen(Color.FromArgb(170, 255, 255, 255)) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pen, 3, 8, Width - 7, Height - 18);
+        }
+        else
+            using (var path = Theme.Slant(r, lean))
+            {
+                Color fill, edge;
+                if (!Enabled) { fill = Color.FromArgb(27, 28, 32); edge = Color.FromArgb(41, 43, 49); ink = Color.FromArgb(112, 116, 126); }
+                else if (Kind == K.Primary) { fill = down ? Color.FromArgb(8, 74, 196) : hot ? Color.FromArgb(56, 131, 255) : Theme.Blue; edge = fill; }
+                else if (Kind == K.Accent) { fill = down ? Color.FromArgb(205, 210, 220) : hot ? Color.White : Color.FromArgb(236, 238, 243); edge = fill; ink = Color.FromArgb(12, 13, 16); }
+                else { fill = down ? Color.FromArgb(28, 30, 34) : hot ? Color.FromArgb(52, 55, 63) : Theme.Field; edge = hot ? Color.FromArgb(120, 125, 138) : Theme.Border; }
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                using (var p = new Pen(edge)) g.DrawPath(p, path);
+                if (Focused && Enabled && ShowFocusCues)
+                    using (var fp = new Pen(Color.FromArgb(220, ink), 1.5f) { DashStyle = DashStyle.Dot })
+                    using (var fpath = Theme.Slant(new RectangleF(r.X + 5, r.Y + 4, r.Width - 10, r.Height - 8), lean * 0.8f)) g.DrawPath(fp, fpath);
+            }
+
+        int icon = Glyph.Length == 0 ? 0 : (int)(Font.Size * 2.5f);
+        int textWidth = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 3;
+        int x = Math.Max((int)lean + 2, (Width - textWidth - icon) / 2);
+        if (icon > 0)
+        {
+            using (var iconFont = new Font("Segoe MDL2 Assets", Font.Size * 1.08f))
+                TextRenderer.DrawText(g, Glyph, iconFont, new Rectangle(x, 0, icon - 3, Height), ink,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+            x += icon;
+        }
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(x, down && !nav ? 1 : 0, Width - x - 4, Height), ink,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
     }
 }
 
@@ -274,19 +273,15 @@ class Chip : Control
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
         BackColor = Color.Transparent;
     }
+    // Right-aligned status: a leaning mark in the colour of the state, then the text.
     protected override void OnPaint(PaintEventArgs pe)
     {
         var g = pe.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        var r = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-        using (var p = Theme.Round(r, Height / 2f - 1))
-        {
-            using (var b = new SolidBrush(Color.FromArgb(34, Tone))) g.FillPath(b, p);
-            using (var pen = new Pen(Color.FromArgb(110, Tone))) g.DrawPath(pen, p);
-        }
-        using (var b = new SolidBrush(Tone)) g.FillEllipse(b, 11, Height / 2f - 4, 8, 8);
-        using (var b = new SolidBrush(Tone)) g.DrawString(Text, Font, b, 26, (Height - Font.Height) / 2f);
+        int w = Math.Min(Width - 18, TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width + 2);
+        using (var p = Theme.Slant(new RectangleF(Width - w - 17, Height / 2f - 7, 9, 14), 4)) using (var b = new SolidBrush(Tone)) g.FillPath(b, p);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(Width - w - 1, 0, w + 1, Height), Tone,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 }
 
@@ -301,16 +296,56 @@ class PBar : Control
     }
     protected override void OnPaint(PaintEventArgs pe)
     {
-        var g = pe.Graphics;
+        using (var b = new SolidBrush(Color.FromArgb(44, 47, 54))) pe.Graphics.FillRectangle(b, 0, 0, Width, Height);
+        if (val > 0.001f) using (var b = new SolidBrush(Theme.Blue)) pe.Graphics.FillRectangle(b, 0, 0, Width * val, Height);
+    }
+}
+
+// Drop-down without the white Windows frame. The fixed list paints its closed state itself; the editable one keeps
+// the Windows text field and gets its frame and arrow drawn on top.
+class DarkCombo : ComboBox
+{
+    readonly bool fixedList;
+    public DarkCombo(bool list)
+    {
+        fixedList = list;
+        DropDownStyle = list ? ComboBoxStyle.DropDownList : ComboBoxStyle.DropDown;
+        FlatStyle = FlatStyle.Flat; DrawMode = DrawMode.OwnerDrawFixed;
+        BackColor = Theme.Field; ForeColor = Theme.Text;
+        if (list) SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+    }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    protected override void OnSelectedIndexChanged(EventArgs e) { base.OnSelectedIndexChanged(e); Invalidate(); }
+    void DrawText(Graphics g, string text, Rectangle r)
+    {
+        TextRenderer.DrawText(g, text, Font, new Rectangle(r.X + 4, r.Y, r.Width - 4, r.Height), Enabled ? Theme.Text : Theme.Muted,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+    }
+    protected override void OnDrawItem(DrawItemEventArgs e)
+    {
+        if (fixedList && (e.State & DrawItemState.ComboBoxEdit) != 0) { Invalidate(); return; }
+        using (var b = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Theme.Blue : Theme.Field)) e.Graphics.FillRectangle(b, e.Bounds);
+        if (e.Index >= 0) DrawText(e.Graphics, GetItemText(Items[e.Index]), e.Bounds);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(Theme.Field);
+        DrawText(e.Graphics, Text, new Rectangle(4, 0, Width - 30, Height));
+        DrawFrame(e.Graphics);
+    }
+    void DrawFrame(Graphics g)
+    {
+        using (var b = new SolidBrush(Theme.Field)) g.FillRectangle(b, Width - 24, 1, 23, Height - 2);
+        using (var pen = new Pen(Theme.Field, 2)) g.DrawRectangle(pen, 2, 2, Width - 4, Height - 4);
+        using (var pen = new Pen(Focused ? Theme.Blue : Theme.Border)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var r = new RectangleF(0, 0, Width - 1, Height - 1);
-        using (var p = Theme.Round(r, Height / 2f)) using (var b = new SolidBrush(Color.FromArgb(36, 47, 64))) g.FillPath(b, p);
-        if (val > 0.001f)
-        {
-            var f = new RectangleF(0, 0, Math.Max(Height, (Width - 1) * val), Height - 1);
-            using (var p = Theme.Round(f, Height / 2f))
-            using (var b = new LinearGradientBrush(new RectangleF(0, 0, Math.Max(2, Width), Height), Theme.Blue, Theme.Pink, 0f)) g.FillPath(b, p);
-        }
+        using (var pen = new Pen(Enabled ? Theme.Text : Theme.Muted, 1.6f)) g.DrawLines(pen, new[] { new PointF(Width - 17, Height / 2f - 2), new PointF(Width - 12.5f, Height / 2f + 2.5f), new PointF(Width - 8, Height / 2f - 2) });
+    }
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (!fixedList && m.Msg == 0x000F) using (var g = Graphics.FromHwnd(Handle)) DrawFrame(g); // WM_PAINT
     }
 }
 
@@ -366,43 +401,38 @@ class SettingRow : Control
     protected override void OnPaint(PaintEventArgs pe)
     {
         var g = pe.Graphics;
+        g.Clear(hot && Enabled ? Color.FromArgb(33, 35, 41) : Theme.Panel);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var r = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-        using (var p = Theme.Round(r, 10))
-        {
-            using (var b = new SolidBrush(hot && Enabled ? Color.FromArgb(29, 42, 59) : Theme.Panel)) g.FillPath(b, p);
-            using (var pen = new Pen(Focused && ShowFocusCues ? Theme.Blue : Theme.Border)) g.DrawPath(pen, p);
-        }
-        int reserve = IsToggle ? 75 : 125;
-        int top = Height > 55 ? 11 : 5;
+        if (Focused && ShowFocusCues) using (var pen = new Pen(Theme.Blue)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        bool lit = Enabled && (!IsToggle || On);
+        using (var b = new SolidBrush(lit ? Theme.Blue : Theme.Border)) g.FillRectangle(b, 0, 0, 4, Height);
+        int reserve = IsToggle ? 84 : 142;
+        int top = Math.Max(4, (Height - 45) / 2);
         using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f))
-            TextRenderer.DrawText(g, Title, f, new Rectangle(14, top, Width - reserve - 14, 23), Enabled ? Theme.Text : Theme.Muted,
+            TextRenderer.DrawText(g, Title, f, new Rectangle(18, top, Width - reserve - 18, 23), Enabled ? Theme.Text : Theme.Muted,
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         using (var f = new Font(LauncherLocale.Font("Segoe UI"), 9f))
-            TextRenderer.DrawText(g, Desc, f, new Rectangle(14, top + 24, Width - reserve - 14, Math.Max(15, Height - top - 26)), Theme.Muted,
+            TextRenderer.DrawText(g, Desc, f, new Rectangle(18, top + 24, Width - reserve - 18, Math.Max(18, Height - top - 26)), Theme.Muted,
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         if (IsToggle)
         {
-            var t = new RectangleF(Width - 62, (Height - 26) / 2f, 46, 26);
-            using (var p = Theme.Round(t, 13))
-            using (var b = new SolidBrush(On && Enabled ? Color.FromArgb(39, 110, 211) : Color.FromArgb(46, 59, 78))) g.FillPath(b, p);
-            float kx = On ? t.Right - 22 : t.X + 4;
-            using (var b = new SolidBrush(Enabled ? Color.White : Theme.Muted)) g.FillEllipse(b, kx, t.Y + 4, 18, 18);
+            var t = new RectangleF(Width - 68, (Height - 22) / 2f, 50, 22);
+            using (var p = Theme.Slant(t, 6)) using (var b = new SolidBrush(On && Enabled ? Theme.Blue : Color.FromArgb(58, 61, 70))) g.FillPath(b, p);
+            using (var p = Theme.Slant(new RectangleF(On ? t.Right - 25 : t.X + 4, t.Y + 3, 21, 16), 5)) using (var b = new SolidBrush(Enabled ? Color.White : Theme.Muted)) g.FillPath(b, p);
         }
         else
         {
             string txt = Choices != null && Choices.Length > 0 ? Choices[Idx] : "";
-            var cap = new RectangleF(Width - 124, (Height - 30) / 2f, 108, 30);
-            using (var p = Theme.Round(cap, 7))
+            var cap = new RectangleF(Width - 140, (Height - 30) / 2f, 122, 30);
+            using (var p = Theme.Slant(cap, 7))
             {
-                using (var b = new SolidBrush(Color.FromArgb(37, Theme.Blue))) g.FillPath(b, p);
-                using (var pen = new Pen(Color.FromArgb(150, Theme.Blue))) g.DrawPath(pen, p);
+                using (var b = new SolidBrush(Color.FromArgb(47, 50, 58))) g.FillPath(b, p);
+                using (var pen = new Pen(hot && Enabled ? Theme.Blue : Theme.Border)) g.DrawPath(pen, p);
             }
             using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f))
-                TextRenderer.DrawText(g, txt, f, Rectangle.Round(cap), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                TextRenderer.DrawText(g, txt, f, Rectangle.Round(cap), Enabled ? Theme.Text : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
     }
-
 }
 
 // One row of the controls page: the action, a key cap you click to re-map, and the (fixed) controller button.
@@ -458,37 +488,28 @@ class KeyRow : Control
         SetBinding(b + name);
         return true;
     }
+    public const int CapX = 520, CapW = 230, PadX = 780;
     protected override void OnPaint(PaintEventArgs pe)
     {
         var g = pe.Graphics;
+        g.Clear(hot ? Color.FromArgb(33, 35, 41) : Theme.Panel);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        var r = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-        using (var p = Theme.Round(r, 10))
+        if (Focused && ShowFocusCues) using (var pen = new Pen(Theme.Blue)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        using (var b = new SolidBrush(Conflict ? Theme.Red : Listening ? Theme.Blue : Theme.Border)) g.FillRectangle(b, 0, 0, 4, Height);
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10.5f))
+            TextRenderer.DrawText(g, Title, f, new Rectangle(18, 0, CapX - 30, Height), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        var cap = new RectangleF(CapX, 3, CapW, Height - 7);
+        using (var p = Theme.Slant(cap, 7))
         {
-            using (var b = new SolidBrush(hot ? Color.FromArgb(29, 42, 59) : Theme.Panel)) g.FillPath(b, p);
-            using (var pen = new Pen(Focused && ShowFocusCues ? Theme.Blue : Theme.Border)) g.DrawPath(pen, p);
-        }
-        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10.5f)) using (var b = new SolidBrush(Theme.Text)) g.DrawString(Title, f, b, 16, 11);
-        var cap = new RectangleF(332, 7, 212, 29);
-        Color tone = Listening ? Theme.Pink : Conflict ? Theme.Red : Theme.Blue;
-        using (var p = Theme.Round(cap, 8))
-        {
-            using (var b = new SolidBrush(Color.FromArgb(Listening ? 50 : 30, tone))) g.FillPath(b, p);
-            using (var pen = new Pen(Color.FromArgb(Listening || Conflict ? 255 : 150, tone), Listening ? 1.6f : 1f)) g.DrawPath(pen, p);
+            using (var b = new SolidBrush(Listening ? Theme.Blue : Color.FromArgb(47, 50, 58))) g.FillPath(b, p);
+            using (var pen = new Pen(Conflict ? Theme.Red : Listening ? Theme.Blue : Theme.Border)) g.DrawPath(pen, p);
         }
         string txt = Listening ? (Note.Length > 0 ? Note : LauncherLocale.T("APPUYEZ SUR UNE TOUCHE")) : Binding;
-        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), Listening && Note.Length > 0 ? 8f : 10f))
-        using (var b = new SolidBrush(Listening ? Color.FromArgb(255, 150, 205) : Conflict ? Color.FromArgb(255, 150, 160) : Color.FromArgb(200, 218, 255)))
-        {
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString(txt, f, b, cap, sf);
-        }
-        var pad = new RectangleF(560, 7, Width - 576, 29);
-        using (var p = Theme.Round(pad, 7))
-        using (var b = new SolidBrush(Color.FromArgb(34, 45, 59))) g.FillPath(b, p);
-        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f))
-            TextRenderer.DrawText(g, Pad, f, Rectangle.Round(pad), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
+        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), Listening ? 8.5f : 10f))
+            TextRenderer.DrawText(g, txt, f, Rectangle.Round(cap), Conflict && !Listening ? Theme.Red : Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        using (var f = new Font(LauncherLocale.Font("Segoe UI"), 10f))
+            TextRenderer.DrawText(g, Pad, f, new Rectangle(PadX, 0, Width - PadX - 14, Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 }
 
@@ -585,8 +606,8 @@ public sealed class LauncherRelease
     public string html_url { get; set; }
     public ReleaseAsset[] assets { get; set; }
 
-    public const string Repo = "https://github.com/Fritix8477/leonida-patrol-fr";
-    const string Api = "https://api.github.com/repos/Fritix8477/leonida-patrol-fr/releases/latest";
+    public const string Repo = "https://github.com/Fritix8477/leonida-dispatch";
+    const string Api = "https://api.github.com/repos/Fritix8477/leonida-dispatch/releases/latest";
 
     static int[] Parts(string version)
     {
@@ -610,7 +631,7 @@ public sealed class LauncherRelease
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var req = (HttpWebRequest)WebRequest.Create(url);
-        req.UserAgent = "LeonidaPatrolFR-Fritix";
+        req.UserAgent = "LeonidaDispatch-Fritix";
         req.Timeout = 12000; req.ReadWriteTimeout = 20000;
         return req;
     }
@@ -632,7 +653,7 @@ public sealed class LauncherRelease
     {
         var prefix = Repo + "/releases/download/" + tag_name + "/";
         return (assets ?? new ReleaseAsset[0]).FirstOrDefault(a => a.name != null && a.browser_download_url != null
-            && a.name.StartsWith("LeonidaPatrolLauncher-", StringComparison.OrdinalIgnoreCase)
+            && a.name.StartsWith("LeonidaDispatchLauncher-", StringComparison.OrdinalIgnoreCase)
             && a.name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && a.size > 0
             && a.browser_download_url == prefix + Uri.EscapeDataString(a.name));
     }
@@ -699,19 +720,20 @@ static class Program
 class MainForm : Form
 {
     const string Version = "@VERSION@";
-    const int HeroH = 224, SideW = 224, PageW = 916, WinW = 1140, WinH = 744, ContentW = 852;
+    const int WinW = 1180, TopH = 64, PageH = 632, WinH = TopH + PageH + 44, HeroH = 380, ContentW = WinW - 64;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string list);
 
-    ComboBox folders = new ComboBox();
+    DarkCombo folders = new DarkCombo(false);
     PBtn btnSearch = new PBtn(), btnBrowse = new PBtn(), btnInstall = new PBtn(), btnRemove = new PBtn(),
-        btnStart = new PBtn(), btnLog = new PBtn();
+        btnStart = new PBtn();
     Chip chip = new Chip();
     PBar bar = new PBar();
     TextBox log = new TextBox();
-    Font fSub, fLabel, fBtn, fBtnBig, fPill, fTitle, fNav;
-    Image logo;
+    Font fSub, fLabel, fBtn, fBtnBig, fPill, fTitle, fNav, fStart;
+    Image logo, mark;
+    Label activity = new Label();
     DPanel[] pages = new DPanel[5];
     PBtn[] navButtons = new PBtn[5];
     int page = 0;
@@ -765,11 +787,11 @@ class MainForm : Form
 
     public MainForm()
     {
-        Text = "Leonida Patrol FR — Fritix";
+        Text = "Leonida Dispatch — Fritix";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(WinW, WinH);
-        BackColor = Theme.Bg;
+        BackColor = Theme.Bar;
         ForeColor = Theme.Text;
         DoubleBuffered = true;
         Font = new Font(LauncherLocale.Font("Segoe UI"), 9f);
@@ -780,42 +802,52 @@ class MainForm : Form
             using (var original = new Bitmap(s)) logo = new Bitmap(original);
         }
         catch { }
-        using (var rp = Theme.Round(new RectangleF(0, 0, Width, Height), 16)) Region = new Region(rp);
 
         fSub = new Font(LauncherLocale.Font("Segoe UI"), 10f);
         fLabel = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f);
         fBtn = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10f);
         fBtnBig = new Font(LauncherLocale.Font("Segoe UI Semibold"), 12f);
-        fPill = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f);
-        fTitle = new Font(LauncherLocale.Font("Segoe UI Semibold"), 25f);
-        fNav = new Font(LauncherLocale.Font("Segoe UI Semibold"), 10.5f);
+        fPill = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9.5f);
+        fTitle = Theme.Display(24f);
+        fNav = Theme.Display(10f);
+        fStart = Theme.Display(17f);
+        mark = Theme.TileBitmap(40);
 
         for (int i = 0; i < pages.Length; i++)
-        {
-            pages[i] = new DPanel { Left = SideW, Top = 0, Width = PageW, Height = WinH, Visible = i == 0 };
-            int pi = i;
-            pages[i].MouseDown += (s, e) => { if (e.Button == MouseButtons.Left && (e.Y < 76 || (pi == 0 && e.Y < 84))) { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); } };
-        }
+            pages[i] = new DPanel { Left = 0, Top = TopH, Width = WinW, Height = PageH, Visible = i == 0 };
         BuildPlay(pages[0]);
         BuildSettings(pages[1]);
         BuildControls(pages[2]);
         BuildUpdates(pages[3]);
         BuildHelp(pages[4]);
-        Controls.AddRange(pages);
+
+        // top bar: tabs, then minimise and close
+        int tabX = 330;
         for (int i = 0; i < navButtons.Length; i++)
         {
             int index = i;
-            var button = new PBtn { Text = NavNames[i], Font = fNav, Kind = PBtn.K.Navigation, Selected = i == 0,
-                Glyph = new[] { "\uE80F", "\uE713", "\uE765", "\uE895", "\uE897" }[i] };
-            button.SetBounds(14, 150 + i * 54, SideW - 28, 46);
+            var button = new PBtn { Text = NavNames[i].ToUpper(), Font = fNav, Kind = PBtn.K.Navigation, Selected = i == 0, BackColor = Theme.Bar };
+            int width = TextRenderer.MeasureText(button.Text, fNav, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 34;
+            button.SetBounds(tabX, 1, width, TopH - 1); tabX += width;
             button.Click += (s, e) => ShowPage(index);
             navButtons[i] = button; Controls.Add(button);
         }
-        var languageLabel = new Label { Text = LauncherLocale.T("Langue du mod"), ForeColor = Theme.Muted, BackColor = Theme.Bg, Font = fLabel, AutoSize = false };
-        languageLabel.SetBounds(18, 455, SideW - 36, 24);
-        Controls.Add(languageLabel);
-        var languageChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = fSub, ForeColor = Theme.Text, BackColor = Theme.Panel, FlatStyle = FlatStyle.Flat };
-        languageChoice.SetBounds(18, 484, SideW - 36, 34);
+        var minimize = new PBtn { Kind = PBtn.K.Minimize, AccessibleName = LauncherLocale.T("Réduire"), BackColor = Theme.Bar }; minimize.SetBounds(WinW - 93, 1, 46, 34);
+        var close = new PBtn { Kind = PBtn.K.Close, AccessibleName = LauncherLocale.T("Fermer"), BackColor = Theme.Bar }; close.SetBounds(WinW - 47, 1, 46, 34);
+        minimize.Click += (s, e) => WindowState = FormWindowState.Minimized;
+        close.Click += (s, e) => Close();
+        Controls.Add(minimize); Controls.Add(close);
+        Controls.AddRange(pages);
+
+        // bottom bar: last activity, version, language
+        int footY = TopH + PageH;
+        PlaceLabel(this, "", fSub, Theme.Muted, 32, footY + 11, 660, 22, activity);
+        activity.AutoEllipsis = true;
+        var languageLabel = PlaceLabel(this, LauncherLocale.T("Langue du mod"), fLabel, Theme.Muted, WinW - 328, footY + 12, 130, 20);
+        languageLabel.TextAlign = ContentAlignment.TopRight;
+        var languageChoice = new DarkCombo(true) { Font = fSub, ItemHeight = 20 };
+        languageChoice.SetBounds(WinW - 188, footY + 8, 156, 28);
+        languageChoice.AccessibleName = LauncherLocale.T("Langue du mod");
         languageChoice.Items.AddRange(LauncherLocale.Names);
         languageChoice.SelectedIndex = Math.Max(0, Array.IndexOf(LauncherLocale.Codes, LauncherLocale.Current));
         languageChoice.SelectionChangeCommitted += (sender, args) =>
@@ -859,7 +891,7 @@ class MainForm : Form
         Shown += (s, e) =>
         {
             navButtons[0].Focus();
-            Say(LauncherLocale.T("Bienvenue dans Leonida Patrol FR par Fritix."));
+            Say(LauncherLocale.T("Bienvenue dans Leonida Dispatch par Fritix."));
             if (Target.Length == 0) StartSearch();
             else Say(LauncherLocale.T("Dossier précédent retrouvé."));
             CheckForUpdates();
@@ -868,23 +900,16 @@ class MainForm : Form
         UpdateState();
     }
 
-    // minimise / close buttons: children of each page so they sit on top of what the page draws
-    void AddChrome(Control host)
-    {
-        var mi = new PBtn { Kind = PBtn.K.Minimize, AccessibleName = LauncherLocale.T("Réduire") }; mi.SetBounds(PageW - 89, 15, 34, 30);
-        var cl = new PBtn { Kind = PBtn.K.Close, AccessibleName = LauncherLocale.T("Fermer") }; cl.SetBounds(PageW - 49, 15, 34, 30);
-        mi.Click += (s, e) => WindowState = FormWindowState.Minimized;
-        cl.Click += (s, e) => Close();
-        host.Controls.Add(mi); host.Controls.Add(cl);
-    }
-
     void Heading(DPanel p, string title, string sub)
     {
         p.Paint += (s, e) =>
         {
-            e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (var b = new SolidBrush(Theme.Text)) e.Graphics.DrawString(title, fTitle, b, 28, 12);
-            using (var b = new SolidBrush(Theme.Muted)) e.Graphics.DrawString(sub, fSub, b, 32, 56);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using (var bar = Theme.Slant(new RectangleF(32, 22, 16, 30), 8)) using (var b = new SolidBrush(Theme.Blue)) g.FillPath(b, bar);
+            using (var b = new SolidBrush(Theme.Text)) g.DrawString(title.ToUpper(), fTitle, b, 50, 12);
+            using (var b = new SolidBrush(Theme.Muted)) g.DrawString(sub, fSub, b, 32, 61);
         };
     }
 
@@ -901,12 +926,10 @@ class MainForm : Form
     {
         var card = new DPanel { BackColor = Theme.Panel };
         card.SetBounds(x, y, width, height);
-        using (var outline = Theme.Round(new RectangleF(0, 0, width, height), 12)) card.Region = new Region(outline);
+        using (var outline = Theme.Cut(new RectangleF(0, 0, width, height), 18)) card.Region = new Region(outline);
         card.Paint += (s, e) =>
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var contour = Theme.Round(new RectangleF(0.5f, 0.5f, card.Width - 2, card.Height - 2), 12))
-            using (var pen = new Pen(Theme.Border)) e.Graphics.DrawPath(pen, contour);
+            using (var b = new SolidBrush(Theme.Blue)) e.Graphics.FillRectangle(b, 0, 0, 56, 3);
         };
         host.Controls.Add(card);
         return card;
@@ -914,57 +937,43 @@ class MainForm : Form
 
     void BuildPlay(DPanel p)
     {
-        Heading(p, LauncherLocale.T("Accueil"), LauncherLocale.T("Votre centre de contrôle pour Leonida Patrol FR."));
-        var hero = Card(p, 32, 88, ContentW, HeroH);
-        hero.Paint += PaintHero;
+        var hero = new DPanel(); hero.SetBounds(0, 0, WinW, HeroH); hero.Paint += PaintHero;
+        hero.MouseDown += (s, e) => DragWindow(e);
+        p.Controls.Add(hero);
 
-        var gameCard = Card(p, 32, 316, 548, 230);
-        PlaceLabel(gameCard, LauncherLocale.T("Installation du mod"), fBtnBig, Theme.Text, 16, 13, 270, 30);
-        chip.Font = fPill; chip.SetBounds(298, 13, 234, 28); chip.BackColor = Theme.Panel;
-        PlaceLabel(gameCard, LauncherLocale.T("Dossier du jeu"), fLabel, Theme.Muted, 16, 49, 510, 19);
-        folders.FlatStyle = FlatStyle.Flat; folders.DropDownStyle = ComboBoxStyle.DropDown;
-        folders.BackColor = Theme.Bg; folders.ForeColor = Theme.Text; folders.Font = new Font(LauncherLocale.Font("Segoe UI"), 11f);
-        folders.SetBounds(16, 72, 516, 33);
+        const int top = HeroH + 14, cardH = PageH - HeroH - 30;
+        var gameCard = Card(p, 32, top, 700, cardH);
+        PlaceLabel(gameCard, LauncherLocale.T("Installation du mod"), fBtnBig, Theme.Text, 18, 13, 300, 28);
+        chip.Font = fPill; chip.SetBounds(330, 13, 344, 28); chip.BackColor = Theme.Panel;
+        folders.Font = new Font(LauncherLocale.Font("Segoe UI"), 11f);
+        folders.SetBounds(18, 48, 664, 30);
         folders.AccessibleName = LauncherLocale.T("Dossier du runner GTA VI");
-        btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(16, 111, 160, 34);
-        btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(185, 111, 160, 34);
-        btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(354, 111, 178, 34);
-        PlaceLabel(gameCard, LauncherLocale.T("Sélectionnez un dossier compatible."), fSub, Theme.Muted, 16, 151, 516, 22, gameInfo);
-        bar.SetBounds(16, 177, 516, 5);
-        btnInstall.Kind = PBtn.K.Primary; btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtn; btnInstall.SetBounds(16, 187, 256, 34);
-        btnStart.Kind = PBtn.K.Accent; btnStart.Text = LauncherLocale.T("Lancer le jeu"); btnStart.Glyph = "\uE768"; btnStart.Font = fBtnBig; btnStart.SetBounds(281, 187, 251, 34);
-        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, chip, bar, btnInstall, btnStart, btnRemove });
+        PlaceLabel(gameCard, LauncherLocale.T("Sélectionnez un dossier compatible."), fSub, Theme.Muted, 18, 83, 664, 22, gameInfo);
+        btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(18, 110, 214, 38);
+        btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(243, 110, 214, 38);
+        btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(468, 110, 214, 38);
+        btnInstall.Kind = PBtn.K.Primary; btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(18, 156, 664, 44);
+        bar.SetBounds(0, cardH - 5, 700, 5);
+        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, chip, bar, btnInstall, btnRemove });
 
-        var updateCard = Card(p, 594, 316, 290, 230);
-        PlaceLabel(updateCard, LauncherLocale.T("Mises à jour"), fBtnBig, Theme.Text, 16, 13, 258, 30);
-        PlaceLabel(updateCard, LauncherLocale.T("Votre version"), fLabel, Theme.Muted, 16, 48, 258, 20);
-        PlaceLabel(updateCard, "v" + Version, fBtnBig, Theme.Text, 16, 68, 258, 27);
-        PlaceLabel(updateCard, LauncherLocale.T("Vérification en cours…"), fSub, Theme.Muted, 16, 105, 258, 22, homeLatest);
-        PlaceLabel(updateCard, LauncherLocale.T("Vérification des mises à jour…"), fBtn, Theme.Blue, 16, 132, 258, 45, homeUpdate);
-        btnHomeUpdate.Text = LauncherLocale.T("Mises à jour"); btnHomeUpdate.Glyph = "\uE895"; btnHomeUpdate.Font = fBtn; btnHomeUpdate.Kind = PBtn.K.Accent;
-        btnHomeUpdate.SetBounds(16, 187, 258, 34); updateCard.Controls.Add(btnHomeUpdate);
+        var playCard = Card(p, 748, top, 400, cardH);
+        btnStart.Kind = PBtn.K.Accent; btnStart.Text = LauncherLocale.T("Lancer le jeu").ToUpper(); btnStart.Glyph = "\uE768"; btnStart.Font = fStart; btnStart.SetBounds(16, 16, 368, 62);
+        rowSeriesS.Title = LauncherLocale.T("Mode Series S"); rowSeriesS.Desc = LauncherLocale.T("Pour les runners utilisant launch.ps1. Désactivé = Series X.");
+        rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(16, 86, 368, 66);
+        rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
+        PlaceLabel(playCard, LauncherLocale.T("Vérification des mises à jour…"), fLabel, Theme.Sky, 16, 158, 196, 32, homeUpdate);
+        PlaceLabel(playCard, LauncherLocale.T("Vérification en cours…"), fLabel, Theme.Muted, 16, 190, 196, 18, homeLatest);
+        homeUpdate.AutoEllipsis = homeLatest.AutoEllipsis = true;
+        btnHomeUpdate.Text = LauncherLocale.T("Mises à jour"); btnHomeUpdate.Font = fLabel;
+        btnHomeUpdate.SetBounds(216, 162, 168, 40);
+        playCard.Controls.AddRange(new Control[] { btnStart, rowSeriesS, btnHomeUpdate });
         btnHomeUpdate.Click += (s, e) => ShowPage(3);
 
-        rowSeriesS.Title = LauncherLocale.T("Mode Series S"); rowSeriesS.Desc = LauncherLocale.T("Pour les runners utilisant launch.ps1. Désactivé = Series X.");
-        rowSeriesS.On = StartAsSeriesS; rowSeriesS.SetBounds(32, 558, ContentW, 49);
-        rowSeriesS.Changed += (s, e) => CfgSet("series_s", rowSeriesS.On ? "1" : "0");
-        p.Controls.Add(rowSeriesS);
-
-        var logBox = Card(p, 32, 619, ContentW, 105);
-        PlaceLabel(logBox, LauncherLocale.T("Activité du lanceur"), fBtn, Theme.Text, 16, 8, 460, 28);
-        btnLog.Text = "Ouvrir vise.log"; btnLog.Glyph = "\uE8A5"; btnLog.Font = fLabel; btnLog.SetBounds(670, 8, 166, 30);
-        log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
-        log.BackColor = Theme.Panel; log.ForeColor = Theme.Muted; log.Font = new Font(LauncherLocale.Font("Consolas"), 9f);
-        log.SetBounds(16, 44, 820, 52);
-        log.HandleCreated += (s, e) => { try { SetWindowTheme(log.Handle, "DarkMode_Explorer", null); } catch { } };
-        logBox.Controls.AddRange(new Control[] { log, btnLog });
-        AddChrome(p);
         btnSearch.Click += (s, e) => StartSearch();
         btnBrowse.Click += (s, e) => Browse();
         btnInstall.Click += (s, e) => Install();
-        btnRemove.Click += (s, e) => { if (MessageBox.Show(this, "Désinstaller Leonida Patrol FR de ce dossier ? Vos données de carrière seront conservées.", "Désinstallation", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Remove(); };
+        btnRemove.Click += (s, e) => { if (MessageBox.Show(this, LauncherLocale.T("Désinstaller Leonida Dispatch de ce dossier ? Vos données de carrière seront conservées."), LauncherLocale.T("Désinstallation"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Remove(); };
         btnStart.Click += (s, e) => StartGame();
-        btnLog.Click += (s, e) => ShowLog();
         folders.TextChanged += (s, e) => UpdateState();
         folders.SelectionChangeCommitted += (s, e) => { if (IsRunner(Target) || IsVise(Target)) CfgSet("game_folder", Target); };
     }
@@ -972,28 +981,27 @@ class MainForm : Form
     void BuildSettings(DPanel p)
     {
         Heading(p, LauncherLocale.T("Paramètres"), LauncherLocale.T("Personnalisez votre patrouille. Les modifications s'appliquent au prochain lancement."));
-        PlaceLabel(p, LauncherLocale.T("PATROUILLE ET IMMERSION"), fLabel, Theme.Pink, 32, 92, 418, 24);
-        PlaceLabel(p, LauncherLocale.T("MONDE, AFFICHAGE ET DIAGNOSTIC"), fLabel, Theme.Pink, 466, 92, 418, 24);
+        PlaceLabel(p, LauncherLocale.T("PATROUILLE ET IMMERSION"), fLabel, Theme.Sky, 32, 96, 550, 20);
+        PlaceLabel(p, LauncherLocale.T("MONDE, AFFICHAGE ET DIAGNOSTIC"), fLabel, Theme.Sky, 598, 96, 550, 20);
         for (int i = 0; i < BoolDefs.Length; i++)
         {
             var r = new SettingRow { Title = BoolDefs[i].Title, Desc = BoolDefs[i].Desc, On = BoolDefs[i].On };
             int col = i < 6 ? 0 : 1;
             int row = col == 0 ? i : i - 6;
-            r.SetBounds(32 + col * 434, 120 + row * 84, 418, 76);
+            r.SetBounds(32 + col * 566, 122 + row * 72, 550, 64);
             r.AccessibleName = r.Title; r.AccessibleDescription = r.Desc;
             setRows[i] = r; p.Controls.Add(r);
         }
         rowScreen.Title = LauncherLocale.T("Résolution des icônes"); rowScreen.Desc = LauncherLocale.T("Corrigez la position des repères sur la carte."); rowScreen.IsToggle = false;
-        rowScreen.Choices = ScreenNames; rowScreen.SetBounds(466, 456, 418, 76); p.Controls.Add(rowScreen);
+        rowScreen.Choices = ScreenNames; rowScreen.SetBounds(598, 122 + 4 * 72, 550, 64); p.Controls.Add(rowScreen);
         rowTick.Title = LauncherLocale.T("Fréquence du script"); rowTick.Desc = LauncherLocale.T("Adaptez la fréquence à votre écran."); rowTick.IsToggle = false;
-        rowTick.Choices = TickNames; rowTick.SetBounds(466, 540, 418, 76); p.Controls.Add(rowTick);
+        rowTick.Choices = TickNames; rowTick.SetBounds(598, 122 + 5 * 72, 550, 64); p.Controls.Add(rowTick);
 
-        btnSetSave.Kind = PBtn.K.Primary; btnSetSave.Text = LauncherLocale.T("Enregistrer"); btnSetSave.Glyph = "\uE74E"; btnSetSave.Font = fBtn; btnSetSave.SetBounds(32, 660, 200, 46);
-        btnSetDef.Text = LauncherLocale.T("Réinitialiser"); btnSetDef.Font = fBtn; btnSetDef.SetBounds(244, 660, 174, 46);
-        setNote.AutoSize = false; setNote.SetBounds(432, 660, 452, 46); setNote.TextAlign = ContentAlignment.MiddleRight;
+        btnSetSave.Kind = PBtn.K.Primary; btnSetSave.Text = LauncherLocale.T("Enregistrer"); btnSetSave.Glyph = "\uE74E"; btnSetSave.Font = fBtn; btnSetSave.SetBounds(32, 570, 220, 46);
+        btnSetDef.Text = LauncherLocale.T("Réinitialiser"); btnSetDef.Font = fBtn; btnSetDef.SetBounds(262, 570, 190, 46);
+        setNote.AutoSize = false; setNote.SetBounds(598, 570, 550, 46); setNote.TextAlign = ContentAlignment.MiddleRight;
         setNote.ForeColor = Theme.Muted; setNote.Font = fSub; setNote.BackColor = Theme.Bg;
         p.Controls.AddRange(new Control[] { btnSetSave, btnSetDef, setNote });
-        AddChrome(p);
         btnSetSave.Click += (s, e) => SaveSettings();
         btnSetDef.Click += (s, e) => { LoadSettings(true); setNote.ForeColor = Theme.Muted; setNote.Text = LauncherLocale.T("Valeurs par défaut. Enregistrez pour les appliquer."); };
     }
@@ -1001,61 +1009,53 @@ class MainForm : Form
     void BuildControls(DPanel p)
     {
         Heading(p, LauncherLocale.T("Commandes"), LauncherLocale.T("Cliquez sur une touche pour la modifier. Clic droit pour réinitialiser, Échap pour annuler."));
-        p.Paint += (s, e) =>
-        {
-            e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (var b = new SolidBrush(Theme.Muted))
-            {
-                e.Graphics.DrawString(LauncherLocale.T("ACTION"), fLabel, b, 48, 88);
-                e.Graphics.DrawString(LauncherLocale.T("CLAVIER"), fLabel, b, 366, 88);
-                e.Graphics.DrawString(LauncherLocale.T("MANETTE"), fLabel, b, 594, 88);
-            }
-        };
-        int y = 106;
+        PlaceLabel(p, LauncherLocale.T("ACTION"), fLabel, Theme.Sky, 48, 90, 300, 18);
+        PlaceLabel(p, LauncherLocale.T("CLAVIER"), fLabel, Theme.Sky, 32 + KeyRow.CapX + 6, 90, KeyRow.CapW, 18);
+        PlaceLabel(p, LauncherLocale.T("MANETTE"), fLabel, Theme.Sky, 32 + KeyRow.PadX - 3, 90, 300, 18);
+        int y = 111;
         for (int i = 0; i < KeyDefs.Length; i++)
         {
             var r = new KeyRow { Title = KeyDefs[i][1], Default = KeyDefs[i][2], Binding = KeyDefs[i][2], Pad = KeyDefs[i][3] };
-            r.SetBounds(32, y, ContentW, 36); y += 40; r.AccessibleName = r.Title; keyRows[i] = r; p.Controls.Add(r);
+            r.SetBounds(32, y, ContentW, 34); y += 37; r.AccessibleName = r.Title; keyRows[i] = r; p.Controls.Add(r);
             r.Changed += (s, e) => CheckConflicts();
         }
-        keyNote.AutoSize = false; keyNote.SetBounds(32, 602, ContentW, 42); keyNote.ForeColor = Theme.Muted; keyNote.Font = fSub; keyNote.BackColor = Theme.Bg;
+        keyNote.AutoSize = false; keyNote.SetBounds(470, 570, 678, 46); keyNote.ForeColor = Theme.Muted; keyNote.Font = fSub; keyNote.BackColor = Theme.Bg;
+        keyNote.TextAlign = ContentAlignment.MiddleRight;
         keyNote.Text = LauncherLocale.T("F6 ou LB + croix bas ouvre la radio. Les touches et le profil AZERTY / QWERTY se règlent aussi en jeu.");
-        btnKeySave.Kind = PBtn.K.Primary; btnKeySave.Text = LauncherLocale.T("Enregistrer"); btnKeySave.Font = fBtn; btnKeySave.Glyph = "\uE74E"; btnKeySave.SetBounds(32, 660, 200, 46);
-        btnKeyDef.Text = LauncherLocale.T("Réinitialiser"); btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(244, 660, 174, 46);
+        btnKeySave.Kind = PBtn.K.Primary; btnKeySave.Text = LauncherLocale.T("Enregistrer"); btnKeySave.Font = fBtn; btnKeySave.Glyph = "\uE74E"; btnKeySave.SetBounds(32, 570, 220, 46);
+        btnKeyDef.Text = LauncherLocale.T("Réinitialiser"); btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(262, 570, 190, 46);
         p.Controls.AddRange(new Control[] { keyNote, btnKeySave, btnKeyDef });
-        AddChrome(p);
         btnKeySave.Click += (s, e) => SaveControls();
         btnKeyDef.Click += (s, e) => { foreach (var r in keyRows) r.Binding = r.Default; CheckConflicts(); foreach (var r in keyRows) r.Invalidate(); };
     }
 
     void BuildUpdates(DPanel p)
     {
-        Heading(p, LauncherLocale.T("Mises à jour"), LauncherLocale.T("Dernières versions publiques de Leonida Patrol FR sur GitHub."));
-        var card = Card(p, 32, 90, ContentW, 202);
-        PlaceLabel(card, LauncherLocale.T("VERSION INSTALLÉE DU LANCEUR"), fLabel, Theme.Muted, 18, 13, 390, 22);
-        PlaceLabel(card, "v" + Version, fBtnBig, Theme.Text, 18, 37, 390, 30);
-        PlaceLabel(card, LauncherLocale.T("DERNIÈRE VERSION PUBLIQUE"), fLabel, Theme.Muted, 435, 13, 394, 22);
-        PlaceLabel(card, LauncherLocale.T("En attente"), fBtnBig, Theme.Text, 435, 37, 394, 30, latestVersion);
-        PlaceLabel(card, LauncherLocale.T("Vérification en attente"), fTitle, Theme.Text, 16, 76, 816, 45, updateTitle);
-        PlaceLabel(card, LauncherLocale.T("Recherche de la dernière version publique…"), fSub, Theme.Muted, 18, 124, 816, 28, updateDetail);
-        btnCheck.Text = LauncherLocale.T("Vérifier maintenant"); btnCheck.Glyph = "\uE72C"; btnCheck.Font = fBtn; btnCheck.Kind = PBtn.K.Accent; btnCheck.SetBounds(18, 157, 235, 34);
-        btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour"); btnDownload.Glyph = "\uE896"; btnDownload.Font = fBtn; btnDownload.Kind = PBtn.K.Primary; btnDownload.Enabled = false; btnDownload.SetBounds(263, 157, 300, 34);
-        btnRelease.Text = LauncherLocale.T("Voir la release"); btnRelease.Glyph = "\uE8A7"; btnRelease.Font = fBtn; btnRelease.SetBounds(573, 157, 261, 34);
+        Heading(p, LauncherLocale.T("Mises à jour"), LauncherLocale.T("Dernières versions publiques de Leonida Dispatch sur GitHub."));
+        var card = Card(p, 32, 98, 400, 518);
+        PlaceLabel(card, LauncherLocale.T("VERSION INSTALLÉE DU LANCEUR"), fLabel, Theme.Muted, 20, 22, 360, 20);
+        PlaceLabel(card, "v" + Version, fBtnBig, Theme.Text, 20, 43, 360, 28);
+        PlaceLabel(card, LauncherLocale.T("DERNIÈRE VERSION PUBLIQUE"), fLabel, Theme.Muted, 20, 84, 360, 20);
+        PlaceLabel(card, LauncherLocale.T("En attente"), fBtnBig, Theme.Text, 20, 105, 360, 28, latestVersion);
+        PlaceLabel(card, LauncherLocale.T("Vérification en attente"), new Font(LauncherLocale.Font("Segoe UI Semibold"), 15f), Theme.Text, 20, 154, 360, 60, updateTitle);
+        PlaceLabel(card, LauncherLocale.T("Recherche de la dernière version publique…"), fSub, Theme.Muted, 20, 216, 360, 58, updateDetail);
+        btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour"); btnDownload.Glyph = "\uE896"; btnDownload.Font = fBtn; btnDownload.Kind = PBtn.K.Primary; btnDownload.Enabled = false; btnDownload.SetBounds(18, 284, 364, 46);
+        btnCheck.Text = LauncherLocale.T("Vérifier maintenant"); btnCheck.Glyph = "\uE72C"; btnCheck.Font = fBtn; btnCheck.SetBounds(18, 338, 364, 40);
+        btnRelease.Text = LauncherLocale.T("Voir la release"); btnRelease.Glyph = "\uE8A7"; btnRelease.Font = fBtn; btnRelease.SetBounds(18, 386, 364, 40);
         card.Controls.AddRange(new Control[] { btnCheck, btnDownload, btnRelease });
         btnCheck.Click += (s, e) => CheckForUpdates();
         btnDownload.Click += (s, e) => DownloadUpdate();
         btnRelease.Click += (s, e) => OpenLink(latestRelease != null ? LauncherRelease.Repo + "/releases/tag/" + latestRelease.tag_name : LauncherRelease.Repo + "/releases/latest");
-        downloadBar.SetBounds(32, 302, ContentW, 6); p.Controls.Add(downloadBar);
-        PlaceLabel(p, "", fSub, Theme.Muted, 32, 314, ContentW, 26, downloadDetail);
-        var notes = Card(p, 32, 346, ContentW, 378);
-        PlaceLabel(notes, LauncherLocale.T("Notes de version"), fBtnBig, Theme.Text, 18, 13, 816, 30);
+        PlaceLabel(card, "", fSub, Theme.Muted, 20, 440, 360, 58, downloadDetail);
+        downloadBar.SetBounds(0, 513, 400, 5); card.Controls.Add(downloadBar);
+        var notes = Card(p, 448, 98, 700, 518);
+        PlaceLabel(notes, LauncherLocale.T("Notes de version"), fBtnBig, Theme.Text, 20, 18, 640, 28);
         releaseNotes.ReadOnly = true; releaseNotes.ScrollBars = RichTextBoxScrollBars.Vertical; releaseNotes.DetectUrls = false;
         releaseNotes.BorderStyle = BorderStyle.None; releaseNotes.BackColor = Theme.Panel; releaseNotes.ForeColor = Theme.Muted;
-        releaseNotes.Font = new Font(LauncherLocale.Font("Segoe UI"), 10f); releaseNotes.SetBounds(18, 54, 816, 307);
+        releaseNotes.Font = new Font(LauncherLocale.Font("Segoe UI"), 10f); releaseNotes.SetBounds(20, 56, 664, 446);
         releaseNotes.HandleCreated += (s, e) => { try { SetWindowTheme(releaseNotes.Handle, "DarkMode_Explorer", null); } catch { } };
         releaseNotes.Text = LauncherLocale.T("Les notes apparaîtront après la vérification des mises à jour.");
         notes.Controls.Add(releaseNotes);
-        AddChrome(p);
     }
 
     void UpdateMessage(string title, string detail, Color tone)
@@ -1082,7 +1082,7 @@ class MainForm : Form
                 string content = Regex.Replace(line, @"^#{1,6}\s+", "").Replace("**", "").Replace("`", "");
                 content = Regex.Replace(content, @"^[-*]\s+", "•  ");
                 releaseNotes.SelectionFont = heading ? header : normal;
-                releaseNotes.SelectionColor = heading ? Theme.Pink : Theme.Text;
+                releaseNotes.SelectionColor = heading ? Theme.Sky : Theme.Text;
                 releaseNotes.AppendText(content + Environment.NewLine);
             }
         }
@@ -1097,7 +1097,7 @@ class MainForm : Form
         downloadedPath = null; downloadBar.Value = 0; downloadDetail.Text = "";
         btnHomeUpdate.Text = LauncherLocale.T("Mises à jour"); btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour");
         homeLatest.Text = LauncherLocale.T("Recherche en cours…"); latestVersion.Text = LauncherLocale.T("Recherche en cours…");
-        UpdateMessage(LauncherLocale.T("Recherche des mises à jour…"), LauncherLocale.T("Connexion au dépôt Fritix8477/leonida-patrol-fr."), Theme.Blue);
+        UpdateMessage(LauncherLocale.T("Recherche des mises à jour…"), LauncherLocale.T("Connexion au dépôt Fritix8477/leonida-dispatch."), Theme.Sky);
         var worker = new Thread(() =>
         {
             try
@@ -1161,7 +1161,7 @@ class MainForm : Form
         if (destination.Equals(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
         { downloadDetail.Text = LauncherLocale.T("Choisissez un nouveau nom ou un autre dossier."); return; }
         downloading = true; btnCheck.Enabled = false; btnDownload.Enabled = false; downloadBar.Value = 0;
-        downloadDetail.ForeColor = Theme.Blue; downloadDetail.Text = LauncherLocale.T("Téléchargement en cours…");
+        downloadDetail.ForeColor = Theme.Sky; downloadDetail.Text = LauncherLocale.T("Téléchargement en cours…");
         var worker = new Thread(() =>
         {
             try
@@ -1197,9 +1197,9 @@ class MainForm : Form
     void BuildHelp(DPanel p)
     {
         Heading(p, LauncherLocale.T("Aide et journal"), LauncherLocale.T("Retrouvez le guide d'installation, les fichiers de diagnostic et le dépôt de Fritix."));
-        var guide = Card(p, 32, 90, 852, 250);
-        PlaceLabel(guide, LauncherLocale.T("Démarrer une patrouille"), fBtnBig, Theme.Text, 19, 15, 814, 30);
-        string[] titles = { "1. Installer le mod", "2. Prendre son service", "3. Personnaliser la patrouille" };
+        var guide = Card(p, 32, 98, 550, 252);
+        PlaceLabel(guide, LauncherLocale.T("Démarrer une patrouille"), fBtnBig, Theme.Text, 20, 15, 500, 28);
+        string[] titles = { LauncherLocale.T("1. Installer le mod"), LauncherLocale.T("2. Prendre son service"), LauncherLocale.T("3. Personnaliser la patrouille") };
         string[] details = {
             LauncherLocale.T("Sélectionnez le dossier GTA VI depuis l'accueil. VISE est installé automatiquement si nécessaire."),
             LauncherLocale.T("Lancez GTA VI, rejoignez un commissariat et choisissez la patrouille classique ou SWAT."),
@@ -1207,34 +1207,41 @@ class MainForm : Form
         };
         for (int i = 0; i < titles.Length; i++)
         {
-            PlaceLabel(guide, titles[i], fBtn, Theme.Pink, 20, 57 + 60 * i, 808, 25);
-            PlaceLabel(guide, details[i], fSub, Theme.Muted, 20, 82 + 60 * i, 808, 30);
+            PlaceLabel(guide, titles[i], fBtn, Theme.Sky, 20, 49 + 66 * i, 510, 21);
+            PlaceLabel(guide, details[i], fSub, Theme.Muted, 20, 71 + 66 * i, 510, 38);
         }
-        var diagnostics = Card(p, 32, 354, 852, 176);
-        PlaceLabel(diagnostics, LauncherLocale.T("Diagnostic du jeu"), fBtnBig, Theme.Text, 18, 12, 816, 28);
-        PlaceLabel(diagnostics, LauncherLocale.T("Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres."), fSub, Theme.Muted, 18, 48, 816, 38);
-        btnHelpLog.Kind = PBtn.K.Primary; btnHelpLog.Text = "Ouvrir vise.log"; btnHelpLog.Glyph = "\uE8A5"; btnHelpLog.Font = fBtn; btnHelpLog.SetBounds(18, 100, 198, 44);
-        btnHelpFolder.Text = LauncherLocale.T("Dossier du jeu"); btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(225, 100, 194, 44);
-        btnHelpData.Text = LauncherLocale.T("Données de carrière"); btnHelpData.Font = fBtn; btnHelpData.SetBounds(428, 100, 194, 44);
+        var diagnostics = Card(p, 598, 98, 550, 252);
+        PlaceLabel(diagnostics, LauncherLocale.T("Diagnostic du jeu"), fBtnBig, Theme.Text, 20, 15, 500, 28);
+        PlaceLabel(diagnostics, LauncherLocale.T("Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres."), fSub, Theme.Muted, 20, 49, 510, 76);
+        btnHelpLog.Kind = PBtn.K.Primary; btnHelpLog.Text = LauncherLocale.T("Ouvrir vise.log"); btnHelpLog.Glyph = "\uE8A5"; btnHelpLog.Font = fBtn; btnHelpLog.SetBounds(18, 136, 252, 44);
+        btnHelpFolder.Text = LauncherLocale.T("Dossier du jeu"); btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(280, 136, 252, 44);
+        btnHelpData.Text = LauncherLocale.T("Données de carrière"); btnHelpData.Font = fBtn; btnHelpData.SetBounds(18, 190, 252, 44);
         var measure = new PBtn { Text = LauncherLocale.T("Performances"), Glyph = "\uE9D9", Font = fBtn };
-        measure.SetBounds(631, 100, 203, 44);
+        measure.SetBounds(280, 190, 252, 44);
         measure.Click += (s, e) => OpenMeasurementLog();
         diagnostics.Controls.AddRange(new Control[] { btnHelpLog, btnHelpFolder, btnHelpData, measure });
         btnHelpLog.Click += (s, e) => ShowLog();
         btnHelpFolder.Click += (s, e) => OpenPath(Target, false);
         btnHelpData.Click += (s, e) => OpenPath(Path.Combine(Target, "scripts", ".data"), true);
 
-        var community = Card(p, 32, 544, 852, 180);
-        PlaceLabel(community, LauncherLocale.T("Leonida Patrol FR par Fritix"), fBtnBig, Theme.Text, 18, 13, 816, 30);
-        PlaceLabel(community, LauncherLocale.T("Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour."), fSub, Theme.Muted, 18, 49, 816, 44);
+        var logBox = Card(p, 32, 366, 550, 250);
+        PlaceLabel(logBox, LauncherLocale.T("Activité du lanceur"), fBtnBig, Theme.Text, 20, 15, 500, 28);
+        log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
+        log.BackColor = Theme.Panel; log.ForeColor = Theme.Muted; log.Font = new Font(LauncherLocale.Font("Consolas"), 9f);
+        log.SetBounds(20, 50, 514, 184);
+        log.HandleCreated += (s, e) => { try { SetWindowTheme(log.Handle, "DarkMode_Explorer", null); } catch { } };
+        logBox.Controls.Add(log);
+
+        var community = Card(p, 598, 366, 550, 250);
+        PlaceLabel(community, LauncherLocale.T("Leonida Dispatch par Fritix"), fBtnBig, Theme.Text, 20, 15, 500, 28);
+        PlaceLabel(community, LauncherLocale.T("Projet communautaire développé et maintenu par Fritix. Vos données de carrière sont conservées lors des mises à jour."), fSub, Theme.Muted, 20, 49, 510, 76);
         var repo = new PBtn { Text = LauncherLocale.T("Guide sur GitHub"), Glyph = "\uE8A7", Font = fBtn, Kind = PBtn.K.Accent };
-        repo.SetBounds(18, 112, 220, 44); repo.Click += (s, e) => OpenLink(LauncherRelease.Repo);
+        repo.SetBounds(18, 134, 252, 44); repo.Click += (s, e) => OpenLink(LauncherRelease.Repo);
         var issues = new PBtn { Text = LauncherLocale.T("Signaler un problème"), Font = fBtn };
-        issues.SetBounds(250, 112, 230, 44); issues.Click += (s, e) => OpenLink(LauncherRelease.Repo + "/issues");
+        issues.SetBounds(280, 134, 252, 44); issues.Click += (s, e) => OpenLink(LauncherRelease.Repo + "/issues");
         var credits = new PBtn { Text = LauncherLocale.T("Crédits"), Font = fBtn };
-        credits.SetBounds(492, 112, 175, 44); credits.Click += (s, e) => OpenLink("https://fritix8477.github.io/leonida-patrol-fr/credits/");
+        credits.SetBounds(18, 188, 252, 44); credits.Click += (s, e) => OpenLink("https://fritix8477.github.io/leonida-dispatch/credits/");
         community.Controls.AddRange(new Control[] { repo, issues, credits });
-        AddChrome(p);
     }
 
     void OpenMeasurementLog()
@@ -1262,7 +1269,7 @@ class MainForm : Form
         catch (Exception ex) { Say(LauncherLocale.T("Impossible d’ouvrir le dossier : ") + ex.Message); }
     }
 
-    // ---- navigation + sidebar --------------------------------------------------------------------
+    // ---- navigation + window frame ----------------------------------------------------------------
     void ShowPage(int i)
     {
         if (i == page) return;
@@ -1270,15 +1277,16 @@ class MainForm : Form
         for (int k = 0; k < pages.Length; k++) pages[k].Visible = k == i;
         foreach (var b in navButtons) if (b != null) { b.Selected = b == navButtons[i]; b.Invalidate(); }
         if ((i == 1 || i == 2) && loadedFor != Target) LoadSettings(false);
-        Invalidate(new Rectangle(0, 0, SideW, Height));
+    }
+
+    void DragWindow(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); }
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left && e.X < SideW)
-        {
-            ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0);
-        }
+        DragWindow(e);
         base.OnMouseDown(e);
     }
 
@@ -1286,47 +1294,34 @@ class MainForm : Form
     {
         base.OnPaint(pe);
         var g = pe.Graphics;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.DrawImage(mark, 24, 12, 40, 40);
+        using (var f = new Font("Segoe UI Black", 14f, FontStyle.Italic))
+        {
+            var tight = StringFormat.GenericTypographic;
+            using (var b = new SolidBrush(Theme.Text)) { g.DrawString("LEONIDA", f, b, 74, 11, tight); g.DrawString("DISPATCH", f, b, 74, 31, tight); }
+        }
+        using (var b = new SolidBrush(Theme.Muted)) g.DrawString("FRITIX", fLabel, b, 184, 35);
+        using (var pen = new Pen(Theme.Border)) { g.DrawLine(pen, 0, TopH + PageH, Width, TopH + PageH); g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1); }
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        var sidebar = new Rectangle(0, 0, SideW, Height);
-        using (var b = new LinearGradientBrush(sidebar, Color.FromArgb(16, 28, 43), Color.FromArgb(12, 18, 28), 90f)) g.FillRectangle(b, sidebar);
-        using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, SideW - 1, 0, SideW - 1, Height);
-        using (var b = new LinearGradientBrush(new Rectangle(0, 0, SideW, 3), Theme.Pink, Theme.Blue, 0f)) g.FillRectangle(b, 0, 0, SideW, 3);
-        using (var bmp = Theme.TileBitmap(48)) g.DrawImage(bmp, 19, 24, 48, 48);
-        using (var f = new Font(LauncherLocale.Font("Bahnschrift SemiBold"), 15f))
-        {
-            using (var b = new SolidBrush(Theme.Text)) g.DrawString("LEONIDA", f, b, 76, 22);
-            using (var b = new SolidBrush(Theme.Pink)) g.DrawString("PATROL FR", f, b, 76, 43);
-        }
-        using (var b = new SolidBrush(Theme.Muted)) g.DrawString(LauncherLocale.T("ÉDITION FRANÇAISE"), fLabel, b, 20, 89);
-        using (var f = new Font(LauncherLocale.Font("Bahnschrift SemiBold"), 16f))
-        using (var b = new SolidBrush(Theme.Text)) g.DrawString("FRITIX", f, b, 18, 106);
-        using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, 18, Height - 100, SideW - 18, Height - 100);
-        using (var b = new SolidBrush(Theme.Muted))
-        {
-            g.DrawString(LauncherLocale.T("VERSION DU LANCEUR"), fLabel, b, 19, Height - 87);
-            g.DrawString("GTA VI  ·  VISE " + BundledVise, fSub, b, 19, Height - 34);
-        }
-        using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f))
-        using (var b = new SolidBrush(Theme.Text)) g.DrawString("v" + Version, f, b, 18, Height - 65);
-        using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), 16)) using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
+        using (var p = Theme.Slant(new RectangleF(17, TopH + PageH + 14, 8, 15), 4)) using (var b = new SolidBrush(Theme.Blue)) g.FillPath(b, p);
+        var right = new StringFormat { Alignment = StringAlignment.Far };
+        using (var b = new SolidBrush(Theme.Muted)) g.DrawString("v" + Version + "  ·  VISE " + BundledVise, fLabel, b, new RectangleF(WinW - 560, TopH + PageH + 12, 230, 20), right);
     }
 
     void PaintHero(object sender, PaintEventArgs pe)
     {
         var host = (Control)sender;
         var g = pe.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        var hero = new Rectangle(0, 0, host.Width, host.Height);
-        using (var background = new LinearGradientBrush(hero, Color.FromArgb(10, 18, 34), Color.FromArgb(18, 24, 40), 15f)) g.FillRectangle(background, hero);
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         if (logo != null)
         {
-            float scale = Math.Max((float)hero.Width / logo.Width, (float)hero.Height / logo.Height);
-            float sourceWidth = hero.Width / scale, sourceHeight = hero.Height / scale;
-            g.DrawImage(logo, hero, new RectangleF((logo.Width - sourceWidth) / 2f, (logo.Height - sourceHeight) / 2f, sourceWidth, sourceHeight), GraphicsUnit.Pixel);
+            float scale = (float)host.Width / logo.Width, source = host.Height / scale;
+            g.DrawImage(logo, host.ClientRectangle, new RectangleF(0, Math.Max(0, (logo.Height - source) * 0.45f), logo.Width, source), GraphicsUnit.Pixel);
         }
-        using (var line = new LinearGradientBrush(new Rectangle(0, hero.Height - 3, hero.Width, 3), Theme.Blue, Theme.Red, 0f)) g.FillRectangle(line, 0, hero.Height - 3, hero.Width, 3);
+        var fade = new Rectangle(0, host.Height - 44, host.Width, 44);
+        using (var b = new LinearGradientBrush(new Rectangle(0, fade.Y - 1, fade.Width, fade.Height + 2), Color.FromArgb(0, Theme.Bg), Theme.Bg, 90f)) g.FillRectangle(b, fade);
     }
 
     public int RunSilent(string target, bool uninstall)
@@ -1339,7 +1334,7 @@ class MainForm : Form
         return operationFailed ? 1 : 0;
     }
 
-    void Say(string t) { log.AppendText(t + "\r\n"); }
+    void Say(string t) { log.AppendText(t + "\r\n"); activity.Text = t.Trim(); }
     string Target { get { return folders.Text.Trim().Trim('"'); } }
 
     // Every install fetches the newest VISE release from GitHub. The bundle inside this exe (resource vise_bundle.zip) is
@@ -1357,7 +1352,7 @@ class MainForm : Form
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var req = (HttpWebRequest)WebRequest.Create(url);
-        req.UserAgent = "LeonidaPatrolFR-Fritix";
+        req.UserAgent = "LeonidaDispatch-Fritix";
         req.Timeout = 15000; req.ReadWriteTimeout = 30000;
         using (var response = req.GetResponse())
         using (var input = response.GetResponseStream())
@@ -1530,7 +1525,7 @@ class MainForm : Form
         btnInstall.Enabled = ok && !installing;
         btnRemove.Enabled = installed && !installing;
         btnBrowse.Enabled = btnSearch.Enabled = folders.Enabled = !installing;
-        btnLog.Enabled = btnHelpLog.Enabled = vise;
+        btnHelpLog.Enabled = vise;
         btnHelpFolder.Enabled = ok;
         btnHelpData.Enabled = vise;
         rowSeriesS.Enabled = ok && File.Exists(Path.Combine(Target, "launch.ps1")); rowSeriesS.Invalidate();
@@ -1538,12 +1533,12 @@ class MainForm : Form
         string version = installed ? InstalledVersion(Target) : null;
         if (Target.Length == 0) { SetChip(LauncherLocale.T("Dossier à sélectionner"), Theme.Muted); gameInfo.Text = LauncherLocale.T("Parcourez ou détectez votre installation de GTA VI."); }
         else if (!ok) { SetChip(LauncherLocale.T("Dossier non reconnu"), Theme.Red); gameInfo.Text = LauncherLocale.T("Sélectionnez le dossier contenant le runner GTA VI."); }
-        else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Blue); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
+        else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Sky); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
         else if (installed) { SetChip(version == Version ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), version == Version ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
-        else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Pink); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
+        else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Sky); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
         btnInstall.Text = installed ? (version == Version ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
         bool ready = installed && version == Version;
-        btnInstall.Kind = ready ? PBtn.K.Accent : PBtn.K.Primary;
+        btnInstall.Kind = ready ? PBtn.K.Secondary : PBtn.K.Primary;
         btnStart.Kind = ready ? PBtn.K.Primary : PBtn.K.Secondary;
         btnInstall.Invalidate(); btnStart.Invalidate();
     }
@@ -1562,7 +1557,7 @@ class MainForm : Form
         if (searching) return;
         searching = true;
         btnSearch.Enabled = btnInstall.Enabled = btnRemove.Enabled = false;
-        SetChip(LauncherLocale.T("Recherche en cours…"), Theme.Blue);
+        SetChip(LauncherLocale.T("Recherche en cours…"), Theme.Sky);
         Say(LauncherLocale.T("Recherche des dossiers de GTA VI en cours…"));
         var t = new Thread(() =>
         {
@@ -1685,11 +1680,11 @@ class MainForm : Form
             bar.Value = 0.02f;
             string target = Path.GetFullPath(Target), scripts = Path.Combine(target, "scripts");
             if (!EnsureVise(target)) { bar.Value = 0; operationFailed = true; Say(LauncherLocale.T("Échec de l'installation : VISE est indisponible.")); return; }
-            SetChip(LauncherLocale.T("Installation en cours…"), Theme.Blue);
+            SetChip(LauncherLocale.T("Installation en cours…"), Theme.Sky);
             bar.Value = 0.1f;
             Directory.CreateDirectory(scripts);
             if (!File.Exists(Path.Combine(scripts, "lib", "ui_kit.luau")))
-                Say("Attention : scripts\\lib\\ui_kit.luau est absent. Vérifiez VISE.");
+                Say(LauncherLocale.T("Attention : scripts\\lib\\ui_kit.luau est absent. Vérifiez VISE."));
             DeleteModFiles(scripts); // also clears modules of older versions
             int count = 0;
             using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
@@ -1729,7 +1724,7 @@ class MainForm : Form
                 }
             }
             bar.Value = 1f;
-            Say(LauncherLocale.T("Leonida Patrol FR est prêt. Vous pouvez lancer le jeu."));
+            Say(LauncherLocale.T("Leonida Dispatch est prêt. Vous pouvez lancer le jeu."));
         }
         catch (Exception ex) { operationFailed = true; bar.Value = 0; Say(LauncherLocale.T("Échec de l'installation : ") + ex.Message); }
         finally { installing = false; UpdateState(); }
@@ -1747,7 +1742,7 @@ class MainForm : Form
             DeleteModFiles(scripts);
             SetPlugins(Path.GetFullPath(Target), false);
             bar.Value = 0;
-            Say(LauncherLocale.T("Leonida Patrol FR désinstallé. Vos données de carrière sont conservées."));
+            Say(LauncherLocale.T("Leonida Dispatch désinstallé. Vos données de carrière sont conservées."));
         }
         catch (Exception ex) { operationFailed = true; Say(LauncherLocale.T("Échec de la désinstallation : ") + ex.Message); }
         finally { installing = false; UpdateState(); }
@@ -1967,13 +1962,11 @@ class MainForm : Form
         catch (Exception ex) { SetNote(keyNote, LauncherLocale.T("Impossible d’enregistrer : ") + ex.Message, Theme.Red); }
     }
 
-    // config.txt (in %APPDATA%\LeonidaPatrolLauncher) holds one key=value per line; writing one key keeps the others
-    static string CfgDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeonidaPatrolLauncher"); } }
     static string CfgGet(string key, string def)
     {
         try
         {
-            string f = Path.Combine(CfgDir, "config.txt");
+            string f = LauncherConfig.ReadPath;
             if (!File.Exists(f)) return def;
             foreach (var l in File.ReadAllLines(f))
                 if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
@@ -1985,12 +1978,12 @@ class MainForm : Form
     {
         try
         {
-            Directory.CreateDirectory(CfgDir);
-            string f = Path.Combine(CfgDir, "config.txt");
+            string f = LauncherConfig.ReadPath;
             var lines = new List<string>();
             if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
             lines.Add(key + "=" + val);
-            File.WriteAllLines(f, lines.ToArray());
+            Directory.CreateDirectory(Path.GetDirectoryName(LauncherConfig.WritePath));
+            File.WriteAllLines(LauncherConfig.WritePath, lines.ToArray());
         }
         catch { }
     }

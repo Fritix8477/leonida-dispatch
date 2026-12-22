@@ -1,4 +1,4 @@
--- Leonida Patrol: emergency lights and siren, light bar kept on while the player is out.
+-- Leonida Dispatch: emergency lights and siren, light bar kept on while the player is out.
 -- Part of leonida_patrol.luau (moved out to stay under the script size
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.

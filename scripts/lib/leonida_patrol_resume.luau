@@ -1,4 +1,4 @@
--- Leonida Patrol: the running work survives a script reload (every mod update used to throw the running stop away).
+-- Leonida Dispatch: the running work survives a script reload (every mod update used to throw the running stop away).
 -- The tick saves the stop, the prisoners, the partner and the call being driven to into storage "work" (writes made in
 -- on_unload are lost). On a reload the old version keeps the people (cleanup with reason "reload") and the new one takes
 -- them over on its first tick when the session stamp says "same game".
