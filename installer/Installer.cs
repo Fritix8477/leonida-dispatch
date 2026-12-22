@@ -97,7 +97,7 @@ static class Theme
         return p;
     }
 
-    // App icon: dark neon tile with an italic "LP" (L white, P pink) and a pink underline.
+    // App icon: dark navy tile with a white and blue LP monogram.
     public static Bitmap TileBitmap(int size)
     {
         var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
@@ -108,24 +108,8 @@ static class Theme
             var r = new RectangleF(size * 0.03f, size * 0.03f, size * 0.94f, size * 0.94f);
             using (var p = Round(r, size * 0.2f))
             {
-                using (var b = new LinearGradientBrush(r, Color.FromArgb(20, 30, 84), Color.FromArgb(84, 18, 92), 60f)) g.FillPath(b, p);
-                using (var pen = new Pen(Color.FromArgb(200, Pink), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
-            }
-            Bitmap emblem = null;
-            try { using (var rs = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.png")) if (rs != null) emblem = new Bitmap(rs); } catch { }
-            if (emblem != null)
-            {
-                // the star of the logo, cut out by the build script
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                using (var p = Round(r, size * 0.2f))
-                {
-                    g.SetClip(p);
-                    g.DrawImage(emblem, r);
-                    g.ResetClip();
-                    using (var pen = new Pen(Color.FromArgb(200, Pink), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
-                }
-                emblem.Dispose();
-                return bmp;
+                using (var b = new LinearGradientBrush(r, Color.FromArgb(14, 25, 42), Color.FromArgb(23, 57, 91), 60f)) g.FillPath(b, p);
+                using (var pen = new Pen(Color.FromArgb(200, Blue), Math.Max(1f, size * 0.035f))) g.DrawPath(pen, p);
             }
             using (var f = new Font("Segoe UI Black", size * 0.46f, FontStyle.Italic, GraphicsUnit.Pixel))
             {
@@ -133,10 +117,10 @@ static class Theme
                 float wl = g.MeasureString("L", f, 9999, sf).Width, wp = g.MeasureString("P", f, 9999, sf).Width;
                 float x = (size - (wl + wp)) / 2f - size * 0.01f, y = size * 0.16f;
                 using (var b = new SolidBrush(Color.FromArgb(240, 244, 255))) g.DrawString("L", f, b, x, y, sf);
-                using (var b = new SolidBrush(Pink)) g.DrawString("P", f, b, x + wl - size * 0.02f, y, sf);
+                using (var b = new SolidBrush(Color.FromArgb(0, 144, 255))) g.DrawString("P", f, b, x + wl - size * 0.02f, y, sf);
             }
-            using (var pen = new Pen(Pink, Math.Max(1.2f, size * 0.045f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawLine(pen, size * 0.2f, size * 0.8f, size * 0.8f, size * 0.74f);
+            using (var pen = new Pen(Blue, Math.Max(1.2f, size * 0.045f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawLine(pen, size * 0.2f, size * 0.8f, size * 0.8f, size * 0.8f);
         }
         return bmp;
     }
@@ -715,7 +699,7 @@ static class Program
 class MainForm : Form
 {
     const string Version = "@VERSION@";
-    const int HeroH = 214, SideW = 224, PageW = 916, WinW = 1140, WinH = 744, ContentW = 852;
+    const int HeroH = 224, SideW = 224, PageW = 916, WinW = 1140, WinH = 744, ContentW = 852;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string list);
@@ -1341,7 +1325,6 @@ class MainForm : Form
             float scale = Math.Max((float)hero.Width / logo.Width, (float)hero.Height / logo.Height);
             float sourceWidth = hero.Width / scale, sourceHeight = hero.Height / scale;
             g.DrawImage(logo, hero, new RectangleF((logo.Width - sourceWidth) / 2f, (logo.Height - sourceHeight) / 2f, sourceWidth, sourceHeight), GraphicsUnit.Pixel);
-            using (var darken = new LinearGradientBrush(hero, Color.FromArgb(25, Theme.Bg), Color.FromArgb(38, Theme.Bg), 90f)) g.FillRectangle(darken, hero);
         }
         using (var line = new LinearGradientBrush(new Rectangle(0, hero.Height - 3, hero.Width, 3), Theme.Blue, Theme.Red, 0f)) g.FillRectangle(line, 0, hero.Height - 3, hero.Width, 3);
     }

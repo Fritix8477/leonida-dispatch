@@ -5,6 +5,11 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.34
+
+- Nouvelle bannière officielle FRITIX sur le launcher, le README, le site et les aperçus de partage.
+- Nouvelle icône de l'application assortie à la bannière.
+
 ## FR 1.1.12-fr.3.33
 
 - Barrages avec une herse centrale prioritaire, extensions latérales selon la largeur de la route et nouvel emplacement en cas de déploiement interrompu.
