@@ -2,7 +2,7 @@
   "schema": "vise.mod_package.v1",
   "id": "leonida-patrol",
   "name": "Leonida Patrol FR",
-  "version": "1.1.12-fr.3.34",
+  "version": "1.1.12-fr.3.35",
   "author": "Fritix",
   "description": "Simulation de police et SWAT pour GTA VI : radio interactive, patrouille, missions, controles, poursuites et renforts.",
   "type": "luau",

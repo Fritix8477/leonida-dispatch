@@ -5,6 +5,14 @@ All notable changes to Leonida Patrol. Versions follow `MAJOR.MINOR.PATCH`.
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.35
+
+- Changement de tenue : la lecture du catalogue de vêtements ne fige plus le jeu pendant deux à trois secondes.
+- Moins d'à-coups pendant une intervention : la sauvegarde du mod n'est écrite que lorsque la situation change, au lieu de chaque seconde.
+- Soutien aérien : l'hélicoptère et son pilote sont retirés lors d'un rechargement du script, y compris s'ils étaient encore en train d'arriver.
+- `vise.log` indique désormais quelle partie du mod est en cause lorsqu'une image dépasse 100 ms.
+- Script principal allégé d'un quart et réparti dans des modules, sans changement de commandes ni de réglages.
+
 ## FR 1.1.12-fr.3.34
 
 - Nouvelle bannière officielle FRITIX sur le launcher, le README, le site et les aperçus de partage.
