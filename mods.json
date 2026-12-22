@@ -109,6 +109,7 @@
     "scripts/lib/leonida_patrol_suspect.luau",
     "scripts/lib/leonida_patrol_talk.luau",
     "scripts/lib/leonida_patrol_teleport.luau",
+    "scripts/lib/leonida_patrol_traffic.luau",
     "scripts/lib/leonida_patrol_types.luau",
     "scripts/lib/leonida_patrol_uniform.luau",
     "scripts/lib/leonida_patrol_vehicle_names.luau",
