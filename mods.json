@@ -126,6 +126,7 @@
     "scripts/lib/leonida_patrol_ownui.luau",
     "scripts/lib/leonida_patrol_air_support.luau",
     "scripts/lib/leonida_patrol_shopdata.luau",
+    "scripts/lib/leonida_patrol_resume.luau",
     "scripts/lib/leonida_patrol_roadblock.luau",
     "scripts/lib/leonida_patrol_parked_support.luau",
     "scripts/leonida_patrol/mods/slots/handguard.png",

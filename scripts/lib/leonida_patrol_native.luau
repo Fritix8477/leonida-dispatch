@@ -25,7 +25,15 @@ return function(M: any)
     }
     C.NATIVE_GIVE_TIMEOUT_S = 8
 
+    -- the highest number used so far: it is in the commands themselves, so a command costs one write to disk, not two
+    -- ("native_seq" is only read: older versions kept it on its own)
     V.native_seq = tonumber(vise.storage.get("native_seq")) or 0
+    for _, key in { "native_cmd", "swat_weapon_cmd", "uniform_cmd" } do
+        local old = vise.storage.get(key)
+        if type(old) == "table" then
+            V.native_seq = math.max(V.native_seq, tonumber(old.seq) or 0)
+        end
+    end
     V.native_jobs = {} :: { any }
     V.native_test_want = false
     V.native_ping_want = false
@@ -47,13 +55,18 @@ return function(M: any)
     local function send(cmd: any, channel: string?)
         V.native_seq += 1
         cmd.seq = V.native_seq
-        vise.storage.set("native_seq", V.native_seq)
         vise.storage.set(channel or "native_cmd", cmd)
     end
 
     -- VISE::_CREATE_PED; when it says 0 (VISE 0.8.0 does not find its task token) the plugin spawns instead.
     -- Same answer as VISE: 1 = asked for. The ped is found by its model, as before.
     V.spawn_seq = tonumber(vise.storage.get("native_spawn_seq")) or 0
+    for i = 0, 3 do
+        local old = vise.storage.get("native_spawn" .. i)
+        if type(old) == "table" then
+            V.spawn_seq = math.max(V.spawn_seq, tonumber(old.seq) or 0)
+        end
+    end
     function V.create_ped(model: string, x: number, y: number, z: number, heading: number): number
         local taken = vise.native.call("VISE::_CREATE_PED", "u64,v3,f32->i32", model, x, y, z, heading)
         if taken ~= 0 or type(model) ~= "string" then
@@ -61,7 +74,6 @@ return function(M: any)
         end
         call("STREAMING::REQUEST_MODEL", "u64->", model)
         V.spawn_seq += 1
-        vise.storage.set("native_spawn_seq", V.spawn_seq)
         vise.storage.set("native_spawn" .. (V.spawn_seq % 4),
             { seq = V.spawn_seq, model = model, x = x, y = y, z = z, h = heading })
         log("native: VISE gave 0, ped asked from the plugin (spawn " .. V.spawn_seq .. ")")

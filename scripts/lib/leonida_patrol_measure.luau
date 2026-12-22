@@ -65,23 +65,37 @@ return function(M)
         return done(name, now(), f(...))
     end
 
-    -- the whole tick in blocks, so no code stays unmeasured: lap() starts, lap(name) books the time since the last one
+    -- the whole tick in blocks, so no code stays unmeasured: lap() starts, lap(name) books the time since the last one.
+    -- The longest block of a tick is always kept (one clock read per block): a slow tick names it in the log.
     local lap_t = 0.0
     local lap_sum = 0.0
     local lap_top, lap_top_ms = "", 0.0
     function MT.lap(name: string?)
-        if not on then
+        if clk == nil then
             return
         end
+        local t = now()
         if name ~= nil then
-            local ms = (now() - lap_t) * 1000
-            add("block." .. name, lap_t, 0, false)
+            local ms = (t - lap_t) * 1000
+            if on then
+                add("block." .. name, lap_t, 0, false)
+            end
             lap_sum += ms
             if ms > lap_top_ms then
                 lap_top, lap_top_ms = name, ms
             end
+        else
+            lap_sum, lap_top, lap_top_ms = 0.0, "", 0.0
         end
-        lap_t = now()
+        lap_t = t
+    end
+
+    C.SLOW_TICK_MS = 100
+    -- one line for a tick the player felt; `ms` = the whole tick
+    function MT.slow_tick(ms: number)
+        if ms >= C.SLOW_TICK_MS then
+            log(string.format("perf: slow tick %.0f ms, longest block '%s' %.0f ms", ms, lap_top, lap_top_ms))
+        end
     end
 
     -- a nearby list: its length and its cost (not added to the tick sum, the caller is timed already)
