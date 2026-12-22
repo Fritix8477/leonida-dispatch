@@ -6,6 +6,8 @@
 -- The jump itself runs on the tick: coordinates of the station, the car if you sit in one, a short freeze while
 -- the game loads the ground (collision request) so nobody falls through the map.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint, call, valid, pos = M.log, M.hint, M.call, M.valid, M.pos
@@ -23,7 +25,7 @@ return function(M: any)
             return
         end
         V.place_want = nil
-        local list: any = vise.storage.get("saved_places")
+        local list: any = store.get("saved_places")
         if type(list) ~= "table" then
             list = {}
         end
@@ -34,7 +36,7 @@ return function(M: any)
                 return
             end
             table.remove(list, #list)
-            vise.storage.set("saved_places", list)
+            store.set("saved_places", list)
             log("position: " .. tostring(last.n) .. " deleted")
             hint("POSTE", string.format("Position %d supprimee.", last.n), 4)
             return
@@ -55,7 +57,7 @@ return function(M: any)
         local n = if last ~= nil then last.n + 1 else 1
         local area = C.PLACE_NAMES[V.area_of(me)] or "Leonida"
         table.insert(list, { n = n, x = x, y = y, z = z, h = h, area = area, car = car ~= nil })
-        vise.storage.set("saved_places", list)
+        store.set("saved_places", list)
         log(string.format("position: %d = { x = %.2f, y = %.2f, z = %.2f, h = %.3f } %s%s", n, x :: number, y :: number, z :: number, h,
             area, if car ~= nil then ", in a car" else ", on foot"))
         hint("POSTE", string.format("Position %d enregistree : %.1f, %.1f, %.1f (%s)", n, x :: number, y :: number, z :: number, area), 8)

@@ -3,6 +3,8 @@
 -- Part ids are slot-mod ids (struct a5791c62), the only kind _ADD_WEAPON_OBJECT_COMPONENTS takes.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, call, hint, valid = M.log, M.call, M.hint, M.valid
@@ -253,7 +255,7 @@ return function(M: any)
         end
         if p ~= nil and p.id == "modify" and p.t > 2.5 and saved(p.weapon.id).model ~= model then
             saved(p.weapon.id).model = model
-            vise.storage.set("armory", V.armory)
+            store.set("armory", V.armory)
             V.mods_dirty = true
             log("modify: " .. p.weapon.id .. " model is " .. model)
         end
@@ -307,13 +309,13 @@ return function(M: any)
         end
         if st == "price" then
             V.pay -= part.price
-            vise.storage.set("duty_pay", V.pay)
+            store.set("duty_pay", V.pay)
             s.owned[part.id] = true
             log(string.format("modify: bought %s for $%d, $%d left", part.id, part.price, V.pay))
         end
         s.on[slot.id] = part.id
         if slot.id == "handguard" and part.id ~= "rail_handguard" then s.on.grip = "none" end
-        vise.storage.set("armory", V.armory)
+        store.set("armory", V.armory)
         V.mods_dirty = true
     end
 

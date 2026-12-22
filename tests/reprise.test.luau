@@ -59,20 +59,20 @@ T.test("reprise: le trajet vers un appel ne s'ecrit pas a chaque seconde", funct
     T.truthy(n <= 4, "ecritures en 30 s : " .. n)
 end)
 
-T.test("reprise: l'horodatage de session s'ecrit toutes les 20 s et suit une partie rechargee", function()
+T.test("reprise: l'horodatage de session s'ecrit toutes les 40 s et suit une partie rechargee", function()
     local V, world = fixture()
     V.forget_uniform = function() end
     T.truthy(writes("session_ms", V.stamp_session))
     world.clock += 5000
     T.equal(writes("session_ms", V.stamp_session), false)
-    world.clock += 15000
+    world.clock += 35000
     T.truthy(writes("session_ms", V.stamp_session))
     T.equal(V.save_loaded, false)
     world.clock = 3000
     T.truthy(writes("session_ms", V.stamp_session), "retour en arriere : ecrit tout de suite")
     T.truthy(V.save_loaded)
     -- un rechargement du script juste avant la prochaine ecriture reste reconnu
-    V.session_stamp, world.clock = 3000, 3000 + 19999 + 8000
+    V.session_stamp, world.clock = 3000, 3000 + 39999 + 5000 + 8000
     T.truthy(V.same_session())
     V.session_stamp = 90000
     T.equal(V.same_session(), false)

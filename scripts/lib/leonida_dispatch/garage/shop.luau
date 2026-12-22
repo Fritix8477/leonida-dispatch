@@ -6,6 +6,8 @@
 -- from the fixed paint and equipment data of 1.1.13.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint, call, valid = M.log, M.hint, M.call, M.valid
@@ -78,7 +80,7 @@ return function(M: any)
 
     -- saved: items per model ("shop_items"), paid look per model ("shop_looks"), colours found ("shop_paints")
     local function saved_table(key: string): any
-        local t = vise.storage.get(key)
+        local t = store.get(key)
         return if type(t) == "table" then t else {}
     end
     local data = require("leonida_dispatch/garage/shopdata")
@@ -86,8 +88,8 @@ return function(M: any)
     -- Older looks stored a model-wide OFF livery and paint even when the player
     -- had never changed those parts. Keep the original data for recovery and
     -- let the selected factory preset supply the correct department decals.
-    if vise.storage.get("garage_livery_schema") ~= 2 then
-        vise.storage.set("shop_looks_before_livery_fix", V.shop_looks)
+    if store.get("garage_livery_schema") ~= 2 then
+        store.set("shop_looks_before_livery_fix", V.shop_looks)
         local corrected = {}
         for key, old in V.shop_looks do
             if type(old) == "table" then
@@ -97,9 +99,9 @@ return function(M: any)
             end
         end
         V.shop_looks = corrected
-        vise.storage.set("shop_looks", corrected)
-        vise.storage.set("shop_state", {})
-        vise.storage.set("garage_livery_schema", 2)
+        store.set("shop_looks", corrected)
+        store.set("shop_state", {})
+        store.set("garage_livery_schema", 2)
         log("shop: migrated old paint and livery overrides to factory presets")
     end
     V.shop_default_kits = require("leonida_dispatch/garage/kits")
@@ -261,7 +263,7 @@ return function(M: any)
                 V.shop_state[car] = nil
             end
         end
-        vise.storage.set("shop_state", out)
+        store.set("shop_state", out)
     end
     function V.reset_shop_state(car: string)
         read_state()
@@ -283,15 +285,15 @@ return function(M: any)
     end
     -- Once (2026-12-12): versions before this one saved "bar off" for cars whose bar the game just did not list, and
     -- learned a list of parts to leave out that held the roof bar and the siren.
-    if vise.storage.get("shop_fix") ~= 2 then
-        vise.storage.set("shop_fix", 2)
-        vise.storage.remove("shop_skip")
+    if store.get("shop_fix") ~= 2 then
+        store.set("shop_fix", 2)
+        store.remove("shop_skip")
         for _, look in V.shop_looks do
             if type(look) == "table" then
                 look.off = {}
             end
         end
-        vise.storage.set("shop_looks", V.shop_looks)
+        store.set("shop_looks", V.shop_looks)
     end
     V.shop_touched = {} :: { [string]: boolean } -- cars we spawned or changed: never learned from
     C.SHOP_DRESS_PER_TICK = 3 -- (2026-12-14: 5 and shorter waits tried, lights of the shop SUV dead afterwards, back to 3; was 2, 2026-12-13: loading took too long) every change rebuilds a piece of the car: spread them out (6 made a hitch, 2026-12-12)
@@ -720,7 +722,7 @@ return function(M: any)
         V.shop_looks[shop.look_key or short(shop.model)] = { off = off, on = on, paint = paint,
             livery = if shop.liv ~= shop.base_liv and livery ~= nil then hex(livery) else previous.livery }
         save_state()
-        vise.storage.set("shop_looks", V.shop_looks)
+        store.set("shop_looks", V.shop_looks)
         log(string.format("shop: paid $%d, off: %s, paint %s", sum, table.concat(off, " "), tostring(paint)))
         s.shop = nil
         V.take_show_car(me, s)

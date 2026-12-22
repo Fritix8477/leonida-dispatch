@@ -142,6 +142,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | --- | --- |
 | `native` | Lien avec les plugins : armes et tenues |
 | `resume` | Reprend l'intervention en cours si le script est rechargé |
+| `store` | Enregistre la carrière et les réglages petit à petit, sans figer le jeu |
 | `spawn` | Empêche les animaux d'apparaître pendant le service |
 | `teleport` | Positions enregistrées et téléportation |
 | `measure` | Mesure des ralentissements, notée dans `vise.log` |

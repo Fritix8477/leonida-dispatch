@@ -7,6 +7,12 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## À venir (FR.3.38)
+
+- Moins de saccades : la carrière et les réglages s'enregistrent maintenant une valeur à la fois. Une prise de service, une faute ou la fin d'une intervention pouvait déclencher une dizaine d'écritures dans la même image.
+- Le menu F4 est consulté dix fois par seconde au lieu d'une fois par image : moins de lectures sur le disque pendant toute la patrouille.
+- `vise.log` indique quand le disque ralentit un enregistrement.
+
 ## FR 1.1.12-fr.3.37
 
 - Fichiers du mod rangés par thème dans `scripts/lib/leonida_dispatch/` : missions, renforts, garage, radio, carrière, etc. Aucun changement en jeu.

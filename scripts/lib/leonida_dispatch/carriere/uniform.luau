@@ -3,6 +3,8 @@
 -- limit). The main script calls the returned function once, at the place
 -- the code used to stand, with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log = M.log
@@ -20,14 +22,14 @@ return function(M: any)
     -- Off duty: put the own copy back on. The officer copy is kept for the session.
     -- Collection ids survive a script reload (storage), so a hot reload in uniform
     -- can still give the own clothes back later.
-    V.uniform_enabled = vise.storage.get("uniform_on_duty") ~= false -- preserve the FR setting, including the launcher
+    V.uniform_enabled = store.get("uniform_on_duty") ~= false -- preserve the FR setting, including the launcher
     V.uniform_off = false -- an outfit native failed: off until the game restarts
-    V.own_coll = vise.storage.get("uniform_own_coll") -- number?: the player's own clothes
-    V.cop_coll = vise.storage.get("uniform_head_coll") -- number?: an officer's outfit with the player's own head
-    V.uniform_worn = vise.storage.get("uniform_worn") == true
+    V.own_coll = store.get("uniform_own_coll") -- number?: the player's own clothes
+    V.cop_coll = store.get("uniform_head_coll") -- number?: an officer's outfit with the player's own head
+    V.uniform_worn = store.get("uniform_worn") == true
     -- the player's own saved uniform look (F4 "Save my current look as uniform"):
     -- a copy of what he wears with the vest on, so his own head stays
-    V.custom_coll = vise.storage.get("uniform_custom_coll") -- number?
+    V.custom_coll = store.get("uniform_custom_coll") -- number?
     V.save_look_want = false
     V.forget_look_want = false
 
@@ -36,15 +38,15 @@ return function(M: any)
     function V.forget_uniform()
         V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
         V.officers, V.fetch, V.look_want, V.look_t = {}, nil, false, nil
-        vise.storage.remove("uniform_custom_coll")
-        vise.storage.remove("uniform_own_coll")
-        vise.storage.remove("uniform_head_coll")
-        vise.storage.set("uniform_worn", false)
+        store.remove("uniform_custom_coll")
+        store.remove("uniform_own_coll")
+        store.remove("uniform_head_coll")
+        store.set("uniform_worn", false)
     end
     -- the two are exclusive; when both are on (older save) the uniform wins
     if V.uniform_enabled and V.morph_enabled then
         V.morph_enabled = false
-        vise.storage.set("morph_on_duty", false)
+        store.set("morph_on_duty", false)
         log("uniform on duty is on: 'become a station officer' switched off")
     end
     V.dress = nil -- the outfit being loaded: { coll, req, waited, what }
@@ -214,9 +216,9 @@ return function(M: any)
         if uniform.f ~= nil then V.law_models[string.upper(uniform.f)] = true end
     end
     local swat_departments = { 4, 5 }
-    V.swat_uniform_pick = vise.storage.get("swat_uniform_pick")
+    V.swat_uniform_pick = store.get("swat_uniform_pick")
     if not table.find(swat_departments, V.swat_uniform_pick) then V.swat_uniform_pick = 4 end
-    V.uniform_pick = vise.storage.get("uniform_pick") or 1
+    V.uniform_pick = store.get("uniform_pick") or 1
     if C.UNIFORMS[V.uniform_pick] == nil or C.UNIFORMS[V.uniform_pick].swat_only then
         V.uniform_pick = 1
     end
@@ -244,7 +246,7 @@ return function(M: any)
     function V.uniform_rows(): { any }
         return if V.duty_mode == "swat" then swat_shop else C.SHOP
     end
-    V.pieces = vise.storage.get("uniform_pieces") or {} -- row id -> department number, 0 = left off
+    V.pieces = store.get("uniform_pieces") or {} -- row id -> department number, 0 = left off
     V.fetch = nil :: any -- { need, n, sex, colls, model, x, y, waited, ped } officers being copied
     V.officers = {} :: any -- model -> { ped, coll, ours }: copied officers, kept while the shop is open
     V.look_want = false -- a shop selection still to be put on (only the latest state counts)
@@ -256,21 +258,21 @@ return function(M: any)
     function V.store_outfit_state()
         -- (a table literal drops nil values, so each key is handled on its own)
         if V.own_coll ~= nil then
-            vise.storage.set("uniform_own_coll", V.own_coll)
+            store.set("uniform_own_coll", V.own_coll)
         else
-            vise.storage.remove("uniform_own_coll")
+            store.remove("uniform_own_coll")
         end
         if V.cop_coll ~= nil then
-            vise.storage.set("uniform_head_coll", V.cop_coll)
+            store.set("uniform_head_coll", V.cop_coll)
         else
-            vise.storage.remove("uniform_head_coll")
+            store.remove("uniform_head_coll")
         end
         if V.custom_coll ~= nil then
-            vise.storage.set("uniform_custom_coll", V.custom_coll)
+            store.set("uniform_custom_coll", V.custom_coll)
         else
-            vise.storage.remove("uniform_custom_coll")
+            store.remove("uniform_custom_coll")
         end
-        vise.storage.set("uniform_worn", V.uniform_worn)
+        store.set("uniform_worn", V.uniform_worn)
     end
 
     function V.outfit_release(coll: number?)
@@ -598,7 +600,7 @@ return function(M: any)
             if row.id == "full" then
                 local at = table.find(swat_departments, V.swat_uniform_pick) or 1
                 V.swat_uniform_pick = swat_departments[(at - 1 + dir) % #swat_departments + 1]
-                vise.storage.set("swat_uniform_pick", V.swat_uniform_pick)
+                store.set("swat_uniform_pick", V.swat_uniform_pick)
             elseif row.id ~= "reapply" then
                 return
             end
@@ -618,7 +620,7 @@ return function(M: any)
                 V.uniform_pick = (V.uniform_pick - 1 + dir) % #C.UNIFORMS + 1
             until not C.UNIFORMS[V.uniform_pick].swat_only and model_of(V.uniform_pick, sex) ~= nil
             V.pieces = {}
-            vise.storage.set("uniform_pick", V.uniform_pick)
+            store.set("uniform_pick", V.uniform_pick)
         else
             -- choices: nil (as the whole uniform), each other department, 0 (left off)
             local list: { any } = { "std" }
@@ -635,7 +637,7 @@ return function(M: any)
             local nxt = list[(at - 1 + dir) % #list + 1]
             V.pieces[row.id] = if nxt == "std" then nil else nxt
         end
-        vise.storage.set("uniform_pieces", V.pieces)
+        store.set("uniform_pieces", V.pieces)
         V.look_want, V.look_t = true, 0.0
     end
 

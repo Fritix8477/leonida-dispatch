@@ -5,6 +5,8 @@
 -- Callbacks only set flags (menu_bridge swallows their errors); the work happens in the main tick.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, want = M.log, M.want
@@ -17,12 +19,13 @@ return function(M: any)
     local tests: any, tools: any, missions: any = nil, nil, nil
     local stages: { () -> () } = {}
     local sync_t = 0.0
+    local poll_t = 0.0
     V.menu_ready = false
-    V.dev_menus = vise.storage.get("dev_menus") == true
+    V.dev_menus = store.get("dev_menus") == true
 
     -- vise-menu keeps the state of a toggle by its id and ignores what the script says afterwards ("On duty" read OFF
     -- on duty, 2026-12-12). So a toggle gets a new id whenever the script changes it, and once per script start.
-    local gen = (tonumber(vise.storage.get("menu_gen")) or 0) % 100000
+    local gen = (tonumber(store.get("menu_gen")) or 0) % 100000
     local function fresh_id(page: any, item: any, key: string)
         gen += 1
         item.id = key .. ".g" .. tostring(gen)
@@ -120,7 +123,7 @@ return function(M: any)
         local function keep(key: string, flag: string): (boolean) -> ()
             return function(on: boolean)
                 V[flag] = on
-                vise.storage.set(key, on)
+                store.set(key, on)
             end
         end
         switch(settings, "callouts", "Appels du central", "Des appels aleatoires arrivent pendant que vous etes en service.", M.get("callouts"), function(on: boolean)
@@ -128,7 +131,7 @@ return function(M: any)
         end)
         switch(settings, "voice", "Voix du central", "Le central vous parle a la radio.", V.voice_enabled, function(on: boolean)
             V.voice_enabled = on
-            vise.storage.set("dispatch_voice", on)
+            store.set("dispatch_voice", on)
             if not on then
                 V.voice_queue = {}
             end
@@ -140,7 +143,7 @@ return function(M: any)
         end)
         switch(settings, "own_suspects", "Generer les suspects des appels", "La voiture ou la personne suspecte d'un appel est creee pour l'appel. Eteint : une voiture ou une personne au hasard a proximite, comme auparavant.", C.SUSPECT_OWN == true, function(on: boolean)
             C.SUSPECT_OWN = on
-            vise.storage.set("own_suspects", on)
+            store.set("own_suspects", on)
         end)
         switch(settings, "icons", "Icones des commissariats", "Bouclier ou etoile sur chaque station.", M.get("icons"), function(on: boolean)
             want("set_icons", on)
@@ -149,7 +152,7 @@ return function(M: any)
             keep("animal_filter", "animal_filter"))
         settings:add_action("screen", tr("Taille de l'ecran de l'icone : " .. M.screen_name()), tr("Changez-le si les icones de la station se trouvent au mauvais endroit."), function()
             V.screen_preset = V.screen_preset % #C.SCREEN_PRESETS + 1
-            vise.storage.set("icon_screen_preset", V.screen_preset)
+            store.set("icon_screen_preset", V.screen_preset)
             settings:set_label("screen", tr("Taille de l'ecran de l'icone : " .. M.screen_name()))
             V.want_screen_read = true
         end)
@@ -158,10 +161,10 @@ return function(M: any)
     local function build_uniform()
         switch(settings, "uniform", "Mettre l'uniforme automatiquement", "On : partir en service vous habille immediatement. Off : vous conservez vos propres vetements jusqu'a ce que vous utilisiez la boutique d'uniformes dans les vestiaires.", V.uniform_enabled, function(on: boolean)
             V.uniform_enabled = on
-            vise.storage.set("uniform_on_duty", on)
+            store.set("uniform_on_duty", on)
             if on and V.morph_enabled then
                 V.morph_enabled = false
-                vise.storage.set("morph_on_duty", false)
+                store.set("morph_on_duty", false)
             end
         end)
         settings:add_action("save_look", tr("Uniforme : utilisez ce que je porte maintenant"), tr("Vous obtenez exactement ce look en service, jusqu'a ce que le jeu redemarre."), function()
@@ -172,15 +175,15 @@ return function(M: any)
         end)
         switch(settings, "morph", "Jouez en tant qu'officier (experimental)", "Vous prenez le relais d'un officier de service a proximite. Peut planter le jeu ; n'economisez pas pendant que vous etes l'officier.", V.morph_enabled, function(on: boolean)
             V.morph_enabled = on
-            vise.storage.set("morph_on_duty", on)
+            store.set("morph_on_duty", on)
             if on and V.uniform_enabled then
                 V.uniform_enabled = false
-                vise.storage.set("uniform_on_duty", false)
+                store.set("uniform_on_duty", false)
             end
         end)
         switch(settings, "dev", "Afficher les menus de tests", "Affiche les cas forces et outils de diagnostic.", V.dev_menus, function(on: boolean)
             V.dev_menus = on
-            vise.storage.set("dev_menus", on)
+            store.set("dev_menus", on)
         end)
     end
 
@@ -384,7 +387,7 @@ return function(M: any)
         if #stages == 0 then
             if not V.menu_ready then
                 V.menu_ready = true
-                vise.storage.set("menu_gen", gen + 50) -- room for the switches changed while playing
+                store.set("menu_gen", gen + 50) -- room for the switches changed while playing
             end
             update_dev()
         end
@@ -401,7 +404,12 @@ return function(M: any)
 
     -- every tick once the pages exist: clicks in, changes out
     function V.menu_tick(dt: number)
-        local ok, raw = pcall(vise.menu.poll_cmd)
+        poll_t += dt
+        local ok, raw = false, nil
+        if poll_t >= 0.1 then -- each look reads a file: at every frame it cost 0.4 ms and waited while the game saves
+            poll_t = 0.0
+            ok, raw = pcall(vise.menu.poll_cmd)
+        end
         if ok and type(raw) == "string" and #raw > 0 and raw ~= raw_seen then
             raw_seen = raw
             bridge._last_seq = 0 -- accept the click whatever its number is

@@ -12,6 +12,8 @@
 -- V.delete_entity (main script), VISE::_CREATE_VEHICLE (heading in RADIANS).
 -- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local vehicle_names = require("leonida_dispatch/garage/vehicle_names")
@@ -81,12 +83,12 @@ return function(M: any)
     V.show = nil :: any -- { me, cam, models, idx, car, phase, wait, spot, t, note, shop, own }
     V.show_back = nil :: any -- { me, t }: the player is shown again in t seconds
     V.want_showroom = false
-    V.fav_model = vise.storage.get("fav_police_model") -- the model you bought last
-    local saved_liveries = vise.storage.get("swat_liveries")
+    V.fav_model = store.get("fav_police_model") -- the model you bought last
+    local saved_liveries = store.get("swat_liveries")
     local swat_liveries = if type(saved_liveries) == "table" then saved_liveries else {}
-    local saved_variants = vise.storage.get("garage_variants")
+    local saved_variants = store.get("garage_variants")
     local selected_variants = if type(saved_variants) == "table" then saved_variants else {}
-    local saved_issued = vise.storage.get("garage_issued_variants")
+    local saved_issued = store.get("garage_issued_variants")
     local issued_variants = if type(saved_issued) == "table" then saved_issued else {}
     local plain_variant = { key = "default", name = "Police" }
 
@@ -154,7 +156,7 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     -- The place
     -- ---------------------------------------------------------------------
-    V.shop_spot = vise.storage.get("shop_spot")
+    V.shop_spot = store.get("shop_spot")
     V.shop_set_want = false -- F4 button, done on the tick
     V.shop_blips = nil :: any
     V.shop_prompt = nil :: any
@@ -220,7 +222,7 @@ return function(M: any)
             if x ~= nil and ok and type(fx) == "number" and type(fy) == "number" then
                 local p = { x = x, y = y, z = z, h = math.atan2(-fx, fy) }
                 V.shop_spot = p
-                vise.storage.set("shop_spot", p)
+                store.set("shop_spot", p)
                 log(string.format("shop place: { x = %.2f, y = %.2f, z = %.2f, h = %.3f }", x, y :: number, z :: number, p.h))
                 hint("GARAGE DE POLICE", "Garage installe. Les vehicules apparaitront dans la direction de votre regard.", 5)
                 V.shop_place_unload()
@@ -324,11 +326,11 @@ return function(M: any)
         for key, p in V.shop_pool do
             out[key] = { car = V.hex(p.car), variant = p.variant }
         end
-        vise.storage.set("shop_pool", out)
+        store.set("shop_pool", out)
     end
     local function load_pool()
         V.shop_pool = {}
-        local saved = vise.storage.get("shop_pool")
+        local saved = store.get("shop_pool")
         if type(saved) ~= "table" then
             return
         end
@@ -881,8 +883,8 @@ return function(M: any)
         V.my_car = car
         V.fav_model = s.models[s.idx]
         issued_variants[V.fav_model] = s.variant.key
-        vise.storage.set("garage_issued_variants", issued_variants)
-        vise.storage.set("fav_police_model", V.fav_model)
+        store.set("garage_issued_variants", issued_variants)
+        store.set("fav_police_model", V.fav_model)
         call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, false)
         call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
         V.close_showroom(true)
@@ -1011,7 +1013,7 @@ return function(M: any)
         bring_model(s)
         local model = s.models[s.idx]
         selected_variants[model] = s.variant.key
-        vise.storage.set("garage_variants", selected_variants)
+        store.set("garage_variants", selected_variants)
     end
 
     local function back_to_catalogue(s: any)

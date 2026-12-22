@@ -40,7 +40,7 @@ T.test("manette: Y parle au conducteur arrete, une seule fois par pression", fun
     T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -2770.49, -6238.07, 3.83)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
-    T.wait(1000)
+    T.wait(4000) -- la file d'ecriture du demarrage doit etre vide avant de toucher a la sauvegarde
     resume_stop()
     combo("LB", "Y")
     combo("RB", "Y")

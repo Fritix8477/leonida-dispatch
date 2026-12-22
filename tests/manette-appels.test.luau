@@ -53,7 +53,7 @@ T.test("manette: appel propose, chaque combinaison garde son role", function()
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -2770.49, -6238.07, 3.83)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
     T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 50)
-    T.wait(1000)
+    T.wait(4000) -- la file d'ecriture du demarrage doit etre vide avant de toucher a la sauvegarde
     local saved = T.storage_read("leonida_dispatch")
     saved.on_duty_saved, saved.duty_mode, saved.session_ms = true, "patrol", 0
     T.storage_seed("leonida_dispatch", saved)

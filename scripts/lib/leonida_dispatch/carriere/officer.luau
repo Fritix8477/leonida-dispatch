@@ -2,6 +2,8 @@
 -- story character; also the search for officers on foot that the prisoner transport uses.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any): any
     local C: any, V: any = M.C, M.V
     local log, call, valid, player_ped, pos, dist_between, vehicle_of = M.log, M.call, M.valid, M.player_ped, M.pos, M.dist_between, M.vehicle_of
@@ -19,7 +21,7 @@ return function(M: any): any
     -- Not verified for 1.0.2.1: PED::GET_CLOSEST_PED's arguments (research note
     -- "v3,f32,b,b,u64,b,b,b,b->b"; the u64 is taken as the out-pointer for the
     -- ped) and PED::_IS_PED_A_COP ("h->b"). Off by default; F4 menu toggle.
-    V.morph_enabled = vise.storage.get("morph_on_duty") == true
+    V.morph_enabled = store.get("morph_on_duty") == true
     V.morph_broken = false -- set once a call errors; the feature then stays off
     V.story_ped = nil -- the character the player was before the morph
     V.post_morph_timer = -1.0 -- seconds until the new body gets the duty kit
@@ -37,7 +39,7 @@ return function(M: any): any
     -- an officer (storage "closest_ped_flags").
     type PedFlags = { boolean }
     C.DEFAULT_PED_FLAGS = { true, false, false, false, true } -- "10001": found 7 people in game; "11010" found only the player
-    V.saved_flags = vise.storage.get("closest_ped_flags")
+    V.saved_flags = store.get("closest_ped_flags")
     V.ped_flags = C.DEFAULT_PED_FLAGS
     if type(V.saved_flags) == "table" and #V.saved_flags == 5 then
         V.ped_flags = V.saved_flags :: any
@@ -162,7 +164,7 @@ return function(M: any): any
             end
             if best ~= nil then
                 V.ped_flags = f
-                vise.storage.set("closest_ped_flags", f)
+                store.set("closest_ped_flags", f)
                 log("morph: using flags " .. flags_text(f) .. " from now on")
                 return best
             end

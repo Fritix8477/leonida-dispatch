@@ -2,6 +2,8 @@
 -- dispatch tells about the direction of a chase.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any): any
     local C: any, V: any = M.C, M.V
     local log, call, valid, pos, dist, vehicle_of, speed = M.log, M.call, M.valid, M.pos, M.dist, M.vehicle_of, M.speed
@@ -48,7 +50,7 @@ return function(M: any): any
     -- breaking a window. No police model list exists for 1.0.2.1, so the mod
     -- learns models: any car a cop is driving is a police model (storage
     -- "police_models"), and empty cars parked at one of your stations count too.
-    V.saved_models = vise.storage.get("police_models")
+    V.saved_models = store.get("police_models")
     V.police_models = {}
     -- the two patrol cars of the car shop (also backup and locker) are known from the start (a fresh install has seen no patrol car yet, 2026-12-14)
     C.PATROL_CARS = { "0xAB8A9425D879B1C4", "0xE72C86983FEF4C16" } -- vise-validate: model-hash
@@ -68,7 +70,7 @@ return function(M: any): any
     -- Parked police cars stay locked; yours comes from the patrol car shop.
     V.owned_models = {}
     do
-        local saved = vise.storage.get("owned_models")
+        local saved = store.get("owned_models")
         if type(saved) == "table" then
             for _, m in saved do
                 if type(m) == "string" then
@@ -84,7 +86,7 @@ return function(M: any): any
             table.insert(list, m)
         end
         table.sort(list)
-        vise.storage.set("owned_models", list)
+        store.set("owned_models", list)
         V.unlocked = {} -- every parked car of the model is looked at again
     end
     C.STATION_LOT_M = 70
@@ -99,7 +101,7 @@ return function(M: any): any
             table.insert(list, m)
         end
         table.sort(list)
-        vise.storage.set("police_models", list)
+        store.set("police_models", list)
         log("learned police car model " .. model)
     end
 

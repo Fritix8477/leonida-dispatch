@@ -7,6 +7,8 @@
 -- Part of leonida_dispatch.luau; the main script calls the returned function once
 -- with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local GameUI = M.GameUI
@@ -18,7 +20,7 @@ return function(M: any)
     C.CAR_SPAWN_BACK_M = 7 -- a new patrol car is put this far behind the player
     C.CAR_MARK_S = 120 -- the marker on your patrol car stays this long
 
-    V.pay = vise.storage.get("duty_pay")
+    V.pay = store.get("duty_pay")
     if type(V.pay) ~= "number" then
         V.pay = C.PAY_START
     end
@@ -27,7 +29,7 @@ return function(M: any)
     function V.earn(xp_amount: number): number
         local cash = if xp_amount > 0 then math.floor(xp_amount * C.PAY_PER_XP + 0.5) else xp_amount
         V.pay = math.max(0, V.pay + cash)
-        vise.storage.set("duty_pay", V.pay)
+        store.set("duty_pay", V.pay)
         return cash
     end
 
@@ -37,7 +39,7 @@ return function(M: any)
             return false
         end
         V.pay -= price
-        vise.storage.set("duty_pay", V.pay)
+        store.set("duty_pay", V.pay)
         log(string.format("locker: bought %s for $%d, $%d left", what, price, V.pay))
         return true
     end
@@ -468,7 +470,7 @@ return function(M: any)
                 log("locker: patrol car model did not load")
                 hint("VESTIAIRE", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
                 V.pay += C.LOCKER_CAR_PRICE
-                vise.storage.set("duty_pay", V.pay)
+                store.set("duty_pay", V.pay)
                 call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
                 V.car_order = nil
             end
@@ -488,7 +490,7 @@ return function(M: any)
         log("locker: no patrol car: " .. (if ok then "the game refused the request" else tostring(taken)))
         hint("VESTIAIRE", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
         V.pay += C.LOCKER_CAR_PRICE
-        vise.storage.set("duty_pay", V.pay)
+        store.set("duty_pay", V.pay)
         call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
         V.car_order = nil
     end
@@ -565,7 +567,7 @@ return function(M: any)
     C.LOADOUT_SETTLE_S = 2.0 -- quiet time after a pick or a body switch
     C.LOADOUT_CLEAR_S = 1.0 -- between taking the old weapons and giving the new ones
 
-    local saved = vise.storage.get("armory")
+    local saved = store.get("armory")
     V.armory = if type(saved) == "table" then saved else {}
     V.armory.owned = V.armory.owned or {}
     V.armory.carry = V.armory.carry or {}
@@ -785,7 +787,7 @@ return function(M: any)
         else
             a.carry[w.slot] = w.id
         end
-        vise.storage.set("armory", a)
+        store.set("armory", a)
         if V.panel ~= nil and V.panel.id == "store" then
             V.closeup_dirty = true -- handing out now would take the shown weapon out of the hand
         else
@@ -873,7 +875,7 @@ return function(M: any)
             end
             if charge(item.price, item.text) and not order_car(me) then
                 V.pay += item.price -- nothing could be ordered: money back
-                vise.storage.set("duty_pay", V.pay)
+                store.set("duty_pay", V.pay)
             end
             return
         end

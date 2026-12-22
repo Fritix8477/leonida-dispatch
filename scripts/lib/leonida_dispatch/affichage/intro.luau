@@ -3,16 +3,18 @@
 -- or stops it. Storage "intro_step": 1-5 = the task, 0 = done or stopped.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint = M.log, M.hint
 
-    local step = tonumber(vise.storage.get("intro_step"))
+    local step = tonumber(store.get("intro_step"))
     if step == nil then
         step = if M.get_xp() > 0 then 0 else 1
     end
     V.intro_step = math.clamp(math.floor(step), 0, 5)
-    local intro_saved = vise.storage.get("intro_step") ~= nil
+    local intro_saved = store.get("intro_step") ~= nil
     V.intro_card = nil :: any -- what the HUD draws: { n, head, text, dist, prompt }
     V.intro_want = nil :: string? -- "toggle" from the F4 menu
     local timer = 0.0
@@ -20,7 +22,7 @@ return function(M: any)
 
     local function set_step(n: number)
         V.intro_step = n
-        vise.storage.set("intro_step", n)
+        store.set("intro_step", n)
         log("intro: step " .. n)
     end
 
@@ -69,7 +71,7 @@ return function(M: any)
     function V.update_intro(me: string, dt: number)
         if not intro_saved then
             intro_saved = true
-            vise.storage.set("intro_step", V.intro_step)
+            store.set("intro_step", V.intro_step)
         end
         if V.intro_want ~= nil then
             V.intro_want = nil

@@ -108,6 +108,7 @@
     "scripts/lib/leonida_dispatch/garage/shop.luau",
     "scripts/lib/leonida_dispatch/garage/showroom.luau",
     "scripts/lib/leonida_dispatch/technique/spawn.luau",
+    "scripts/lib/leonida_dispatch/technique/store.luau",
     "scripts/lib/leonida_dispatch/affichage/stop_page.luau",
     "scripts/lib/leonida_dispatch/suspects/suspect.luau",
     "scripts/lib/leonida_dispatch/controles/talk.luau",

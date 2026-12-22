@@ -34,6 +34,7 @@ local V: any = {}
 -- took the player's seat (2026-12-12).
 C.SEAT_FREE_NATIVE = "0x355B131B1FAD3E4E"
 
+V.store = require("leonida_dispatch/technique/store")
 V.locale = require("leonida_dispatch/langues/locale")
 local GameUI = V.locale.game_ui(require("game_ui"))
 -- Every map blip of this mod is kept in storage "our_blips" when it is made or
@@ -48,7 +49,7 @@ do
         for id in V.blip_ids do
             table.insert(t, id)
         end
-        vise.storage.set("our_blips", t)
+        V.store.set("our_blips", t)
     end
     -- Own map symbols (leonida_dispatch/blips/<icon>.png): the picture rides in a blip
     -- style. Made on first use (so on the tick); false = failed, the plain marker stays.
@@ -96,7 +97,7 @@ do
         return drop(id)
     end
     function V.sweep_blips(same_session: boolean)
-        local old = vise.storage.get("our_blips")
+        local old = V.store.get("our_blips")
         local n = 0
         if same_session and type(old) == "table" then
             for _, id in old do
@@ -480,7 +481,7 @@ end
 -- built-in stations you removed in the menu stay removed
 local function load_hidden_builtins(): { [string]: boolean }
     local hidden: { [string]: boolean } = {}
-    local saved = vise.storage.get("hidden_builtin_stations")
+    local saved = V.store.get("hidden_builtin_stations")
     if type(saved) == "table" then
         for _, id in saved do
             if type(id) == "string" then
@@ -501,7 +502,7 @@ local function load_stations(): { Station }
         end
     end
     local own: { Station } = {}
-    local saved = vise.storage.get("stations")
+    local saved = V.store.get("stations")
     if type(saved) == "table" then
         for _, v in saved do
             local s = as_station(v, nil)
@@ -511,7 +512,7 @@ local function load_stations(): { Station }
         end
     end
     -- version 0.1.0 saved one station under "station": keep it as a police station
-    local old = as_station(vise.storage.get("station"), "police")
+    local old = as_station(V.store.get("station"), "police")
     if old ~= nil and #own == 0 then
         table.insert(own, old)
     end
@@ -531,7 +532,7 @@ local function load_stations(): { Station }
 end
 
 local function load_num(key: string): number
-    local v = vise.storage.get(key)
+    local v = V.store.get(key)
     return if type(v) == "number" then v else 0
 end
 
@@ -539,11 +540,11 @@ end
 -- one-time fix (2026-12-11): a stray menu press saved a station at
 -- (-2350.5, -5535.4); drop saved stations within 40 m of it once
 local function remove_stray_station_once()
-    if vise.storage.get("fix_stray_station_1") == true then
+    if V.store.get("fix_stray_station_1") == true then
         return
     end
-    vise.storage.set("fix_stray_station_1", true)
-    local saved = vise.storage.get("stations")
+    V.store.set("fix_stray_station_1", true)
+    local saved = V.store.get("stations")
     if type(saved) ~= "table" then
         return
     end
@@ -558,7 +559,7 @@ local function remove_stray_station_once()
         end
     end
     if dropped > 0 then
-        vise.storage.set("stations", kept)
+        V.store.set("stations", kept)
         log(string.format("removed %d stray station(s) near (-2350, -5535)", dropped))
     end
 end
@@ -569,8 +570,8 @@ local xp = load_num("xp")
 local arrests = load_num("arrests")
 local citations = load_num("citations")
 local pursuits_won = load_num("pursuits_won")
-local show_hud = vise.storage.get("show_hud") ~= false
-local callouts_enabled = vise.storage.get("callouts_enabled") ~= false
+local show_hud = V.store.get("show_hud") ~= false
+local callouts_enabled = V.store.get("callouts_enabled") ~= false
 
 local function rank_of(points: number): (string, number?)
     local name, next_xp = C.RANKS[1].name, nil
@@ -586,7 +587,7 @@ end
 local function add_xp(amount: number, why: string)
     local before = rank_of(xp)
     xp = math.max(0, xp + amount)
-    vise.storage.set("xp", xp)
+    V.store.set("xp", xp)
     local after = rank_of(xp)
     local sign = if amount >= 0 then "+" else ""
     -- duty pay goes with the XP (lib/leonida_dispatch/carriere/locker.luau)
@@ -692,18 +693,18 @@ local on_duty = false
 -- since the game started) every few seconds. On the first tick: the timer a
 -- little above the stamp = same game (script reload); anything else = new game.
 V.resume_duty = false -- decided on the first tick
-V.saved_on_duty = vise.storage.get("on_duty_saved") == true
-V.duty_mode = if V.saved_on_duty and vise.storage.get("duty_mode") == "swat" then "swat" else "patrol"
-V.session_stamp = vise.storage.get("session_ms")
+V.saved_on_duty = V.store.get("on_duty_saved") == true
+V.duty_mode = if V.saved_on_duty and V.store.get("duty_mode") == "swat" then "swat" else "patrol"
+V.session_stamp = V.store.get("session_ms")
 V.stamp_timer = 0.0
 C.SESSION_GAP_MS = 60000
 C.STAMP_EVERY_S = 5
 for _, old in { "resume_duty", "hot_reload", "uniform_head_kept" } do
-    vise.storage.remove(old)
+    V.store.remove(old)
 end
 
 V.resuming = false -- set while going back on duty after a reload
-local saved_max_wanted = tonumber(vise.storage.get("duty_max_wanted")) or 5 -- restored at the end of a shift
+local saved_max_wanted = tonumber(V.store.get("duty_max_wanted")) or 5 -- restored at the end of a shift
 local stop: Stop? = nil
 local prisoners: { Prisoner } = {}
 
@@ -740,7 +741,7 @@ local next_callout = 30
 local station_blips: { [number]: number } = {} -- station index -> map blip id
 local station_prompts: { [number]: any } = {} -- station index -> duty prompt
 V.talk_open = false
-local show_icons = vise.storage.get("show_station_icons") ~= false
+local show_icons = V.store.get("show_station_icons") ~= false
 
 -- HUD text and station icons, written on the tick and read by the render thread
 local hud_lines: { string } = {}
@@ -755,7 +756,7 @@ V.screen_w, V.screen_h = 1920, 1080
 -- 3840x2160 render target, so icons landed 1.5x too far right and down. The
 -- player picks their resolution in the menu; 1 = trust the game.
 C.SCREEN_PRESETS = { { w = 0, h = 0 }, { w = 1920, h = 1080 }, { w = 2560, h = 1440 }, { w = 3840, h = 2160 } }
-V.saved_preset = vise.storage.get("icon_screen_preset")
+V.saved_preset = V.store.get("icon_screen_preset")
 V.screen_preset = if type(V.saved_preset) == "number" and C.SCREEN_PRESETS[V.saved_preset] ~= nil then V.saved_preset else 1
 V.want_screen_read = false
 
@@ -952,14 +953,14 @@ local function save_stations()
             table.insert(list, { x = s.x, y = s.y, z = s.z, kind = s.kind })
         end
     end
-    vise.storage.set("stations", list)
-    vise.storage.remove("station")
+    V.store.set("stations", list)
+    V.store.remove("station")
     local hidden = {}
     for id in hidden_builtins do
         table.insert(hidden, id)
     end
     table.sort(hidden)
-    vise.storage.set("hidden_builtin_stations", hidden)
+    V.store.set("hidden_builtin_stations", hidden)
 end
 
 -- The search and the driver records: lib/leonida_dispatch/suspects/traffic.luau
@@ -1307,7 +1308,7 @@ local function book_prisoner(p: Prisoner, by_transport: boolean, keep: boolean?)
         end
     end
     arrests += 1
-    vise.storage.set("arrests", arrests)
+    V.store.set("arrests", arrests)
     if by_transport then
         add_xp(40, p.name .. " recupere par le transport des prisonniers")
     else
@@ -1390,7 +1391,7 @@ local function finish_with_citation(s: Stop, o: any)
     s.ticketed = true
     if o.applies(r, s.kind) then
         citations += 1
-        vise.storage.set("citations", citations)
+        V.store.set("citations", citations)
         local backed = o.proof == nil or (r :: any)[o.proof] == true
         add_xp(if backed then 50 else 35, string.format("Billet %d $ vers %s : %s", o.fine, r.name, string.lower(o.text)))
         V.note("ticket", true, backed)
@@ -1703,7 +1704,7 @@ C.SHOT_RANGE_M = 120
 C.SUSPEND_S = 300
 V.last_shot = nil :: number?
 V.suspended_until = 0
-V.misconduct = vise.storage.get("misconduct")
+V.misconduct = V.store.get("misconduct")
 if type(V.misconduct) ~= "number" then
     V.misconduct = 0
 end
@@ -1729,7 +1730,7 @@ function V.use_of_force(me: string, stage_in: string, r: any)
         return
     end
     V.misconduct += 1
-    vise.storage.set("misconduct", V.misconduct)
+    V.store.set("misconduct", V.misconduct)
     log(string.format("use of force: unjustified (stage %s), misconduct %d", stage, V.misconduct))
     local why = if stage == "custody" then "Un detenu est mort sous votre garde."
         elseif stage == "pursuit" then "Vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."
@@ -1911,8 +1912,8 @@ end
 V.dispatch_rotation = require("leonida_dispatch/missions/dispatch_rotation")({
     places = V.places, position = pos, min_distance = C.CALL_MIN_M, max_distance = C.CALL_MAX_M,
     weight = function(k, night) return V.kind_weight(k, night) * V.rep_weight(k) end,
-    load = function() return vise.storage.get("dispatch_rotation") end,
-    save = function(state) vise.storage.set("dispatch_rotation", state) end,
+    load = function() return V.store.get("dispatch_rotation") end,
+    save = function(state) V.store.set("dispatch_rotation", state) end,
     entropy = function()
         local ok, seconds = pcall(vise.time.clock)
         local clock_entropy = if ok and type(seconds) == "number" then math.floor(seconds * 1000000) else 0
@@ -2090,7 +2091,7 @@ local function update_search(me: string)
     V.search = nil
     if s.best_veh ~= nil and not V.traffic_flags_known then
         V.traffic_flags, V.traffic_flags_known = s.flags, true
-        vise.storage.set("traffic_ped_flags", s.flags)
+        V.store.set("traffic_ped_flags", s.flags)
         log("traffic search: using flags " .. tflags_text(s.flags) .. " from now on")
     end
     local veh, drv = s.best_veh, s.best_drv
@@ -2250,12 +2251,12 @@ local function set_duty(me: string, on: boolean)
         if ok_max and type(max_level) == "number" and max_level > 0 then
             saved_max_wanted = max_level
         end
-        vise.storage.set("duty_max_wanted", saved_max_wanted)
+        V.store.set("duty_max_wanted", saved_max_wanted)
     end
     on_duty = on
     V.radio_hold_dispatch = false
-    vise.storage.set("on_duty_saved", on)
-    vise.storage.set("duty_mode", if on then V.duty_mode else "patrol")
+    V.store.set("on_duty_saved", on)
+    V.store.set("duty_mode", if on then V.duty_mode else "patrol")
     V.note("duty", on)
     V.stamp_session()
     if on then
@@ -2299,7 +2300,7 @@ local function set_duty(me: string, on: boolean)
         V.reset_duty_protection()
         call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", saved_max_wanted)
-        vise.storage.remove("duty_max_wanted")
+        V.store.remove("duty_max_wanted")
     end
     if on then
         if C.CLEAR_ON_DUTY ~= false and not V.resuming then
@@ -2457,7 +2458,7 @@ end
 function V.cheat_xp(n: number)
     local before = rank_of(xp)
     xp = math.max(0, xp + n)
-    vise.storage.set("xp", xp)
+    V.store.set("xp", xp)
     local after = rank_of(xp)
     log("cheat: " .. n .. " XP -> " .. xp)
     hint("PATROUILLE", string.format("%s%d XP (menu). Maintenant %d XP, %s.", if n >= 0 then "+" else "", n, xp, after), 4)
@@ -2467,7 +2468,7 @@ function V.cheat_xp(n: number)
 end
 function V.cheat_pay(n: number)
     V.pay = math.max(0, V.pay + n)
-    vise.storage.set("duty_pay", V.pay)
+    V.store.set("duty_pay", V.pay)
     log("cheat: " .. n .. " $ -> " .. V.pay)
     hint("PATROUILLE", string.format("%s$%d paiement des droits (menu). Maintenant $%d.", if n >= 0 then "+" else "-", math.abs(n), V.pay), 4)
 end
@@ -2501,13 +2502,13 @@ require("leonida_dispatch/affichage/menu")({ C = C, V = V, log = log, MenuBridge
             want_remove_station = true
         elseif what == "set_callouts" then
             callouts_enabled = value
-            vise.storage.set("callouts_enabled", value)
+            V.store.set("callouts_enabled", value)
         elseif what == "set_hud" then
             show_hud = value
-            vise.storage.set("show_hud", value)
+            V.store.set("show_hud", value)
         elseif what == "set_icons" then
             show_icons = value
-            vise.storage.set("show_station_icons", value)
+            V.store.set("show_station_icons", value)
         end
     end })
 
@@ -2713,7 +2714,7 @@ local function update_stop(me: string, dt: number)
         end
         if disabled or (s.boxed_timer > 3 and V.type_boxed_ok(s)) or V.type_scared(s, d) or not still_driving then
             pursuits_won += 1
-            vise.storage.set("pursuits_won", pursuits_won)
+            V.store.set("pursuits_won", pursuits_won)
             add_xp(50, "poursuite terminee")
             V.note("pursuit")
             s.stage = "halting"
@@ -3165,7 +3166,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             threat = V.threat ~= nil and V.threat.said,
             threat_car = V.threat ~= nil and V.threat.s ~= nil and not V.threat.s.foot and not V.threat.s.driver_out,
             interaction = interaction, callouts = callouts_enabled, hud = show_hud, icons = show_icons,
-            performance = vise.storage.get("measure_performance") == true,
+            performance = V.store.get("measure_performance") == true,
         }
     end,
     action = function(id: string, value: any, me: string): string?
@@ -3200,38 +3201,38 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         elseif id == "toggle" then
             if value == "callouts" then
                 callouts_enabled = not callouts_enabled
-                vise.storage.set("callouts_enabled", callouts_enabled)
+                V.store.set("callouts_enabled", callouts_enabled)
             elseif value == "voice" then
                 V.voice_enabled = not V.voice_enabled
-                vise.storage.set("dispatch_voice", V.voice_enabled)
+                V.store.set("dispatch_voice", V.voice_enabled)
                 if not V.voice_enabled then V.voice_queue = {} end
             elseif value == "chatter" then
                 V.radio_chatter = not V.radio_chatter
-                vise.storage.set("radio_chatter", V.radio_chatter)
+                V.store.set("radio_chatter", V.radio_chatter)
             elseif value == "hud" then
                 show_hud = not show_hud
-                vise.storage.set("show_hud", show_hud)
+                V.store.set("show_hud", show_hud)
             elseif value == "yield" then
                 C.YIELD_ON = not C.YIELD_ON
-                vise.storage.set("yield_traffic", C.YIELD_ON)
+                V.store.set("yield_traffic", C.YIELD_ON)
             elseif value == "uniform" then
                 V.uniform_enabled = not V.uniform_enabled
-                vise.storage.set("uniform_on_duty", V.uniform_enabled)
+                V.store.set("uniform_on_duty", V.uniform_enabled)
                 if V.uniform_enabled and V.morph_enabled then
                     V.morph_enabled = false
-                    vise.storage.set("morph_on_duty", false)
+                    V.store.set("morph_on_duty", false)
                 end
             elseif value == "suspects" then
                 C.SUSPECT_OWN = not C.SUSPECT_OWN
-                vise.storage.set("own_suspects", C.SUSPECT_OWN)
+                V.store.set("own_suspects", C.SUSPECT_OWN)
             elseif value == "icons" then
                 show_icons = not show_icons
-                vise.storage.set("show_station_icons", show_icons)
+                V.store.set("show_station_icons", show_icons)
             elseif value == "animals" then
                 V.animal_filter = not V.animal_filter
-                vise.storage.set("animal_filter", V.animal_filter)
+                V.store.set("animal_filter", V.animal_filter)
             elseif value == "performance" then
-                vise.storage.set("measure_performance", vise.storage.get("measure_performance") ~= true)
+                V.store.set("measure_performance", V.store.get("measure_performance") ~= true)
                 return "Journal de performances : applique au prochain lancement."
             end
             return "Parametre enregistre."
@@ -3583,7 +3584,7 @@ V.tick_body = function(dt: number)
         end
         if key_hud() then
             show_hud = not show_hud
-            vise.storage.set("show_hud", show_hud)
+            V.store.set("show_hud", show_hud)
         end
     else
         V.alt_held, V.alt_used = vise.input.is_down("ALT"), true
@@ -3700,8 +3701,8 @@ V.tick_body = function(dt: number)
         else
             V.forget_uniform()
             V.duty_mode = "patrol"
-            vise.storage.set("on_duty_saved", false)
-            vise.storage.set("duty_mode", "patrol")
+            V.store.set("on_duty_saved", false)
+            V.store.set("duty_mode", "patrol")
         end
         if not V.resume_duty then
             V.join_police(me, false) -- a reload that ended off duty left the police settings on
@@ -3715,7 +3716,7 @@ V.tick_body = function(dt: number)
             log("back on duty after the script reload")
             V.load_work(me)
         else
-            vise.storage.remove("work") -- a new game: the people of the last one are gone
+            V.store.remove("work") -- a new game: the people of the last one are gone
         end
     end
 
@@ -4281,6 +4282,7 @@ do
         end
     end)
 end
+vise.on_tick(V.store.tick) -- the save file: one write at a time
 -- Patrol car shop: its own handler and step budget (a patrol car has ~150 parts to read and compare).
 vise.on_tick(function(dt: number)
     V.shop_beat = 0
@@ -4462,6 +4464,9 @@ local function cleanup(reason: string?)
 end
 
 vise.on_unload(function(reason: string)
+    if reason ~= "reload" then
+        pcall(V.store.flush) -- on a reload the save already belongs to the new version
+    end
     if reason == "shutdown" then
         return -- natives are not available while the game closes
     end

@@ -14,6 +14,8 @@
 --    "shift") and summed up when the player goes off duty.
 -- Every event comes in through V.note(event, ...).
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint, add_xp = M.log, M.hint, M.add_xp
@@ -31,7 +33,7 @@ return function(M: any)
         force_review = -5, force_bad = -25,
     }
 
-    local saved = vise.storage.get("reputation")
+    local saved = store.get("reputation")
     V.rep = if type(saved) == "number" then math.clamp(saved, 0, 100) else C.REP_START
 
     local function new_shift(): any
@@ -41,11 +43,11 @@ return function(M: any)
             cases_ok = 0, cases_lost = 0, mistakes = 0, force = 0,
         }
     end
-    local s0 = vise.storage.get("shift")
+    local s0 = store.get("shift")
     V.shift = if type(s0) == "table" and type(s0.xp) == "number" then s0 else new_shift()
 
     local function save_shift()
-        vise.storage.set("shift", V.shift)
+        store.set("shift", V.shift)
     end
 
     -- on duty, every tick: shift time, saved every 30 s
@@ -65,12 +67,12 @@ return function(M: any)
         end
         local before = V.rep
         V.rep = math.clamp(V.rep + delta, 0, 100)
-        vise.storage.set("reputation", V.rep)
+        store.set("reputation", V.rep)
         log(string.format("reputation %d -> %d (%s)", before, V.rep, why))
         if not keep_duty and delta < 0 and V.rep < C.REP_SUSPEND then
             hint("AFFAIRES INTERNES", "Trop de plaintes contre vous. Vous etes suspendu. Votre dossier recommence a votre retour.", 10)
             V.rep = C.REP_WARN
-            vise.storage.set("reputation", V.rep)
+            store.set("reputation", V.rep)
             V.want_suspend = true
         elseif V.rep < C.REP_WARN and before >= C.REP_WARN then
             hint("AFFAIRES INTERNES", "Les plaintes s'accumulent. le central vous gardera sur des appels mineurs jusqu'a ce que votre dossier s'ameliore.", 9)

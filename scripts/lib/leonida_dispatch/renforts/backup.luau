@@ -19,6 +19,8 @@
 -- Radio: other units talk on the radio now and then (text), and the player can
 -- send short codes from the F4 menu (10-4, Code 4, 10-8, status).
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint, call, pos, valid = M.log, M.hint, M.call, M.pos, M.valid
@@ -170,7 +172,7 @@ return function(M: any)
     -- road points survive a script reload (kept in storage, written now and then while driving)
     V.road_pts = {} :: { { number } }
     do
-        local saved = vise.storage.get("road_pts")
+        local saved = store.get("road_pts")
         if type(saved) == "table" then
             for _, pt in saved do
                 if type(pt) == "table" and type(pt[1]) == "number" and type(pt[2]) == "number" and type(pt[3]) == "number" then
@@ -202,7 +204,7 @@ return function(M: any)
                 for _, pt in V.road_pts do
                     table.insert(out, { math.floor(pt[1] * 10) / 10, math.floor(pt[2] * 10) / 10, math.floor(pt[3] * 10) / 10 })
                 end
-                vise.storage.set("road_pts", out)
+                store.set("road_pts", out)
             end
         end
         local mine = vehicle_of(me)
@@ -1391,7 +1393,7 @@ return function(M: any)
     }
     C.CHATTER_MIN_S, C.CHATTER_MAX_S = 70, 160
     V.chatter_t = 90.0
-    V.radio_chatter = vise.storage.get("radio_chatter") ~= false
+    V.radio_chatter = store.get("radio_chatter") ~= false
 
     function V.update_chatter(dt: number)
         if not V.radio_chatter then

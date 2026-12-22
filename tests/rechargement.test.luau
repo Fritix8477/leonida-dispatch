@@ -20,7 +20,7 @@ T.test("rechargement: une poursuite reprend et son helicoptere est retire", func
     T.fake("VEHICLE::IS_VEHICLE_DRIVEABLE", "b", true)
     T.fake("ENTITY::GET_ENTITY_SPEED", "f32", 25)
     T.fake("PAD::IS_CONTROL_PRESSED", "b", false)
-    T.wait(1000)
+    T.wait(4000) -- la file d'ecriture du demarrage doit etre vide avant de toucher a la sauvegarde
     local saved = T.storage_read("leonida_dispatch")
     saved.on_duty_saved, saved.duty_mode, saved.session_ms, saved.callouts_enabled = true, "patrol", 0, false
     saved.work = { stop = { kind = "self", stage = "pursuit", veh = hex(T.handle(CAR)), drv = hex(T.handle(DRIVER)) } }

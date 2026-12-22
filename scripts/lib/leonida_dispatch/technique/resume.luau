@@ -7,6 +7,8 @@
 -- the game itself writes): only what changed is saved.
 -- Part of leonida_dispatch.luau; the main script calls the returned function once with the helpers it needs.
 
+local store = require("leonida_dispatch/technique/store")
+
 return function(M: any)
     local C: any, V: any = M.C, M.V
     local GameUI, log, hint, call = M.GameUI, M.log, M.hint, M.call
@@ -14,7 +16,7 @@ return function(M: any)
     local move_blip, follow_blip, hold_vehicle, lock_vehicle = M.move_blip, M.follow_blip, M.hold_vehicle, M.lock_vehicle
 
     C.WORK_SAVE_S = 1 -- how often the work is looked at
-    C.STAMP_SAVE_MS = 20000 -- well inside C.SESSION_GAP_MS
+    C.STAMP_SAVE_MS = 40000 -- well inside C.SESSION_GAP_MS
     local work_timer = 0.0
     local saved_work: string? = nil -- what storage "work" holds, "" = nothing
     local stamp_saved: number? = nil
@@ -52,7 +54,7 @@ return function(M: any)
             V.last_stamp = now_ms
             if stamp_saved == nil or now_ms < stamp_saved or now_ms - stamp_saved >= C.STAMP_SAVE_MS then
                 stamp_saved = now_ms
-                vise.storage.set("session_ms", now_ms)
+                store.set("session_ms", now_ms)
             end
         end
     end
@@ -126,13 +128,13 @@ return function(M: any)
         if next(data) == nil then
             if saved_work ~= "" then
                 saved_work = ""
-                vise.storage.remove("work")
+                store.remove("work")
             end
             return
         end
         local now = content(data)
         if now ~= saved_work then
-            if vise.storage.set("work", data) ~= false then
+            if store.set("work", data) ~= false then
                 saved_work = now
             end
         end
@@ -147,8 +149,8 @@ return function(M: any)
     end
 
     function V.load_work(me: string)
-        local data = vise.storage.get("work")
-        vise.storage.remove("work")
+        local data = store.get("work")
+        store.remove("work")
         if type(data) ~= "table" then
             return
         end
