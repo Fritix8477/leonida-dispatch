@@ -31,6 +31,9 @@ return function(M: any)
 
     C.BACKUP_SPAWN_M = 70
     C.BACKUP_FAR_MIN_M, C.BACKUP_FAR_WANT_M, C.BACKUP_FAR_MAX_M = 100, 140, 190 -- the unit starts this far away and drives up
+    C.BACKUP_START_M = 95 -- a unit on its way to you starts about here, out of your sight
+    C.JAM_S, C.JAM_RUN_S, C.JAM_FAR_M = 5, 18, 220 -- not a metre closer for this long, on the way for this long, or this far off:
+    C.JAM_HOPS = 8 -- it goes on from a nearer road point you do not see (at most this often)
     C.BACKUP_COOLDOWN_S = 90
     C.UNIT_GAP_M = 40 -- two units are never set down closer together than this
     C.RING_FAR_M = 170 -- never set down farther from you than this (cars 200 m away stood still or fell through)
@@ -181,7 +184,7 @@ return function(M: any)
             end
         end
     end
-    V.road_save_t, V.road_saved_n = 0.0, #V.road_pts
+    V.road_save_t, V.road_saved_n, V.road_added = 0.0, #V.road_pts, #V.road_pts
     V.road_pt_t = 0.0
     local function add_road_pt(x: number, y: number, z: number)
         local n = #V.road_pts
@@ -190,6 +193,7 @@ return function(M: any)
             return
         end
         table.insert(V.road_pts, { x, y, z })
+        V.road_added += 1
         if n >= 200 then
             table.remove(V.road_pts, 1)
         end
@@ -198,8 +202,9 @@ return function(M: any)
         V.road_save_t += dt
         if V.road_save_t >= 20 then
             V.road_save_t = 0
-            if #V.road_pts ~= V.road_saved_n then
-                V.road_saved_n = #V.road_pts
+            V.road_new = V.road_new or V.road_saved_n
+            if V.road_added - V.road_new >= 100 or (#V.road_pts < 40 and V.road_added ~= V.road_new) then -- about a kilometre
+                V.road_new = V.road_added
                 local out = {}
                 for _, pt in V.road_pts do
                     table.insert(out, { math.floor(pt[1] * 10) / 10, math.floor(pt[2] * 10) / 10, math.floor(pt[3] * 10) / 10 })
@@ -416,6 +421,92 @@ return function(M: any)
             end
         end
         return nil, false
+    end
+
+    -- A road point around the officer that he does not see and where nothing stands: a unit starts there, or gets past a jam.
+    -- From the side of `from` first, else from behind him. The car faces him, against the traffic if need be.
+    function V.closer_road_spot(me: string, own: string, want: number, lo: number, from: { number }?): { number }?
+        local x, y, z = pos(me)
+        if x == nil or y == nil or z == nil then
+            return nil
+        end
+        local lead = 0
+        if from ~= nil then
+            lead = math.atan2(from[2] - y, from[1] - x)
+        else
+            local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", vehicle_of(me) or me)
+            if ok and type(fx) == "number" and type(fy) == "number" then
+                lead = math.atan2(-fy, -fx)
+            end
+        end
+        for _, far in { 1, 0.75, 1.3 } do
+            for _, turn in { 0, 1, -1, 2, -2, 3, -3, 4 } do
+                local a = lead + turn * math.pi / 4
+                local pt = road_node(x + math.cos(a) * want * far, y + math.sin(a) * want * far, z)
+                if pt == nil then
+                    if V.node_broken then return nil end
+                    continue
+                end
+                local dx, dy = x - pt[1], y - pt[2]
+                local d = math.sqrt(dx * dx + dy * dy)
+                if d < lo or d > want * 1.5 or math.abs(pt[3] - z) > 14 or V.spawn_in_view(pt[1], pt[2], pt[3] + 1) then
+                    continue
+                end
+                local ground = V.ground_z(pt[1], pt[2], pt[3])
+                if ground ~= nil and math.abs(ground - pt[3]) <= 2.5 and spot_free(pt[1], pt[2], pt[3], own, 14) then
+                    local h = math.rad(pt[4])
+                    return { pt[1], pt[2], ground, if -math.sin(h) * dx + math.cos(h) * dy < 0 then pt[4] + 180 else pt[4] }
+                end
+            end
+        end
+        return nil
+    end
+
+    -- A unit on its way (`u.car`, `d` metres to go) that is jammed, goes round in circles or is left behind goes on from a
+    -- nearer road point. Never before the officer's eyes. True: it was moved, its order must be given again.
+    function V.unjam(me: string, u: any, d: number, dt: number, near: number): boolean
+        if u.jam_best == nil or d < u.jam_best - 8 then
+            u.jam_best, u.jam_t = d, 0
+        else
+            u.jam_t += dt
+        end
+        u.jam_run = (u.jam_run or 0) + dt
+        u.jam_wait = (u.jam_wait or 0) - dt
+        if d <= near or u.jam_wait > 0 or (u.hops or 0) >= C.JAM_HOPS then
+            return false
+        end
+        -- an officer who drives on is followed; only a unit far behind is brought up
+        local moving = M.speed(vehicle_of(me) or me) > 8
+        if not (d > C.JAM_FAR_M or (not moving and (u.jam_t > C.JAM_S or u.jam_run > C.JAM_RUN_S))) then
+            return false
+        end
+        local cx, cy, cz = pos(u.car)
+        if cx == nil or cy == nil or cz == nil then
+            return false
+        end
+        u.jam_wait = 1.5
+        if d < 130 and V.spawn_in_view(cx, cy, cz + 1) then
+            return false
+        end
+        local want = math.clamp(d * 0.5, 42, 80)
+        local spot = V.closer_road_spot(me, u.car, want, 32, { cx, cy })
+        if spot == nil then
+            spot = far_spot(me, want, 40, math.max(41, math.min(d - 30, 120)), function(pt)
+                return not V.spawn_in_view(pt[1], pt[2], pt[3] + 1) and spot_free(pt[1], pt[2], pt[3], u.car, 14)
+            end)
+            if spot == nil then
+                return false
+            end
+        end
+        local len = V.jump_to_far(u.car, spot, me)
+        if len >= d then -- the wider search found nothing nearer: no second try soon
+            u.jam_wait = 10
+        end
+        call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", u.car, 10.0, false)
+        u.hops = (u.hops or 0) + 1
+        u.jam_best, u.jam_t, u.jam_run = nil, 0, 0
+        log(string.format("backup: %s unit jammed %.0f m away, goes on from %.0f m", tostring(u.task or u.role), d, len))
+        return true
     end
 
     -- moves a freshly spawned car to a road point far away (hidden for the jump), facing the player
@@ -788,6 +879,9 @@ return function(M: any)
         if task ~= "chase" and task ~= "chase2" then
             far = V.trail_back(V.road_pts, x :: number, y :: number) -- on the player's own lane, coming from behind
         end
+        if assistance(task) then -- near, each on a road point of its own; the trail behind you put all of them on one spot
+            far = V.closer_road_spot(me, me, C.BACKUP_START_M, 55) or far
+        end
         if far == nil and task == "lane" and s ~= nil then
             local cx, cy = pos(s.vehicle)
             local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", s.vehicle)
@@ -817,7 +911,8 @@ return function(M: any)
         end
         local nb: any = { task = task, stop_car = if s ~= nil then s.vehicle else nil, phase = "load", model = model, x = bx :: number, y = by :: number, z = bz :: number,
             h = bh :: number, t = 0, unit = pick(C.BACKUP_UNITS), task_t = 99, known = known,
-            far = far, incident = incident(), ped_model = offer.ped, preset = offer.preset }
+            far = far, incident = incident(), ped_model = offer.ped, preset = offer.preset,
+            spot = if far ~= nil then { far[1], far[2] } else nil }
         if task == "swat" then nb.unit = "NOOSE" end
         call("STREAMING::REQUEST_MODEL", "u64->", nb.ped_model)
         V.backups[task] = nb
@@ -957,8 +1052,8 @@ return function(M: any)
 
     -- true: the unit was moved, nothing more to do this tick
     local function unstick(me: string, dt: number, b: any, d: number): boolean
-        -- in game 2026-12-17: cars put 140-200 m away stood still and never arrived
-        if b.phase == "drive" and d > 40 and b.task ~= "chase" and b.task ~= "chase2" and not b.recruited then
+        -- in game 2026-12-17: cars put 140-200 m away stood still and never arrived; 2026-12-22: they queued in the traffic
+        if b.phase == "drive" and b.task ~= "chase" and b.task ~= "chase2" and not b.recruited then
             local cx, cy, cz = pos(b.car)
             local v = M.speed(b.car)
             if cx ~= nil then
@@ -969,20 +1064,7 @@ return function(M: any)
                 b.log_t = 0
                 log(string.format("backup: %s unit %.0f m away, speed %.1f m/s", b.task, d, v))
             end
-            b.stand = if v < 1 then (b.stand or 0) + dt else 0
-            if b.stand > 12 then
-                b.stand, b.task_t = 0, 99
-                local nearer = V.far_road_spot(me, d * 0.6, 40, d - 30)
-                if nearer ~= nil and (b.hops or 0) < 2 then
-                    b.hops = (b.hops or 0) + 1
-                    V.jump_to_far(b.car, nearer, me)
-                    log(string.format("backup: standing %.0f m away, moved to a nearer road point", d))
-                else
-                    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", b.car, b.x, b.y, b.z + 0.3, false, false, false, 0.0)
-                    log(string.format("backup: standing %.0f m away, put at the first spot", d))
-                end
-                return true
-            end
+            return V.unjam(me, b, d, dt, 50) -- closer than that the plugin decides: they are there or walk the rest
         end
         return false
     end
@@ -1063,7 +1145,7 @@ return function(M: any)
         if out == "lights" and b.phase == "cruise" then
             b.phase, b.spot, b.rs_wait = "lights", nil, 0
         elseif out == "drive" and b.phase == "lights" then
-            b.phase = "drive"
+            b.phase, b.spot = "drive", nil
             if b.blip == nil then
                 b.blip = follow_blip(b.car, C.COLOR_WHITE, "backup")
             end
@@ -1092,13 +1174,13 @@ return function(M: any)
             end
         elseif b.phase == "drive" or b.phase == "scene" then
             local d = unit_dist(me, b)
-            if d > C.BACKUP_FAR_M and b.join ~= "in" then
-                V.release_backup("far away", true, b)
-                return
-            end
             fell_through(b)
             if unstick(me, dt, b, d) then
                 b.rs_retask = true
+                return
+            end
+            if d > C.BACKUP_FAR_M and b.join ~= "in" then
+                V.release_backup("far away", true, b)
                 return
             end
             if b.task == "lane" then
@@ -1140,9 +1222,23 @@ return function(M: any)
                 off += 2 ^ (i - 1)
             end
         end
-        vise.events.emit("lp.rs.backup.step", string.format("%s %s %s %s %s %s %s %s %s %d %.3f %.3f %d", b.task, b.phase,
+        -- the road next to you: the car goes there, not to the yard or the building you are in
+        local goal = ""
+        if b.phase == "drive" and b.task ~= "lane" and not (s ~= nil and s.stage == "pursuit" and not s.foot) then
+            b.goal_t = (b.goal_t or 0) - b.rs_dt
+            if b.goal_t <= 0 then
+                b.goal_t, b.goal = 1.0, nil
+                local px, py, pz = pos(me)
+                local pt = if px ~= nil and py ~= nil and pz ~= nil then road_node(px, py, pz) else nil
+                if pt ~= nil and math.abs(pt[3] - pz) < 10 and (pt[1] - px) ^ 2 + (pt[2] - py) ^ 2 < 55 ^ 2 then
+                    b.goal = string.format(" %.2f %.2f %.2f", pt[1], pt[2], pt[3])
+                end
+            end
+            goal = b.goal or ""
+        end
+        vise.events.emit("lp.rs.backup.step", string.format("%s %s %s %s %s %s %s %s %s %d %.3f %.3f %d%s", b.task, b.phase,
             V.hex(b.car), V.hex(b.ped), V.hex(me), hex(mine), hex(last), hex(s ~= nil and s.vehicle or nil),
-            hex(s ~= nil and s.driver or nil), math.floor(flags), b.t, b.rs_dt, math.floor(off)))
+            hex(s ~= nil and s.driver or nil), math.floor(flags), b.t, b.rs_dt, math.floor(off), goal))
         b.rs_dt, b.rs_retask = 0, nil
     end
 

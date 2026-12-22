@@ -1954,6 +1954,7 @@
   "Vous obtenez exactement ce look en service, jusqu'a ce que le jeu redemarre.": "在游戏重新启动之前,你执勤时将穿着完全相同的服装。",
   "Vous pouvez marquer jusqu'a des stations {1}.": "你最多可以标记 {1} 个警察局。",
   "Vous prenez le relais d'un officier de service a proximite. Peut planter le jeu ; n'economisez pas pendant que vous etes l'officier.": "你接管附近一名正在执勤的警员。可能导致游戏崩溃;扮演警员时不要保存。",
+  "Vous vous eloignez de l'intervention. Revenez, sinon une autre unite la reprend.": "您正在离开任务地点。请返回，不然任务将由其他单位接手。",
   "WB Patrol": "WB 巡警",
   "WB Patrol 2": "WB 巡警 2",
   "WHITE": "白色",

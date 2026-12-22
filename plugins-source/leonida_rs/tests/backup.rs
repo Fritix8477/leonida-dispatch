@@ -16,6 +16,8 @@ const MINE: u64 = 6;
 static CAR_X: AtomicU32 = AtomicU32::new(0);
 /// The car stands until the pursuit part.
 static CAR_V: AtomicU32 = AtomicU32::new(0);
+/// The officer's own speed (his car or on foot).
+static ME_V: AtomicU32 = AtomicU32::new(0x4120_0000); // 10 m/s
 fn reply(hash: u64, c: &mut NativeCtx) {
     if hash == self::hash("ENTITY::GET_ENTITY_COORDS") {
         c.returns[0] = match c.args[0] {
@@ -26,7 +28,11 @@ fn reply(hash: u64, c: &mut NativeCtx) {
     } else if hash == self::hash("ENTITY::GET_ENTITY_FORWARD_VECTOR") {
         c.returns[0] = u64::from(1.0f32.to_bits()); // +x
     } else if hash == self::hash("ENTITY::GET_ENTITY_SPEED") {
-        c.returns[0] = if c.args[0] == CAR { u64::from(CAR_V.load(SeqCst)) } else { u64::from(10.0f32.to_bits()) };
+        c.returns[0] = match c.args[0] {
+            CAR => u64::from(CAR_V.load(SeqCst)),
+            ME => u64::from(ME_V.load(SeqCst)),
+            _ => u64::from(10.0f32.to_bits()),
+        };
     } else {
         c.returns[0] = 1;
     }
@@ -90,14 +96,18 @@ fn backup() {
     assert!(seen().contains(&report("drive")));
     assert!(step(line("chase", "lights", 0, 0, 0.0, 0.1)).is_empty());
 
-    // drive to the player, 100 m away: rushed, 30 m/s
+    // drive to the player, 100 m away: round the traffic and into the oncoming lane, never waiting behind a car (bit 1)
+    // nor bound to the direction of the road (bit 30)
     set_x(100.0);
     let got = step(line("assist", "drive", 0, 0, 1.0, 0.1));
     let go = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_DRIVE_TO_COORD")).expect("drive task");
     assert_eq!(go.1.len(), 12);
+    assert_eq!(seen().iter().filter(|s| *s == "lp.rs.backup.off \"skill\"").count(), 1);
     assert_eq!(&go.1[..4], &[PED, 0, CAR, 0]);
-    assert_eq!(go.1[6], u64::from(30.0f32.to_bits()));
-    assert_eq!(go.1[9], 1074528293);
+    assert_eq!(go.1[6], u64::from(27.0f32.to_bits()));
+    assert_eq!(go.1[9], 0xC023C);
+    assert_eq!(go.1[9] & (1 | 1 << 30 | 128), 0);
+    assert_eq!(go.1[9] & 512, 512);
 
     // the light cycle runs in its order: pattern off, off, on, pattern
     let mut seen_calls = Vec::new();
@@ -163,7 +173,7 @@ fn backup() {
     let got = step(line("chase", "drive", VEH, 1, 1.0, 0.1));
     let ram = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_MISSION_PED_TARGET")).expect("ram");
     let f = |v: f32| u64::from(v.to_bits());
-    assert_eq!(ram.1, [PED, 0, CAR, 0, DRV, 0, 2, f(40.0), 1074528293, f(-1.0), f(-1.0), 1]);
+    assert_eq!(ram.1, [PED, 0, CAR, 0, DRV, 0, 2, f(40.0), 0xC023C, f(-1.0), f(-1.0), 1]);
     assert_eq!(names(&got, "TASK::TASK_VEHICLE_CHASE"), 0);
     CAR_V.store(0, SeqCst);
 
@@ -175,11 +185,50 @@ fn backup() {
     let chase = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_CHASE")).expect("chase");
     assert_eq!(chase.1, [PED, 0, DRV, 0, 0]);
     assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 1);
-    assert_eq!(seen().iter().filter(|s| *s == "lp.rs.backup.off \"skill\"").count(), 1);
+    assert!(!seen().iter().any(|s| s == "lp.rs.backup.off \"skill\"")); // said once, on the first run
 
     // Luau says chase is off: the unit follows with the drive task instead
     p.send("lp.rs.backup.reset", "");
     let got = step(line("chase", "drive", VEH, 1, 2.0, 0.1).replace(" 2 0.1 0", " 2 0.1 2"));
     assert_eq!(names(&got, "TASK::TASK_VEHICLE_CHASE"), 0);
     assert_eq!(names(&got, "TASK::TASK_VEHICLE_DRIVE_TO_COORD"), 1);
+
+    // the run to the scene, the officer stands in a yard at 0
+    let run = |task: &str, x: f32, v: f32, seconds: f64| {
+        set_x(x);
+        CAR_V.store(v.to_bits(), SeqCst);
+        step(line(task, "drive", 0, 0, 1.0, seconds))
+    };
+    ME_V.store(0, SeqCst);
+    seen();
+    // stuck in traffic 120 m away: after two seconds the order comes again, now over the kerb too
+    run("assist", 120.0, 12.0, 0.1);
+    assert!(run("assist", 120.0, 0.0, 1.0).iter().all(|c| c.0 != hash("TASK::TASK_VEHICLE_DRIVE_TO_COORD")));
+    let got = run("assist", 120.0, 0.0, 1.5);
+    let go = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_DRIVE_TO_COORD")).expect("bold drive task");
+    assert_eq!(go.1[9], 0xC023C | 0x20_0100);
+    // free road: a push, but none for a driver who brakes
+    assert_eq!(names(&run("assist", 110.0, 12.0, 0.5), "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 1);
+    assert_eq!(names(&run("assist", 105.0, 9.0, 0.5), "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 0);
+    // the road passes 30 m from him: the unit stops there instead of driving round the block for ever
+    run("assist", 31.0, 10.0, 0.1);
+    assert!(!seen().contains(&report("scene")));
+    let got = run("assist", 38.0, 10.0, 0.1);
+    assert_eq!(names(&got, "VEHICLE::BRING_VEHICLE_TO_HALT"), 1);
+    assert!(seen().contains(&report("scene")));
+    // Luau knows the road point next to him: there is arrived
+    p.send("lp.rs.backup.drop", "assist2");
+    set_x(50.0);
+    step(line("assist2", "drive", 0, 0, 1.0, 0.1) + " 45 0 0");
+    assert!(seen().contains(&report("scene")));
+    // jammed 70 m away: they leave the car and run
+    run("assist3", 70.0, 0.0, 6.0);
+    assert!(!seen().contains(&report("scene")));
+    run("assist3", 70.0, 0.0, 2.0);
+    assert!(seen().contains(&report("scene")));
+    // he drives on: a unit behind him keeps driving
+    ME_V.store(15.0f32.to_bits(), SeqCst);
+    run("swat", 30.0, 10.0, 0.1);
+    run("swat", 40.0, 10.0, 0.1);
+    assert!(!seen().contains(&report("scene")));
 }

@@ -142,6 +142,9 @@ C.STYLE_RUSHED = 1074528293 -- the old flee style (kept for a rollback): rushed,
 -- empty cars and objects, may take the opposite lane (512), shortest path (2048), shortcuts (262144), changes lanes
 -- around blockers (524288). Flag meanings are from community lists, not verified in this build.
 C.STYLE_FLEE = 1074530860
+-- our units with lights on (the same number as in plugins-source/leonida_rs/src/backup.rs): round cars, people and objects,
+-- oncoming lane, short cuts, lane changes; without the flags for "wait behind the car ahead" and "keep to the road's direction"
+C.STYLE_URGENT = 0xC023C
 -- suspect flight: the style of the game's own flee mission (Library Driving-calls.csv, dirtracermallrobbery)
 C.STYLE_SUSPECT = 0x00100014
 C.PULL_ASIDE_RIGHT_M = 4.0 -- how far right of its lane a stopped car parks
@@ -2007,12 +2010,16 @@ function V.update_respond(me: string, dt: number)
         return
     end
     r.timer += dt
-    if r.timer > C.CALL_RESPOND_S then
+    -- the clock only runs against someone who is not on his way: 60 m closer and it starts again
+    local distance = V.place_dist(me, r.place)
+    if r.near == nil or distance < r.near - 60 then
+        r.near, r.timer = distance, if r.near == nil then r.timer else 0
+    end
+    if r.timer > C.CALL_RESPOND_S and distance > 150 then
         V.cancel_respond("You took too long. Call reassigned to another unit.")
         next_callout = rand_int(C.CALLOUT_MIN_S, C.CALLOUT_MAX_S)
         return
     end
-    local distance = V.place_dist(me, r.place)
     r.pre_poll = (r.pre_poll or 0) - dt
     if r.kind.shootout then
         if r.shootout_started then
@@ -2668,7 +2675,7 @@ local function update_stop(me: string, dt: number)
                 end
             end
         end
-        if s.timer > 240 then
+        if s.timer > 240 and d > 150 then -- not while you are right behind it
             hint("DISPATCH", "Trop lent, une autre unite a pris l'appel.", 5)
             clear_stop(true)
         end

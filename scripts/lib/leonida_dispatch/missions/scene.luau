@@ -30,7 +30,6 @@ return function(M: any)
     C.VAN_DELAY_S = 2
     C.VAN_MIN_M, C.VAN_WANT_M, C.VAN_MAX_M = 80, 110, 180 -- the transport starts this far away and drives up
     C.VAN_BOARD_S = 15 -- a walk or boarding step that takes longer is forced
-    C.VAN_STUCK_S = 6 -- standing this long on the way: moved to a nearer road point
     C.VAN_SEAT = 1 -- rear seat
     C.VAN_MODEL = "0x6D2E53BDC0867BE1" -- vise-validate: model-hash; '98 Declasse Burrito
     -- Library Vehicle-options.csv: factory configuration 67 of the Burrito (police livery), slot and part
@@ -346,7 +345,7 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             if cx ~= nil then
                 d = math.sqrt(((cx :: number) - tx) ^ 2 + ((cy :: number) - ty) ^ 2)
             end
-            u.near = if d <= 25 and M.speed(u.car) < 1 then (u.near or 0) + dt else 0
+            u.near = if d <= (if u.role == "tow" then 25 else 40) and M.speed(u.car) < 1 then (u.near or 0) + dt else 0
             if d <= 10 or u.near >= 4 then
                 call("VEHICLE::BRING_VEHICLE_TO_HALT", "h,f32,i32,b,b->", u.car, 8.0, 5, false, false)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, true)
@@ -358,20 +357,11 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             end
             -- in game 2026-12-17: the car stood 40 s at 0 m/s on the far point; its ground is loaded now, and if it
             -- still stands it starts again nearer
-            if u.role == "van" and cx ~= nil then
+            if cx ~= nil then
                 local _, _, cz = pos(u.car)
                 call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", cx, cy, cz)
-                u.stand = if M.speed(u.car) < 1 then (u.stand or 0) + dt else 0
-                if u.stand > C.VAN_STUCK_S then
-                    u.stand, u.hops = 0, (u.hops or 0) + 1
-                    local nearer = V.far_road_spot(me, d * 0.6, 60, d - 30)
-                    if u.hops > 2 or nearer == nil then
-                        fail_unit(sc, u, "the car does not drive")
-                        return
-                    end
-                    V.jump_to_far(u.car, nearer, me)
+                if V.unjam(me, u, d, dt, 40) then
                     u.task_t = 99
-                    log(string.format("transport: standing %.0f m away, moved to a nearer road point", d))
                 end
             end
             u.log_t = (u.log_t or 0) + dt
@@ -384,11 +374,11 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
                 return
             end
             u.task_t += dt
-            if u.task_t >= 5 then
-                u.task_t = 0
+            local pace = if d > 90 then 1 elseif d > 45 then 2 else 3
+            if u.task_t >= 5 or u.pace ~= pace then
+                u.task_t, u.pace = 0, pace
                 V.ai("pull", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->",
-                    u.ped, u.car, tx, ty, tz, if d > 60 then 26.0 else 20.0, 1, 0, if u.role == "van" and d > 40 then C.STYLE_FLEE -- goes round traffic instead of queuing (70 s for 200 m in game)
-                        else if d > 60 then C.STYLE_RUSHED else C.STYLE_NORMAL, 6.0, 12.0)
+                    u.ped, u.car, tx, ty, tz, if d > 90 then 30.0 elseif d > 45 then 23.0 else 13.0, 1, 0, C.STYLE_URGENT, 6.0, 12.0)
             end
             return
         end
@@ -1056,7 +1046,7 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             end
             return
         end
-        if sc.t > C.SCENE_MAX_S then
+        if sc.t > C.SCENE_MAX_S and V.place_dist(me, sc) > 80 then -- never while you are still working on it
             V.clear_scene(false, "L'accident a ete gere par une autre unite.")
             return
         end

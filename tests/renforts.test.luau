@@ -96,7 +96,7 @@ local function world(opts)
     require("leonida_dispatch/renforts/backup")({ C = C, V = V, log = function(t) table.insert(w.logs, t) end, hint = function() end, call = call,
         valid = function(h) return h ~= nil and w.at[h] ~= nil end,
         pos = function(h) local p = w.at[h]; if p == nil then return nil end; return p[1], p[2], p[3] end,
-        clock = function() return w.now end, stop = function() return nil end, speed = function() return 10 end,
+        clock = function() return w.now end, stop = function() return nil end, speed = function() return if opts.still then 0 else 10 end,
         dist_between = function(a, b) local p, q = w.at[a], w.at[b]; return if p and q then math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) else 1e9 end,
         vehicle_of = vehicle_of, driver_of = driver_of, is_dead = function(h) return w.dead[h] == true end,
         handle_buf = function(h) return h end, nearby_vehicles = cars,
@@ -319,4 +319,30 @@ scenario("renforts: a car you drive away in is never taken from you", { cannot_e
     w.run(80)
     T.equal(w.deleted[b.car], nil)
     T.truthy(table.find(w.handed, b.car) ~= nil)
+end)
+
+T.test("renforts: une unite coincee repart de plus pres, jamais sous les yeux du joueur", function()
+    local w = world({ still = true })
+    local V = w.V
+    local function stuck(d, seen, near, seconds)
+        w.seen = seen
+        V.closer_road_spot = function() return { 60, 0, 0, 0 } end
+        V.jump_to_far = function(car, far) w.at[car] = { far[1], far[2], far[3] }; return 60 end
+        local u = { car = w.add("car", STANIER, d, 0, 0), task = "assist" }
+        for i = 1, seconds * 4 do
+            if V.unjam("me", u, d, 0.25, near) then return i / 4, u end
+        end
+        return nil, u
+    end
+    local t, u = stuck(150, false, 50, 30)
+    T.truthy(t ~= nil and t >= 4 and t <= 7, "coincee depuis 5 s : " .. tostring(t))
+    T.equal(w.at[u.car][1], 60)
+    T.equal(u.hops, 1)
+    T.equal(stuck(100, true, 50, 30), nil) -- le joueur la voit
+    T.equal(stuck(45, false, 50, 30), nil) -- presque arrivee : elle finit seule
+    -- elle avance : on la laisse rouler
+    local moving = { car = w.add("car", STANIER, 200, 0, 0), task = "assist" }
+    for i = 1, 40 do
+        T.equal(V.unjam("me", moving, 200 - i * 3, 0.25, 50), false)
+    end
 end)

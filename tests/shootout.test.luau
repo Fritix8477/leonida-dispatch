@@ -114,3 +114,35 @@ T.test("shootout: both patrol types must collect evidence before the call comple
         T.equal(secured,1)
     end
 end)
+
+local function long_fight()
+    local V, tasks, dead, positions, result = fixture()
+    positions.player = {30,0,0}
+    V.shootout = { phase="fight", elapsed=0, check=0, prep_done=true, place={x=0,y=0,z=0},
+        actors={{ped="suspect",team=1,released=true,focus_player=true,weapon="pistol"}},
+        kind={id="test"}, reserve=0, spots={}, swat=false, search_point={x=0,y=0,z=0}, first_search_point={x=0,y=0,z=0} }
+    return V, positions, dead, tasks, result
+end
+
+T.test("shootout: a fight that lasts is never cut off while the player is there", function()
+    local V = long_fight()
+    for _ = 1, 1200 do -- ten minutes
+        V.update_shootout("player", 0.5)
+    end
+    T.truthy(V.shootout ~= nil)
+    T.equal(V.shootout.phase, "fight")
+end)
+
+T.test("shootout: leaving the area for good hands the call over, coming back in time does not", function()
+    local V, positions = long_fight()
+    positions.player = {300,0,0}
+    for _ = 1, 60 do V.update_shootout("player", 0.5) end -- 30 s away
+    T.truthy(V.shootout ~= nil)
+    positions.player = {60,0,0}
+    V.update_shootout("player", 0.5)
+    positions.player = {300,0,0}
+    for _ = 1, 60 do V.update_shootout("player", 0.5) end
+    T.truthy(V.shootout ~= nil)
+    for _ = 1, 30 do V.update_shootout("player", 0.5) end
+    T.equal(V.shootout, nil)
+end)

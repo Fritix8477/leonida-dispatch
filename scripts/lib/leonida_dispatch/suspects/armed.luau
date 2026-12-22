@@ -177,7 +177,7 @@ return function(M: any)
                     hint("POURSUITE A PIED", "Tu as attrape " .. s.record.name .. ".", 4)
                     give_up(s, "caught after the run")
                 elseif dist_between(me, s.driver) > C.ARMED_ESCAPE_M
-                    or (s.timer > 80 and dist_between(me, s.driver) > C.FOOT_NEAR_KEEP_M) or s.timer > C.FOOT_CHASE_MAX_S then
+                    or V.foot_got_away(s, dist_between(me, s.driver), dt) then
                     hint("DISPATCH", s.record.name .. " s'est enfui. Appel ferme.", 5)
                     M.add_xp(-15, "le suspect s'est enfui")
                     M.clear_stop(true)

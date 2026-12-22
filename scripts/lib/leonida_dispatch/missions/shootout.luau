@@ -466,11 +466,15 @@ return function(M: any)
     -- A valid handle alone does not mean a gunman is reachable. A streamed-out
     -- entity, an invisible model or a ped far outside the encounter cannot hold
     -- the objective open indefinitely. Try restoring visibility before retiring it.
-    local function unreachable(s: any, actor: any): boolean
+    -- away from the scene for LEFT_S, or not near it for IDLE_S
+    local LEFT_M, LEFT_S, IDLE_S = 230, 40, 240
+
+    local function unreachable(s: any, actor: any, me: string): boolean
         local x, y, z = pos(actor.ped)
         local absent = x == nil or y == nil or z == nil
         if not absent then
-            absent = (x - s.place.x)^2 + (y - s.place.y)^2 > 130^2
+            -- one who ran off is still a suspect while you are behind him
+            absent = ((x - s.place.x)^2 + (y - s.place.y)^2 > 130^2 and M.dist_between(me, actor.ped) > 70)
                 or (s.street ~= nil and math.abs(z - s.street) > 10)
         end
         local ok_v, shown = call("ENTITY::IS_ENTITY_VISIBLE", "h->b", actor.ped)
@@ -543,8 +547,17 @@ return function(M: any)
         end
         s.elapsed += dt
         local distance = M.place_dist(me, s.place)
-        local time_limit = if s.phase == "search" then 120 elseif s.phase == "fight" then 180 else 200
-        if is_dead(me) or s.elapsed > time_limit or distance > 230 then
+        -- No clock while you are on it: a long fight used to be cut off after three minutes, units and suspects with it.
+        -- Only leaving the area for good, or never coming, hands the call over.
+        s.gone = if distance > LEFT_M then (s.gone or 0) + dt else 0
+        s.idle = if distance > 150 then (s.idle or 0) + dt else 0
+        if s.gone >= 6 and not s.gone_told then
+            s.gone_told = true
+            hint("DISPATCH", "Vous vous eloignez de l'intervention. Revenez, sinon une autre unite la reprend.", 7)
+        elseif s.gone == 0 then
+            s.gone_told = false
+        end
+        if is_dead(me) or s.gone > LEFT_S or s.idle > IDLE_S then
             V.clear_shootout(me, "Intervention interrompue. Le central reprend le secteur.")
             return
         end
@@ -592,7 +605,7 @@ return function(M: any)
                     call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", actor.ped, false)
                     actor.released = true
                 end
-            elseif not unreachable(s, actor) then
+            elseif not unreachable(s, actor, me) then
                 if actor.team ~= 3 then s.left += 1 end
                 if (actor.down_checks or 0) == 0 then
                     table.insert(remaining, actor)
@@ -681,7 +694,7 @@ return function(M: any)
                 unit.scene_orders[ped] = order
                 if target ~= nil and (order.target ~= target or order.refresh <= s.elapsed)
                     and (V.native_fighting == nil or not V.native_fighting(ped)) then
-                    V.native_give(ped, if task == "swat" then "rifle" else "pistol", { fight = true, target = target, seconds = 12 })
+                    V.native_give(ped, if task == "swat" then "rifle" else "pistol", { fight = true, target = target, seconds = 12, hold = true })
                     order.target, order.refresh = target, s.elapsed + 3
                     sent = true
                     break

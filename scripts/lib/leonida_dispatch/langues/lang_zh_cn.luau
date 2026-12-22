@@ -1970,6 +1970,7 @@ return {
         ["vous ne pouvez pas changer de tenue pour le moment."] = "目前您无法更换服装。",
         ["vous obtenez exactement ce look en service, jusqu'a ce que le jeu redemarre."] = "在游戏重新启动之前,你执勤时将穿着完全相同的服装。",
         ["vous prenez le relais d'un officier de service a proximite. peut planter le jeu ; n'economisez pas pendant que vous etes l'officier."] = "你接管附近一名正在执勤的警员。可能导致游戏崩溃;扮演警员时不要保存。",
+        ["vous vous eloignez de l'intervention. revenez, sinon une autre unite la reprend."] = "您正在离开任务地点。请返回，不然任务将由其他单位接手。",
         ["walk up and talk to the driver"] = "走上前与司机交谈",
         ["walk up and talk."] = "走上前去说话。",
         ["walk up, then walk away: runs on foot."] = "走近,然后离开:步行逃跑。",

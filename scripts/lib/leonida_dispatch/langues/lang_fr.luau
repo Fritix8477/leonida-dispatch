@@ -1970,6 +1970,7 @@ return {
         ["vous ne pouvez pas changer de tenue pour le moment."] = "Vous ne pouvez pas changer de tenue pour le moment.",
         ["vous obtenez exactement ce look en service, jusqu'a ce que le jeu redemarre."] = "Vous porterez exactement cette tenue en service, jusqu'au redémarrage du jeu.",
         ["vous prenez le relais d'un officier de service a proximite. peut planter le jeu ; n'economisez pas pendant que vous etes l'officier."] = "Vous prenez la place d'un agent en service à proximité. Peut planter le jeu ; ne sauvegardez pas pendant que vous êtes l'agent.",
+        ["vous vous eloignez de l'intervention. revenez, sinon une autre unite la reprend."] = "Vous vous éloignez de l'intervention. Revenez, sinon une autre unité la reprend.",
         ["walk up and talk to the driver"] = "Approchez-vous et parlez au conducteur",
         ["walk up and talk."] = "Approchez-vous et parlez.",
         ["walk up, then walk away: runs on foot."] = "Approchez, puis éloignez-vous : s'enfuit à pied.",

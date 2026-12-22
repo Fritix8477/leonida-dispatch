@@ -7,8 +7,23 @@ use crate::ffi::Host;
 
 // same values as on the Luau side (C.STYLE_*, C.BACKUP_*, C.CRUISE_*, C.RING_*, C.LANE_*, C.RAM_*, C.BOOST_M_S)
 const STYLE_NORMAL: u64 = 786603;
-const STYLE_RUSHED: u64 = 1074528293;
+/// Lights and siren: round every car (4), standing cars (8), people (16) and objects (32), into the oncoming lane (512),
+/// short cuts (0x40000), lane changes round whatever blocks (0x80000). The style before (1074528293) had bit 1, wait behind
+/// the car ahead, and bit 30, keep to the direction of the road: units queued in traffic and drove away from the scene.
+const STYLE_URGENT: u64 = 0xC023C;
+/// The same after a unit got stuck: also over the kerb (256) and through side roads the traffic does not use (0x200000).
+const STYLE_BOLD: u64 = STYLE_URGENT | 0x20_0100;
 const ARRIVE_M: f32 = 15.0;
+/// The road next to the officer: he is often in a yard or a building no car gets to.
+const ARRIVE_ROAD_M: f32 = 10.0;
+/// This close a unit that stands or drives past is there: they walk the rest.
+const ARRIVE_WALK_M: f32 = 45.0;
+/// Jammed this close for JAM_S: they leave the car and run.
+const ARRIVE_RUN_M: f32 = 80.0;
+const JAM_S: f64 = 7.0;
+/// How fast by the metres left. The task is given again only when the step changes.
+const PACE: [(f32, f32); 4] = [(110.0, 36.0), (55.0, 27.0), (28.0, 17.0), (0.0, 10.0)];
+const HURRY_M_S: f32 = 27.0;
 const CRUISE_M: f32 = 80.0;
 const CRUISE_MAX_S: f64 = 6.0;
 const RING_MAX_S: f64 = 25.0;
@@ -64,6 +79,8 @@ pub struct Step {
     pub t: f64,
     pub dt: f64,
     pub off: u32,
+    /// The road point next to the player, if Luau found one.
+    pub goal: Option<[f32; 3]>,
 }
 
 impl Step {
@@ -103,7 +120,9 @@ pub fn parse(text: &str) -> Option<Step> {
     let mut num = || it.next()?.parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0);
     let (t, dt) = (num()?, num()?);
     let off = it.next()?.parse().ok()?;
-    Some(Step { task, phase, car, ped, me, mine, last, veh, driver, flags, t, dt, off })
+    let goal: Vec<f32> = it.filter_map(|v| v.parse::<f32>().ok().filter(|v| v.is_finite())).collect();
+    let goal = <[f32; 3]>::try_from(goal).ok();
+    Some(Step { task, phase, car, ped, me, mine, last, veh, driver, flags, t, dt, off, goal })
 }
 
 #[derive(Clone, Copy)]
@@ -154,6 +173,13 @@ struct Unit {
     near: Option<bool>,
     push_t: f64,
     skilled: bool,
+    /// The run to the scene: seconds at a crawl, closest so far, speed at the last look, pace step, last target.
+    slow_t: f64,
+    best: Option<f32>,
+    last_v: f32,
+    pace: Option<usize>,
+    bold: bool,
+    to: Option<[f32; 3]>,
 }
 
 impl Unit {
@@ -257,7 +283,7 @@ impl Ctx<'_> {
         let v = vec3(to);
         let args = [
             s.ped[0], s.ped[1], s.car[0], s.car[1], v[0], v[1], f(speed), 1, 0,
-            if fast { STYLE_RUSHED } else { STYLE_NORMAL }, f(6.0), f(12.0),
+            if fast { STYLE_URGENT } else { STYLE_NORMAL }, f(6.0), f(12.0),
         ];
         self.ai(PULL, self.n.drive_to, &args);
     }
@@ -411,18 +437,71 @@ fn lane(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
     None
 }
 
+/// To the scene with lights and siren.
+fn respond(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
+    let me = c.pos(s.me)?;
+    let here = c.pos(s.car)?;
+    let flat = |a: [f32; 3], b: [f32; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt();
+    let to = s.goal.unwrap_or(me);
+    let (left, away) = (flat(to, here), c.distance(s.me, s.car));
+    let v = c.speed(s.car);
+    let waits = c.speed(s.mine.unwrap_or(s.me)) < 3.0; // a moving officer is followed, not waited for
+    let best = u.best.map_or(away, |b| b.min(away));
+    u.best = Some(best);
+    u.slow_t = if v < 2.5 { u.slow_t + s.dt } else { 0.0 };
+    let there = away <= ARRIVE_M
+        || (waits && (here[2] - me[2]).abs() < 12.0)
+            && ((s.goal.is_some() && left <= ARRIVE_ROAD_M && away <= ARRIVE_RUN_M)
+                || (away <= ARRIVE_WALK_M && (u.slow_t > 1.5 || away > best + 5.0))
+                || (away <= ARRIVE_RUN_M && u.slow_t > JAM_S));
+    if there {
+        run(c.host, c.n.halt, &[s.car[0], s.car[1], f(8.0), 5, 0, 0]);
+        c.park(u, s.car);
+        c.log(&format!("on scene after {:.0} s, {away:.0} m from the officer", s.t));
+        return Some("scene");
+    }
+    if !u.skilled {
+        u.skilled = true;
+        let _ = c.ai(SKILL, c.n.ability, &[s.ped[0], s.ped[1], f(1.0)])
+            && c.ai(SKILL, c.n.aggressive, &[s.ped[0], s.ped[1], f(1.0)]);
+    }
+    // the game's drivers are timid: a push while the road is free. One that brakes sees a bend or a car, leave it alone.
+    u.push_t += s.dt;
+    if u.push_t >= 0.5 {
+        u.push_t = 0.0;
+        if left > 60.0 && v > 7.0 && v < HURRY_M_S && v >= u.last_v - 0.5 && yes(c.host, c.n.wheels, &s.car) {
+            run(c.host, c.n.set_speed, &[s.car[0], s.car[1], f(v + 2.5), 0]);
+        }
+        u.last_v = v;
+    }
+    let pace = PACE.iter().position(|(m, _)| left >= *m).unwrap_or(PACE.len() - 1);
+    let bold = u.slow_t > 2.0 || (u.bold && v < 8.0);
+    let moved = u.to.is_none_or(|t| flat(t, to) > 12.0);
+    u.task_t += s.dt;
+    let again = u.task_t >= 50.0 // a new phase or a car that was moved
+        || (u.task_t >= 1.0 && (u.pace != Some(pace) || u.bold != bold || moved))
+        || u.task_t >= if v < 2.5 { 2.5 } else { 8.0 };
+    if again {
+        (u.task_t, u.pace, u.bold, u.to) = (0.0, Some(pace), bold, Some(to));
+        let p = vec3(to);
+        let args = [
+            s.ped[0], s.ped[1], s.car[0], s.car[1], p[0], p[1], f(PACE[pace].1), 1, 0,
+            if bold { STYLE_BOLD } else { STYLE_URGENT }, f(6.0), f(12.0),
+        ];
+        c.ai(PULL, c.n.drive_to, &args);
+    }
+    None
+}
+
 fn drive(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
     let suspect = s.suspect();
     let chase = s.has(PURSUIT) && !s.has(FOOT);
+    if !chase {
+        return respond(c, u, s);
+    }
     let target = suspect.unwrap_or(s.me);
     let td = c.distance(target, s.car);
-    if !chase && td <= ARRIVE_M {
-        run(c.host, c.n.halt, &[s.car[0], s.car[1], f(8.0), 5, 0, 0]);
-        c.park(u, s.car);
-        c.log(&format!("on scene after {td:.0} m drive"));
-        return Some("scene");
-    }
-    let hunt = s.driver.filter(|_| chase && s.chase_unit() && *c.off & (1 << CHASE) == 0);
+    let hunt = s.driver.filter(|_| s.chase_unit() && *c.off & (1 << CHASE) == 0);
     let near = hunt.is_some() && td < RAM_M;
     if u.hunting != Some(hunt.is_some()) || u.near != Some(near) {
         u.near = Some(near);
@@ -442,7 +521,7 @@ fn drive(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
         }
     }
     u.task_t += s.dt;
-    if u.task_t < if chase { 4.0 } else { 5.0 } {
+    if u.task_t < 4.0 {
         return None;
     }
     u.task_t = 0.0;
@@ -451,7 +530,7 @@ fn drive(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
         // the flee task's native with mission 2 (ram): the unit's goal is to stop the suspect, not to follow
         let rams = suspect.is_some_and(|veh| c.distance(veh, car) < RAM_M)
             && c.ai(RAM, c.n.ram, &[
-                ped[0], ped[1], car[0], car[1], driver[0], driver[1], 2, f(RAM_SPEED), STYLE_RUSHED, f(-1.0), f(-1.0), 1,
+                ped[0], ped[1], car[0], car[1], driver[0], driver[1], 2, f(RAM_SPEED), STYLE_URGENT, f(-1.0), f(-1.0), 1,
             ]);
         if rams || c.ai(CHASE, c.n.chase, &[ped[0], ped[1], driver[0], driver[1], 0]) {
             c.log("chase task given");
@@ -465,8 +544,7 @@ fn drive(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
             }
         }
     } else if let Some(to) = c.pos(target) {
-        let fast = chase || c.distance(s.me, s.car) > 60.0;
-        c.drive_to(s, to, fast, if chase { 40.0 } else if fast { 30.0 } else { 20.0 });
+        c.drive_to(s, to, true, 40.0);
     }
     None
 }
@@ -478,6 +556,7 @@ fn step(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
     if u.phase != Some(s.phase) || s.has(RETASK) {
         u.phase = Some(s.phase);
         u.task_t = 99.0;
+        (u.best, u.slow_t, u.bold, u.last_v) = (None, 0.0, false, 0.0);
     }
     match s.phase {
         Phase::Lights => {

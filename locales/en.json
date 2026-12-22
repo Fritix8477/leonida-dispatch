@@ -1954,6 +1954,7 @@
   "Vous obtenez exactement ce look en service, jusqu'a ce que le jeu redemarre.": "You get exactly this look on duty, until the game restarts.",
   "Vous pouvez marquer jusqu'a des stations {1}.": "You can mark up to {1} stations.",
   "Vous prenez le relais d'un officier de service a proximite. Peut planter le jeu ; n'economisez pas pendant que vous etes l'officier.": "You take over a nearby officer on duty. Can crash the game; do not save while you are the officer.",
+  "Vous vous eloignez de l'intervention. Revenez, sinon une autre unite la reprend.": "You are leaving the call. Come back, or another unit takes it over.",
   "WB Patrol": "WB Patrol",
   "WB Patrol 2": "WB Patrol 2",
   "WHITE": "WHITE",

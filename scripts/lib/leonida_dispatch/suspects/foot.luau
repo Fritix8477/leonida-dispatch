@@ -257,6 +257,7 @@ return function(M: any)
     C.FOOT_CATCH_M = 3.0 -- caught when the officer on foot is this close
     C.FOOT_ESCAPE_M = 150
     C.FOOT_CHASE_S = 80
+    C.FOOT_BEHIND_S = 15
     C.FOOT_NEAR_KEEP_M = 45 -- while the officer is this close the chase is not closed as "got away" (2026-12-14: it was, after 80 s, with the officer 10 m behind a walking suspect)
     C.FOOT_CHASE_MAX_S = 300
     -- 2026-12-14: the person only WALKED away; 0-3 all walked (2026-12-17 log). p2 of TASK_FLEE_PED (h,h,i32,u64->) has an
@@ -364,7 +365,7 @@ return function(M: any)
                 log("foot flee: the person stands still, gives up")
                 hint("POURSUITE A PIED", s.record.name .. " abandonne.", 4)
                 V.foot_contact(s, me)
-            elseif d > C.FOOT_ESCAPE_M or (s.timer > C.FOOT_CHASE_S and d > C.FOOT_NEAR_KEEP_M) or s.timer > C.FOOT_CHASE_MAX_S then
+            elseif d > C.FOOT_ESCAPE_M or V.foot_got_away(s, d, dt) then
                 log(string.format("foot flee: got away, %.0f m, %.0f s, best speed %.1f m/s", d, s.timer, s.flee_top or 0))
                 hint("DISPATCH", s.record.name .. " s'est enfui. Appel ferme.", 5)
                 M.add_xp(-15, "le suspect s'est enfui")
@@ -381,6 +382,14 @@ return function(M: any)
             end
         end
         -- "stopped": prompt upkeep is shared with car stops (main update_stop)
+    end
+
+    -- After C.FOOT_CHASE_S the chase is lost once the officer stays behind for C.FOOT_BEHIND_S (a longer chase: for half of
+    -- it). It never ends while he is close, however long it takes.
+    function V.foot_got_away(s: any, d: number, dt: number): boolean
+        s.behind_t = if d > C.FOOT_NEAR_KEEP_M then (s.behind_t or 0) + dt else 0
+        return (s.timer > C.FOOT_CHASE_S and s.behind_t > C.FOOT_BEHIND_S)
+            or (s.timer > C.FOOT_CHASE_MAX_S and s.behind_t > C.FOOT_BEHIND_S / 2)
     end
 
     function V.foot_to_car(s: Stop, me: string, car: string)
