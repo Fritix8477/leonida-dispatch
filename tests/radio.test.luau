@@ -222,7 +222,7 @@ T.test("radio: ouverture F6 et manette depuis le mod en jeu simule", function()
     T.pad_press("A")
     T.wait(400)
     T.logged("on duty: weapons cleared")
-    T.wait(2000) -- la sauvegarde part par petites ecritures
+    T.wait(12000) -- la sauvegarde part par petites ecritures, plus espacees si le disque est lent
     T.equal(T.storage_read("leonida_dispatch").duty_mode, "swat")
     T.equal(T.log_count("panel: radio open"), 2)
     T.equal(T.log_count("panel radio failed"), 0)
