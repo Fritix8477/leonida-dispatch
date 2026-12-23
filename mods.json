@@ -87,6 +87,7 @@
     "scripts/lib/leonida_dispatch/controles/command.luau",
     "scripts/lib/leonida_dispatch/commandes/controls.luau",
     "scripts/lib/leonida_dispatch/commandes/device.luau",
+    "scripts/lib/leonida_dispatch/commandes/partage.luau",
     "scripts/lib/leonida_dispatch/suspects/foot.luau",
     "scripts/lib/leonida_dispatch/renforts/group.luau",
     "scripts/lib/leonida_dispatch/affichage/hud.luau",

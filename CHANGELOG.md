@@ -20,6 +20,15 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - 59 nouvelles répliques radio dans les quatre langues : contrôle aérien, pirates, hôtesse, passagers.
 - HUD, notifications et radio aux couleurs militaires, grades de pilote séparés, tenue de pilote.
 
+### Touches et commissariats
+
+- Clavier : F et les interactions du jeu restent utilisables quand la radio est ouverte.
+- Près de votre voiture, les boutons du mod (parler à un agent, prendre son service, garage) s'effacent pour ne plus gêner la portière et le coffre.
+- Clavier : le bouton « Parler » n'apparaît que sur l'agent juste devant vous.
+- Un bouton resté enfoncé à la fermeture d'un menu ne bloque plus les commandes du jeu.
+- Gyrophares : le launcher reconnaît le clavier. A en AZERTY, Q en QWERTY, où tourner à gauche allumait les feux. Vos touches personnalisées sont conservées.
+- Neuf postes de plus pour prendre son service : Vice City, Vice Beach (deux), Vice-Dale, Capri, Port Gellhorn, Ambrosia, shérif de Leonard County et Leonida Highway Patrol. Ils sont placés près de leur fourrière.
+
 ### Patrouille
 
 - Nouveau HUD de patrouille, dessiné pour Leonida Dispatch : une rampe lumineuse, le code radio de la situation (10-8, 10-51, 10-80…), une flèche vers l'objectif, les étapes de l'intervention et les unités qui vous accompagnent.

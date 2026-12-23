@@ -535,7 +535,8 @@ return function(M: any)
             local car_distance = if M.valid(stopped.vehicle) then M.distance(me, stopped.vehicle) else 999
             near = math.min(driver_distance, car_distance) <= C.TALK_KEY_M
         else
-            near = scene_near ~= nil or (cop_near ~= nil and M.valid(cop_near))
+            near = scene_near ~= nil or (cop_near ~= nil and M.valid(cop_near)
+                and not (V.car_first ~= nil and V.car_first(me, M.distance(me, cop_near)))) -- Y opens the car door then
         end
         if near then
             M.action("stop", nil, me)

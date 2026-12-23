@@ -34,6 +34,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | --- | --- |
 | `controls` | Raccourcis clavier par défaut et personnalisés |
 | `device` | Détecte si vous jouez à la manette ou au clavier, pour afficher les bons boutons |
+| `partage` | Rend au jeu ses touches (voiture, coffre) quand le mod n'en a pas besoin |
 
 ### `radio/` : la radio et les voix
 

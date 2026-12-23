@@ -206,11 +206,26 @@ return function(M: any)
         return list
     end
 
+    -- On the keyboard only the officer in front of the player: a prompt on everyone around took F away from cars and
+    -- trunks. The controller keeps the wide reach (lock-on). Next to the player's own car: none.
+    C.COP_PROMPT_KEY_M = 3
+    V.cops_here = {} :: { string }
+    local function wants_prompt(me: string, h: string): boolean
+        if not valid(h) then return false end
+        local d = dist_between(me, h)
+        return (V.pad == true or d <= C.COP_PROMPT_KEY_M) and not V.car_first(me, d)
+    end
+
     function V.scan_cop_near(me: string)
-        local cops: { string } = if vehicle_of(me) == nil then V.cops_around(me) else {}
+        V.cops_here = if vehicle_of(me) == nil then V.cops_around(me) else {}
+        V.show_cop_prompts(me)
+    end
+
+    function V.show_cop_prompts(me: string)
+        local cops: { string } = V.cops_here
         local keep: { [string]: boolean } = {}
         for _, h in cops do
-            keep[h] = true
+            keep[h] = wants_prompt(me, h)
         end
         for h, pr in V.cop_prompts do
             local alive = false
@@ -226,7 +241,7 @@ return function(M: any)
             end
         end
         for _, h in cops do
-            if V.cop_prompts[h] == nil then
+            if keep[h] and V.cop_prompts[h] == nil then
                 local cop = h
                 local pr = GameUI.prompt_on(cop, "PARLER", { x = 0, y = 0, z = 1 }, function()
                     V.open_cop_menu(cop)
@@ -237,7 +252,7 @@ return function(M: any)
             end
         end
         local first = cops[1]
-        V.cop_near = if first ~= nil and dist_between(me, first) <= C.COP_TALK_M then first else nil
+        V.cop_near = if first ~= nil and valid(first) and dist_between(me, first) <= C.COP_TALK_M then first else nil
     end
 
     -- Officers still drew their guns on the armed player at the station
@@ -310,6 +325,7 @@ return function(M: any)
             remove_prompt(pr)
         end
         V.cop_prompts = {}
+        V.cops_here = {}
         V.cop_near = nil
         V.release_calm()
     end
@@ -380,12 +396,20 @@ return function(M: any)
         end
     end
 
+    local cop_prompt_t = 0
     function V.update_partner(me: string, dt: number)
         V.cop_scan_timer -= dt
         if V.cop_scan_timer <= 0 then
             V.cop_scan_timer = 1.5
             V.scan_cop_near(me)
             V.calm_cops(me)
+        elseif #V.cops_here > 0 then
+            cop_prompt_t -= dt
+            if cop_prompt_t <= 0 then
+                cop_prompt_t = 0.25
+                if vehicle_of(me) ~= nil then V.cops_here = {} end
+                V.show_cop_prompts(me)
+            end
         end
         if V.want_dismiss then
             V.want_dismiss = false

@@ -251,7 +251,8 @@ return function(M: any)
             V.shop_prompt_at = d
         end
         local near = (d.x - x) ^ 2 + (d.y - (y :: number)) ^ 2 < C.SHOP_PROMPT_M ^ 2
-        if not near or not M.on_duty() or V.show ~= nil or vehicle_of(me) ~= nil then
+        local door_d = math.sqrt((d.x - x) ^ 2 + (d.y - (y :: number)) ^ 2)
+        if not near or V.car_first(me, door_d) or not M.on_duty() or V.show ~= nil or vehicle_of(me) ~= nil then
             drop_prompt()
         elseif V.shop_prompt == nil or not V.shop_prompt:exists() then
             local pr, err = M.GameUI.prompt_at(d.x, d.y, d.z, "GARAGE DE POLICE", function()

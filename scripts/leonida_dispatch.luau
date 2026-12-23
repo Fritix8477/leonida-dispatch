@@ -462,11 +462,25 @@ C.SAME_SPOT_M = 40 -- two stations closer than this are the same station
 C.BUILTIN_STATIONS = {
     -- Key Lento Police Dept., at the entrance arcade
     { builtin = "key_lento_pd", kind = "police", x = -2770.49, y = -6238.07, z = 3.83 },
-    { builtin = "coast_guard_southwind", name = "Southwind National Coast Guard", label = 0x6D169DCE, kind = "police", x = -6233.28, y = -6804.36, z = 3.03 },
-    { builtin = "watson_bay_pd", name = "Watson Bay Police Department", label = 0x293960CF, kind = "police", x = -4980.97, y = -3367.13, z = 4.10 },
-    { builtin = "mariana_county_so", name = "Mariana County Sheriff's Department", label = 0x0BFA5526, kind = "sheriff", x = -3979.07, y = -2426.96, z = 26.52 },
+    { builtin = "coast_guard_southwind", name = "Southwind National Coast Guard", label = 0xFD6F399D, kind = "police", x = -6233.28, y = -6804.36, z = 3.03 },
+    { builtin = "watson_bay_pd", name = "Watson Bay Police Department", label = 0x2679067B, kind = "police", x = -4980.97, y = -3367.13, z = 4.10 },
+    { builtin = "mariana_county_so", name = "Mariana County Sheriff's Department", label = 0x998B0A34, kind = "sheriff", x = -3979.07, y = -2426.96, z = 26.52 },
     { builtin = "hamlet_pd", kind = "police", x = -2662.40, y = -3541.31, z = 10.45 },
+    -- The other cities (2026-12-23, players asked): at the station's impound lot, from VISE's place list, not yet walked
+    -- to in game. `rough`: a station the player marked close by takes its place. Named by C.IMPOUNDS.
+    { builtin = "vice_city_pd", kind = "police", x = -1253.7, y = -1382.9, z = 3.0, rough = true },
+    { builtin = "vice_beach_pd_south", kind = "police", x = 1464.0, y = 381.6, z = 2.8, rough = true },
+    { builtin = "vice_beach_pd_north", kind = "police", x = 1344.9, y = 2573.6, z = 3.2, rough = true },
+    { builtin = "vice_dale_pd", kind = "police", x = -743.0, y = 719.2, z = 6.2, rough = true },
+    { builtin = "capri_pd", kind = "police", x = -7095.4, y = 248.7, z = 7.4, rough = true },
+    { builtin = "port_gellhorn_pd", kind = "police", x = -6246.4, y = 3168.4, z = 6.7, rough = true },
+    { builtin = "ambrosia_pd", kind = "police", x = -2888.3, y = 4299.7, z = 24.3, rough = true },
+    { builtin = "leonard_county_so", kind = "sheriff", x = 146.1, y = 4096.9, z = 4.8, rough = true },
+    { builtin = "leonida_highway_patrol", kind = "police", x = -2546.4, y = 7919.4, z = 26.1, rough = true },
 }
+C.ROUGH_SPOT_M = 150
+-- `label`: the game text that carries the station's name on the map. Three ship names are borrowed; they used to be the
+-- Ambrosia, Capri and Vice Beach impounds, which now name their own station.
 
 local function as_station(v: any, kind: string?): Station?
     if type(v) == "table" and type(v.x) == "number" and type(v.y) == "number" and type(v.z) == "number" then
@@ -499,11 +513,6 @@ local hidden_builtins = load_hidden_builtins()
 
 local function load_stations(): { Station }
     local list: { Station } = {}
-    for _, b in C.BUILTIN_STATIONS do
-        if not hidden_builtins[b.builtin :: string] then
-            table.insert(list, { x = b.x, y = b.y, z = b.z, kind = b.kind, builtin = b.builtin, name = b.name, label = b.label })
-        end
-    end
     local own: { Station } = {}
     local saved = V.store.get("stations")
     if type(saved) == "table" then
@@ -519,11 +528,22 @@ local function load_stations(): { Station }
     if old ~= nil and #own == 0 then
         table.insert(own, old)
     end
+    for _, b in C.BUILTIN_STATIONS do
+        local shown = not hidden_builtins[b.builtin :: string]
+        for _, s in own do
+            if shown and b.rough and planar_dist(s, b) < C.ROUGH_SPOT_M then
+                shown = false -- the player marked the real door
+            end
+        end
+        if shown then
+            table.insert(list, { x = b.x, y = b.y, z = b.z, kind = b.kind, builtin = b.builtin, name = b.name, label = b.label })
+        end
+    end
     -- your own stations, minus any that sit on a built-in one
     for _, s in own do
         local dup = false
         for _, b in C.BUILTIN_STATIONS do
-            if planar_dist(s, b) < C.SAME_SPOT_M then
+            if not b.rough and planar_dist(s, b) < C.SAME_SPOT_M then
                 dup = true
             end
         end
@@ -2534,6 +2554,7 @@ local function now_s(): number
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
 require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = now_s })
+require("leonida_dispatch/commandes/partage")({ C = C, V = V, log = log, now_s = now_s, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of })
 local function key_duty(): boolean return V.bind_hit("duty") end
 local function key_accept(): boolean return V.bind_hit("accept") end
 local function key_stop(): boolean return V.bind_hit("stop") end
@@ -2590,7 +2611,7 @@ local function update_station_prompts(me: string)
     for i, s in stations do
         local p = station_prompts[i]
         local d = dist(x :: number, y :: number, z :: number, s.x, s.y, s.z)
-        if d < 60 and V.panel == nil then -- no prompt over an open panel
+        if d < 60 and V.panel == nil and not V.car_first(me, d) then -- no prompt over an open panel, nor next to your car
             if type(p) ~= "table" or not p:exists() then
                 remove_prompt(p)
                 station_prompts[i] = GameUI.prompt_at(s.x, s.y, s.z, text, function()
@@ -3672,6 +3693,7 @@ V.tick_body = function(dt: number)
         log(string.format("ui kit starts now (%.0f s after the first tick)", clock_s))
     end
     -- V.UI.tick itself runs in its own handler (see "UI kit tick" below): drawing has its own step budget
+    V.share_controls()
     if V.UI ~= nil and V.ui_ready then
         if V.ui_go ~= nil then -- not taken since the last tick
             V.ui_missed += 1

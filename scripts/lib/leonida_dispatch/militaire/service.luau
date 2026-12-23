@@ -152,7 +152,7 @@ return function(M: any)
             end
             local d = point_dist(me, p.at)
             local text = p.text()
-            if text == nil or d > 60 or V.panel ~= nil or M.vehicle_of(me) ~= nil then
+            if text == nil or d > 60 or V.car_first(me, d) or V.panel ~= nil or M.vehicle_of(me) ~= nil then
                 drop_prompt(p)
             else
                 if p.lang ~= lang or p.shown ~= text or (p.prompt ~= nil and not p.prompt:exists()) then drop_prompt(p) end

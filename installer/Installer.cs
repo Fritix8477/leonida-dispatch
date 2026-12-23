@@ -717,6 +717,19 @@ static class Program
     }
 }
 
+// Which letter sits right of Tab: A on AZERTY keyboards, Q on the others (QWERTY, QWERTZ).
+static class KeyboardLayout
+{
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr layout);
+    public static readonly bool Azerty = Detect();
+    static bool Detect()
+    {
+        try { return MapVirtualKeyEx(0x10, 1, GetKeyboardLayout(0)) == 'A'; } // scan code 0x10 to a virtual key
+        catch { return LauncherLocale.Current == "fr"; }
+    }
+}
+
 class MainForm : Form
 {
     const string Version = "@VERSION@";
@@ -780,8 +793,8 @@ class MainForm : Form
         new[] { "backup", LauncherLocale.T("Renforts en patrouille"), "Alt+B", LauncherLocale.T("Radio → Renforts") },
         new[] { "command", LauncherLocale.T("Donner un ordre en visant"), "Alt+G", "X" },
         new[] { "hud", LauncherLocale.T("Afficher / masquer le HUD"), "Alt+H", LauncherLocale.T("Menu F4") },
-        new[] { "lights", LauncherLocale.T("Gyrophares"), "A", LauncherLocale.T("L3 / RB + croix haut") },
-        new[] { "pattern", LauncherLocale.T("Changer le mode lumineux"), "Shift+A", LauncherLocale.T("Radio → Véhicule") },
+        new[] { "lights", LauncherLocale.T("Gyrophares"), KeyboardLayout.Azerty ? "A" : "Q", LauncherLocale.T("L3 / RB + croix haut") },
+        new[] { "pattern", LauncherLocale.T("Changer le mode lumineux"), KeyboardLayout.Azerty ? "Shift+A" : "Shift+Q", LauncherLocale.T("Radio → Véhicule") },
     };
     KeyRow[] keyRows = new KeyRow[KeyDefs.Length];
 
@@ -1748,6 +1761,14 @@ class MainForm : Form
                     }
                 }
             }
+            // The light bar key follows the keyboard; keys the player chose are not touched.
+            string keysPath = Path.Combine(target, "scripts", ".data", "leonida_dispatch.json");
+            var keys = StoreFile.Load(keysPath);
+            if (keys != null && keys.Get("keyboard_layout") == null)
+            {
+                keys.Set("keyboard_layout", KeyboardLayout.Azerty ? "\"azerty\"" : "\"qwerty\"");
+                keys.Save(keysPath);
+            }
             bar.Value = 1f;
             Say(LauncherLocale.T("Leonida Dispatch est prêt. Vous pouvez lancer le jeu."));
         }
@@ -1988,6 +2009,7 @@ class MainForm : Form
             }
             sb.Append('}');
             st.Set("keybinds", sb.ToString());
+            st.Set("layout_checked", "true"); // these keys were chosen here: the mod leaves them alone
             st.Save(StorePath);
             SetNote(keyNote, LauncherLocale.T("Commandes enregistrées. Actives au prochain lancement."), Theme.Green);
             Say(LauncherLocale.T("Commandes enregistrées."));

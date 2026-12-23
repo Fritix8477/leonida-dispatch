@@ -6,6 +6,33 @@ return function(M: any)
         backup = "Alt+B", transport = "Alt+T", command = "Alt+G", hud = "Alt+H", lights = "A", pattern = "Shift+A",
     }
 
+    -- `A` is a free key on AZERTY and "steer left" on QWERTY: there the light bar went on and off in the bends. The
+    -- launcher writes keyboard_layout; without it the language decides.
+    local layout = vise.storage.get("keyboard_layout")
+    if layout ~= "azerty" and layout ~= "qwerty" then
+        layout = if (vise.storage.get("language") or "fr") == "fr" then "azerty" else "qwerty"
+    end
+    if layout == "qwerty" then
+        C.KEYBIND_DEFAULTS.lights, C.KEYBIND_DEFAULTS.pattern = "Q", "Shift+Q"
+        -- once: the old default saved with the other keys. A later choice of A is kept.
+        local old = vise.storage.get("keybinds")
+        if vise.storage.get("layout_checked") ~= true then
+            vise.storage.set("layout_checked", true)
+            if type(old) == "table" and old.lights == "A" then
+                local free = true
+                for name, text in old do
+                    if text == "Q" or (text == "Shift+Q" and name ~= "pattern") then free = false end
+                end
+                if free then
+                    local new = table.clone(old)
+                    new.lights = "Q"
+                    if new.pattern == "Shift+A" then new.pattern = "Shift+Q" end
+                    vise.storage.set("keybinds", new)
+                end
+            end
+        end
+    end
+
     C.CHORD_KEYS = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U",
         "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F1", "F2", "F3", "F4", "F5", "F6", "F7",
         "F8", "F9", "F10", "F11", "F12" }

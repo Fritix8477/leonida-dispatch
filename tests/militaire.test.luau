@@ -49,6 +49,7 @@ local function game(w: any): any
     V.park_road_node = function(x, y) return { x, y, w.ground, 0 } end
     V.set_route = function() w.route = true end
     V.clear_route = function() w.route = false end
+    V.car_first = function() return false end
     V.own_ui_ready, V.leave_station_protection, V.join_police = function() return true end, function() end, function(_, on) w.joined = on end
     V.keep_duty_protection, V.reset_duty_protection = function() end, function() end
     V.wear_uniform, V.take_off_uniform = function() w.uniform = true end, function() w.uniform = false end

@@ -106,13 +106,13 @@ Le launcher permet également de personnaliser les paramètres, modifier les com
 
 ## Premiers pas en jeu
 
-1. Rejoignez le commissariat de **Key Lento**, ouvrez la radio et choisissez **Service et équipement → Prendre son service**.
+1. Rejoignez un commissariat marqué sur la carte (**Key Lento**, Vice City, Vice Beach, Port Gellhorn…), ouvrez la radio et choisissez **Service et équipement → Prendre son service**.
 2. Choisissez votre type de patrouille, votre uniforme, vos armes et votre véhicule.
 3. Patrouillez dans Leonida et acceptez un appel du central.
 4. Suivez le repère sur la carte, gérez l'intervention et demandez des renforts si nécessaire.
 5. Terminez votre mission pour faire progresser votre carrière.
 
-Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extensions & Custom Menus → Leonida Dispatch : Lieux**, par exemple pour installer votre poste à Vice City.
+Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extensions & Custom Menus → Leonida Dispatch : Lieux**, par exemple pour placer un poste à l'endroit de votre choix.
 
 ## Commandes
 
