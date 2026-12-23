@@ -133,6 +133,13 @@ return function(M: any)
     local function drop_prompt(p: any)
         if p.prompt ~= nil then M.remove_prompt(p.prompt); p.prompt = nil end
     end
+    function V.mil_place_blips(check: boolean?) -- pres du joueur, ou sur la grande carte
+        for _, p in places do
+            p.blip = V.place_blip(p.blip, p, check == true, function()
+                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = p.icon }))
+            end, M.GameUI.remove_blip)
+        end
+    end
     local function update_places(me: string, dt: number)
         places_t -= dt
         places_check -= dt
@@ -141,10 +148,8 @@ return function(M: any)
         local check = places_check <= 0
         if check then places_check = 10 end
         local lang = if V.locale ~= nil then V.locale.current() else nil
+        V.mil_place_blips(check)
         for _, p in places do
-            p.blip = V.place_blip(p.blip, p, check, function() -- pres du joueur, ou sur la grande carte
-                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = p.icon }))
-            end, M.GameUI.remove_blip)
             local d = point_dist(me, p.at)
             local text = p.text()
             if text == nil or d > 60 or V.car_first(me, d) or V.panel ~= nil or M.vehicle_of(me) ~= nil then

@@ -42,3 +42,24 @@ T.test("commissariats: les reperes viennent pres du poste et de son garage seule
     T.truthy(markers(1361, 2561) > 0, "garage de Vice Beach")
     T.truthy(T.call_count("MAP::REMOVE_BLIP") >= 2, "ceux de Vice City partent")
 end)
+
+T.test("commissariats: ouvrir la carte les montre tous, puis ils repartent", function()
+    for _ = 1, 2 do -- fermer la radio ; les compteurs du simulateur s'arretent a 64 appels
+        T.press("ESCAPE")
+        T.wait(500)
+    end
+    local made = T.call_count("MAP::BLIP_ADD_FOR_COORDS")
+    T.press("ESCAPE")
+    T.wait(50)
+    for _, p in { { -2770, -6238 }, { -2744, -6240 }, { -7016, 199 }, { -1258, -1412 } } do
+        T.truthy(markers(p[1], p[2]) > 0, "repere " .. p[1])
+    end
+    T.truthy(T.call_count("MAP::BLIP_ADD_FOR_COORDS") - made >= 20, "poses a cet appui")
+    local before = T.call_count("MAP::REMOVE_BLIP")
+    T.wait(3500)
+    T.truthy(T.call_count("MAP::REMOVE_BLIP") - before >= 20, "les lointains repartent")
+    made = T.call_count("MAP::BLIP_ADD_FOR_COORDS")
+    T.pad_press("START") -- la manette aussi
+    T.wait(50)
+    T.truthy(T.call_count("MAP::BLIP_ADD_FOR_COORDS") - made >= 20, "Start")
+end)

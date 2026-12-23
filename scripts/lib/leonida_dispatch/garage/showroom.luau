@@ -222,6 +222,14 @@ return function(M: any)
         hint("GARAGE DE POLICE", "Le garage est indique sur la carte.", 5)
     end
 
+    function V.shop_place_blips(check: boolean?)
+        for _, p in spots() do
+            V.shop_blips[p] = V.place_blip(V.shop_blips[p], p, check == true, function()
+                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" }))
+            end, M.GameUI.remove_blip)
+        end
+    end
+
     -- every tick, on and off duty
     function V.update_shop_place(me: string, dt: number)
         if V.shop_set_want then
@@ -251,11 +259,7 @@ return function(M: any)
         V.shop_blips_check -= 1
         local check = V.shop_blips_check <= 0
         if check then V.shop_blips_check = 10 end
-        for _, p in spots() do
-            V.shop_blips[p] = V.place_blip(V.shop_blips[p], p, check, function()
-                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" }))
-            end, M.GameUI.remove_blip)
-        end
+        V.shop_place_blips(check)
         if V.shop_prompt_at ~= d then
             drop_prompt()
             V.shop_prompt_at = d

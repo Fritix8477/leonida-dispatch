@@ -76,6 +76,9 @@ do
         end
         return styles[icon] or nil
     end
+    function V.load_icons(names: { string })
+        for _, name in names do icon_style(name) end
+    end
     GameUI.blip = function(opts: any): (number?, string?)
         local style = if opts.icon ~= nil then icon_style(opts.icon) else nil
         if style ~= nil then
@@ -925,11 +928,10 @@ end
 
 -- every 0.5 s, and after a change: a marker near the player, all of them on the big map (affichage/reperes.luau)
 local blips_check, blip_failed = 0, false
-local function update_station_blips(me: string?, dt: number)
+local function update_station_blips(dt: number)
     blips_check -= dt
     local check = blips_check <= 0
     if check then blips_check = 10 end
-    if me ~= nil then V.read_places(me) end
     for i, s in stations do
         station_blips[i] = V.place_blip(station_blips[i], s, check, function(): number?
             local id, err = GameUI.blip({
@@ -956,7 +958,7 @@ end
 
 local function refresh_station_blips()
     clear_station_markers()
-    update_station_blips(V.tick_me, 0)
+    update_station_blips(0)
 end
 
 local function save_stations()
@@ -2544,7 +2546,7 @@ local function now_s(): number
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
 require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = now_s })
-require("leonida_dispatch/affichage/reperes")({ C = C, V = V, log = log, call = call, pos = pos })
+require("leonida_dispatch/affichage/reperes")({ C = C, V = V, log = log, call = call, pos = pos, clock = vise.time.clock })
 require("leonida_dispatch/commandes/partage")({ C = C, V = V, log = log, now_s = now_s, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of })
 local function key_duty(): boolean return V.bind_hit("duty") end
 local function key_accept(): boolean return V.bind_hit("accept") end
@@ -3664,6 +3666,12 @@ V.tick_body = function(dt: number)
     if me == nil then
         return
     end
+    -- before anything else: the pause menu may stop the game right after this tick (affichage/reperes.luau)
+    if V.read_places(me, menu_busy, step) and V.player_logged and V.blips_ready then
+        update_station_blips(0)
+        V.shop_place_blips()
+        V.mil_place_blips()
+    end
     V.station_check_t = (V.station_check_t or 0) - step
     if V.station_check_t <= 0 then
         local _, d = nearest_station(me)
@@ -3751,7 +3759,9 @@ V.tick_body = function(dt: number)
         log("first tick: station labels")
         set_station_labels()
         log("first tick: station blips")
+        V.load_icons({ "police_station", "sheriff_station", "showroom", "military_station", "hangar" }) -- not at the pause button
         refresh_station_blips()
+        V.blips_ready = true
         log(string.format("loaded; %d station(s)", #stations))
         if V.same_session() then
             V.resume_duty = V.saved_on_duty
@@ -4274,7 +4284,7 @@ V.tick_body = function(dt: number)
     MT.lap("station_hud")
     blip_check_accum += step
     if blip_check_accum > 0.5 then
-        update_station_blips(me, blip_check_accum)
+        update_station_blips(blip_check_accum)
         blip_check_accum = 0
     end
     MT.lap("blip_check")

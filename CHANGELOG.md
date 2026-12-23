@@ -28,7 +28,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Un bouton resté enfoncé à la fermeture d'un menu ne bloque plus les commandes du jeu.
 - Gyrophares : la touche suit le clavier. A en AZERTY, Q en QWERTY, où tourner à gauche allumait les feux. Vos touches personnalisées sont conservées.
 - Huit postes de plus pour prendre son service, chacun avec son garage : Vice City, Vice Beach, Vice-Dale, Capri, Port Gellhorn, Ambrosia, shérif de Leonard County et Leonida Highway Patrol.
-- Mini-carte : les postes, les garages et la base militaire n'apparaissent qu'à proximité.
+- Mini-carte : les postes, les garages et la base militaire n'apparaissent qu'à moins de 500 m. La grande carte les montre tous.
 - Launcher : au premier lancement, et une fois après cette mise à jour, une fenêtre demande la langue et le clavier. Le choix vaut pour le launcher et pour le jeu. Il se change ensuite dans Commandes.
 
 ### Patrouille
