@@ -256,7 +256,7 @@ return function(M: any)
             tickets = V.with_card(UI.menu("Contravention", trows), s)
             local area = V.voice_place_name()
             local page = UI.menu("Controle routier", {}, {
-                footer = string.upper(area) .. "  ·  TAG " .. r.plate,
+                footer = string.upper(area) .. "  ·  PLAQUE " .. r.plate,
                 on_close = function()
                     -- B on the main page: the whole page closes
                     if V.stop_page ~= nil and not UI.is_open(V.stop_page) then

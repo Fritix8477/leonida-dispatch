@@ -41,7 +41,7 @@ local upper_accents = {
     ["à"] = "À", ["â"] = "Â", ["ä"] = "Ä", ["é"] = "É", ["è"] = "È", ["ê"] = "Ê",
     ["ë"] = "Ë", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["ö"] = "Ö", ["ù"] = "Ù",
     ["û"] = "Û", ["ü"] = "Ü", ["ç"] = "Ç", ["œ"] = "Œ", ["á"] = "Á", ["í"] = "Í",
-    ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ",
+    ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ß"] = "SS",
 }
 local function upper(text: string): string
     local out = string.upper(text)
@@ -97,6 +97,14 @@ translate = function(text: string, depth: number): string
                 end
             end
         end
+    end
+    -- Labels set side by side ("MONTAGNE  /  ACHETE", "NOLAN  ·  WAITING"): each one on its own.
+    local gap, resume = string.find(text, "%s%s+")
+    if gap ~= nil and gap > 1 and resume < #text then
+        return translate(string.sub(text, 1, gap - 1), depth) .. string.sub(text, gap, resume)
+            .. translate(string.sub(text, resume + 1), depth)
+    end
+    if depth < 2 then
         local parts, last, changed = {}, 1, false
         for ending in string.gmatch(text, "[.!?]%s+()") do
             local part = string.sub(text, last, ending - 1)
@@ -114,6 +122,9 @@ translate = function(text: string, depth: number): string
             table.insert(parts, result)
             if changed or result ~= rest then return table.concat(parts) end
         end
+        -- "Kayla: Je le tiens !": the name stays, the words are translated
+        local who, colon, words = string.match(text, "^([^:]+)(%s?:%s)(.+)$")
+        if who ~= nil then return translate(who, depth + 1) .. colon .. translate(words, depth + 1) end
     end
     return text
 end

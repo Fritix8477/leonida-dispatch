@@ -244,7 +244,7 @@ T.test("traductions: les phrases du central et du HUD existent dans les quatre l
         ["CONSIGNES DE PATROUILLE"] = { en = "PATROL ORDERS", es = "ÓRDENES DE PATRULLA" },
         ["DISPONIBLE"] = { en = "AVAILABLE" }, ["UNITE 1-4"] = { fr = "UNITÉ 1-4" }, ["DETENU A BORD"] = { fr = "DÉTENU À BORD" },
     }
-    for _, language in { "fr", "en", "es", "zh-CN" } do
+    for _, language in { "fr", "en", "es", "de", "zh-CN" } do
         T.truthy(L.select(language))
         for source, wanted in dynamic do
             local text = L.text(source)

@@ -7,6 +7,22 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.40 (en préparation)
+
+### Allemand
+
+- Nouvelle langue : l'allemand, dans le jeu et dans le launcher. Menus, radio, HUD, notifications, missions, garage, armurerie, service militaire et réglages.
+- 437 enregistrements radio en allemand : central, agent, autres unités et service militaire.
+- L'allemand se choisit dans Radio > Paramètres > Langue, dans le menu F4 ou dans le launcher.
+
+### Textes restés en français
+
+- Fiches d'aide de la première prise de service : elles restaient en français dans toutes les langues.
+- Garage : catégories, réglages et prix suivent maintenant la langue choisie.
+- Répliques avec un nom, textes composés de plusieurs morceaux, repères de direction, grades et mentions de plaque : traduits eux aussi.
+- Contresens corrigés en anglais, espagnol et chinois : mandat, livrée, canon, lunette, poignée, véhicule volé, permis, etc.
+- Launcher : textes anglais, espagnols et chinois relus et corrigés.
+
 ## FR 1.1.12-fr.3.39
 
 ### Service militaire *(expérimental)*

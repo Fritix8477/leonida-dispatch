@@ -13,7 +13,7 @@ La sélection de langue est sauvegardée dans les paramètres de Leonida Dispatc
 
 Les répliques audio sont dans `voice-lines.json`, avec les mêmes identifiants pour toutes les langues et deux voix de protagonistes. Pour reconstruire les fichiers, utilisez le générateur `tools/build-voices.py` et FFmpeg. Les trois moteurs de synthèse peuvent être installés dans des environnements Python distincts.
 
-- `python tools/build-voices.py --engine qwen --output <dossier-de-travail>` génère les dialogues radio français et anglais du central et des autres unités avec Qwen3-TTS et PyTorch CUDA.
+- `python tools/build-voices.py --engine qwen --output <dossier-de-travail>` génère les dialogues radio français et anglais du central et des autres unités, ainsi que toutes les voix allemandes, avec Qwen3-TTS et PyTorch CUDA.
 - `python tools/build-voices.py --engine piper --models <dossier-des-modeles> --output <dossier-de-travail>` génère les dialogues des personnages en français, anglais et espagnol avec les modèles Piper indiqués dans le script.
 - `python tools/build-voices.py --engine kokoro --output <dossier-de-travail>` génère les dialogues radio en espagnol et en chinois, ainsi que les voix des deux personnages en chinois, avec Kokoro-82M, Kokoro-82M-v1.1-zh et `misaki[zh]`.
 - `python tools/build-voices.py --engine verify --output <dossier-de-travail>` vérifie tous les clips et crée le module des durées.

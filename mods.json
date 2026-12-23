@@ -157,6 +157,7 @@
     "scripts/lib/leonida_dispatch/langues/lang_fr.luau",
     "scripts/lib/leonida_dispatch/langues/lang_en.luau",
     "scripts/lib/leonida_dispatch/langues/lang_es.luau",
+    "scripts/lib/leonida_dispatch/langues/lang_de.luau",
     "scripts/lib/leonida_dispatch/langues/lang_zh_cn.luau"
   ],
   "requires_libs": [

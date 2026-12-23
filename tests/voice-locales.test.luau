@@ -22,7 +22,7 @@ T.test("voice: each language has its own files and measured queue durations", fu
         hint = function() end })
     handlers["lp.rs.pong"]("voice")
 
-    for _, code in { "fr", "en", "es", "zh-CN" } do
+    for _, code in { "fr", "en", "es", "de", "zh-CN" } do
         language = code
         V.say({ "intro_1", "kind_gang_crossfire_3", "j_end" })
         V.update_voice(1)

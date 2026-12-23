@@ -301,7 +301,7 @@ return function(M: any): any
     -- Dispatch talks during a chase: every C.NEWS_S the suspect's heading, area and
     -- speed (from its own movement since the last update).
     C.NEWS_S = 15
-    C.COMPASS = { "est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest", "sud", "sud-est" }
+    C.COMPASS = { "l'est", "le nord-est", "le nord", "le nord-ouest", "l'ouest", "le sud-ouest", "le sud", "le sud-est" }
     -- the flee style never stops for cars (that got it boxed in), so it rear-ends them at speed:
     -- brake by hand for a car right ahead, but stay fast enough to steer around it
     V.brake = { t = 0, allowed = math.huge }

@@ -126,7 +126,7 @@ return function(M: any)
         end
         local Draw = V.UI.draw
         local W = 404
-        local lines = V.wrap_lines(c, c.text, V.cap(13, "plain"), W - 36)
+        local lines = V.wrap_lines(c, V.locale.text(c.text), V.cap(13, "plain"), W - 36)
         local H = 18 + 12 + 16 + 18 + 14 + (#lines - 1) * 24 + 13 + (if c.prompt ~= nil then 16 + 26 else 0) + 18
         local x, y = 33, 812 - H
         Draw.round_rect(x, y, W, H, 8, C.UI_CARD)

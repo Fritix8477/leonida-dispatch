@@ -949,11 +949,11 @@ return function(M: any)
     -- plain overlay version, only when the game-font HUD is off
     function V.draw_shop_plain(shop: any)
         vise.ui.draw_rect(40, 120, 460, 90 + #shop.rows * 26, 0.03, 0.04, 0.055, 0.88, 8)
-        vise.ui.draw_text(60, 132, "GARAGE DE POLICE   " .. shop.name, 1, 1, 1, 1)
+        V.locale.overlay.draw_text(60, 132, "GARAGE DE POLICE   " .. shop.name, 1, 1, 1, 1)
         for i, row in shop.rows do
-            vise.ui.draw_text(60, 136 + i * 26, (if i == shop.at then "> " else "   ") .. row.name .. ": " .. value_of(shop, row), 1, 1, 1, 1)
+            V.locale.overlay.draw_text(60, 136 + i * 26, (if i == shop.at then "> " else "   ") .. V.locale.text(row.name) .. ": " .. V.locale.text(value_of(shop, row)), 1, 1, 1, 1)
         end
-        vise.ui.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d de $%d %s changement %s payer/reprendre %s retour", total(shop), V.pay,
+        V.locale.overlay.draw_text(60, 140 + (#shop.rows + 1) * 26, shop.msg or string.format("Total $%d de $%d %s changement %s payer/reprendre %s retour", total(shop), V.pay,
             V.label("shop_change"), V.label("shop_pay"), V.label("shop_back")), 1, 1, 1, 1)
     end
 end

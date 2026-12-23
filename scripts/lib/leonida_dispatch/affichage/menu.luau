@@ -44,10 +44,10 @@ return function(M: any)
         end
     end
 
-    -- "Alt+P or LB + D-pad Down", with the player's own key bindings
+    -- "Alt+P / LB + D-pad Down", with the player's own key bindings
     local function both(name: string): string
         local controls = C.CONTROLS and C.CONTROLS[name]
-        return if controls ~= nil then controls[1] .. " ou " .. controls[2] else ""
+        return if controls ~= nil then controls[1] .. " / " .. controls[2] else ""
     end
 
     local function build_duty()

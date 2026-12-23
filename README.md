@@ -4,7 +4,7 @@
   <img src=".github/banner-leonida-dispatch.jpg" alt="Bannière de Leonida Dispatch" width="100%">
 </p>
 
-**Leonida Dispatch** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en quatre langues.
+**Leonida Dispatch** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en cinq langues.
 
 Prenez votre service, équipez-vous au commissariat, partez en patrouille et gérez les incidents selon la situation. Vous pouvez également intégrer une unité SWAT du NOOSE pour les interventions les plus dangereuses.
 
@@ -88,7 +88,7 @@ En poursuite, demandez un barrage avec herses ou le suivi d'un hélicoptère dep
 
 ### Immersion multilingue
 
-Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol et chinois simplifié. Le central, votre agent et les autres unités disposent de voix radio préenregistrées dans chaque langue.
+Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol, allemand et chinois simplifié. Le central, votre agent et les autres unités disposent de voix radio préenregistrées dans chaque langue.
 
 ## Installation
 
@@ -151,7 +151,7 @@ Les raccourcis clavier sont personnalisables dans **Radio → Paramètres → Ra
 
 ## Langues
 
-Le français est utilisé par défaut. L'anglais, l'espagnol et le chinois simplifié sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le sélecteur du launcher. Les menus, messages et voix de la radio suivent la langue choisie. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
+Le français est utilisé par défaut. L'anglais, l'espagnol, l'allemand et le chinois simplifié sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le sélecteur du launcher. Les menus, messages et voix de la radio suivent la langue choisie. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
 
 Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de traduction](locales/README.md).
 

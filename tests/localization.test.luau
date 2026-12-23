@@ -1,6 +1,6 @@
 local T = require("vise_test")
 
-T.test("localization: four languages, dynamic values, Chinese glyphs and persistence", function()
+T.test("localization: five languages, dynamic values, Chinese glyphs and persistence", function()
     local L = require("leonida_dispatch/langues/locale")
     T.truthy(L.select("en"))
     T.equal(L.text("Vehicule vole"), "Stolen vehicle")
@@ -12,6 +12,9 @@ T.test("localization: four languages, dynamic values, Chinese glyphs and persist
     T.truthy(L.select("es"))
     T.equal(L.text("Vehicule vole"), "Vehículo robado")
     T.equal(L.text("Accepter un appel"), "Aceptar un aviso")
+    T.truthy(L.select("de"))
+    T.equal(L.text("Vehicule vole"), "Gestohlenes Fahrzeug")
+    T.equal(L.text("Accepter un appel"), "Einsatz annehmen")
     T.truthy(L.select("zh-CN"))
     T.equal(L.text("Vehicule vole"), "被盗车辆")
     T.equal(L.text("Accepter un appel"), "接受警情")
@@ -97,4 +100,36 @@ T.test("localization: messages that used to stay in English or had the wrong mea
     T.equal(L.text("Repondez a Ocean Beach, 1.2 km loin. Marque en jaune sur votre carte."),
         "Head to Ocean Beach, 1.2 km away. It is marked in yellow on your map.")
     T.truthy(L.select("fr"))
+end)
+
+T.test("localization: texts that stayed in French in every other language", function()
+    local L = require("leonida_dispatch/langues/locale")
+    T.truthy(L.select("de"))
+    -- pieces joined by the interface are translated one by one
+    T.equal(L.text("CITOYEN  ·  VEHICULE"), L.text("CITOYEN") .. "  ·  " .. L.text("VEHICULE"))
+    T.truthy(L.text("VEHICULE") ~= "VEHICULE")
+    -- a partner's line keeps the name and translates the words
+    local line = L.text("Alice Nolan : Non, officier.")
+    T.truthy(string.find(line, "Alice Nolan", 1, true) ~= nil)
+    T.truthy(string.find(line, "Non, officier", 1, true) == nil)
+    for _, source in { "le nord-ouest", "l'est", "Hors garage", "Aviateur", "opioids" } do
+        T.truthy(L.text(source) ~= source, source)
+    end
+    L.select("fr")
+end)
+
+T.test("localization: every language has the same messages and keeps names and numbers", function()
+    local L = require("leonida_dispatch/langues/locale")
+    local count = {}
+    for _, item in L.languages do
+        local n = 0
+        for _ in item.load().exact do n += 1 end
+        count[item.id] = n
+        T.truthy(L.select(item.id))
+        local text = L.text("Plaque KZT B42 transmise au central.")
+        T.truthy(string.find(text, "KZT B42", 1, true) ~= nil, item.id)
+    end
+    T.truthy(count.de ~= nil)
+    for id, n in count do T.equal(n, count.fr, id) end
+    L.select("fr")
 end)

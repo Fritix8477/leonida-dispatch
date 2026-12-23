@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
-LANGUAGES = {"fr": "French", "en": "English", "es": "Spanish", "zh-CN": "Chinese"}
+LANGUAGES = {"fr": "French", "en": "English", "es": "Spanish", "de": "German", "zh-CN": "Chinese"}
 SPEAKERS = {"dispatch": "Serena", "jason": "Ryan", "lucia": "Vivian", "unit1": "Aiden",
             "unit2": "Ryan", "unit3": "Sohee", "unit4": "Uncle_Fu", "unit5": "Dylan"}
 KOKORO_VOICES = {
@@ -263,7 +263,7 @@ def main():
         print(f"Verified all {total} localized audio files", flush=True)
         return
     if args.engine == "qwen":
-        selected = [entry for entry in entries if entry[0] in ("fr", "en") and entry[1] not in PIPER_SPEAKERS[entry[0]]]
+        selected = [entry for entry in entries if entry[0] in ("fr", "en", "de") and entry[1] not in PIPER_SPEAKERS.get(entry[0], {})]
     elif args.engine == "piper":
         if args.models is None:
             parser.error("--models is required for Piper")

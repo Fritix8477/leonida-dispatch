@@ -1299,27 +1299,27 @@ return function(M: any)
             local rows, first, last = catalogue_window(s)
             local x0, y0, w = 36, 36, math.min(650, vw - 72)
             vise.ui.draw_rect(x0, y0, w, 340, 0.03, 0.04, 0.055, 0.94, 8)
-            vise.ui.draw_text(x0 + 16, y0 + 12, "GARAGE DE POLICE  /  " .. s.groups[s.group].name, 1, 1, 1, 1)
+            V.locale.overlay.draw_text(x0 + 16, y0 + 12, "GARAGE DE POLICE  /  " .. s.groups[s.group].name, 1, 1, 1, 1)
             for i = first, last do
                 local m = s.models[rows[i]]
                 local o = s.offers[m]
                 local state = availability(m, o)
                 local row_y = y0 + 44 + (i - first) * 30
                 if i == s.cursor then vise.ui.draw_rect(x0 + 9, row_y - 4, w - 18, 27, 0.18, 0.35, 0.60, 1, 4) end
-                vise.ui.draw_text(x0 + 16, row_y, o.name .. "  /  " .. state, 0.95, 0.96, 0.98, 1)
+                V.locale.overlay.draw_text(x0 + 16, row_y, o.name .. "  /  " .. state, 0.95, 0.96, 0.98, 1)
             end
             local variants, i = variants_of(offer), s.variants[model]
-            vise.ui.draw_text(x0 + 16, y0 + 232, string.format("%s (%d / %d)", variants[i].name, i, #variants), 0.85, 0.91, 1, 1)
-            vise.ui.draw_text(x0 + 16, y0 + 262, "LB/RB ou fleches : categories   /   Haut/bas : liste", 0.8, 0.85, 0.9, 1)
-            vise.ui.draw_text(x0 + 16, y0 + 292, "A/Entree : afficher   X/Espace : livree   B/Retour : quitter", 1, 1, 1, 1)
-            if s.note ~= nil then vise.ui.draw_text(x0 + 16, y0 + 316, s.note, 1, 0.8, 0.5, 1) end
+            V.locale.overlay.draw_text(x0 + 16, y0 + 232, string.format("%s (%d / %d)", variants[i].name, i, #variants), 0.85, 0.91, 1, 1)
+            V.locale.overlay.draw_text(x0 + 16, y0 + 262, "LB/RB ou fleches : categories   /   Haut/bas : liste", 0.8, 0.85, 0.9, 1)
+            V.locale.overlay.draw_text(x0 + 16, y0 + 292, "A/Entree : afficher   X/Espace : livree   B/Retour : quitter", 1, 1, 1, 1)
+            if s.note ~= nil then V.locale.overlay.draw_text(x0 + 16, y0 + 316, s.note, 1, 0.8, 0.5, 1) end
             return
         end
         local x0, y0 = math.floor((vw - 600) / 2), vh - 170
         local label, locked = availability(model, offer)
         vise.ui.draw_rect(x0, y0, 600, 110, 0.03, 0.04, 0.055, 0.82, 10)
-        vise.ui.draw_text(x0 + 20, y0 + 14, offer.name .. "  /  " .. s.variant.name .. "  /  " .. label, 0.95, 0.957, 0.969, 1)
-        if s.note ~= nil then vise.ui.draw_text(x0 + 20, y0 + 42, s.note, 1, 0.8, 0.5, 1) end
-        vise.ui.draw_text(x0 + 20, y0 + 70, preview_keys(s, offer, locked, V.owned_models[model] == true), 0.79, 0.81, 0.83, 1)
+        V.locale.overlay.draw_text(x0 + 20, y0 + 14, offer.name .. "  /  " .. s.variant.name .. "  /  " .. label, 0.95, 0.957, 0.969, 1)
+        if s.note ~= nil then V.locale.overlay.draw_text(x0 + 20, y0 + 42, s.note, 1, 0.8, 0.5, 1) end
+        V.locale.overlay.draw_text(x0 + 20, y0 + 70, preview_keys(s, offer, locked, V.owned_models[model] == true), 0.79, 0.81, 0.83, 1)
     end
 end
