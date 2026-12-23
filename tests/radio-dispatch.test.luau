@@ -17,6 +17,11 @@ T.test("radio: prise de service classique et refus effectif d'un appel", functio
     pad("A") -- Go on duty
     pad("A") -- Patrol
     T.wait(600)
+    -- the mod spaces its saves when the disk is slow: wait for this one
+    for _ = 1, 40 do
+        if T.storage_read("leonida_dispatch").duty_mode ~= nil then break end
+        T.wait(250)
+    end
     T.equal(T.storage_read("leonida_dispatch").duty_mode, "patrol")
     pad("B") -- Return to the root, without rebuilding the radio
     pad("DPAD_DOWN")

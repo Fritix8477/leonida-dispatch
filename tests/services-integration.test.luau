@@ -18,6 +18,11 @@ T.test("radio: detresse, unites, consignes et GPS a la manette", function()
     T.wait(300)
     pad("A", 3) -- Service, prendre son service, patrouille
     T.wait(600)
+    -- the mod spaces its saves when the disk is slow: wait for this one
+    for _ = 1, 40 do
+        if T.storage_read("leonida_dispatch").duty_mode ~= nil then break end
+        T.wait(250)
+    end
     T.equal(T.storage_read("leonida_dispatch").duty_mode, "patrol")
     pad("DPAD_UP") -- derniere ligne : bilan du service
     pad("A")
