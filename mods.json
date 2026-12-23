@@ -94,6 +94,7 @@
     "scripts/lib/leonida_dispatch/affichage/hud_atlas.luau",
     "scripts/lib/leonida_dispatch/affichage/hud_unit.luau",
     "scripts/lib/leonida_dispatch/affichage/notifications.luau",
+    "scripts/lib/leonida_dispatch/affichage/reperes.luau",
     "scripts/lib/leonida_dispatch/affichage/intro.luau",
     "scripts/lib/leonida_dispatch/garage/kits.luau",
     "scripts/lib/leonida_dispatch/gyrophares/lights.luau",

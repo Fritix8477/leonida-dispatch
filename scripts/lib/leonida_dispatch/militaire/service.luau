@@ -142,14 +142,9 @@ return function(M: any)
         if check then places_check = 10 end
         local lang = if V.locale ~= nil then V.locale.current() else nil
         for _, p in places do
-            if check then -- une sauvegarde chargee peut effacer les reperes de la carte
-                local ok, bx = false, nil
-                if p.blip ~= nil then ok, bx = call("MAP::GET_BLIP_COORDS", "i32->v3", p.blip) end
-                if not ok or type(bx) ~= "number" or math.abs(bx - p.x) > 5 then
-                    if p.blip ~= nil then M.GameUI.remove_blip(p.blip) end
-                    p.blip = M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = p.icon })
-                end
-            end
+            p.blip = V.place_blip(p.blip, p, check, function() -- pres du joueur, ou sur la grande carte
+                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = p.icon }))
+            end, M.GameUI.remove_blip)
             local d = point_dist(me, p.at)
             local text = p.text()
             if text == nil or d > 60 or V.car_first(me, d) or V.panel ~= nil or M.vehicle_of(me) ~= nil then

@@ -466,19 +466,16 @@ C.BUILTIN_STATIONS = {
     { builtin = "watson_bay_pd", name = "Watson Bay Police Department", label = 0x2679067B, kind = "police", x = -4980.97, y = -3367.13, z = 4.10 },
     { builtin = "mariana_county_so", name = "Mariana County Sheriff's Department", label = 0x998B0A34, kind = "sheriff", x = -3979.07, y = -2426.96, z = 26.52 },
     { builtin = "hamlet_pd", kind = "police", x = -2662.40, y = -3541.31, z = 10.45 },
-    -- The other cities (2026-12-23, players asked): at the station's impound lot, from VISE's place list, not yet walked
-    -- to in game. `rough`: a station the player marked close by takes its place. Named by C.IMPOUNDS.
-    { builtin = "vice_city_pd", kind = "police", x = -1253.7, y = -1382.9, z = 3.0, rough = true },
-    { builtin = "vice_beach_pd_south", kind = "police", x = 1464.0, y = 381.6, z = 2.8, rough = true },
-    { builtin = "vice_beach_pd_north", kind = "police", x = 1344.9, y = 2573.6, z = 3.2, rough = true },
-    { builtin = "vice_dale_pd", kind = "police", x = -743.0, y = 719.2, z = 6.2, rough = true },
-    { builtin = "capri_pd", kind = "police", x = -7095.4, y = 248.7, z = 7.4, rough = true },
-    { builtin = "port_gellhorn_pd", kind = "police", x = -6246.4, y = 3168.4, z = 6.7, rough = true },
-    { builtin = "ambrosia_pd", kind = "police", x = -2888.3, y = 4299.7, z = 24.3, rough = true },
-    { builtin = "leonard_county_so", kind = "sheriff", x = 146.1, y = 4096.9, z = 4.8, rough = true },
-    { builtin = "leonida_highway_patrol", kind = "police", x = -2546.4, y = 7919.4, z = 26.1, rough = true },
+    -- The other cities: walked to by Fritix (2026-12-23). Named by C.IMPOUNDS.
+    { builtin = "vice_city_pd", kind = "police", x = -1258.06, y = -1411.74, z = 5.77 },
+    { builtin = "vice_beach_pd", kind = "police", x = 1365.71, y = 2570.95, z = 2.76 },
+    { builtin = "vice_dale_pd", kind = "police", x = -789.94, y = 805.98, z = 5.73 },
+    { builtin = "capri_pd", kind = "police", x = -7016.44, y = 198.65, z = 9.41 },
+    { builtin = "port_gellhorn_pd", kind = "police", x = -6223.21, y = 3121.08, z = 6.24 },
+    { builtin = "ambrosia_pd", kind = "police", x = -2829.43, y = 4280.30, z = 23.83 },
+    { builtin = "leonard_county_so", kind = "sheriff", x = 144.16, y = 4118.10, z = 4.77 },
+    { builtin = "leonida_highway_patrol", kind = "police", x = -2528.60, y = 7932.30, z = 25.18 },
 }
-C.ROUGH_SPOT_M = 150
 -- `label`: the game text that carries the station's name on the map. Three ship names are borrowed; they used to be the
 -- Ambrosia, Capri and Vice Beach impounds, which now name their own station.
 
@@ -530,11 +527,6 @@ local function load_stations(): { Station }
     end
     for _, b in C.BUILTIN_STATIONS do
         local shown = not hidden_builtins[b.builtin :: string]
-        for _, s in own do
-            if shown and b.rough and planar_dist(s, b) < C.ROUGH_SPOT_M then
-                shown = false -- the player marked the real door
-            end
-        end
         if shown then
             table.insert(list, { x = b.x, y = b.y, z = b.z, kind = b.kind, builtin = b.builtin, name = b.name, label = b.label })
         end
@@ -543,7 +535,7 @@ local function load_stations(): { Station }
     for _, s in own do
         local dup = false
         for _, b in C.BUILTIN_STATIONS do
-            if not b.rough and planar_dist(s, b) < C.SAME_SPOT_M then
+            if planar_dist(s, b) < C.SAME_SPOT_M then
                 dup = true
             end
         end
@@ -931,43 +923,41 @@ local function clear_station_markers()
     station_prompts = {}
 end
 
-local function refresh_station_blips()
-    clear_station_markers()
+-- every 0.5 s, and after a change: a marker near the player, all of them on the big map (affichage/reperes.luau)
+local blips_check, blip_failed = 0, false
+local function update_station_blips(me: string?, dt: number)
+    blips_check -= dt
+    local check = blips_check <= 0
+    if check then blips_check = 10 end
+    if me ~= nil then V.read_places(me) end
     for i, s in stations do
-        local id, err = GameUI.blip({
-            coords = { x = s.x, y = s.y, z = s.z },
-            style = C.BLIP_STYLE_WAYPOINT,
-            color = if s.kind == "sheriff" then C.COLOR_YELLOW else C.COLOR_WHITE,
-            scale = C.STATION_BLIP_SCALE,
-            icon = if s.kind == "sheriff" then "sheriff_station" else "police_station",
-        })
-        if id ~= nil then
-            station_blips[i] = id
+        station_blips[i] = V.place_blip(station_blips[i], s, check, function(): number?
+            local id, err = GameUI.blip({
+                coords = { x = s.x, y = s.y, z = s.z },
+                style = C.BLIP_STYLE_WAYPOINT,
+                color = if s.kind == "sheriff" then C.COLOR_YELLOW else C.COLOR_WHITE,
+                scale = C.STATION_BLIP_SCALE,
+                icon = if s.kind == "sheriff" then "sheriff_station" else "police_station",
+            })
+            if id == nil then
+                if blip_failed then return nil end
+                blip_failed = true
+                log(string.format("map marker %s at (%.1f, %.1f) failed: %s", s.kind, s.x, s.y, tostring(err)))
+                return nil
+            end
             local imp = station_impound(s)
             if imp ~= nil then
                 call("MAP::_BLIP_SET_TEXT_BY_HASH", "i32,u32->", id, imp.label)
             end
-        end
-        log(string.format("map marker %s at (%.1f, %.1f): %s", s.kind, s.x, s.y,
-            if id ~= nil then "blip " .. tostring(id) else "failed: " .. tostring(err)))
+            return id
+        end, remove_blip)
     end
 end
 
--- a save load can wipe script blips: put them back when one has gone
-local function check_station_blips()
-    for i, s in stations do
-        local id = station_blips[i]
-        local ok, bx, by = false, nil, nil
-        if id ~= nil then
-            ok, bx, by = call("MAP::GET_BLIP_COORDS", "i32->v3", id)
-        end
-        if not ok or type(bx) ~= "number" or math.abs(bx - s.x) > 5 or math.abs((by :: number) - s.y) > 5 then
-            refresh_station_blips()
-            return
-        end
-    end
+local function refresh_station_blips()
+    clear_station_markers()
+    update_station_blips(V.tick_me, 0)
 end
-
 
 local function save_stations()
     local list = {}
@@ -2554,6 +2544,7 @@ local function now_s(): number
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
 require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = now_s })
+require("leonida_dispatch/affichage/reperes")({ C = C, V = V, log = log, call = call, pos = pos })
 require("leonida_dispatch/commandes/partage")({ C = C, V = V, log = log, now_s = now_s, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of })
 local function key_duty(): boolean return V.bind_hit("duty") end
 local function key_accept(): boolean return V.bind_hit("accept") end
@@ -4282,9 +4273,9 @@ V.tick_body = function(dt: number)
     end
     MT.lap("station_hud")
     blip_check_accum += step
-    if blip_check_accum > 10 then
+    if blip_check_accum > 0.5 then
+        update_station_blips(me, blip_check_accum)
         blip_check_accum = 0
-        check_station_blips()
     end
     MT.lap("blip_check")
     -- every tick, so the icons stay pinned to the stations while the camera turns

@@ -57,6 +57,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | `screens` | Grands panneaux : vestiaire, armurerie, rapport de service |
 | `stop_page` | Page du contrôle routier et fiche du conducteur |
 | `markers` | Repères des commissariats, des suspects et des appels |
+| `reperes` | Montre un poste ou un garage sur la mini-carte quand on en est proche |
 | `intro` | Petites missions d'apprentissage des nouveaux joueurs |
 | `ownui` | Lien avec le plugin qui dessine les menus |
 

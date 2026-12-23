@@ -31,6 +31,14 @@ return function(M: any)
         { x = -5015.88, y = -3376.81, z = 3.32, h = -2.391 },
         { x = -3960.81, y = -2442.65, z = 25.79, h = -0.401 },
         { x = -2674.47, y = -3549.92, z = 8.74, h = 3.035 },
+        { x = -1276.37, y = -1424.07, z = 3.74, h = 0.984 }, -- Vice City
+        { x = 1361.40, y = 2560.93, z = 2.64, h = 0.838 }, -- Vice Beach
+        { x = -776.15, y = 835.47, z = 3.77, h = 4.901 }, -- Vice-Dale
+        { x = -7008.84, y = 198.59, z = 9.46, h = 3.462 }, -- Capri
+        { x = -6228.29, y = 3090.63, z = 6.24, h = 3.394 }, -- Port Gellhorn
+        { x = -2816.77, y = 4264.58, z = 23.63, h = 3.648 }, -- Ambrosia
+        { x = 149.27, y = 4105.75, z = 4.51, h = 5.167 }, -- Leonard County
+        { x = -2525.13, y = 7921.46, z = 25.09, h = 5.021 }, -- Leonida Highway Patrol
     }
     C.SHOP_OWN_M = 25 -- your own patrol car within this distance of the place is the car on show
     C.SHOP_PROMPT_M = 40 -- the prompt at the door exists within this distance
@@ -158,7 +166,8 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     V.shop_spot = store.get("shop_spot")
     V.shop_set_want = false -- F4 button, done on the tick
-    V.shop_blips = nil :: any
+    V.shop_blips = {} :: any -- place -> marker, near the player or on the big map (affichage/reperes.luau)
+    V.shop_blips_check = 0
     V.shop_prompt = nil :: any
     V.shop_place_t = 0.0
 
@@ -198,8 +207,8 @@ return function(M: any)
 
     function V.shop_place_unload()
         drop_prompt()
-        for _, id in V.shop_blips or {} do M.GameUI.remove_blip(id) end
-        V.shop_blips = nil
+        for _, id in V.shop_blips do M.GameUI.remove_blip(id) end
+        V.shop_blips = {}
     end
 
     -- locker room row: the way to the shop
@@ -239,12 +248,13 @@ return function(M: any)
         if d == nil or x == nil then
             return
         end
-        if V.shop_blips == nil then
-            V.shop_blips = {}
-            for _, p in spots() do
-                local id = M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" })
-                if id ~= nil then table.insert(V.shop_blips, id) end
-            end
+        V.shop_blips_check -= 1
+        local check = V.shop_blips_check <= 0
+        if check then V.shop_blips_check = 10 end
+        for _, p in spots() do
+            V.shop_blips[p] = V.place_blip(V.shop_blips[p], p, check, function()
+                return (M.GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.COLOR_WHITE, icon = "showroom" }))
+            end, M.GameUI.remove_blip)
         end
         if V.shop_prompt_at ~= d then
             drop_prompt()

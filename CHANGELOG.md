@@ -26,8 +26,10 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Près de votre voiture, les boutons du mod (parler à un agent, prendre son service, garage) s'effacent pour ne plus gêner la portière et le coffre.
 - Clavier : le bouton « Parler » n'apparaît que sur l'agent juste devant vous.
 - Un bouton resté enfoncé à la fermeture d'un menu ne bloque plus les commandes du jeu.
-- Gyrophares : le launcher reconnaît le clavier. A en AZERTY, Q en QWERTY, où tourner à gauche allumait les feux. Vos touches personnalisées sont conservées.
-- Neuf postes de plus pour prendre son service : Vice City, Vice Beach (deux), Vice-Dale, Capri, Port Gellhorn, Ambrosia, shérif de Leonard County et Leonida Highway Patrol. Ils sont placés près de leur fourrière.
+- Gyrophares : la touche suit le clavier. A en AZERTY, Q en QWERTY, où tourner à gauche allumait les feux. Vos touches personnalisées sont conservées.
+- Huit postes de plus pour prendre son service, chacun avec son garage : Vice City, Vice Beach, Vice-Dale, Capri, Port Gellhorn, Ambrosia, shérif de Leonard County et Leonida Highway Patrol.
+- Mini-carte : les postes, les garages et la base militaire n'apparaissent qu'à proximité.
+- Launcher : au premier lancement, et une fois après cette mise à jour, une fenêtre demande la langue et le clavier. Le choix vaut pour le launcher et pour le jeu. Il se change ensuite dans Commandes.
 
 ### Patrouille
 

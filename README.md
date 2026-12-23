@@ -95,7 +95,7 @@ Les menus, notifications, objectifs, interactions et appels du central sont disp
 Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://github.com/letilav0/VISE) 0.8.0 ou plus récent. Le launcher se charge de configurer VISE si nécessaire.
 
 1. Téléchargez le dernier installateur [.exe](https://github.com/Fritix8477/leonida-dispatch/releases/latest) et fermez le jeu.
-2. Ouvrez le launcher et sélectionnez votre dossier de jeu ou de runner.
+2. Ouvrez le launcher, choisissez votre langue et votre clavier (demandés une seule fois), puis sélectionnez votre dossier de jeu ou de runner.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
 Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
@@ -106,7 +106,7 @@ Le launcher permet également de personnaliser les paramètres, modifier les com
 
 ## Premiers pas en jeu
 
-1. Rejoignez un commissariat marqué sur la carte (**Key Lento**, Vice City, Vice Beach, Port Gellhorn…), ouvrez la radio et choisissez **Service et équipement → Prendre son service**.
+1. Rejoignez un commissariat (**Key Lento**, Vice City, Vice Beach, Port Gellhorn…), ouvrez la radio et choisissez **Service et équipement → Prendre son service**.
 2. Choisissez votre type de patrouille, votre uniforme, vos armes et votre véhicule.
 3. Patrouillez dans Leonida et acceptez un appel du central.
 4. Suivez le repère sur la carte, gérez l'intervention et demandez des renforts si nécessaire.

@@ -35,6 +35,32 @@ static class LauncherConfig
     public static readonly string WritePath = Path.Combine(Root, "LeonidaDispatchLauncher", "config.txt");
     static readonly string Former = Path.Combine(Root, "LeonidaPatrolLauncher", "config.txt");
     public static string ReadPath { get { return File.Exists(WritePath) || !File.Exists(Former) ? WritePath : Former; } }
+    public static bool Interactive; // a window is shown (not -Target): the first-run choices may be applied
+    public static string Get(string key, string def)
+    {
+        try
+        {
+            string f = ReadPath;
+            if (!File.Exists(f)) return def;
+            foreach (var l in File.ReadAllLines(f))
+                if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
+        }
+        catch { }
+        return def;
+    }
+    public static void Set(string key, string val)
+    {
+        try
+        {
+            string f = ReadPath;
+            var lines = new List<string>();
+            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
+            lines.Add(key + "=" + val);
+            Directory.CreateDirectory(Path.GetDirectoryName(WritePath));
+            File.WriteAllLines(WritePath, lines.ToArray());
+        }
+        catch { }
+    }
 }
 
 // Localized launcher text is independent from game settings and command IDs.
@@ -42,7 +68,7 @@ static class LauncherLocale
 {
     public static readonly string[] Codes = LauncherLanguages.Codes;
     public static readonly string[] Names = LauncherLanguages.Names;
-    public static readonly string Current = ReadLanguage();
+    public static string Current = ReadLanguage(); // the first-run window changes it before the launcher is built
     static readonly Dictionary<string, Dictionary<string, string>> Catalogs = ReadCatalogs();
     static string ReadLanguage()
     {
@@ -713,7 +739,172 @@ static class Program
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new MainForm());
+        LauncherConfig.Interactive = true;
+        // Once for everyone, also after an update from a version without this window.
+        if (LauncherConfig.Get("setup_done", "") != "1")
+            using (var setup = new SetupForm()) { Application.Run(setup); if (setup.DialogResult != DialogResult.OK) return; }
+        RunLauncher();
+    }
+
+    // apart: MainForm's translated tables must not be built before the language is chosen
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static void RunLauncher() { Application.Run(new MainForm()); }
+}
+
+// The language and keyboard chosen in the first-run window, written into the mod's own saved data.
+static class GamePreferences
+{
+    public static bool Apply(string storePath, string language, bool azerty)
+    {
+        var st = StoreFile.Load(storePath);
+        if (st == null) return false;
+        st.Set("language", "\"" + language + "\"");
+        st.Set("keyboard_layout", azerty ? "\"azerty\"" : "\"qwerty\"");
+        st.Set("layout_checked", "true");
+        string keys = st.Get("keybinds");
+        if (keys != null) st.Set("keybinds", Keys(keys, azerty));
+        st.Save(storePath);
+        return true;
+    }
+
+    // Moves the light bar from the other layout's default key. A key the player picked, or one in use, stays.
+    public static string Keys(string keys, bool azerty)
+    {
+        string from = azerty ? "Q" : "A", to = azerty ? "A" : "Q";
+        foreach (var row in new[] { new[] { "lights", from, to }, new[] { "pattern", "Shift+" + from, "Shift+" + to } })
+        {
+            if (Regex.IsMatch(keys, ":\\s*\"" + Regex.Escape(row[2]) + "\"")) continue;
+            keys = Regex.Replace(keys, "(\"" + row[0] + "\"\\s*:\\s*\")" + Regex.Escape(row[1]) + "\"", "${1}" + row[2] + "\"");
+        }
+        return keys;
+    }
+}
+
+// First start, new player or update: language and keyboard, for the launcher and the game.
+class SetupForm : Form
+{
+    const int W = 680, HeroH = 216, H = HeroH + 390;
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
+    readonly PBtn[] languages = new PBtn[LauncherLocale.Codes.Length], keyboards = new PBtn[2];
+    readonly Label title = new Label(), sub = new Label(), languageHead = new Label(), keyboardHead = new Label(), later = new Label();
+    readonly Label[] rows = { new Label(), new Label() };
+    readonly PBtn next = new PBtn { Kind = PBtn.K.Accent }, close = new PBtn { Kind = PBtn.K.Close };
+    readonly string before = LauncherLocale.Current;
+    Image logo;
+    bool azerty = KeyboardLayout.Azerty;
+
+    public SetupForm()
+    {
+        FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(W, H); BackColor = Theme.Bg; ForeColor = Theme.Text; DoubleBuffered = true;
+        Text = "Leonida Dispatch — Fritix";
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        try { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.jpg")) if (s != null) logo = new Bitmap(s); } catch { }
+        LauncherLocale.Current = Suggested();
+
+        title.SetBounds(28, HeroH + 8, W - 56, 44); sub.SetBounds(32, HeroH + 54, W - 64, 24);
+        languageHead.SetBounds(32, HeroH + 96, W - 64, 20); keyboardHead.SetBounds(32, HeroH + 192, W - 64, 20);
+        int width = (W - 64 - 10 * (languages.Length - 1)) / languages.Length;
+        for (int i = 0; i < languages.Length; i++)
+        {
+            string code = LauncherLocale.Codes[i];
+            languages[i] = new PBtn { Text = LauncherLocale.Names[i], AccessibleRole = AccessibleRole.RadioButton };
+            languages[i].SetBounds(32 + i * (width + 10), HeroH + 120, width, 46);
+            languages[i].Click += (s, e) => { LauncherLocale.Current = code; Relabel(); };
+            Controls.Add(languages[i]);
+        }
+        width = (W - 64 - 10) / 2;
+        for (int i = 0; i < 2; i++)
+        {
+            bool choice = i == 0;
+            keyboards[i] = new PBtn { Text = choice ? "AZERTY" : "QWERTY / QWERTZ", AccessibleRole = AccessibleRole.RadioButton };
+            keyboards[i].SetBounds(32 + i * (width + 10), HeroH + 216, width, 46);
+            keyboards[i].Click += (s, e) => { azerty = choice; Relabel(); };
+            rows[i].SetBounds(32 + i * (width + 10), HeroH + 266, width, 22); rows[i].TextAlign = ContentAlignment.MiddleCenter;
+            Controls.Add(keyboards[i]); Controls.Add(rows[i]);
+        }
+        later.SetBounds(32, H - 70, 400, 46); later.TextAlign = ContentAlignment.MiddleLeft;
+        next.SetBounds(W - 32 - 200, H - 70, 200, 46); next.Click += (s, e) => Finish();
+        close.SetBounds(W - 47, 1, 46, 34); close.Click += (s, e) => Close();
+        foreach (var l in new[] { title, sub, languageHead, keyboardHead, later, rows[0], rows[1] })
+        {
+            l.AutoSize = false; l.BackColor = Theme.Bg; l.ForeColor = l == title ? Theme.Text : l == languageHead || l == keyboardHead ? Theme.Sky : Theme.Muted;
+        }
+        Controls.AddRange(new Control[] { title, sub, languageHead, keyboardHead, later, next, close });
+        Relabel();
+        Shown += (s, e) => { next.Focus(); Activate(); };
+        FormClosing += (s, e) => { if (DialogResult != DialogResult.OK) LauncherLocale.Current = before; };
+    }
+
+    // the language already used in the game, else in the launcher, else Windows' own
+    static string Suggested()
+    {
+        string raw = null, folder = LauncherConfig.Get("game_folder", "");
+        try
+        {
+            if (folder.Length > 0)
+                foreach (string name in new[] { "leonida_dispatch.json", "leonida_patrol.json" })
+                {
+                    string path = Path.Combine(folder, "scripts", ".data", name);
+                    var st = raw == null && File.Exists(path) ? StoreFile.Load(path) : null;
+                    if (st != null) raw = st.Get("language");
+                }
+        }
+        catch { }
+        string id = raw != null ? raw.Trim('"') : LauncherConfig.Get("language", "");
+        if (Array.IndexOf(LauncherLocale.Codes, id) >= 0) return id;
+        string windows = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        return windows == "zh" ? "zh-CN" : Array.IndexOf(LauncherLocale.Codes, windows) >= 0 ? windows : "en";
+    }
+
+    void Relabel()
+    {
+        var text = new Font(LauncherLocale.Font("Segoe UI"), 10f);
+        var head = new Font(LauncherLocale.Font("Segoe UI Semibold"), 9f);
+        var button = new Font(LauncherLocale.Font("Segoe UI Semibold"), 11f);
+        title.Font = Theme.Display(22f); sub.Font = later.Font = text; languageHead.Font = keyboardHead.Font = rows[0].Font = rows[1].Font = head;
+        title.Text = LauncherLocale.T("Bienvenue").ToUpper();
+        sub.Text = LauncherLocale.T("Choisissez votre langue et votre clavier, pour le lanceur et pour le jeu.");
+        languageHead.Text = LauncherLocale.T("LANGUE"); keyboardHead.Text = LauncherLocale.T("CLAVIER");
+        later.Text = LauncherLocale.T("Modifiable plus tard dans Commandes.");
+        next.Text = LauncherLocale.T("Continuer"); next.Font = button;
+        close.AccessibleName = LauncherLocale.T("Fermer");
+        rows[0].Text = LauncherLocale.T("Gyrophares : ") + "A"; rows[1].Text = LauncherLocale.T("Gyrophares : ") + "Q";
+        for (int i = 0; i < languages.Length; i++) Mark(languages[i], LauncherLocale.Codes[i] == LauncherLocale.Current, button);
+        Mark(keyboards[0], azerty, button); Mark(keyboards[1], !azerty, button);
+    }
+    static void Mark(PBtn b, bool on, Font font) { b.Kind = on ? PBtn.K.Primary : PBtn.K.Secondary; b.Font = font; b.AccessibleDescription = on ? "✓" : ""; b.Invalidate(); }
+
+    void Finish()
+    {
+        LauncherConfig.Set("language", LauncherLocale.Current);
+        LauncherConfig.Set("keyboard", azerty ? "azerty" : "qwerty");
+        LauncherConfig.Set("setup_pending", "1"); // written into the game's data at the next chance (game closed, mod there)
+        LauncherConfig.Set("setup_done", "1");
+        DialogResult = DialogResult.OK;
+        Close();
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); }
+        base.OnMouseDown(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs pe)
+    {
+        base.OnPaint(pe);
+        var g = pe.Graphics;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        if (logo != null)
+        {
+            float source = HeroH * (float)logo.Width / W;
+            g.DrawImage(logo, new Rectangle(0, 0, W, HeroH), new RectangleF(0, Math.Max(0, (logo.Height - source) * 0.6f), logo.Width, source), GraphicsUnit.Pixel);
+        }
+        using (var b = new SolidBrush(Color.FromArgb(150, Theme.Bar))) g.FillRectangle(b, W - 47, 1, 46, 34); // the cross stays readable on the picture
+        using (var b = new LinearGradientBrush(new Rectangle(0, HeroH - 25, W, 26), Color.FromArgb(0, Theme.Bg), Theme.Bg, 90f)) g.FillRectangle(b, 0, HeroH - 24, W, 25);
+        using (var pen = new Pen(Theme.Border)) g.DrawRectangle(pen, 0, 0, W - 1, Height - 1);
     }
 }
 
@@ -722,7 +913,15 @@ static class KeyboardLayout
 {
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr layout);
-    public static readonly bool Azerty = Detect();
+    // the player's choice in the first-run window, else what Windows says
+    public static bool Azerty
+    {
+        get
+        {
+            string chosen = LauncherConfig.Get("keyboard", "");
+            return chosen == "azerty" || (chosen != "qwerty" && Detect());
+        }
+    }
     static bool Detect()
     {
         try { return MapVirtualKeyEx(0x10, 1, GetKeyboardLayout(0)) == 'A'; } // scan code 0x10 to a virtual key
@@ -891,6 +1090,7 @@ class MainForm : Form
         Controls.Add(languageChoice);
         string remembered = CfgGet("game_folder", "");
         if (IsVise(remembered) || IsRunner(remembered)) folders.Text = remembered;
+        bool applied = ApplySetup(false);
         if (IsVise(Target))
         {
             var stored = StoreFile.Load(StorePath);
@@ -907,10 +1107,25 @@ class MainForm : Form
             Say(LauncherLocale.T("Bienvenue dans Leonida Dispatch par Fritix."));
             if (Target.Length == 0) StartSearch();
             else Say(LauncherLocale.T("Dossier précédent retrouvé."));
+            if (applied) Say(LauncherLocale.T("Langue et clavier enregistrés pour le jeu."));
             CheckForUpdates();
         };
         FormClosing += (s, e) => { if (installing || downloading) e.Cancel = true; };
         UpdateState();
+    }
+
+    // First-run choices into the game's data: at start when the mod is there and the game closed, else at the installation.
+    bool ApplySetup(bool create)
+    {
+        if (!LauncherConfig.Interactive || CfgGet("setup_pending", "") != "1") return false;
+        try
+        {
+            if (!IsVise(Target) || (!create && !File.Exists(StorePath)) || GameRunning(Target)) return false;
+            if (!GamePreferences.Apply(StorePath, LauncherLocale.Current, KeyboardLayout.Azerty)) return false;
+            CfgSet("setup_pending", "0");
+            return true;
+        }
+        catch { return false; } // tried again at the next start
     }
 
     void Heading(DPanel p, string title, string sub)
@@ -1037,7 +1252,14 @@ class MainForm : Form
         keyNote.Text = LauncherLocale.T("F6 ou LB + croix bas ouvre la radio. Les touches et le profil AZERTY / QWERTY se règlent aussi en jeu.");
         btnKeySave.Kind = PBtn.K.Primary; btnKeySave.Text = LauncherLocale.T("Enregistrer"); btnKeySave.Font = fBtn; btnKeySave.Glyph = "\uE74E"; btnKeySave.SetBounds(32, 570, 220, 46);
         btnKeyDef.Text = LauncherLocale.T("Réinitialiser"); btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(262, 570, 190, 46);
-        p.Controls.AddRange(new Control[] { keyNote, btnKeySave, btnKeyDef });
+        var setup = new PBtn { Text = LauncherLocale.T("Langue et clavier"), Font = fBtn, Glyph = "\uE765" };
+        setup.SetBounds(WinW - 32 - 230, 24, 230, 44);
+        setup.Click += (s, e) =>
+        {
+            if (installing || downloading) return;
+            using (var form = new SetupForm()) if (form.ShowDialog(this) == DialogResult.OK) Application.Restart();
+        };
+        p.Controls.AddRange(new Control[] { keyNote, btnKeySave, btnKeyDef, setup });
         btnKeySave.Click += (s, e) => SaveControls();
         btnKeyDef.Click += (s, e) => { foreach (var r in keyRows) r.Binding = r.Default; CheckConflicts(); foreach (var r in keyRows) r.Invalidate(); };
     }
@@ -1749,6 +1971,7 @@ class MainForm : Form
             if (!silent)
             {
                 CfgSet("game_folder", target);
+                ApplySetup(true);
                 // Existing saves keep their selected game language during updates.
                 if (LauncherLocale.Current != "fr")
                 {
@@ -2017,31 +2240,8 @@ class MainForm : Form
         catch (Exception ex) { SetNote(keyNote, LauncherLocale.T("Impossible d’enregistrer : ") + ex.Message, Theme.Red); }
     }
 
-    static string CfgGet(string key, string def)
-    {
-        try
-        {
-            string f = LauncherConfig.ReadPath;
-            if (!File.Exists(f)) return def;
-            foreach (var l in File.ReadAllLines(f))
-                if (l.StartsWith(key + "=")) return l.Substring(key.Length + 1).Trim();
-        }
-        catch { }
-        return def;
-    }
-    static void CfgSet(string key, string val)
-    {
-        try
-        {
-            string f = LauncherConfig.ReadPath;
-            var lines = new List<string>();
-            if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.Length > 0 && !l.StartsWith(key + "=")) lines.Add(l);
-            lines.Add(key + "=" + val);
-            Directory.CreateDirectory(Path.GetDirectoryName(LauncherConfig.WritePath));
-            File.WriteAllLines(LauncherConfig.WritePath, lines.ToArray());
-        }
-        catch { }
-    }
+    static string CfgGet(string key, string def) { return LauncherConfig.Get(key, def); }
+    static void CfgSet(string key, string val) { LauncherConfig.Set(key, val); }
     // LarpCity starts as a Series X unless launch.ps1 gets -SeriesS (what series-s.cmd does)
     static bool StartAsSeriesS { get { return CfgGet("series_s", "0") == "1"; } }
 
