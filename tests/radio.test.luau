@@ -34,11 +34,15 @@ local function fixture()
     V.bind_hit = function() return false end
     V.put = function(s) T.equal(type(s), "string"); pieces += #s end
     V.cap = function(size) return size end
+    V.picture = function(path, _, _, w, h)
+        T.truthy(string.find(path, "^leonida_dispatch/radio/radio[_mil]*%.png$") ~= nil and h > w)
+        pieces += 1
+    end
     V.binding_text = function(name) return name end
     V.call_allowed_on_duty = function(kind) return not state.swat or kind.id == "armed" end
     require("leonida_dispatch/radio/radio")({
         C = C, V = V, log = vise.log,
-        overlay = { draw_rect = function() end, draw_text = function(_, _, line) table.insert(overlay_lines, line) end },
+        overlay = { draw_rect = function() end, draw_image = function() end, draw_text = function(_, _, line) table.insert(overlay_lines, line) end },
         GameUI = { is_menu_open = function() return false end, menu = function() error("Unexpected native menu") end },
         available = function() return true end, context = function() return state end,
         latest_message = function() return latest end,
@@ -313,4 +317,23 @@ T.test("radio: raccourci direct Y reserve aux personnes proches a pied", functio
     T.equal(#actions, 3)
     V.talk_open = true
     T.equal(V.radio_quick_talk("player", stopped, nil, nil), false)
+end)
+
+T.test("radio: dessinee par le jeu quand le calque de VISE ne s'affiche pas", function()
+    local V, _, _, _, _, _, counts = fixture()
+    T.truthy(V.open_radio())
+    local p = V.panel
+    local function frame(overlay: boolean): boolean -- une image : vrai si le jeu a dessine la radio
+        p.step(p, 0.1)
+        local before = counts()
+        p.paint(p, true)
+        if overlay then V.radio_draw_panel(1920, 1080) end
+        return counts() > before
+    end
+    for _ = 1, 10 do T.equal(frame(true), false) end -- le calque marche : lui seul dessine
+    for _ = 1, 3 do T.equal(frame(false), false) end
+    for _ = 1, 2 do frame(false) end
+    T.equal(frame(false), true) -- plus personne ne dessinait : le joueur semblait fige
+    frame(true)
+    T.equal(frame(true), false) -- le calque revient
 end)

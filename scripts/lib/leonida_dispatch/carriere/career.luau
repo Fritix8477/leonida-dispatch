@@ -158,13 +158,19 @@ return function(M: any)
             return
         end
         local filed, dropped, missing = {}, {}, {}
+        local tr = if V.locale ~= nil then V.locale.text else function(text) return text end -- a joined list cannot be looked up
+        local german = V.locale ~= nil and V.locale.current() == "de" -- its nouns keep their capital
+        local function charge(text: string): string
+            return if german then tr(text) else string.lower(tr(text))
+        end
         for _, c in case.charges do
             if c.proven then
-                table.insert(filed, c.text)
+                table.insert(filed, charge(c.text))
             else
-                table.insert(dropped, c.text)
-                if c.how ~= nil and not table.find(missing, c.how) then
-                    table.insert(missing, c.how)
+                table.insert(dropped, charge(c.text))
+                local how = if c.how ~= nil then tr(c.how) else nil
+                if how ~= nil and not table.find(missing, how) then
+                    table.insert(missing, how)
                 end
             end
         end
@@ -174,19 +180,19 @@ return function(M: any)
             sh.mistakes += 1
             add_xp(-40, "plainte contre " .. case.name .. " dismissed")
             hint("COUR", string.format("Affaire contre %s rejetee : aucune preuve. Vous n'avez jamais fait de %s.",
-                case.name, table.concat(missing, " or ")), 9)
+                case.name, table.concat(missing, tr(" ou "))), 9)
             V.change_rep(C.REP.case_dismissed, "affaire rejetee")
         elseif #dropped > 0 then
             sh.cases_ok += 1
             hint("COUR", string.format("%s charge de %s. Abandonne faute de preuves : %s (pas de %s).",
-                case.name, string.lower(table.concat(filed, ", ")), string.lower(table.concat(dropped, ", ")),
+                case.name, table.concat(filed, ", "), table.concat(dropped, ", "),
                 table.concat(missing, ", ")), 9)
             V.change_rep(C.REP.case_part, "cas en partie prouve")
         else
             sh.cases_ok += 1
             add_xp(20, "des arguments solides contre " .. case.name)
             hint("COUR", string.format("%s charge de %s. Chaque accusation est etayee par des preuves.",
-                case.name, string.lower(table.concat(filed, ", "))), 8)
+                case.name, table.concat(filed, ", ")), 8)
             V.change_rep(C.REP.case_solid, "boitier solide")
         end
         log(string.format("court: %s filed %d, dropped %d", case.name, #filed, #dropped))

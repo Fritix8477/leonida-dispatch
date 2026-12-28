@@ -31,6 +31,10 @@ if type(saved) ~= "string" or not load_language(saved) then load_language("fr") 
 
 function L.current(): string return active end
 
+-- VISE's overlay font stops at Latin-1. These languages need the glyph images or the game's own renderer.
+local IMAGES = { ["zh-CN"] = true, ru = true, uk = true, tr = true }
+function L.needs_images(): boolean return IMAGES[active] == true end
+
 function L.select(id: string): boolean
     if not load_language(id) then return false end
     vise.storage.set("language", id)
@@ -42,11 +46,16 @@ local upper_accents = {
     ["ë"] = "Ë", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["ö"] = "Ö", ["ù"] = "Ù",
     ["û"] = "Û", ["ü"] = "Ü", ["ç"] = "Ç", ["œ"] = "Œ", ["á"] = "Á", ["í"] = "Í",
     ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ß"] = "SS",
+    ["ı"] = "I", ["ğ"] = "Ğ", ["ş"] = "Ş",
+    ["а"] = "А", ["б"] = "Б", ["в"] = "В", ["г"] = "Г", ["ґ"] = "Ґ", ["д"] = "Д", ["е"] = "Е", ["ё"] = "Ё",
+    ["є"] = "Є", ["ж"] = "Ж", ["з"] = "З", ["и"] = "И", ["і"] = "І", ["ї"] = "Ї", ["й"] = "Й", ["к"] = "К",
+    ["л"] = "Л", ["м"] = "М", ["н"] = "Н", ["о"] = "О", ["п"] = "П", ["р"] = "Р", ["с"] = "С", ["т"] = "Т",
+    ["у"] = "У", ["ф"] = "Ф", ["х"] = "Х", ["ц"] = "Ц", ["ч"] = "Ч", ["ш"] = "Ш", ["щ"] = "Щ", ["ъ"] = "Ъ",
+    ["ы"] = "Ы", ["ь"] = "Ь", ["э"] = "Э", ["ю"] = "Ю", ["я"] = "Я",
 }
 local function upper(text: string): string
-    local out = string.upper(text)
-    for lower, capital in upper_accents do out = string.gsub(out, lower, capital) end
-    return out
+    if active == "tr" then text = string.gsub(text, "i", "İ") end
+    return (string.gsub(string.upper(text), "[\195-\210][\128-\191]", upper_accents))
 end
 
 local function exact(text: string): string?
@@ -57,6 +66,8 @@ local function exact(text: string): string?
     return value
 end
 
+-- a message is built from pieces inside pieces ("-50 XP · -$50 : <reason>, <detail>")
+local DEEP = 5
 local translate: (string, number) -> string
 
 local function match_templates(text: string, rules: any, depth: number): string?
@@ -69,7 +80,7 @@ local function match_templates(text: string, rules: any, depth: number): string?
                     local value = captures[tonumber(index)] or ""
                     -- The capture may itself contain a mission title or a status; keep
                     -- actual names, plate numbers and other unknown data verbatim.
-                    return if depth < 2 then translate(value, depth + 1) else value
+                    return if depth < DEEP then translate(value, depth + 1) else value
                 end))
             end
         end
@@ -77,15 +88,38 @@ local function match_templates(text: string, rules: any, depth: number): string?
     return nil
 end
 
-translate = function(text: string, depth: number): string
-    if text == "" then return text end
+-- One catalog entry for the whole text, or nil. Joined messages lose the space or the full stop of their entry
+-- (" Aucun antecedent." after "Permis : VALIDE."), so those are tried as well.
+local function whole(text: string, depth: number): string?
     local value = exact(text)
-    if value ~= nil then return value end
-    value = match_templates(text, catalog.prefixes[string.sub(text, 1, 1)], depth)
+        or match_templates(text, catalog.prefixes[string.sub(text, 1, 1)], depth)
         or match_templates(text, catalog.suffixes[string.sub(text, -1)], depth)
         or match_templates(text, catalog.other, depth)
     if value ~= nil then return value end
-    if depth < 2 then
+    local stop = string.sub(text, -1)
+    if stop == "." and #text > 1 then
+        value = exact(string.sub(text, 1, -2))
+        if value ~= nil then return value .. "." end
+    end
+    value = exact(" " .. text)
+    if value == nil and string.find(stop, "[.!?]") == nil then
+        value = exact(text .. ".") or exact(" " .. text .. ".")
+        if value ~= nil then value = string.gsub(string.gsub(value, "%.$", ""), "。$", "") end
+    end
+    return if value ~= nil then (string.gsub(value, "^ ", "")) else nil
+end
+
+translate = function(text: string, depth: number): string
+    if text == "" then return text end
+    local value = whole(text, depth)
+    if value ~= nil then return value end
+    if depth < DEEP then
+        -- spaces or brackets around a known text
+        local open, inner, close = string.match(text, "^([%s(]*)(.-)([%s)]*)$")
+        if inner ~= "" and inner ~= text
+            and (string.find(open, "(", 1, true) ~= nil) == (string.find(close, ")", 1, true) ~= nil) then
+            return open .. translate(inner, depth + 1) .. close
+        end
         -- Some dialogue replies add a visible attitude or a second sentence.
         for _, piece in catalog.fragments do
             local source, target = piece[1], piece[2]
@@ -104,27 +138,42 @@ translate = function(text: string, depth: number): string
         return translate(string.sub(text, 1, gap - 1), depth) .. string.sub(text, gap, resume)
             .. translate(string.sub(text, resume + 1), depth)
     end
-    if depth < 2 then
-        local parts, last, changed = {}, 1, false
+    if depth < DEEP then
+        local parts, spaces, last = {}, {}, 1
         for ending in string.gmatch(text, "[.!?]%s+()") do
-            local part = string.sub(text, last, ending - 1)
-            local sentence, space = string.match(part, "^(.-)(%s+)$")
-            if sentence ~= nil then
-                local result = translate(sentence, depth + 1)
-                table.insert(parts, result .. space)
-                changed = changed or result ~= sentence
-            end
+            local sentence, space = string.match(string.sub(text, last, ending - 1), "^(.-)(%s+)$")
+            table.insert(parts, sentence)
+            table.insert(spaces, space)
             last = ending
         end
-        if last > 1 then
-            local rest = string.sub(text, last)
-            local result = translate(rest, depth + 1)
-            table.insert(parts, result)
-            if changed or result ~= rest then return table.concat(parts) end
+        table.insert(parts, string.sub(text, last))
+        table.insert(spaces, "")
+        -- "Kayla: Je le tiens ! Il est a pied.": the name stays, the words are translated
+        local who, colon = string.match(parts[1], "^([^:.!?]+)(%s?:%s)")
+        if who ~= nil and (#parts == 1 or whole(parts[1], depth + 1) == nil) then
+            return translate(who, depth + 1) .. colon .. translate(string.sub(text, #who + #colon + 1), depth + 1)
         end
-        -- "Kayla: Je le tiens !": the name stays, the words are translated
-        local who, colon, words = string.match(text, "^([^:]+)(%s?:%s)(.+)$")
-        if who ~= nil then return translate(who, depth + 1) .. colon .. translate(words, depth + 1) end
+        if #parts > 1 then
+            -- an entry may hold several sentences: the longest known run first, then sentence by sentence
+            local out, i = {}, 1
+            while i <= #parts do
+                local result, to = nil, i
+                for j = math.min(#parts, i + 3), i + 1, -1 do
+                    if j - i + 1 < #parts then
+                        local run = parts[i]
+                        for k = i + 1, j do run ..= spaces[k - 1] .. parts[k] end
+                        result = whole(run, depth + 1)
+                        if result ~= nil then
+                            to = j
+                            break
+                        end
+                    end
+                end
+                table.insert(out, (result or translate(parts[i], depth + 1)) .. spaces[to])
+                i = to + 1
+            end
+            return table.concat(out)
+        end
     end
     return text
 end
@@ -277,9 +326,9 @@ L.overlay.draw_rect = vise.ui.draw_rect
 function L.overlay.draw_text(x, y, text, r, g, b, a)
     local translated = L.text(text)
     -- Latin-1 text is supported by the normal overlay font, which submits one
-    -- text run. Reserve glyph images for Chinese; the native atlas still
-    -- renders accented Latin correctly inside the game's UI.
-    if active == "zh-CN" and extended(translated) then
+    -- text run. Reserve glyph images for the other alphabets; the native atlas
+    -- still renders accented Latin correctly inside the game's UI.
+    if IMAGES[active] and extended(translated) then
         local custom = native_font()
         if custom then
             custom.overlay(translated, x, y, r, g, b, a)

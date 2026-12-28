@@ -143,7 +143,15 @@ return function(M: any)
     function V.bind_hit(name: string): boolean
         local b = V.binds[name]
         if b == nil or not vise.input.just_pressed(b.key) then return false end
-        if b.alt ~= vise.input.is_down("ALT") or b.ctrl ~= vise.input.is_down("CTRL") then return false end
+        -- on AZERTY the right Alt is AltGr: Windows reports Ctrl with it. Ctrl+Alt+key keeps it unless Alt+key is taken too
+        local ctrl = vise.input.is_down("CTRL")
+        if ctrl and vise.input.is_down("RALT") then
+            ctrl = b.ctrl
+            for _, o in V.binds do
+                if b.ctrl and o.key == b.key and o.alt and not o.ctrl and o.shift == b.shift then return false end
+            end
+        end
+        if b.alt ~= vise.input.is_down("ALT") or b.ctrl ~= ctrl then return false end
         local shift = vise.input.is_down("SHIFT") or M.now_s() - (V.shift_t or -10) < 0.3
         return b.shift == shift
     end

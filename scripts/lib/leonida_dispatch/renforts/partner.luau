@@ -320,6 +320,21 @@ return function(M: any)
         V.calmed = {}
     end
 
+    -- Off duty too (2026-12-12): the officers around the station reacted to the player getting into a police car (it looks
+    -- like a carjack to the game) and attacked. Calm them as on duty, but only there: done everywhere, no officer in the
+    -- city ever reacted to the player off duty.
+    function V.calm_off_duty(me: string, dt: number)
+        if not V.station_area then
+            if next(V.calmed) ~= nil then V.release_calm() end
+            return
+        end
+        V.calm_timer = (V.calm_timer or 0) - dt
+        if V.calm_timer <= 0 then
+            V.calm_timer = 1.5
+            V.calm_cops(me)
+        end
+    end
+
     function V.forget_cop_near()
         for _, pr in V.cop_prompts do
             remove_prompt(pr)

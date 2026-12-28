@@ -169,10 +169,11 @@ return function(M: any)
             return false
         end
         local planned = kind.shootout[1] + kind.shootout[2]
+        local most = if V.light_mode then math.min(planned, 4) else planned
         local allies = if kind.officerdown or kind.scene_support ~= nil then 2 elseif M.rand() < 0.30 then 1 else 0
         local spots = find_spots(me, place, street)
         allies = math.min(allies, math.max(0, #spots - 1))
-        local count = math.min(planned, #spots - allies)
+        local count = math.min(most, #spots - allies)
         if count <= 0 then
             log("shootout: no usable ground near " .. tostring(place.name))
             return false

@@ -52,6 +52,7 @@ local function game(w: any): any
     V.car_first = function() return false end
     V.place_blip = function(id, _, _, make) return id or make() end
     V.own_ui_ready, V.leave_station_protection, V.join_police = function() return true end, function() end, function(_, on) w.joined = on end
+    V.police_sees = function() w.seen = true end
     V.keep_duty_protection, V.reset_duty_protection = function() end, function() end
     V.wear_uniform, V.take_off_uniform = function() w.uniform = true end, function() w.uniform = false end
     V.radio_active = function() return w.radio == true end

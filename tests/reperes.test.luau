@@ -100,3 +100,18 @@ T.test("reperes: un repere efface par une sauvegarde chargee revient", function(
     T.equal(w.made, 2)
     T.equal(count(w.live), 1)
 end)
+
+T.test("reperes: hors service, le poste le plus proche reste indique", function()
+    local V: any = {}
+    require("leonida_dispatch/affichage/reperes")({ C = {}, V = V, log = function() end, clock = function() return 1 end,
+        pos = function() return 0, 0, 0 end, call = function() return true, 1 end })
+    V.read_places("me", false, 0.02)
+    local far, further = { x = 3000, y = 0 }, { x = 5000, y = 0 }
+    V.place_pin = V.nearest_place({ further, far })
+    T.equal(V.place_pin, far)
+    local function make() return 7 end
+    T.equal(V.place_blip(nil, far, false, make, function() end), 7)
+    T.equal(V.place_blip(nil, further, false, make, function() end), nil)
+    V.place_pin = nil -- en service
+    T.equal(V.place_blip(7, far, false, make, function() end), nil)
+end)

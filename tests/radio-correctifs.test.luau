@@ -64,7 +64,7 @@ T.test("service: station restriction is cleared off duty and restored on departu
     require("leonida_dispatch/carriere/uniform")({C=C,V=V,log=function()end,
         call=function(name,sig,...)
             table.insert(calls,{name,sig,...})
-            return true, if name == "PLAYER::GET_MAX_WANTED_LEVEL" then 5 else true
+            return true, if name == "PLAYER::GET_MAX_WANTED_LEVEL" then 5 else string.find(name, "^PED::IS_PED_") == nil
         end, hint=function()end, vehicle_of=function()end, is_dead=function()return false end, on_duty=function()return false end})
     V.keep_station_area("player",true,false,0)
     T.equal(V.station_cap,5)

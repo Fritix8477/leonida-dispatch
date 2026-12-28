@@ -53,6 +53,18 @@ T.test("shootout: preparation starts at a safe distance before the player arrive
     T.equal((p.x - 95)^2 + p.y^2 > 22^2, true)
 end)
 
+T.test("shootout: le mode petit PC limite la scene a quatre suspects", function()
+    local count = {}
+    for _, light in { false, true } do
+        local V = fixture()
+        V.light_mode = light
+        V.begin_shootout("player", { id = "test", shootout = { 4, 3 } }, { x = 0, y = 0, z = 0 })
+        table.insert(count, V.shootout.goal - V.shootout.allies)
+    end
+    T.truthy(count[1] > 4, "scene normale inchangee")
+    T.equal(count[2], 4)
+end)
+
 T.test("shootout: a confirmed hostile is marked and its blip disappears when neutralized",function()
     local V,_,dead,positions,_,_,removed=fixture()
     positions.player={55,0,0}

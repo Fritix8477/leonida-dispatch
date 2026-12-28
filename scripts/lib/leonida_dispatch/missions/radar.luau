@@ -195,7 +195,7 @@ return function(M: any)
             return
         end
         if e == nil then
-            if busy() then
+            if V.light_mode or busy() then
                 return
             end
             V.ev_timer -= dt

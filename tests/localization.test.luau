@@ -1,6 +1,6 @@
 local T = require("vise_test")
 
-T.test("localization: five languages, dynamic values, Chinese glyphs and persistence", function()
+T.test("localization: every language, dynamic values, glyphs and persistence", function()
     local L = require("leonida_dispatch/langues/locale")
     T.truthy(L.select("en"))
     T.equal(L.text("Vehicule vole"), "Stolen vehicle")
@@ -24,7 +24,16 @@ T.test("localization: five languages, dynamic values, Chinese glyphs and persist
     local glyphs = require("leonida_dispatch/langues/locale_glyphs").glyphs
     for _, ch in L.characters(L.text("Vehicule vole")) do T.truthy(glyphs[ch[2]] ~= nil) end
     T.equal(L.text("Nolan 123"), "Nolan 123")
+    T.equal(L.needs_images(), true)
+    for id, wanted in { ru = "Принять вызов", uk = "Прийняти виклик", tr = "Bir çağrı kabul et" } do
+        T.truthy(L.select(id))
+        T.equal(L.needs_images(), true)
+        local text = L.text("Accepter un appel")
+        T.equal(text, wanted)
+        for _, ch in L.characters(text .. L.text("PRISE DE SERVICE")) do T.truthy(glyphs[ch[2]] ~= nil, id) end
+    end
     T.truthy(L.select("fr"))
+    T.equal(L.needs_images(), false)
     T.equal(L.text("Vehicule vole"), "Véhicule volé")
     T.equal(vise.storage.get("language"), "fr")
     T.equal(L.select("unknown"), false)
@@ -53,6 +62,16 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
     pad("DPAD_DOWN") -- Spanish
     pad("A")
     T.wait(1500)
+    T.equal(T.storage_read("leonida_dispatch").language, "es")
+    pad("B")
+    pad("DPAD_DOWN")
+    pad("DPAD_DOWN") -- voice language
+    pad("A")
+    pad("DPAD_DOWN")
+    pad("DPAD_DOWN") -- "same as the texts", French, English
+    pad("A")
+    T.wait(12000)
+    T.equal(T.storage_read("leonida_dispatch").voice_language, "en")
     T.equal(T.storage_read("leonida_dispatch").language, "es")
     pad("B")
     pad("B")
@@ -114,6 +133,21 @@ T.test("localization: texts that stayed in French in every other language", func
     T.truthy(string.find(line, "Non, officier", 1, true) == nil)
     for _, source in { "le nord-ouest", "l'est", "Hors garage", "Aviateur", "opioids" } do
         T.truthy(L.text(source) ~= source, source)
+    end
+    L.select("fr")
+end)
+
+T.test("localization: a message made of several texts is translated whole", function()
+    local L = require("leonida_dispatch/langues/locale")
+    for _, item in L.languages do
+        if item.id ~= "fr" then
+            T.truthy(L.select(item.id))
+            local text = L.text("-50 XP · -$50 : arrestation injustifiee, Alice Nolan n'avait rien fait pour le justifier")
+            T.truthy(string.find(text, "Alice Nolan", 1, true) ~= nil, item.id)
+            T.truthy(string.find(text, "50", 1, true) ~= nil, item.id)
+            T.truthy(string.find(text, "injustifi", 1, true) == nil or item.id == "es", item.id)
+            T.truthy(string.find(text, "n'avait", 1, true) == nil, item.id)
+        end
     end
     L.select("fr")
 end)

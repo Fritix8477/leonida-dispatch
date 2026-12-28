@@ -7,6 +7,55 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.42
+
+### Installation
+
+- LARP MORE BETTER : le launcher trouve le bon dossier (`bin` jusqu'à la 0.8, racine depuis la 0.9). La carrière suit lors du passage à la 0.9.
+- VISE : téléchargement plus sûr, avec une copie de secours dans le launcher (VISE 1.2.0).
+- Dossier refusé : le launcher explique quoi choisir. Un `.exe`, un dossier `bin` ou un dossier un cran trop haut sont acceptés.
+- Le launcher signale un VISE remplacé par ViceHook, désactivé, ou dont un fichier a été retiré.
+- ViceHook : F4 ouvrait ViceMenu et le menu VISE ensemble, et le menu VISE bloque les déplacements. Quand ViceMenu est présent, l'installation retire ce blocage (`lock_game_input` dans `vise.ini`).
+
+### Launcher
+
+- Nouvelle apparence dans le style d'origine : onglets et boutons inclinés, cartes à coin coupé, bannière entière et couleurs du gyrophare.
+- Une barre fixe en bas de chaque page : lancer le jeu, état du mod, dernière activité, langues.
+- Un point orange signale une mise à jour.
+
+### Radio
+
+- Nouvelle radio portative en 3D : antenne, molettes, boutons et badge LD. Version vert olive en service militaire.
+- Placée en bas à droite, avec un repère de position dans les longues pages.
+
+### Performances
+
+- Menus et radio : la fenêtre de dessin ne couvre plus tout l'écran. En 4K, elle occupe 16 Mo de mémoire vidéo au lieu de 66.
+- Changement de tenue : la lecture des vêtements ne bloque plus le jeu.
+- Lettres accentuées : une petite image suffit, les caractères chinois sont chargés à part.
+- Le menu F4 lit son fichier moins souvent.
+- Nouveau « Mode petit PC », dans Radio > Paramètres ou dans le launcher : quatre suspects par fusillade, trois renforts et aucun incident de circulation aléatoire. Il est désactivé par défaut.
+- `vise.log` nomme la partie du mod responsable d'un ralentissement.
+
+### Langues
+
+- Trois nouvelles langues : russe, ukrainien et turc, dans le jeu et dans le launcher. Les voix de la radio y sont en anglais par défaut.
+- Langue des voix séparée de celle des textes, par exemple des textes russes avec des voix françaises. Réglage dans le launcher, dans Radio > Paramètres > Langue des voix ou dans le menu F4.
+- Le launcher demande la langue des textes, celle des voix et le clavier au premier lancement, puis après chaque mise à jour.
+- Textes restés en français dans les autres langues : les messages composés de plusieurs phrases, les listes d'accusations du tribunal et les sanctions sont maintenant traduits.
+- « Priorité de passage » était traduit par « refus de priorité » dans les réglages de la radio.
+
+### En jeu
+
+- Fin de service : la police redevient normale partout, pour tous les personnages.
+- Hors service près d'un commissariat : la police répond dès que vous tirez ou frappez. Avant, aucune étoile n'arrivait à moins de 110 m.
+- Radar : il disparaît à la fin du service, au lieu de rester figé à l'écran.
+- RB + croix droite (transport) ne répond plus sans détenu : ces touches ouvrent aussi ViceMenu.
+- Radio : si son calque ne s'affiche pas, le jeu la dessine lui-même.
+- Écrans de chargement : l'interface du mod s'arrête, puis revient.
+- Prise de service : Alt + P n'ouvre plus la pause du jeu, et AltGr est accepté.
+- Hors service, le poste le plus proche reste indiqué sur la carte.
+
 ## FR 1.1.12-fr.3.41
 
 - Nouvelle bannière « Police, SWAT, Military » dans le launcher, sur le site, dans le README et dans l'aperçu de partage.

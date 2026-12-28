@@ -4,7 +4,7 @@ return function(M: any)
     local C, V = M.C, M.V
     local UI = function() return V.UI end
     local palette = {
-        body = { 17, 23, 31, 0.98 }, rim = { 43, 55, 68, 1 },
+        left = { 47, 124, 255, 1 }, right = { 232, 52, 62, 1 }, rim = { 43, 55, 68, 1 },
         screen = { 12, 27, 38, 1 }, header = { 23, 44, 58, 1 },
         row = { 27, 42, 54, 1 }, focus = { 38, 109, 144, 1 },
         white = { 244, 249, 253, 1 }, muted = { 162, 187, 200, 1 },
@@ -13,7 +13,7 @@ return function(M: any)
     }
     local police = palette
     local military = { -- olive case, amber focus
-        body = { 24, 28, 18, 0.98 }, rim = { 66, 74, 46, 1 }, screen = { 17, 24, 13, 1 }, header = { 40, 50, 28, 1 },
+        left = { 122, 142, 58, 1 }, right = { 255, 190, 84, 1 }, rim = { 66, 74, 46, 1 }, screen = { 17, 24, 13, 1 }, header = { 40, 50, 28, 1 },
         row = { 35, 44, 25, 1 }, focus = { 110, 128, 48, 1 }, white = { 248, 250, 240, 1 }, muted = { 188, 198, 160, 1 },
         dim = { 128, 138, 104, 1 }, cyan = { 255, 190, 84, 1 }, green = { 172, 214, 98, 1 }, amber = { 255, 190, 84, 1 },
     }
@@ -21,9 +21,9 @@ return function(M: any)
         central = "CENTRAL ET MISSIONS", citizen = "INTERACTION CITOYEN",
         support = "RENFORTS ET SECOURS", duty = "SERVICE ET EQUIPEMENT",
         vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER",
-        missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", transmissions = "TRANSMISSIONS RADIO",
+        missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", voices = "LANGUE DES VOIX", transmissions = "TRANSMISSIONS RADIO",
     }
-    local parents = { languages = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
+    local parents = { languages = "settings", voices = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
     for id, title in V.central_titles or {} do categories[id] = title end
     for id, title in V.mil_titles or {} do categories[id] = title end
     for id, parent in V.central_parents or {} do parents[id] = parent end
@@ -150,6 +150,7 @@ return function(M: any)
             return {
                 row("Raccourcis clavier", "page", "Modifier les touches directement en jeu.", true, "bindings"),
                 row("Langue", "page", "Choisir la langue du mod.", true, "languages"),
+                row("Langue des voix", "page", "Choisir la langue des voix.", true, "voices"),
                 row("Clavier AZERTY", "preset", "Gyrophares A, mode lumineux Shift+A.", true, "azerty"),
                 row("Clavier QWERTY", "preset", "Gyrophares Q, mode lumineux Shift+Q.", true, "qwerty"),
                 row("Appels automatiques", "toggle", "Activer les appels du central.", true, "callouts", if s.callouts then "ON" else "OFF"),
@@ -161,6 +162,7 @@ return function(M: any)
                 row("Generer les suspects", "toggle", "Creer des suspects pour les interventions.", true, "suspects", if C.SUSPECT_OWN then "ON" else "OFF"),
                 row("Icones des commissariats", "toggle", "Afficher les reperes des postes.", true, "icons", if s.icons then "ON" else "OFF"),
                 row("Filtrer les animaux", "toggle", "Empecher leur nouvelle apparition en service.", true, "animals", if V.animal_filter then "ON" else "OFF"),
+                row("Mode petit PC", "toggle", "Moins de suspects et de renforts, jeu plus fluide.", true, "light", if V.light_mode then "ON" else "OFF"),
                 row("Diagnostic performances", "toggle", "Activer le journal facultatif au prochain lancement.", true, "performance", if s.performance then "ON" else "OFF"),
                 row("Aide et commandes", "help", "Consulter toutes les commandes du mod.", true),
             }
@@ -171,6 +173,14 @@ return function(M: any)
                     table.insert(list, row(language.name, "language", "Choisissez votre langue.", true, language.id,
                         if V.locale.current() == language.id then "ON" else nil))
                 end
+            end
+            return list
+        elseif category == "voices" then
+            local on = V.voice_language
+            local list = { row("Comme les textes", "voice_language", "Choisir la langue des voix.", true, "auto", if on == "auto" then "ON" else nil) }
+            for _, language in V.voice_languages or {} do
+                table.insert(list, row(language.name, "voice_language", "Choisir la langue des voix.", true, language.id,
+                    if on == language.id then "ON" else nil))
             end
             return list
         elseif category == "bindings" then
@@ -242,6 +252,7 @@ return function(M: any)
 
     local function press(p: any, dt: number): boolean
         p.t += dt
+        p.unseen = (p.unseen or 0) + dt
         if p.invalid or p.closing then return false end
         local I = UI().input
         if p.waiting then return true end
@@ -352,10 +363,10 @@ return function(M: any)
         local chosen = p.rows[p.sel]
         local detail = p.notice or (if chosen ~= nil then chosen.description else "Aucune action disponible.")
         if p.capture then detail = "Appuyez sur une nouvelle touche. Echap pour annuler." end
-        local detail_lines = if V.locale ~= nil then V.locale.wrap(translated(detail), 36) else { translated(detail) }
+        local detail_lines = if V.locale ~= nil then V.locale.wrap(translated(detail), 42) else { translated(detail) }
         p.display = {
             rows = p.rows, sel = p.sel, notice = p.notice, language = language, capture = p.capture, offer = p.state.offer,
-            entries = visible, detail = detail_lines,
+            entries = visible, first = first, detail = detail_lines,
             title = short(translated(p.title or categories[p.category] or "RADIO DE SERVICE"), 33),
             status = translated(if p.state.mil then "SERVICE MILITAIRE" elseif p.state.duty then (if p.state.swat then "NOOSE / SWAT" else "EN SERVICE") else "HORS SERVICE"),
             page = string.format("%02d / %02d", p.sel, count),
@@ -363,61 +374,82 @@ return function(M: any)
         return p.display
     end
 
-    local function render(p: any, box: any, text: any, native: boolean)
+    -- The hand-held radio is one picture (tools/build-radio.py); only what is on its screen is drawn here.
+    -- W, H = the picture; SX, SY = the top left corner of its screen (362 x 520).
+    local W, H, SX, SY = 500, 920, 69, 288
+    local function render(p: any, box: any, text: any, image: any, native: boolean)
         local data = layout(p)
-        palette = if p.state.mil then military else police
-        box(0, 0, 364, 506, palette.body)
-        box(6, 6, 352, 494, palette.rim)
-        box(11, 11, 342, 484, palette.body)
-        box(26, -24, 16, 29, palette.rim)
-        box(304, -12, 30, 17, palette.rim)
-        text("LEONIDA DISPATCH", 23, 24, 17, palette.white)
-        text(if p.state.mil then "FAUCON" else "FRITIX", 275, 24, 13, palette.muted)
-        box(19, 53, 326, 350, palette.screen)
-        text(data.status, 29, 65, 14, if p.state.duty or p.state.mil then palette.green else palette.dim)
-        if p.state.offer then text(translated("APPEL"), 271, 65, 14, palette.amber) end
-        text(data.title, 29, 89, 17, palette.white, 305)
-        box(29, 114, 306, 1, palette.rim)
+        local mil = p.state.mil
+        palette = if mil then military else police
+        image(if mil then "leonida_dispatch/radio/radio_mil.png" else "leonida_dispatch/radio/radio.png", 0, 0, W, H)
+        local function fill(x, y, w, h, color) box(SX + x, SY + y, w, h, color) end
+        local function put(value, x, y, size, color, max) text(value, SX + x, SY + y, size, color, max) end
+        fill(5, 5, 352, 508, palette.screen)
+        fill(5, 5, 352, 36, palette.header)
+        fill(5, 41, 176, 3, palette.left)
+        fill(181, 41, 176, 3, palette.right)
+        put("LEONIDA DISPATCH", 18, 16, 16, palette.white)
+        put(if mil then "FAUCON" else "FRITIX", 284, 18, 12, palette.muted, 62)
+        local on = if p.state.duty or mil then palette.green else palette.dim
+        fill(18, 57, 8, 8, on)
+        put(data.status, 33, 55, 13, on, if p.state.offer then 220 else 300)
+        if p.state.offer then
+            fill(270, 51, 74, 20, palette.amber)
+            put(translated("APPEL"), 278, 55, 13, palette.screen, 60)
+        end
+        put(data.title, 18, 82, 18, palette.white, 250)
+        put(data.page, 290, 85, 12, palette.muted, 54)
         for i, item in data.entries do
-            local ry = 124 + (i - 1) * 40
-            box(29, ry, 306, 35, if item.selected then palette.focus else palette.row)
-            if item.selected then box(29, ry + 4, 3, 27, palette.cyan) end
-            text(item.label, 38, ry + 10, 15, if item.enabled then palette.white else palette.dim, if item.badge ~= "" then 224 else 290)
-            if item.badge ~= "" then text(item.badge, 272, ry + 11, 12, palette.muted, 61) end
+            local ry = 110 + (i - 1) * 50
+            fill(18, ry, 326, 45, if item.selected then palette.focus else palette.row)
+            if item.selected then fill(18, ry, 4, 45, palette.cyan) end
+            put(item.label, 32, ry + 15, 15, if item.enabled then palette.white else palette.dim, if item.badge ~= "" then 232 else 302)
+            if item.badge ~= "" then
+                put(item.badge, if item.badge == ">" then 326 else 276, ry + 16, 12, if item.selected then palette.white else palette.muted, 60)
+            end
         end
-        text(data.page, 270, 327, 12, palette.muted, 63)
-        box(29, 347, 306, 1, palette.rim)
-        for i = 1, math.min(#data.detail, if native then 1 else 2) do
-            text(data.detail[i], 32, 357 + (i - 1) * 18, 12, if p.notice ~= nil then palette.amber else palette.muted, 298)
+        local count = #p.rows
+        if count > 5 then -- where you are in a long page
+            fill(349, 110, 3, 245, palette.row)
+            fill(349, 110 + 245 * (data.first - 1) / count, 3, 245 * 5 / count, palette.cyan)
         end
-        box(19, 418, 155, 40, palette.row)
-        box(190, 418, 155, 40, palette.row)
-        text(translated(if V.pad then "B  RETOUR" else "ECHAP / RETOUR"), 29, 431, 14, palette.muted, 136)
-        text(translated(if V.pad then "A  VALIDER" else "ENTREE  VALIDER"), 200, 431, 14, palette.white, 136)
-        for i = 1, 3 do box(111, 474 + (i - 1) * 6, 142, 3, palette.rim) end
+        fill(18, 366, 326, 1, palette.rim)
+        for i = 1, math.min(#data.detail, if native then 1 else 3) do
+            put(data.detail[i], 20, 378 + (i - 1) * 20, 13, if p.notice ~= nil then palette.amber else palette.muted, 322)
+        end
+        fill(18, 456, 158, 44, palette.row)
+        fill(186, 456, 158, 44, palette.row)
+        put(translated(if V.pad then "B  RETOUR" else "ECHAP / RETOUR"), 28, 471, 14, palette.muted, 138)
+        put(translated(if V.pad then "A  VALIDER" else "ENTREE  VALIDER"), 196, 471, 14, palette.white, 138)
     end
 
     local function native_radio(): boolean
-        -- The game's text atlas is required for the Chinese language. Other
-        -- languages use VISE's inexpensive Latin text overlay.
-        return V.locale ~= nil and V.locale.current() == "zh-CN"
+        -- The game's text atlas is required for the alphabets VISE's
+        -- inexpensive Latin text overlay does not have.
+        return V.locale ~= nil and V.locale.needs_images()
     end
 
     local function paint_radio(p: any, detailed: boolean)
         local d = UI().draw
         do
-            local scale = math.min(d.height() / 1080, d.width() / 900, 1)
-            local x, y = d.width() - 364 * scale - 24 * scale, math.max(36, (d.height() - 506 * scale) / 2 - 35 * scale)
+            local scale = 0.8 * math.min(d.height() / 1080, d.width() / 900, 1) -- 736 px high out of 1080
+            local x, y = d.width() - (W + 14) * scale, d.height() - (H + 20) * scale
             local function box(rx, ry, rw, rh, color) d.rect(x + rx * scale, y + ry * scale, rw * scale, rh * scale, color) end
             local function text(value, rx, ry, size, color, max_width)
                 if d.count == nil or d.count() < 334 then
-                    V.put(value, x + rx * scale, y + ry * scale, size * scale, "condensed", color, nil, if max_width then max_width * scale else nil)
+                    V.put(value, x + rx * scale, y + ry * scale, size * scale * 1.13, "condensed", color, nil, if max_width then max_width * scale else nil)
                 end
             end
-            render(p, box, text, not detailed)
+            local function image(path, rx, ry, rw, rh)
+                V.picture(path, x + rx * scale, y + ry * scale, rw * scale, rh * scale, { 255, 255, 255, 1 })
+            end
+            render(p, box, text, image, not detailed)
         end
     end
 
+    -- VISE's overlay does not run in every setup (frame generation, some runners). With a controller the open radio takes
+    -- the stick and the buttons from the game, so an invisible one looks like a frozen character: the game draws it instead.
+    C.RADIO_UNSEEN_S = 0.4
     local function paint(p: any, is_top: boolean)
         if not is_top then return end
         local d = UI().draw
@@ -425,7 +457,7 @@ return function(M: any)
         if V.draw_radio_toast ~= nil then V.draw_radio_toast(p.toast) end
         if V.own_ui_ready ~= nil and V.own_ui_ready() then
             V.record(paint_radio, p, true)
-        elseif native_radio() then
+        elseif native_radio() or p.unseen > C.RADIO_UNSEEN_S then
             paint_radio(p, false)
         end
         -- Keep the original document card separate from the radio. A long result
@@ -454,8 +486,12 @@ return function(M: any)
         local p = active
         if p == nil or V.panel ~= p then return false end
         if native_radio() or (V.own_ui_ready ~= nil and V.own_ui_ready()) then return true end
-        local scale = math.clamp(math.min(h / 1080, w / 1500), 0.8, 1.15)
-        local x, y = w - 388 * scale, math.max(32, (h - 506 * scale) / 2 - 35 * scale)
+        local shown = p.unseen <= C.RADIO_UNSEEN_S
+        p.unseen = 0
+        if not shown then return true end -- the game has drawn it for this frame
+        -- a little larger than the usual one: the letters of this overlay have a fixed size
+        local scale = math.min(math.clamp(0.88 * math.min(h / 1080, w / 1500), 0.8, 1), h / (H + 20))
+        local x, y = w - (W + 14) * scale, h - (H + 20) * scale
         local ui = M.overlay or vise.ui
         local function box(rx, ry, rw, rh, c)
             ui.draw_rect(x + rx * scale, y + ry * scale, rw * scale, rh * scale, c[1] / 255, c[2] / 255, c[3] / 255, c[4], 3)
@@ -464,12 +500,15 @@ return function(M: any)
             -- VISE's default Latin font renders one text run, not one image per character.
             ui.draw_text(x + rx * scale, y + ry * scale, value, c[1] / 255, c[2] / 255, c[3] / 255, c[4])
         end
-        render(p, box, text, false)
+        local function image(path, rx, ry, rw, rh)
+            (ui.draw_image or vise.ui.draw_image)(path, x + rx * scale, y + ry * scale, rw * scale, rh * scale, 1, 1, 1, 1)
+        end
+        render(p, box, text, image, false)
         return true
     end
 
     local function open(p: any, state: any): boolean
-        p.id, p.state, p.sel, p.step, p.paint = "radio", state, p.sel or 1, press, paint
+        p.id, p.state, p.sel, p.step, p.paint, p.unseen = "radio", state, p.sel or 1, press, paint, 0
         if p.rows == nil then refresh(p, state) end
         if V.panel_open(p) then
             active = p

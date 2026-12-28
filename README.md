@@ -20,7 +20,9 @@ Prenez votre service, équipez-vous au commissariat, partez en patrouille et gé
 
 ### Radio interactive
 
-Ouvrez la radio avec **F6** au clavier ou **LB + croix bas** à la manette. Retrouvez au même endroit le central, les interactions avec les citoyens, les renforts, le service, les commandes du véhicule et les paramètres.
+Votre radio portative s'affiche en bas à droite de l'écran, en noir pour la police et en vert olive pour l'armée. Ouvrez-la avec **F6** au clavier ou **LB + croix bas** à la manette. Retrouvez au même endroit le central, les interactions avec les citoyens, les renforts, le service, les commandes du véhicule et les paramètres.
+
+![Radio de Leonida Dispatch, versions police et militaire](docs/assets/radio-dispatch.png)
 
 - Acceptez ou refusez un appel, choisissez une mission compatible avec votre service et transmettez des codes radio.
 - Déclarez votre unité occupée ou disponible et relisez les dernières transmissions du central.
@@ -86,19 +88,30 @@ Demandez des patrouilles de police, des renforts pour les poursuites, un transpo
 
 En poursuite, demandez un barrage avec herses ou le suivi d'un hélicoptère depuis la rubrique **Renforts et secours**. Vous pouvez également poser une herse manuellement à pied, puis retirer le barrage depuis la radio. Le déploiement des barrages et du soutien aérien est expérimental.
 
-### Immersion multilingue
+### Immersion multilingue : huit langues
 
-Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol, allemand et chinois simplifié. Le central, votre agent et les autres unités disposent de voix radio préenregistrées dans chaque langue.
+Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol, allemand, chinois simplifié, russe, ukrainien et turc. Le central, votre agent et les autres unités disposent de voix radio préenregistrées. La langue des voix se choisit à part : français, anglais, espagnol, allemand ou chinois (anglais par défaut en russe, ukrainien et turc).
+
+### Fluidité et petits PC
+
+Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si votre PC est modeste, activez le **Mode petit PC** dans **Radio → Paramètres** ou dans le launcher : quatre suspects au maximum par fusillade, trois renforts et aucun incident de circulation aléatoire. Il est désactivé par défaut.
+
+### Launcher Windows
+
+- Installe, met à jour ou retire le mod en conservant votre carrière.
+- Trouve votre dossier de jeu et explique quoi choisir si le dossier ne convient pas.
+- Garde **Lancer le jeu**, l'état du mod et les langues sous la main sur toutes les pages.
+- Règle les options, les raccourcis clavier, la langue des textes et celle des voix.
 
 ## Installation
 
 Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://github.com/letilav0/VISE) 0.8.0 ou plus récent. Le launcher se charge de configurer VISE si nécessaire.
 
 1. Téléchargez le dernier installateur [.exe](https://github.com/Fritix8477/leonida-dispatch/releases/latest) et fermez le jeu.
-2. Ouvrez le launcher, choisissez votre langue et votre clavier (demandés une seule fois), puis sélectionnez votre dossier de jeu ou de runner.
+2. Ouvrez le launcher, choisissez la langue des textes, celle des voix et votre clavier (demandés au premier lancement et après chaque mise à jour), puis sélectionnez votre dossier de jeu ou de runner.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
-Le launcher permet également de personnaliser les paramètres, modifier les commandes clavier et rechercher les mises à jour du mod. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
+**Vous avez déjà le mod ?** Installez par-dessus, sans rien désinstaller. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
 
 ![Launcher de Leonida Dispatch développé par Fritix](docs/assets/launcher-dispatch.png)
 
@@ -151,7 +164,9 @@ Les raccourcis clavier sont personnalisables dans **Radio → Paramètres → Ra
 
 ## Langues
 
-Le français est utilisé par défaut. L'anglais, l'espagnol, l'allemand et le chinois simplifié sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le sélecteur du launcher. Les menus, messages et voix de la radio suivent la langue choisie. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
+Le français est utilisé par défaut. L'anglais, l'espagnol, l'allemand, le chinois simplifié, le russe, l'ukrainien et le turc sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le bouton **Langue et clavier** du launcher.
+
+Les voix suivent la langue des textes (anglais en russe, ukrainien et turc). Pour une autre langue : **Radio → Paramètres → Langue des voix**, le menu F4 ou le launcher. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
 
 Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de traduction](locales/README.md).
 
@@ -161,6 +176,9 @@ Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de tra
 - [Discuter du mod et proposer des idées](https://github.com/Fritix8477/leonida-dispatch/discussions).
 - [Signaler un problème](https://github.com/Fritix8477/leonida-dispatch/issues/new/choose).
 - [Contribuer au projet](CONTRIBUTING.md).
+
+- **LARP MORE BETTER** : ouvrez d'abord `larp-launcher.exe` et terminez « Prepare to Play ». Dans notre launcher, choisissez ensuite le dossier de LARP.
+- **ViceHook / ViceMenu** : F4 ouvre aussi le menu VISE, et RB + croix droite sert aussi au transport de détenu. Si les deux vous gênent, changez les touches de ViceMenu dans sa page *Keys*. Après une installation de ViceHook, relancez notre launcher : il vérifie que VISE est toujours en place.
 
 En cas de problème, précisez votre runner et les versions du mod et de VISE. Le journal `vise.log` permet de vérifier le chargement du mod. L'avertissement `host DLL: outside the host policy, refused dll="rpcrt4.dll"` provient de la couche HLE de LARP. Il apparaît également dans des [rapports de parties fonctionnelles](https://github.com/larpcity/larp/issues/4242). Les quatre plugins Leonida Dispatch n'importent pas directement cette DLL. Si le jeu bloque, joignez le journal complet `play.log` de LARP, `vise.log`, les versions de LARP et de VISE, et précisez si le même blocage survient lors du lancement du runner sans le mod. Conservez les fichiers système et la politique de chargement officielle du runner. Certains textes peuvent apparaître sans accents et quelques libellés secondaires restent en anglais.
 

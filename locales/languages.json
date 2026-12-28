@@ -23,5 +23,20 @@
     "id": "zh-CN",
     "name": "简体中文",
     "suffix": "zh_cn"
+  },
+  {
+    "id": "ru",
+    "name": "Русский",
+    "suffix": "ru"
+  },
+  {
+    "id": "uk",
+    "name": "Українська",
+    "suffix": "uk"
+  },
+  {
+    "id": "tr",
+    "name": "Türkçe",
+    "suffix": "tr"
   }
 ]

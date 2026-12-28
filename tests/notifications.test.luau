@@ -43,9 +43,9 @@ end
 
 local OFFER = { key = "accept", label = "Accepter", secondary = { key = "decline", label = "Refuser" } }
 
-T.test("notifications: courtes, longues, en francais et en chinois, avec leurs boutons", function()
+T.test("notifications: courtes, longues, dans chaque langue, avec leurs boutons", function()
     local V, w = fixture()
-    for _, lang in { "fr", "en", "es", "de", "zh-CN" } do
+    for _, lang in { "fr", "en", "es", "de", "zh-CN", "ru", "uk", "tr" } do
         V.locale.select(lang)
         w.show("PATROUILLE", "Montez d'abord dans une voiture de police.", 4)
         T.truthy(w.frame() > 5)

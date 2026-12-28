@@ -66,7 +66,8 @@ return function(M: any)
         if (code >= 97 and code <= 122) or (code >= 224 and code <= 254 and code ~= 247) then
             return code - 32
         end
-        return if code == 339 then 338 elseif code == 255 then 89 else code
+        return if code == 339 then 338 elseif code == 255 then 89 elseif code == 305 then 73
+            elseif code == 287 or code == 351 then code - 1 else code
     end
 
     type Line = { glyphs: { any }, width: number }
@@ -86,9 +87,10 @@ return function(M: any)
             lines, line_count = {}, 0
         end
         local set = A.fonts[font].glyphs
+        local turkish = V.locale.current ~= nil and V.locale.current() == "tr" -- "i" keeps its dot as a capital
         local out: Line | false = { glyphs = {}, width = 0 }
         for _, ch in V.locale.characters(words) do
-            local code = if font == "body" then ch[2] else upper(ch[2])
+            local code = if font == "body" then ch[2] elseif turkish and ch[2] == 105 then 304 else upper(ch[2])
             local g = set[if code == 0xA0 or code == 0x202F then 32 else code]
             if g == nil then
                 out = false
@@ -178,8 +180,10 @@ return function(M: any)
         local Draw = V.UI.draw
         local function put(g: any)
             if g[3] > 0 then
-                Draw.image(picture, pen + g[5] * scale, base + g[6] * scale, g[3] * scale, g[4] * scale, col or WHITE,
-                    { g[1] / A.width, g[2] / A.height, (g[1] + g[3]) / A.width, (g[2] + g[4]) / A.height })
+                if g.uv == nil then -- once per letter: this runs for every letter of every frame
+                    g.uv = { g[1] / A.width, g[2] / A.height, (g[1] + g[3]) / A.width, (g[2] + g[4]) / A.height }
+                end
+                Draw.image(picture, pen + g[5] * scale, base + g[6] * scale, g[3] * scale, g[4] * scale, col or WHITE, g.uv)
             end
             pen += g[7] * scale
         end

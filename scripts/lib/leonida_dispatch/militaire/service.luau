@@ -231,7 +231,7 @@ return function(M: any)
         if me ~= nil then
             V.join_police(me, false)
             V.reset_duty_protection()
-            call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+            V.police_sees(me)
             call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", tonumber(store.get("mil_cap")) or 5)
         end
         store.remove("mil_cap")

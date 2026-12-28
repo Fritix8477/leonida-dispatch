@@ -90,10 +90,30 @@ return function(M)
         lap_t = t
     end
 
-    C.SLOW_TICK_MS = 100
+    C.SLOW_TICK_MS = 30
+    local quiet_until = 0.0
+    local function felt(ms: number): boolean -- 100 ms always, shorter ones at most every 5 s
+        local t = now()
+        if ms < C.SLOW_TICK_MS or (ms < 100 and t < quiet_until) then
+            return false
+        end
+        quiet_until = t + 5
+        return true
+    end
+    -- the handlers beside the main one: same call, a slow one is named in the log
+    function MT.watch(name: string, f: any): any
+        return function(dt: number)
+            local t0 = now()
+            f(dt)
+            local ms = (now() - t0) * 1000
+            if felt(ms) then
+                log(string.format("perf: slow handler '%s' %.0f ms", name, ms))
+            end
+        end
+    end
     -- one line for a tick the player felt; `ms` = the whole tick
     function MT.slow_tick(ms: number)
-        if ms >= C.SLOW_TICK_MS then
+        if felt(ms) then
             log(string.format("perf: slow tick %.0f ms, longest block '%s' %.0f ms", ms, lap_top, lap_top_ms))
         end
     end

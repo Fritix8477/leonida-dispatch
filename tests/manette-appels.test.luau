@@ -72,7 +72,7 @@ T.test("manette: appel propose, chaque combinaison garde son role", function()
         T.fail("aucun appel propose")
     end
     offered()
-    only(function() combo("RB", "DPAD_RIGHT") end, { [NO_PRISONER] = 1 }, 600, "RB + droite n'accepte pas l'appel")
+    only(function() combo("RB", "DPAD_RIGHT") end, {}, 600, "RB + droite n'accepte pas l'appel")
     only(function() combo("RB", "DPAD_LEFT") end, {}, 600, "RB + gauche ne refuse pas l'appel")
     only(function() combo("LB", "DPAD_LEFT") end, { [DECLINED] = 1 }, 600, "LB + gauche refuse")
     only(function() pad("DPAD_RIGHT") end, {}, 600, "plus rien a accepter")

@@ -119,6 +119,15 @@ return function(M: any)
                     V.want_language = id
                 end)
             end
+            settings:add_action("voice_auto", tr("Langue des voix") .. " : " .. tr("Comme les textes"), tr("Choisir la langue des voix."), function()
+                V.set_voice_language("auto")
+            end)
+            for _, language in V.voice_languages or {} do
+                local id = language.id
+                settings:add_action("voice_" .. id, tr("Langue des voix") .. " : " .. language.name, tr("Choisir la langue des voix."), function()
+                    V.set_voice_language(id)
+                end)
+            end
         end
         local function keep(key: string, flag: string): (boolean) -> ()
             return function(on: boolean)
@@ -406,7 +415,7 @@ return function(M: any)
     function V.menu_tick(dt: number)
         poll_t += dt
         local ok, raw = false, nil
-        if poll_t >= 0.1 then -- each look reads a file: at every frame it cost 0.4 ms and waited while the game saves
+        if poll_t >= 0.25 then -- each look reads a file: 0.4 ms, much more on a slow disk
             poll_t = 0.0
             ok, raw = pcall(vise.menu.poll_cmd)
         end

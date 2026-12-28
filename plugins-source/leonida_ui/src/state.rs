@@ -18,6 +18,8 @@ pub static STATE: Mutex<Option<(Instant, Vec<Cmd>)>> = Mutex::new(None);
 pub static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub static STOP: AtomicBool = AtomicBool::new(false);
 pub static ALIVE: AtomicBool = AtomicBool::new(false);
+/// Lua sends a menu but nothing of it can reach the screen.
+pub static HIDDEN: AtomicBool = AtomicBool::new(false);
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())

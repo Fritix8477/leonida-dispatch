@@ -7,6 +7,7 @@
 --              key kept down) kept the game's actions off with nothing on screen, so that wait is short now.
 --   prompts    the game has one interaction at a time: with a TALK prompt on a colleague, or a door prompt, near the
 --              player's own car, F and the trunk went to the wrong one unless the player walked into the car.
+--   Alt+P      LARP and VISE's keyboard module turn P into the pause button: the game's menu opened over the duty choice.
 return function(M: any)
     local C: any, V: any, log = M.C, M.V, M.log
     local call, valid, pos = M.call, M.valid, M.pos
@@ -18,10 +19,18 @@ return function(M: any)
     C.CAR_REACH_OUT_M = 5.5
     C.PROMPT_FIRST_M = 2 -- right at the prompt it stays, car or not
 
+    C.PAUSE_CONTROLS = { 0xD82E0BD2, 0x4A903C11 } -- joaat: INPUT_FRONTEND_PAUSE, _ALTERNATE
+
     local tamed: any = nil
     local closed_at: number? = nil
     -- every tick once the kit is there: the kit calls Input.block_game through its table
     function V.share_controls()
+        if vise.input.is_down("ALT") then -- from Alt down, so before the letter
+            for _, h in C.PAUSE_CONTROLS do
+                call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, true)
+                call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, h, true)
+            end
+        end
         local input = V.UI ~= nil and V.UI.input
         if not input or input == tamed or type(input.block_game) ~= "function" then return end
         tamed = input

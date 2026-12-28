@@ -9,6 +9,7 @@ return function(M: any)
     local C: any, V: any = M.C, M.V
     local log = M.log
     local call = M.call
+    local valid = M.valid
     local vehicle_of = M.vehicle_of
     local is_dead = M.is_dead
     local hint = M.hint
@@ -905,13 +906,25 @@ return function(M: any)
     -- The game can reset both the wanted cap and its police-ignore bit without
     -- changing the player ped. Reapply the verified protections periodically
     -- throughout an active shift, including when a focused menu is open.
+    -- The flag sits on the ped: after a change of character (Jason, Lucia, the officer) the ones left behind keep it, and
+    -- the police stayed blind to them for good. All of them are remembered and given back together.
+    V.police_blind = {} :: { [string]: boolean }
+    function V.police_sees(me: string)
+        for h in V.police_blind do
+            if h ~= me and valid(h) then call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", h, false) end
+        end
+        V.police_blind = {}
+        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+        V.police_ignore_on, V.police_ignore_ped = false, me
+    end
+
     function V.keep_duty_protection(me: string, dt: number, force: boolean?)
         V.protection_t = (V.protection_t or 0) - dt
         if not force and V.protection_ped == me and V.protection_t > 0 then return end
         V.protection_t, V.protection_ped = if V.station_area then 0.12 else 0.30, me
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
         if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true) then
-            V.police_ignore_on, V.police_ignore_ped = true, me
+            V.police_ignore_on, V.police_ignore_ped, V.police_blind[me] = true, me, true
         end
         call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
         -- The restricted-area script can immediately assign a wanted level again.
@@ -922,13 +935,28 @@ return function(M: any)
     function V.leave_station_protection(me: string)
         if V.station_cap == nil then return end
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", V.station_cap)
-        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+        V.police_sees(me)
         V.station_cap = nil
-        V.police_ignore_on = false
         V.reset_duty_protection()
     end
 
+    -- Off duty the calm of a station ends with the first shot, throw or blow of the player, until they leave the area:
+    -- the wanted cap stayed at 0 within 110 m, so the police never answered an attack (seen in game 2026-12-28).
+    local function attacks(me: string): boolean
+        local ok, yes = call("PED::IS_PED_SHOOTING", "h->b", me)
+        if ok and yes == true then return true end
+        ok, yes = call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h->b", me)
+        return ok and yes == true
+    end
+
     function V.keep_station_area(me: string, near: boolean, on: boolean, dt: number)
+        if on or not near then
+            V.station_attack = false
+        elseif not V.station_attack and attacks(me) then
+            V.station_attack = true
+            log("station: the player attacks, the police answer again")
+        end
+        near = near and not V.station_attack
         V.station_area = near
         if on then
             V.keep_duty_protection(me, dt)
@@ -969,6 +997,7 @@ return function(M: any)
         if C.USE_POLICE_IGNORE ~= false and (V.police_ignore_on ~= on or V.police_ignore_ped ~= me) then
             if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, on) then
                 V.police_ignore_on, V.police_ignore_ped = on, me
+                if on then V.police_blind[me] = true end
                 log("police ignore player: " .. tostring(on))
             end
         end

@@ -153,8 +153,8 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | Fichier | Rôle |
 | --- | --- |
 | `locale` | Traduit les textes au moment de les afficher |
-| `locale_font` | Affiche les accents et le chinois |
-| `languages`, `lang_fr`, `lang_en`, `lang_es`, `lang_zh_cn`, `locale_glyphs` | Fichiers générés : **ne pas les modifier à la main** |
+| `locale_font` | Affiche les accents, le chinois, le cyrillique et le turc |
+| `languages`, `lang_fr`, `lang_en`, `lang_es`, `lang_de`, `lang_zh_cn`, `lang_ru`, `lang_uk`, `lang_tr`, `locale_glyphs` | Fichiers générés : **ne pas les modifier à la main** |
 
 ### `technique/` : la mécanique interne
 
@@ -179,6 +179,7 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | Les raccourcis clavier par défaut | `commandes/controls.luau` : `C.KEYBIND_DEFAULTS` |
 | Un texte ou une traduction | `locales/*.json`, puis `python tools/build-locales.py` |
 | Le dessin ou les lettres du HUD | `tools/build-hud.mjs`, puis `node tools/build-hud.mjs` |
+| L'extérieur de la radio | `tools/build-radio.py` (Blender) ; l'écran est dans `radio/radio.luau` : `render` |
 | Les consignes de patrouille et leurs primes | `radio/central.luau` : `ORDERS` |
 | L'apparence du launcher | `installer/Installer.cs` |
 

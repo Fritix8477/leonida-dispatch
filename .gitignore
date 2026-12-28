@@ -13,6 +13,7 @@ tools/*
 !tools/noms-inconnus.py
 !tools/adapter-plugin-natif.py
 !tools/build-hud.mjs
+!tools/build-radio.py
 scripts/leonida_dispatch/voice/lengths.txt
 scripts/leonida_dispatch/voice/*/lengths.txt
 

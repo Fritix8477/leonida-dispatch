@@ -58,8 +58,11 @@ return function(L: any)
                     else
                         local atlas = picture(draw, g[1])
                         if not atlas then return nil, nil end
-                        local uv = { g[2] / data.width, g[3] / data.height, (g[2] + g[4]) / data.width, (g[3] + g[5]) / data.height }
-                        draw.image(atlas, gx, gy, g[4] * scale, g[5] * scale, options.color, uv)
+                        if g.uv == nil then -- once per letter: this runs for every letter of every frame
+                            local w, h = data.pages[g[1]][1], data.pages[g[1]][2]
+                            g.uv = { g[2] / w, g[3] / h, (g[2] + g[4]) / w, (g[3] + g[5]) / h }
+                        end
+                        draw.image(atlas, gx, gy, g[4] * scale, g[5] * scale, options.color, g.uv)
                     end
                 end
                 pen += g[8] * scale + tracking

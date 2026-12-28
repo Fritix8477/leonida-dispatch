@@ -18,6 +18,7 @@ use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 use windows_numerics::{Matrix3x2, Vector2};
@@ -42,8 +43,43 @@ struct Gfx {
     /// by path under the scripts folder; `None` = could not be loaded (noted once)
     pictures: HashMap<String, Option<ID2D1Bitmap>>,
     size: (i32, i32),
+    device: ID3D11Device,
     // kept alive: dropping them removes the picture from the window
     _comp: (IDCompositionDevice, IDCompositionTarget, IDCompositionVisual),
+}
+
+/// Part of the game's client area (pixels) that the list paints: the window covers only that. A layer over the whole
+/// screen costs video memory (66 MB in 4K) and frame rate on small graphics cards.
+fn bounds(cmds: &[Cmd], (w, h): (i32, i32)) -> (i32, i32, i32, i32) {
+    let k = h as f32 / 1080.0;
+    let (mut l, mut t, mut r, mut b) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for cmd in cmds {
+        let [x, y, cw, ch] = match cmd {
+            Cmd::Rect { at, .. } | Cmd::Image { at, .. } => *at,
+            Cmd::Text { x, y, cap, align, wrap, gap, max_w, text, .. } => {
+                let one = text.chars().count() as f32 * cap * 1.5; // wider than any of our letters
+                let (width, lines) = if *wrap > 0.0 { (*wrap, (one / wrap).ceil() + 1.0) } else if *max_w > 0.0 { (*max_w, 1.0) } else { (one, 1.0) };
+                let left = match align {
+                    'c' => x - width / 2.0,
+                    'r' => x - width,
+                    _ => *x,
+                };
+                [left, y - cap * 0.5, width, lines * (cap * 1.6 + gap) + cap]
+            }
+        };
+        (l, t, r, b) = (l.min(x), t.min(y), r.max(x + cw), b.max(y + ch));
+    }
+    // in steps of 32 pixels, so that a slightly longer text does not make new buffers
+    let near = |v: f32, max: i32| ((v * k / 32.0).floor() as i32 * 32).clamp(0, max);
+    let far = |v: f32, max: i32| ((v * k / 32.0).ceil() as i32 * 32).clamp(0, max);
+    let (x, y) = (near(l - 4.0, w - 16), near(t - 4.0, h - 16));
+    (x, y, (far(r + 4.0, w) - x).max(16), (far(b + 4.0, h) - y).max(16))
+}
+
+/// While a menu is open its window only grows: resizing at every changed line would flicker.
+fn union(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    let (x, y) = (a.0.min(b.0), a.1.min(b.1));
+    (x, y, (a.0 + a.2).max(b.0 + b.2) - x, (a.1 + a.3).max(b.1 + b.3) - y)
 }
 
 fn rect(&[x, y, w, h]: &[f32; 4]) -> D2D_RECT_F {
@@ -118,11 +154,11 @@ impl Gfx {
         }
     }
 
-    fn draw(&mut self, cmds: &[Cmd]) -> Result<()> {
+    fn draw(&mut self, cmds: &[Cmd], origin: (i32, i32), game_h: i32) -> Result<()> {
         // 1080 lines, the same as the game's UI kit
-        let k = self.size.1 as f32 / 1080.0;
+        let k = game_h as f32 / 1080.0;
         unsafe {
-            self.dc.SetTransform(&Matrix3x2 { M11: k, M12: 0.0, M21: 0.0, M22: k, M31: 0.0, M32: 0.0 });
+            self.dc.SetTransform(&Matrix3x2 { M11: k, M12: 0.0, M21: 0.0, M22: k, M31: -origin.0 as f32, M32: -origin.1 as f32 });
         }
         for cmd in cmds {
             match cmd {
@@ -143,8 +179,13 @@ impl Gfx {
         Ok(())
     }
 
-    fn frame(&mut self, cmds: &[Cmd]) -> Result<()> {
+    fn frame(&mut self, cmds: &[Cmd], origin: (i32, i32), size: (i32, i32), game_h: i32) -> Result<()> {
         unsafe {
+            if size != self.size {
+                self.device.GetImmediateContext()?.ClearState();
+                self.swap.ResizeBuffers(0, size.0 as u32, size.1 as u32, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0))?;
+                self.size = size;
+            }
             let surface: IDXGISurface = self.swap.GetBuffer(0)?;
             let props = D2D1_BITMAP_PROPERTIES1 {
                 pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
@@ -157,7 +198,7 @@ impl Gfx {
             self.dc.SetTarget(&target);
             self.dc.BeginDraw();
             self.dc.Clear(Some(&d2d([0.0; 4])));
-            let drawn = self.draw(cmds);
+            let drawn = self.draw(cmds, origin, game_h);
             self.dc.EndDraw(None, None)?;
             self.dc.SetTarget(None);
             drawn?;
@@ -211,7 +252,8 @@ fn graphics(hwnd: HWND, size: (i32, i32)) -> Res<Gfx> {
             None,
         )
         .map_err(err("D3D11"))?;
-        let dxgi: IDXGIDevice = d3d.ok_or("no device")?.cast().map_err(err("DXGI"))?;
+        let device: ID3D11Device = d3d.ok_or("no device")?;
+        let dxgi: IDXGIDevice = device.cast().map_err(err("DXGI"))?;
         let factory: IDXGIFactory2 = dxgi.GetAdapter().and_then(|a| a.GetParent()).map_err(err("factory"))?;
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: size.0 as u32,
@@ -241,7 +283,7 @@ fn graphics(hwnd: HWND, size: (i32, i32)) -> Res<Gfx> {
         comp.Commit().map_err(err("commit"))?;
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(err("WIC"))?;
         let folder = picture_folder()?;
-        Ok(Gfx { swap, dc, brush, write, wic, folder, pictures: HashMap::new(), size, _comp: (comp, target, visual) })
+        Ok(Gfx { swap, dc, brush, write, wic, folder, pictures: HashMap::new(), size, device, _comp: (comp, target, visual) })
     }
 }
 
@@ -263,18 +305,22 @@ unsafe extern "system" fn largest(hwnd: HWND, out: LPARAM) -> BOOL {
 
 /// The game window and its client area on screen, unless it is minimised. Not "only while in front": a screenshot
 /// tool takes the focus before it takes the picture.
-fn game_area() -> Option<(HWND, (i32, i32, i32, i32))> {
+fn game_area(game: HWND) -> Option<(i32, i32, i32, i32)> {
     unsafe {
-        let mut best = (HWND::default(), 0i64);
-        let _ = EnumWindows(Some(largest), LPARAM(&raw mut best as isize));
-        if best.1 == 0 || IsIconic(best.0).as_bool() {
+        if game.is_invalid() || IsIconic(game).as_bool() {
             return None;
         }
         let (mut r, mut p) = (RECT::default(), POINT::default());
-        GetClientRect(best.0, &mut r).ok()?;
-        ClientToScreen(best.0, &mut p).ok().ok()?;
-        (r.right >= 320 && r.bottom >= 200).then_some((best.0, (p.x, p.y, r.right, r.bottom)))
+        GetClientRect(game, &mut r).ok()?;
+        ClientToScreen(game, &mut p).ok().ok()?;
+        (r.right >= 320 && r.bottom >= 200).then_some((p.x, p.y, r.right, r.bottom))
     }
+}
+
+fn game_window() -> HWND {
+    let mut best = (HWND::default(), 0i64);
+    let _ = unsafe { EnumWindows(Some(largest), LPARAM(&raw mut best as isize)) };
+    best.0
 }
 
 /// Keeps our window directly above the game's: what covers the game also covers us.
@@ -293,6 +339,16 @@ fn stack_above(hwnd: HWND, game: HWND) {
         };
         let _ = SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
+}
+
+/// In exclusive full screen Windows composes no other window: ours would stay invisible above the game.
+fn exclusive_full_screen() -> bool {
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+}
+
+/// Whether to report the menu as hidden; `since` = how long it has been asked for without reaching the screen.
+fn hidden(was: bool, asked: bool, can_show: bool, since: Duration) -> bool {
+    if can_show { false } else { was || (asked && since >= Duration::from_millis(300)) }
 }
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -337,7 +393,25 @@ fn serve(hwnd: HWND) -> Res<()> {
     let mut gfx: Option<Gfx> = None;
     let mut shown: Option<(Vec<Cmd>, (i32, i32, i32, i32))> = None;
     let (mut frames, mut spent) = (0u32, Duration::ZERO);
+    let (mut looked, mut missing) = (Instant::now(), Instant::now());
+    let mut game = HWND::default();
+    let mut covered: Option<((i32, i32, i32, i32), (i32, i32))> = None; // part of the game shown, size of the game
     while !STOP.load(Relaxed) {
+        if looked.elapsed() >= Duration::from_millis(100) {
+            looked = Instant::now();
+            let asked = state::lock(&STATE).as_ref().is_some_and(|(at, _)| at.elapsed() < Duration::from_millis(500));
+            let was = state::HIDDEN.load(Relaxed);
+            if asked || was {
+                game = game_window(); // walks every window of the system: ten times a second, not at every look
+                let can_show = game_area(game).is_some() && !exclusive_full_screen();
+                if can_show {
+                    missing = Instant::now();
+                }
+                state::HIDDEN.store(hidden(was, asked, can_show, missing.elapsed()), Relaxed);
+            } else {
+                missing = Instant::now();
+            }
+        }
         unsafe {
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
@@ -348,12 +422,10 @@ fn serve(hwnd: HWND) -> Res<()> {
             .as_ref()
             .filter(|(at, _)| at.elapsed() < Duration::from_millis(500))
             .map(|(_, b)| b.clone())
-            .and_then(|b| game_area().map(|(game, area)| (game, b, area)));
-        // the z-order changes without the picture changing (the game is clicked, another window comes up)
-        let game = wanted.as_ref().map(|w| w.0);
-        let wanted = wanted.map(|(_, b, area)| (b, area));
+            .and_then(|b| game_area(game).map(|area| (b, area)));
         if wanted == shown {
-            if let Some(game) = game {
+            // the z-order changes without the picture changing (the game is clicked, another window comes up)
+            if shown.is_some() {
                 stack_above(hwnd, game);
             }
             std::thread::sleep(Duration::from_millis(if shown.is_some() { 4 } else { 15 }));
@@ -361,6 +433,7 @@ fn serve(hwnd: HWND) -> Res<()> {
         }
         match &wanted {
             None => unsafe {
+                covered = None;
                 let _ = ShowWindow(hwnd, SW_HIDE);
                 if frames > 0 {
                     state::note(format!("leonida_ui: {frames} frames, {:.1} ms each", spent.as_secs_f64() * 1000.0 / f64::from(frames)));
@@ -368,23 +441,26 @@ fn serve(hwnd: HWND) -> Res<()> {
                 }
             },
             Some((b, (x, y, w, h))) => {
-                if gfx.as_ref().is_none_or(|g| g.size != (*w, *h)) {
-                    drop(gfx.take()); // a window takes one composition target
-                    gfx = Some(graphics(hwnd, (*w, *h))?);
+                let mut part = bounds(b, (*w, *h));
+                if let Some((old, _)) = covered.filter(|(_, game)| *game == (*w, *h)) {
+                    part = union(old, part);
+                }
+                covered = Some((part, (*w, *h)));
+                let (left, top, width, height) = part;
+                if gfx.is_none() {
+                    gfx = Some(graphics(hwnd, (width, height))?);
                 }
                 let start = Instant::now();
                 if let Some(g) = &mut gfx {
-                    g.frame(b).map_err(err("frame"))?;
+                    g.frame(b, (left, top), (width, height), *h).map_err(err("frame"))?;
                 }
                 frames += 1;
                 spent += start.elapsed();
                 unsafe {
-                    SetWindowPos(hwnd, None, *x, *y, *w, *h, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW)
+                    SetWindowPos(hwnd, None, x + left, y + top, width, height, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW)
                         .map_err(err("place"))?;
                 }
-                if let Some(game) = game {
-                    stack_above(hwnd, game);
-                }
+                stack_above(hwnd, game);
             }
         }
         shown = wanted;
@@ -395,6 +471,27 @@ fn serve(hwnd: HWND) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_a_menu_nobody_sees() {
+        let ms = Duration::from_millis;
+        assert!(!hidden(false, true, true, ms(0))); // on screen
+        assert!(!hidden(false, true, false, ms(200))); // a short gap
+        assert!(hidden(false, true, false, ms(300)));
+        assert!(hidden(true, false, false, ms(0))); // Lua stopped sending: still hidden
+        assert!(!hidden(true, false, true, ms(900))); // back
+    }
+
+    #[test]
+    fn covers_only_what_is_painted() {
+        let b = crate::state::parse("R|1500|300|364|506|0|1,1,1,1~T|1520|320|17|c|l|0|0|305|255,255,255,1|LEONIDA");
+        let (x, y, w, h) = bounds(&b, (3840, 2160));
+        assert!(x <= 3000 && y <= 600 && x + w >= 3728 && y + h >= 1612, "{x} {y} {w} {h}");
+        assert!(w * h < 3840 * 2160 / 6, "{w} {h}");
+        assert_eq!(union((100, 100, 50, 50), (120, 60, 100, 20)), (100, 60, 120, 90));
+        let off = crate::state::parse("R|-500|-500|9000|9000|0|1,1,1,1");
+        assert_eq!(bounds(&off, (1280, 720)), (0, 0, 1280, 720));
+    }
 
     /// `UI_SHOT=<file.bmp> UI_FRAME=<draw list> cargo test -- --ignored` (pictures from target/*/scripts), on a dark grey ground.
     #[test]
@@ -408,8 +505,10 @@ mod tests {
             let mut g = graphics(hwnd, (w, h)).unwrap();
             let b = crate::state::parse(&std::env::var("UI_FRAME").expect("UI_FRAME"));
             assert!(!b.is_empty());
-            g.frame(&b).unwrap();
-            g.frame(&b).unwrap();
+            let (x, y, bw, bh) = bounds(&b, (w, h));
+            for (origin, size) in [((x, y), (bw, bh)), ((0, 0), (640, 400)), ((0, 0), (w, h)), ((0, 0), (w, h))] {
+                g.frame(&b, origin, size, h).unwrap(); // the window follows the menu: the buffers change size
+            }
             assert!(state::lock(&state::LOG).is_empty(), "{:?}", state::lock(&state::LOG));
             let buffer: ID3D11Texture2D = g.swap.GetBuffer(0).unwrap();
             let device = buffer.GetDevice().unwrap();

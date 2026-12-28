@@ -138,8 +138,8 @@ T.test("manette: L3 une fois pour les feux, deux fois pour feux et sirene", func
     T.equal(T.log_count("siren: asked lights=true sound=true"), both + 1)
 end)
 
-T.test("manette: RB + droite appelle le transport, RB + gauche reste libre pour VISE", function()
-    only(function() combo("RB", "DPAD_RIGHT") end, { [NO_PRISONER] = 1 })
+T.test("manette: RB + droite sans detenu reste muet (ViceMenu), RB + gauche reste libre pour VISE", function()
+    only(function() combo("RB", "DPAD_RIGHT") end, {})
     only(function() combo("RB", "DPAD_LEFT") end, {})
 end)
 
@@ -155,14 +155,14 @@ T.test("manette: LB + haut et croix gauche font ranger, sans se melanger aux feu
 end)
 
 T.test("manette: un bouton maintenu ne se repete pas", function()
-    T.pad_hold("RB")
+    T.pad_hold("LB")
     T.wait(60)
     only(function()
-        T.pad_hold("DPAD_RIGHT")
+        T.pad_hold("DPAD_UP")
         T.wait(1500)
-        T.pad_release("DPAD_RIGHT")
-    end, { [NO_PRISONER] = 1 })
-    T.pad_release("RB")
+        T.pad_release("DPAD_UP")
+    end, { [STOP_TRIED] = 1 })
+    T.pad_release("LB")
     T.wait(100)
 end)
 
@@ -182,5 +182,5 @@ T.test("manette: radio ouverte, aucun raccourci de jeu ne part", function()
     end
     T.wait(300)
     -- le menu ferme, les memes boutons reprennent leur role de jeu
-    only(function() combo("RB", "DPAD_RIGHT") end, { [NO_PRISONER] = 1 })
+    only(function() combo("LB", "DPAD_UP") end, { [STOP_TRIED] = 1 }, 1500)
 end)

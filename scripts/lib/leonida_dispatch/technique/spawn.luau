@@ -5,6 +5,7 @@
 return function(M)
     local C, V, log = M.C, M.V, M.log
     V.animal_filter = vise.storage.get("animal_filter") == true
+    V.light_mode = vise.storage.get("light_mode") == true -- small PC: fewer people and cars from the mod
     V.animal_rule = nil :: number?
     V.animal_err = nil :: string?
     local SpawnHooks = nil

@@ -932,6 +932,8 @@ local function update_station_blips(dt: number)
     blips_check -= dt
     local check = blips_check <= 0
     if check then blips_check = 10 end
+    -- off duty the nearest station always shows, on the minimap's rim if need be: without it a new player finds none
+    V.place_pin = if on_duty or V.mil_on then nil else V.nearest_place(stations)
     for i, s in stations do
         station_blips[i] = V.place_blip(station_blips[i], s, check, function(): number?
             local id, err = GameUI.blip({
@@ -2258,7 +2260,7 @@ require("leonida_dispatch/carriere/modify")({ C = C, V = V, log = log, hint = hi
     screen = function() return V.screen_w, V.screen_h end })
 
 -- Uniform on duty and the police settings (ignore flags): lib/leonida_dispatch/carriere/uniform.luau
-require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = log, call = call, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty or V.mil_on end })
+require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = log, call = call, valid = valid, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, find_officer = find_officer, on_duty = function() return on_duty or V.mil_on end })
 
 
 local function set_duty(me: string, on: boolean)
@@ -2299,6 +2301,7 @@ local function set_duty(me: string, on: boolean)
         V.central_off()
         -- their updates only run on duty, so their markers would stay on the map
         V.end_event("off duty")
+        V.radar.show, V.radar.tgt = false, nil
         if V.car_mark ~= nil then
             GameUI.remove_blip(V.car_mark.blip)
             V.car_mark = nil
@@ -2322,7 +2325,7 @@ local function set_duty(me: string, on: boolean)
         V.keep_duty_protection(current, 0, true)
     else
         V.reset_duty_protection()
-        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+        V.police_sees(me)
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", saved_max_wanted)
         V.store.remove("duty_max_wanted")
     end
@@ -2418,7 +2421,8 @@ local function toggle_duty(me: string, mode: string?)
     elseif mode ~= nil then
         V.duty_mode = mode
         set_duty(me, true)
-    elseif not V.talk_open and (V.radio_may_open_dialog() or (V.panel == nil and not V.ui_busy and not GameUI.is_menu_open())) then
+    -- not V.talk_open: a menu the game closed by itself leaves it on, and the duty key did nothing from then on
+    elseif V.radio_may_open_dialog() or (V.panel == nil and not V.ui_busy and not GameUI.is_menu_open()) then
         local ok, err = V.radio_dialog("PRISE DE SERVICE", { "Patrouille classique", "Patrouille SWAT" }, {
             return_to = "duty",
             valid = function() return not on_duty and near_station(me) end,
@@ -3243,6 +3247,9 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         elseif id == "language" then
             V.want_language = value
             return "Langue appliquee."
+        elseif id == "voice_language" then
+            V.set_voice_language(value)
+            return "Langue appliquee."
         elseif id == "preset" then return V.binding_layout(value)
         elseif id == "reset" then return V.reset_bindings()
         elseif id == "toggle" then
@@ -3278,6 +3285,9 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             elseif value == "animals" then
                 V.animal_filter = not V.animal_filter
                 V.store.set("animal_filter", V.animal_filter)
+            elseif value == "light" then
+                V.light_mode = not V.light_mode
+                V.store.set("light_mode", V.light_mode)
             elseif value == "performance" then
                 V.store.set("measure_performance", V.store.get("measure_performance") ~= true)
                 return "Journal de performances : applique au prochain lancement."
@@ -3513,6 +3523,9 @@ local blip_check_accum = 0.0
 local slow_accum = 0.0
 
 C.UI_WAIT_S = 10 -- the game must be on screen this long before the UI kit loads its pictures
+C.UI_AWAY_S = 2 -- a black screen or no player this long: maybe a save is loading, nothing draws until it is over
+C.UI_LOAD_S = 8 -- longer than the game's own fades (hospital, fast trip), or a new character: it was a load, wait again
+V.ui_wait_s = C.UI_WAIT_S
 V.ui_ready = false
 V.ui_go = nil :: number? -- set by the main tick, taken by the UI kit tick
 V.ui_missed = 0
@@ -3531,7 +3544,15 @@ V.tick_body = function(dt: number)
         V.screen_shown = not ok_fade or faded_in == true
     end
     -- seconds the game has been on screen without a break (see V.ui_ready)
-    V.shown_s = if V.screen_shown then (V.shown_s or 0) + step else 0
+    local in_game = V.screen_shown and V.tick_me ~= nil
+    V.shown_s = if in_game then (V.shown_s or 0) + step else 0
+    V.away_s = if in_game then 0 else (V.away_s or 0) + step
+    if V.ui_ready and V.away_s > C.UI_AWAY_S then
+        V.ui_ready, V.ui_go, V.ui_wait_s = false, nil, 0.5
+        if V.UI ~= nil then pcall(V.UI.close_all) end
+        log("ui kit paused: loading screen")
+    end
+    if V.away_s > C.UI_LOAD_S then V.ui_wait_s = C.UI_WAIT_S end
     -- frame times differ every run, so they make a good random seed
     rng_state = (rng_state + math.floor(step * 1e6)) % 2147483646 + 1
 
@@ -3620,7 +3641,8 @@ V.tick_body = function(dt: number)
             V.want_talk_y = true
         end
         if key_end() or (offer == nil and pad_chord("DPAD_LEFT")) then want_end = true end
-        if key_transport() or pad_chord_rb("DPAD_RIGHT") then want_transport = true end
+        -- RB + right also opens ViceHook's menu: without a prisoner the chord stays silent
+        if key_transport() or (#prisoners > 0 and pad_chord_rb("DPAD_RIGHT")) then want_transport = true end
         if V.key_backup() and on_duty then V.want_backup = true end
         if on_duty and (key_command() or (V.threat ~= nil and not vise.input.pad_is_down("LB")
                 and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("X"))) then
@@ -3687,13 +3709,17 @@ V.tick_body = function(dt: number)
     end
     -- The kit's first ticks make two big textures. During the loading screen the game sometimes refuses one and
     -- crashes (0x80000003, E_INVALIDARG in create_texture, 2026-12-11 and 2026-12-12), so they wait until it is over.
-    if not V.ui_ready and V.shown_s >= C.UI_WAIT_S then
+    if V.ui_ped ~= me then -- a save makes a new character
+        V.ui_wait_s = if V.ui_ready then V.ui_wait_s else C.UI_WAIT_S
+        V.ui_ped = me
+    end
+    if not V.ui_ready and V.shown_s >= V.ui_wait_s then
         V.ui_ready = true
         log(string.format("ui kit starts now (%.0f s after the first tick)", clock_s))
     end
     -- V.UI.tick itself runs in its own handler (see "UI kit tick" below): drawing has its own step budget
     V.share_controls()
-    if V.UI ~= nil and V.ui_ready then
+    if V.UI ~= nil and V.ui_ready and V.screen_shown then
         if V.ui_go ~= nil then -- not taken since the last tick
             V.ui_missed += 1
             if V.ui_missed > 30 then
@@ -4251,13 +4277,7 @@ V.tick_body = function(dt: number)
         MT.timed("prisoners", update_prisoners, me, step)
         V.update_partner(me, step) -- also keeps nearby officers calm (V.calm_cops)
     else
-        -- Off duty too (2026-12-12): the officers around the station reacted to the player getting into a police car
-        -- (it looks like a carjack to the game) and attacked. Calm them the same way as on duty.
-        V.calm_timer = (V.calm_timer or 0) - step
-        if V.calm_timer <= 0 then
-            V.calm_timer = 1.5
-            V.calm_cops(me)
-        end
+        V.calm_off_duty(me, step)
         if V.mil_on then V.test = nil
         elseif want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
             V.test = nil
@@ -4301,7 +4321,7 @@ end
 
 -- UI kit tick: its own handler, registered before the main one. VISE gives every handler 20000 steps per tick; sharing
 -- them with the mod's work stopped everything when a long message was drawn (2026-12-12).
-vise.on_tick(function(_dt: number)
+vise.on_tick(MT.watch("ui", function(_dt: number)
     local step = V.ui_go
     if step == nil then
         return
@@ -4318,7 +4338,7 @@ vise.on_tick(function(_dt: number)
         V.stop_page = nil
         V.talk_open = false
     end
-end)
+end))
 
 -- Own cost per tick (vise.time.clock, VISE 0.5.0; the sandbox has no `os`, so the first version of this block never measured
 -- anything): one log line every 30 s, "perf: ... ms" (roadmap 0.C: the log shows 36-44 Hz instead of 144 Hz, is it us?)
@@ -4355,18 +4375,18 @@ do
     end)
 end
 -- the military service, with its own step budget
-vise.on_tick(function(dt: number)
+vise.on_tick(MT.watch("military", function(dt: number)
     V.mil_tick(dt)
-end)
+end))
 -- the save file: one write at a time, and as few as possible while shots are fired or a car is chased
-vise.on_tick(function(dt: number)
+vise.on_tick(MT.watch("save", function(dt: number)
     local fight = V.shootout ~= nil and V.shootout.phase == "fight"
     local stage = if stop ~= nil then stop.stage else nil
     V.store.busy = fight or (V.mil_on and #V.mil.W.threats > 0) or stage == "pursuit" or stage == "armed_fight" or stage == "armed_run"
     V.store.tick(dt)
-end)
+end))
 -- Patrol car shop: its own handler and step budget (a patrol car has ~150 parts to read and compare).
-vise.on_tick(function(dt: number)
+vise.on_tick(MT.watch("shop", function(dt: number)
     V.shop_beat = 0
     V.shop_raw = dt -- the real frame time, for the hitch log
     V.update_device(dt) -- every tick, on and off duty: short presses count
@@ -4376,7 +4396,7 @@ vise.on_tick(function(dt: number)
         V.update_showroom(me, V.shop_dt)
     end
     V.shop_settle(dt)
-end)
+end))
 -- ---------------------------------------------------------------------------
 -- HUD (render thread: reads text only, never calls natives)
 -- ---------------------------------------------------------------------------
@@ -4540,7 +4560,7 @@ local function cleanup(reason: string?)
     -- the gap between the two versions (seen 2026-12-11)
     if me ~= nil and on_duty and reason ~= "reload" then
         V.join_police(me, false)
-        call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, false)
+        V.police_sees(me)
         call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", saved_max_wanted)
     end
     if me ~= nil and not on_duty then V.leave_station_protection(me) end

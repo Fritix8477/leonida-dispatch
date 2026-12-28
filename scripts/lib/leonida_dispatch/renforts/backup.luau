@@ -49,6 +49,9 @@ return function(M: any)
     C.EMERGENCY_SLOTS = { 0x3B15E7E2, 0x290F4879, 0x3DF45510, 0x6BB95519, 0xC8027E7E } -- roof bar, grille and other police lights
 
     C.BACKUP_MAX = 5
+    local function most(): number
+        return if V.light_mode then 3 else C.BACKUP_MAX
+    end
     C.BACKUP_TASKS = { "assist", "assist2", "assist3", "swat", "chase", "chase2", "lane" }
 
     V.backups = {} :: { [string]: any } -- task -> { task, phase, car, ped, model, x, y, z, h, t, unit, blip, task_t }
@@ -144,8 +147,8 @@ return function(M: any)
                 return "Dispatch: stand by, a unit is just being sent."
             end
         end
-        if n >= C.BACKUP_MAX then
-            return "Le central : cinq unites sont deja avec vous."
+        if n >= most() then
+            return "Le central : toutes vos unites sont deja avec vous."
         end
         local wait = (V.backup_ready[task] or 0) - M.clock()
         if wait > 0 then
@@ -791,7 +794,7 @@ return function(M: any)
         if assistance(task) and spawning() then
             local n = #queued
             for _ in V.backups do n += 1 end
-            if n < C.BACKUP_MAX and #queued < 3 then
+            if n < most() and #queued < 3 then
                 table.insert(queued, { task = task, incident = incident() })
                 hint("RADIO", "Central : demande de renfort en attente.", 4)
                 return

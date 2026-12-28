@@ -20,14 +20,18 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <future>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -461,17 +465,30 @@ void run_uniform(const std::string& obj, double seq)
 // dst is a copy of the player as they are now: the clothes go out, the ones of src (an officer copy) and the chosen pieces
 // go in, the body stays the player's own (own_body.hpp). The answer is the event "leonida.uniform.finished"; without it
 // the Luau side asks leonida_native, which knows the same operation but reads the catalogs four times without a cache.
-void run_own_body(const std::string& obj, double seq)
+// Walking the catalogs takes 180 ms and more: a second thread reads, on_tick puts the clothes on when it is done.
+struct BodyJob {
+    double seq = 0;
+    std::uint32_t dst = 0u;
+    std::vector<ln::Piece> pieces;
+    std::vector<ln::OutfitRead> read;
+    LARGE_INTEGER t0{};
+    std::future<void> done; // last: its destructor waits, the vectors above are still there then
+};
+std::unique_ptr<BodyJob> g_body_job;
+
+void start_own_body(const std::string& obj, double seq)
 {
-    LARGE_INTEGER freq{}, t0{}, t1{}, t2{};
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&t0);
+    g_body_job.reset(); // a newer request replaces the one still being read
+    auto job = std::make_unique<BodyJob>();
+    job->seq = seq;
+    QueryPerformanceCounter(&job->t0);
     const auto num = [&obj](const char* key) {
         return static_cast<std::uint32_t>(std::strtoll(field(obj, key).c_str(), nullptr, 10));
     };
-    const std::uint32_t dst = num("dst");
-    const std::vector<ln::Piece> pieces = ln::parse_pieces(field(obj, "pieces"));
-    std::vector<ln::OutfitRead> read(3);
+    const std::uint32_t dst = job->dst = num("dst");
+    const std::vector<ln::Piece>& pieces = job->pieces = ln::parse_pieces(field(obj, "pieces"));
+    std::vector<ln::OutfitRead>& read = job->read;
+    read.resize(3);
     read[0].collection = num("own");
     read[1].collection = dst;
     read[2].collection = num("src");
@@ -480,10 +497,28 @@ void run_own_body(const std::string& obj, double seq)
             read.emplace_back();
             read.back().collection = p.coll;
         }
+    try {
+        if (ln::game_ready()) job->done = std::async(std::launch::async, [&read]() noexcept { ln::read_outfits(read); });
+    } catch (const std::system_error&) { // no thread to be had: "nothing changed", the Luau side asks leonida_native
+    }
+    g_body_job = std::move(job);
+}
+
+void finish_own_body()
+{
+    if (!g_body_job) return;
+    const bool started = g_body_job->done.valid();
+    if (started && g_body_job->done.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    const std::unique_ptr<BodyJob> job = std::move(g_body_job);
+    const double seq = job->seq;
+    const std::uint32_t dst = job->dst;
+    const std::vector<ln::Piece>& pieces = job->pieces;
+    const std::vector<ln::OutfitRead>& read = job->read;
+    LARGE_INTEGER freq{}, t1{}, t2{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&t1);
     ln::BodyResult result;
-    if (ln::game_ready()) {
-        ln::read_outfits(read);
-        QueryPerformanceCounter(&t1);
+    if (started && ln::game_ready()) {
         struct Ops {
             std::uint32_t dst;
             double seq;
@@ -508,21 +543,19 @@ void run_own_body(const std::string& obj, double seq)
         } ops{dst, seq, read};
         if (dst != 0u && dst != read[0].collection)
             result = ln::dress_own_body(read[0].items, read[1].items, read[2].items, pieces, ops);
-    } else {
-        QueryPerformanceCounter(&t1);
     }
     QueryPerformanceCounter(&t2);
     const auto ms = [&freq](const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
         return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
     };
     logf(result.changed ? VISE_LOG_INFO : VISE_LOG_WARN,
-         "leonida_fr_swat: uniform seq %.0f %s: %d in, %d refused, %d out (items %u/%u/%u, read %.1f ms, total %.1f ms)", seq,
+         "leonida_fr_swat: uniform seq %.0f %s: %d in, %d refused, %d out (items %u/%u/%u, read %.1f ms beside the game, dressed in %.1f ms)", seq,
          result.changed ? "ready" : "nothing changed", result.in, result.refused, result.out,
          static_cast<unsigned>(read[0].items.size()), static_cast<unsigned>(read[1].items.size()),
-         static_cast<unsigned>(read[2].items.size()), ms(t0, t1), ms(t0, t2));
+         static_cast<unsigned>(read[2].items.size()), ms(job->t0, t1), ms(t1, t2));
     char payload[160]{};
     std::snprintf(payload, sizeof(payload), "{\"seq\":%.0f,\"ok\":%s,\"in\":%d,\"refused\":%d,\"out\":%d,\"ms\":%.1f}", seq,
-                  result.changed ? "true" : "false", result.in, result.refused, result.out, ms(t0, t2));
+                  result.changed ? "true" : "false", result.in, result.refused, result.out, ms(job->t0, t2));
     (void)g_host.emit_event("leonida.uniform.finished", payload, VISE_EVENT_EMIT_DEFERRED);
 }
 
@@ -536,7 +569,7 @@ void poll_uniform_request(const std::string& obj)
     }
     if (obj.empty() || seq == g_body_seq) return;
     g_body_seq = seq;
-    run_own_body(obj, seq);
+    start_own_body(obj, seq);
 }
 
 void handle_command(const std::string& obj)
@@ -693,6 +726,7 @@ void VISE_CALL on_tick(void*, double dt_seconds)
 {
     if (dt_seconds < 0.0 || dt_seconds > 1.0) dt_seconds = 0.0;
     poll_command_file(dt_seconds);
+    finish_own_body();
 #ifndef LEONIDA_SWAT_ONLY
     advance_queue(dt_seconds);
 #endif
@@ -718,7 +752,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (g_host)
         return VISE_ERR_ALREADY_REGISTERED;
 #ifdef LEONIDA_SWAT_ONLY
-    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.5.0", "Leonida Patrol FR"); st != VISE_OK)
+    if (const auto st = vise::fill_info(info, "leonida_fr_swat", "0.5.1", "Leonida Patrol FR"); st != VISE_OK)
 #else
     if (const auto st = vise::fill_info(info, "leonida_native", "0.4.6", "Leonida Patrol"); st != VISE_OK)
 #endif
@@ -740,6 +774,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     (void)g_host.unregister_tick(g_tick);
     g_host.log(VISE_LOG_INFO, "leonida_native: shutdown");
     g_queue.clear();
+    g_body_job.reset();
     g_swat_weapon = {};
     g_host = vise::Host(nullptr);
 }

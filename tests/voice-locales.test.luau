@@ -37,6 +37,23 @@ T.test("voice: each language has its own files and measured queue durations", fu
         T.equal(emitted[#emitted], "leonida_dispatch/voice/" .. code .. "/jason_j_end.opus")
     end
 
+    -- languages without recordings: dispatch speaks English
+    for _, code in { "ru", "uk", "tr" } do
+        language = code
+        V.say({ "intro_1" })
+        V.update_voice(20)
+        T.equal(emitted[#emitted], "leonida_dispatch/voice/en/intro_1.opus")
+        T.equal(V.voice_wait, packs.en.dispatch.intro_1 + C.VOICE_GAP_S)
+    end
+
+    -- a chosen voice language wins over the language of the texts
+    V.voice_language, language = "de", "ru"
+    V.say({ "intro_1" })
+    V.update_voice(20)
+    T.equal(emitted[#emitted], "leonida_dispatch/voice/de/intro_1.opus")
+    V.voice_language = "auto"
+
+    language = "zh-CN"
     hash = 0xD058819F
     V.say({ "j_cmd_hands" })
     V.update_voice(2)

@@ -42,16 +42,8 @@ $viseZip = Join-Path $PSScriptRoot "vise-bundle.zip"
 if (-not (Test-Path $viseZip)) { throw "installer\vise-bundle.zip is missing (the VISE Runner Bundle zip, see CONTRIBUTING.md)" }
 $res = @("/resource:$viseZip,vise_bundle.zip", "/resource:$zipPath,payload.zip", "/resource:$logoPath,logo.jpg", "/resource:$(Join-Path $PSScriptRoot 'launcher-locales.json'),launcher_locales.json", "/resource:$(Join-Path $root 'plugins\leonida_native.asi'),leonida_native.asi", "/resource:$(Join-Path $root 'plugins\leonida_fr_swat.asi'),leonida_fr_swat.asi", "/resource:$(Join-Path $root 'plugins\leonida_rs.asi'),leonida_rs.asi", "/resource:$(Join-Path $root 'plugins\leonida_ui.asi'),leonida_ui.asi")
 
-# pass 1: plain build, only used to draw the icon (same drawing code as the program)
-$probe = Join-Path $tmp "probe.exe"
-& $csc /nologo /target:winexe /optimize+ "/out:$probe" @res @refs $csPath (Join-Path $PSScriptRoot "LauncherLanguages.cs")
-if ($LASTEXITCODE -ne 0) { throw "csc failed" }
-$ico = Join-Path $tmp "icon.ico"
-Start-Process $probe -ArgumentList "--make-icon", "`"$ico`"" -WindowStyle Hidden -Wait
-if (-not (Test-Path $ico)) { throw "icon was not written" }
-
-# pass 2: the real exe with the icon
-& $csc /nologo /target:winexe /optimize+ "/win32icon:$ico" "/out:$out" @res @refs $csPath (Join-Path $PSScriptRoot "LauncherLanguages.cs")
+# icon.ico is drawn by the program itself: redraw it with "LeonidaDispatchLauncher.exe --make-icon <file>" when the tile changes
+& $csc /nologo /target:winexe /optimize+ "/win32icon:$(Join-Path $PSScriptRoot 'icon.ico')" "/out:$out" @res @refs $csPath (Join-Path $PSScriptRoot "LauncherLanguages.cs") (Join-Path $PSScriptRoot "GameFolder.cs")
 if ($LASTEXITCODE -ne 0) { throw "csc failed" }
 $checkedTemp = (Resolve-Path -LiteralPath $tmp).Path
 if ($checkedTemp -eq $tmp -and $checkedTemp.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) {

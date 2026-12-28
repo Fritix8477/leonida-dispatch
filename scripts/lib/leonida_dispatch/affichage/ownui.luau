@@ -18,6 +18,10 @@ return function(M: any)
             M.log("menus: drawn by leonida_ui")
         end
     end)
+    vise.events.on("lp.ui.hidden", function() -- a pong follows when our window can be seen again
+        own = false
+        M.log("menus: leonida_ui cannot be seen (exclusive full screen?), the game draws them")
+    end)
     vise.events.on("lp.ui.gone", function()
         own = false
         M.log("menus: leonida_ui stopped, the game draws them again")

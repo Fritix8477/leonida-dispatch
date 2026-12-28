@@ -71,6 +71,16 @@ return function(M: any)
         return (x - px) ^ 2 + (y - (py :: number)) ^ 2 <= limit ^ 2
     end
 
+    function V.nearest_place(list: { any }): any
+        local best, best_d = nil, math.huge
+        if px == nil then return nil end
+        for _, p in list do
+            local d = (p.x - px) ^ 2 + (p.y - (py :: number)) ^ 2
+            if d < best_d then best, best_d = p, d end
+        end
+        return best
+    end
+
     -- the marker a place should have now: kept, made or removed. `check`: a loaded save can wipe markers
     function V.place_blip(id: number?, p: any, check: boolean, make: () -> number?, remove: (number) -> any): number?
         if id ~= nil and check then
@@ -80,7 +90,7 @@ return function(M: any)
                 id = nil
             end
         end
-        local want = V.place_shown(p.x, p.y, id ~= nil)
+        local want = p == V.place_pin or V.place_shown(p.x, p.y, id ~= nil)
         if want and id == nil then return make() end
         if not want and id ~= nil then
             remove(id)

@@ -19,6 +19,8 @@ return function(M: any)
     -- ---------------------------------------------------------------------------
     C.VOICE_DIR = "leonida_dispatch/voice/"
     C.VOICE_GAP_S = 0.06
+    -- shortcut: no recordings in these languages yet, dispatch speaks English. Remove a line once its pack exists.
+    C.VOICE_AS = { ru = "en", uk = "en", tr = "en" }
     -- The officer's own lines ("j_" ids) come from VOICE_DIR/<jason|lucia>/ when that clip is listed here
     -- with its measured length; every other clip stays the one in VOICE_DIR. Never list a guessed length.
     C.VOICE_LEN_CHAR = {
@@ -478,6 +480,18 @@ return function(M: any)
         { "vice_dale", -743.0, 719.2 }, { "leonard", 146.1, 4096.9 },
     }
     V.voice_enabled = vise.storage.get("dispatch_voice") ~= false
+    -- the voices follow the language of the texts ("auto") or have their own
+    V.voice_language = vise.storage.get("voice_language") or "auto"
+    V.voice_languages = {}
+    for _, item in if V.locale ~= nil then V.locale.languages or {} else {} do
+        if packs[item.id] ~= nil then table.insert(V.voice_languages, item) end
+    end
+    function V.set_voice_language(id: string)
+        V.voice_language = id
+        vise.storage.set("voice_language", id)
+        V.voice_queue = {}
+        V.say({ V.voice_pick("copy") }) -- heard at once
+    end
     V.voice_queue = {} :: { string }
     V.voice_wait = 0.0
 
@@ -526,6 +540,7 @@ return function(M: any)
     local function resolve_clip(id: string): (string?, number?)
         local locale = V.locale
         local language = if locale ~= nil then locale.current() else nil
+        language = if packs[V.voice_language] ~= nil then V.voice_language else C.VOICE_AS[language] or language
         local pack = if language ~= nil then packs[language] else nil
         if pack ~= nil then
             local character = pack[V.voice_char]

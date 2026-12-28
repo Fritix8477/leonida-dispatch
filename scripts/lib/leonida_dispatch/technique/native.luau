@@ -128,9 +128,9 @@ return function(M: any)
     end
 
     -- The uniform on the player's own body: dst = a copy of the player as they are now, own = their own clothes (says what
-    -- is body), src = a copy of an officer (the clothes). leonida_fr_swat does it in a few ms and answers with an event;
+    -- is body), src = a copy of an officer (the clothes). leonida_fr_swat reads beside the game and answers with an event;
     -- without an answer the same job goes to leonida_native, which froze the game for 2-3 s (one memory check per item tag).
-    C.UNIFORM_ANSWER_S = 1.0
+    C.UNIFORM_ANSWER_S = 4.0 -- the plugin reads beside the game: 0.2 s, more on a slow PC
     V.uniform_pending = nil :: any -- { seq, t, job, old = the old plugin has it }
     function V.native_uniform(own: number, dst: number, src: number, pieces: string?)
         local job = { op = "uniform", own = own, dst = dst, src = src, pieces = pieces or "" }

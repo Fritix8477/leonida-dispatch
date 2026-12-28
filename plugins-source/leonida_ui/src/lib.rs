@@ -47,6 +47,16 @@ unsafe extern "C" fn on_tick(_user: *mut c_void, _dt: f64) {
     for line in lines {
         log(s.host, &line);
     }
+    // nothing of ours reaches the screen (exclusive full screen): the game draws the menu until it does again
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    let hidden = state::HIDDEN.load(Relaxed);
+    if state::ALIVE.load(Relaxed)
+        && TOLD.swap(hidden, Relaxed) != hidden
+        && let Some(f) = s.host.emit_event
+    {
+        let name = if hidden { "lp.ui.hidden" } else { "lp.ui.pong" };
+        unsafe { f(s.host.ctx, Str::new(name), Str::new("\"ok\""), EMIT_DEFERRED) };
+    }
     // a dead renderer must not leave the menu invisible: the script draws it again
     static GONE: AtomicBool = AtomicBool::new(false);
     if !state::ALIVE.load(Relaxed)
@@ -63,6 +73,7 @@ unsafe extern "C" fn on_event(_user: *mut c_void, name: Str, payload: Str) {
         let guard = state::lock(&SESSION);
         let Some(s) = guard.as_ref() else { return };
         if state::ALIVE.load(Relaxed)
+            && !state::HIDDEN.load(Relaxed)
             && let Some(f) = s.host.emit_event
         {
             unsafe { f(s.host.ctx, Str::new("lp.ui.pong"), Str::new("\"ok\""), EMIT_DEFERRED) };

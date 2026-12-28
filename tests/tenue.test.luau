@@ -9,7 +9,7 @@ local function fixture(): any
         call = function() return false end, valid = function() return true end, pos = function() return 0, 0, 0 end,
         dist_between = function() return 0 end, is_cop_quiet = function() return false end,
         hex = function(h: string): string return h end, on_duty = function() return true end })
-    return V
+    return V, C
 end
 
 T.test("tenue: la reponse du plugin rapide libere l'habillage aussitot", function()
@@ -29,14 +29,15 @@ T.test("tenue: la reponse du plugin rapide libere l'habillage aussitot", functio
 end)
 
 T.test("tenue: sans reponse, l'ancien plugin recoit la meme demande une seule fois", function()
-    local V = fixture()
+    local V, C = fixture()
     V.native_uniform(21, 22, 23)
     local first = V.native_seq
+    T.truthy(C.UNIFORM_ANSWER_S >= 2, "la lecture a cote du jeu prend 0,2 s ici, plus sur un petit PC")
     for _ = 1, 9 do
-        T.equal(V.uniform_ready(0.1), false)
+        T.equal(V.uniform_ready(C.UNIFORM_ANSWER_S / 10), false)
     end
     T.equal(V.native_seq, first)
-    T.equal(V.uniform_ready(0.2), false)
+    T.equal(V.uniform_ready(C.UNIFORM_ANSWER_S / 9), false)
     local cmd = vise.storage.get("native_cmd")
     T.equal({ cmd.op, cmd.own, cmd.dst, cmd.src, cmd.seq }, { "uniform", 21, 22, 23, first + 1 })
     vise.events.emit(FINISHED, { seq = first, ok = true })
