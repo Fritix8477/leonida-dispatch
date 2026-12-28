@@ -1,4 +1,4 @@
-# Leonida Dispatch — Mod police GTA VI sur PC en français
+# Leonida Dispatch — Mod police GTA VI sur PC en français (FR/EN/ES/DE/ZH/RU/UK/TR)
 
 <p align="center">
   <img src=".github/banner-leonida-dispatch.jpg" alt="Bannière de Leonida Dispatch" width="100%">
@@ -169,6 +169,14 @@ Le français est utilisé par défaut. L'anglais, l'espagnol, l'allemand, le chi
 Les voix suivent la langue des textes (anglais en russe, ukrainien et turc). Pour une autre langue : **Radio → Paramètres → Langue des voix**, le menu F4 ou le launcher. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
 
 Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de traduction](locales/README.md).
+
+## Information concernant les antivirus
+
+Certains antivirus peuvent signaler une menace sous le nom `IL:Trojan.MSILZilla` lors du téléchargement ou de l’installation de **Leonida Dispatch**.
+Il pourrait s’agir d’un faux positif. Aucune fonctionnalité malveillante n’a été intégrée au mod de ma part.
+Par souci de transparence, l’intégralité du code source est accessible publiquement sur GitHub.
+
+Si vous rencontrez cette alerte, n’hésitez pas à me transmettre une capture d’écran afin que je puisse effectuer les vérifications nécessaires.
 
 ## Communauté et assistance
 
