@@ -85,6 +85,7 @@
     "scripts/lib/leonida_dispatch/renforts/backupmenu.luau",
     "scripts/lib/leonida_dispatch/missions/calls.luau",
     "scripts/lib/leonida_dispatch/carriere/career.luau",
+    "scripts/lib/leonida_dispatch/controles/bord_de_route.luau",
     "scripts/lib/leonida_dispatch/controles/checks.luau",
     "scripts/lib/leonida_dispatch/controles/command.luau",
     "scripts/lib/leonida_dispatch/commandes/controls.luau",

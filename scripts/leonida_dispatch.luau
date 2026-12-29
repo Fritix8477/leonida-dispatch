@@ -150,9 +150,6 @@ C.STYLE_FLEE = 1074530860
 C.STYLE_URGENT = 0xC023C
 -- suspect flight: the style of the game's own flee mission (Library Driving-calls.csv, dirtracermallrobbery)
 C.STYLE_SUSPECT = 0x00100014
-C.PULL_ASIDE_RIGHT_M = 4.0 -- how far right of its lane a stopped car parks
-C.PULL_NEAR_M = 4.0 -- this close to the target counts as arrived
-C.PULL_OK_RIGHT_M = 2.0 -- less than this to the right = still in the lane, steer once more
 C.PURSUIT_LOST_M = 450 -- the suspect is lost beyond this distance...
 C.PURSUIT_LOST_S = 12 -- ...for this many seconds
 C.LOAD_IN_CAR_M = 12 -- a cuffed suspect gets in your car within this range
@@ -1030,61 +1027,8 @@ function V.keep_driver(drv: string, on: boolean)
     V.ai("keep", "PED::SET_PED_KEEP_TASK", "h,b->", drv, on)
 end
 
--- right of the heading (fx, fy) is (fy, -fx)
-function V.pull_target(x: number, y: number, fx: number, fy: number, ahead: number, right: number): (number, number)
-    return x + fx * ahead + fy * right, y + fy * ahead - fx * right
-end
-
--- metres (px, py) lies right of the line through (x, y) along (fx, fy)
-function V.lateral(px: number, py: number, x: number, y: number, fx: number, fy: number): number
-    return (px - x) * fy - (py - y) * fx
-end
-
-do -- sign check: a mistake here rejects the reload instead of steering into oncoming traffic
-    local nx, ny = V.pull_target(0, 0, 0, 1, 10, 4)
-    local ex, ey = V.pull_target(0, 0, 1, 0, 10, 4)
-    assert(nx == 4 and ny == 10 and ex == 10 and ey == -4 and V.lateral(nx, ny, 0, 0, 0, 1) == 4
-        and V.lateral(ex, ey, 0, 0, 1, 0) == 4, "pull aside: right side sign")
-end
-
--- drive a little ahead and to the right of the lane, then stop there. A second call for
--- the same stop (s.pull.retried) only adds what is still missing to the right.
--- shortcut: measured against the heading at the start, so a bend skews it; road nodes would fix that.
-function V.pull_aside(s: any): boolean
-    local veh, drv = s.vehicle, s.driver
-    local x, y, z = pos(veh)
-    local p = s.pull
-    local fx, fy, ahead, right
-    if p ~= nil and p.retried then
-        fx, fy, ahead = p.fx, p.fy, 10.0
-        if x ~= nil then
-            right = math.clamp(C.PULL_ASIDE_RIGHT_M - V.lateral(x :: number, y :: number, p.x, p.y, fx, fy), 0, C.PULL_ASIDE_RIGHT_M)
-        end
-    else
-        local ok, hx, hy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", veh)
-        if ok and type(hx) == "number" and type(hy) == "number" then
-            fx, fy = hx, hy
-        end
-        ahead, right = math.clamp(speed(veh) * 2, 12, 30), C.PULL_ASIDE_RIGHT_M
-    end
-    if x == nil or fx == nil or right == nil then
-        return false
-    end
-    local tx, ty = V.pull_target(x :: number, y :: number, fx, fy, ahead, right)
-    if p ~= nil and p.retried then
-        p.tx, p.ty = tx, ty
-    else
-        local v, yielding = speed(veh), V.yielding[veh] ~= nil
-        -- standing or already sent to the kerb by yield: "not moved right" says nothing, never push it further
-        s.pull = { x = x, y = y, fx = fx, fy = fy, tx = tx, ty = ty, skip = v < 2.0 or yielding }
-        log(string.format("pull aside: from %.1f m/s, was yielding %s", v, tostring(yielding)))
-    end
-    V.keep_driver(drv, true)
-    local done = V.ai("pull", "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->",
-        drv, veh, tx, ty, z :: number, 8.0, 1, 0, C.STYLE_NORMAL, 2.5, 12.0)
-    log(string.format("pull aside: task %s, target %.1f m ahead, %.1f m right", tostring(done), ahead, right))
-    return done
-end
+-- where a stopped car parks: V.pull_target, V.lateral, V.road_edge, V.pull_aside
+require("leonida_dispatch/controles/bord_de_route")({ C = C, V = V, log = log, call = call, pos = pos, speed = speed })
 
 -- drive away from the player on the game's flee mission; the far drive-to point and the
 -- wander are only used when the mission native fails. `try` only counts for the log.
@@ -2764,7 +2708,7 @@ local function update_stop(me: string, dt: number)
         local px, py = pos(s.vehicle)
         -- metres still to go along the road; a car that keeps to its lane arrives too
         local left = if p ~= nil and px ~= nil then (p.tx - (px :: number)) * p.fx + (p.ty - (py :: number)) * p.fy else 0
-        if s.ai_ok and s.timer < 8 then
+        if s.ai_ok and s.timer < C.PULL_TIME_S then
             -- done once it stands at the target; standing early (red light, queue) waits
             parked = s.timer > 2.5 and v < 1.0 and left <= C.PULL_NEAR_M
         else
@@ -2783,7 +2727,7 @@ local function update_stop(me: string, dt: number)
             local aligned = if ok_f and type(hx) == "number" then hx * p.fx + hy * p.fy else 0
             log(string.format("pull aside: stopped %.1f m ahead, %.1f m right, %.1f m short, heading %.2f, after %.0f s%s",
                 along, lat, left, aligned, s.timer, if p.retried then " (second try)" else ""))
-            if lat < C.PULL_OK_RIGHT_M and not p.skip then
+            if lat < p.ok_right and not p.skip then
                 if not p.retried then
                     p.retried = true
                     call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", s.vehicle, false)

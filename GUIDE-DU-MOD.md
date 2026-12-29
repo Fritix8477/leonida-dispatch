@@ -78,6 +78,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | --- | --- |
 | `talk` | Caractère et réponses des citoyens |
 | `checks` | Identité, plaque, questions, alcootest, fouille |
+| `bord_de_route` | Où un conducteur contrôlé se gare : bord réel de la route, puis accotement libre |
 | `interactions` | Déplacer ou libérer une personne, fouiller un véhicule, le faire remorquer |
 | `command` | Viser quelqu'un et lui donner des ordres |
 
