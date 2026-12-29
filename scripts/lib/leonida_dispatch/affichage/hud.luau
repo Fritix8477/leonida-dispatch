@@ -162,8 +162,8 @@ return function(M: any)
     C.G_T = { 54, 75, 96, 1 }
     C.G_M = { 182, 199, 214, 1 }
     C.G_W = { 246, 250, 255, 1 }
-    C.G_C = { 88, 228, 212, 1 }
-    C.G_P = { 255, 134, 181, 1 }
+    C.G_C = { 126, 223, 236, 1 } -- cyan of the radio
+    C.G_P = { 14, 104, 255, 1 } -- the picked card or row: blue of the HUD blades, white words
     C.G_H = { 255, 192, 103, 1 }
     C.UI_PANEL = C.G_D
     C.UI_CARD = C.G_D

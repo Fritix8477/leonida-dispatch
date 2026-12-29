@@ -180,6 +180,7 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | Un texte ou une traduction | `locales/*.json`, puis `python tools/build-locales.py` |
 | Le dessin ou les lettres du HUD | `tools/build-hud.mjs`, puis `node tools/build-hud.mjs` |
 | L'extérieur de la radio | `tools/build-radio.py` (Blender) ; l'écran est dans `radio/radio.luau` : `render` |
+| L'apparence du vestiaire | `affichage/screens.luau` : `list_paint` ; images : `tools/build-vestiaire.py` |
 | Les consignes de patrouille et leurs primes | `radio/central.luau` : `ORDERS` |
 | L'apparence du launcher | `installer/Installer.cs` |
 

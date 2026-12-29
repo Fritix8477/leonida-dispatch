@@ -420,14 +420,14 @@ return function(M: any)
             local on = i == p.sel
             local y = 944 + (i - first - 1) * 76
             box(90, y, 1676, 68, if on then C.G_P else C.G_S, 9)
-            line(row.name, 194, y + 8, 48, 34, if on then C.G_INK else C.G_W, nil, "plain")
+            line(row.name, 194, y + 8, 48, 34, if on then C.G_W else C.G_W, nil, "plain")
             local word = if rs == "equipped" then "EQUIPE" elseif rs == "owned" then "ACQUIS"
                 elseif rs == "locked" then "GRADE " .. tostring(row.rank) elseif rs == "poor" then "TOO EXPENSIVE" else nil
             if word ~= nil then
-                local col = if on then C.G_INK elseif rs == "equipped" then C.G_C elseif rs == "owned" then C.G_M else C.G_H
+                local col = if on then C.G_W elseif rs == "equipped" then C.G_C elseif rs == "owned" then C.G_M else C.G_H
                 line(word, 1470, y + 14, 44, 30, col, "right")
             end
-            line(V.money(row.price or 0), 1728, y + 12, 48, 36, if on then C.G_INK else C.G_W, "right")
+            line(V.money(row.price or 0), 1728, y + 12, 48, 36, if on then C.G_W else C.G_W, "right")
         end
 
         box(1830, 840, 640, 400, C.G_S, 18)
@@ -465,7 +465,7 @@ return function(M: any)
         local parts = slots[p.slot].parts
         local first = (p.sel - 1) // PER_PAGE * PER_PAGE
         for i = first + 1, math.min(first + PER_PAGE, #parts) do
-            image("parts/" .. parts[i].icon, 111, 949 + (i - first - 1) * 76, 58, if i == p.sel then C.G_INK else C.G_W)
+            image("parts/" .. parts[i].icon, 111, 949 + (i - first - 1) * 76, 58, if i == p.sel then C.G_W else C.G_W)
         end
         image("parts/" .. parts[p.sel].icon, 2090, 966, 120, C.G_W)
     end

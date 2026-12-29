@@ -7,6 +7,22 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.45
+
+### En jeu
+
+- Contrôle routier : le conducteur se gare au vrai bord de la route, puis sur l'accotement s'il est libre, au lieu de s'arrêter à une distance fixe.
+- Renforts : ils restent jusqu'à la fin de l'intervention. Au bord d'une route, ils se garent derrière votre voiture. Si l'intervention se déplace, ils vous suivent.
+- Arrestation rapide : arme pointée, à moins de 3 m d'un suspect à pied, le bouton d'ordre devient « Arrêter » (X à la manette, Alt + G au clavier). Plus loin, il donne toujours les ordres.
+- Fouilles plus variées : dix objets illégaux, quatre sortes d'alcool ouvert et des objets sans importance.
+- Même personne partout : contrôler deux fois la même voiture donne le même conducteur, le même dossier et ses antécédents.
+- Prime de détenu : 300 $ pour un détenu amené vous-même au poste.
+
+### Vestiaire
+
+- Le vestiaire et le magasin d'uniformes reprennent le style de la radio et du HUD : lames inclinées, icônes, bleu et rouge. L'armurerie et la personnalisation des armes suivent les mêmes couleurs.
+- Un menu trop long pour le moteur d'affichage est maintenant dessiné par le jeu, au lieu de provoquer une erreur.
+
 ## FR 1.1.12-fr.3.44
 
 ### Launcher

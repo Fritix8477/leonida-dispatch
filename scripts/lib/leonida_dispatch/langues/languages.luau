@@ -7,7 +7,7 @@ end
 return {
     { id = "fr", name = "Français", load = function() return join(require("leonida_dispatch/langues/lang_fr"), require("leonida_dispatch/langues/lang_fr_2")) end },
     { id = "en", name = "English", load = function() return require("leonida_dispatch/langues/lang_en") end },
-    { id = "es", name = "Español", load = function() return require("leonida_dispatch/langues/lang_es") end },
+    { id = "es", name = "Español", load = function() return join(require("leonida_dispatch/langues/lang_es"), require("leonida_dispatch/langues/lang_es_2")) end },
     { id = "de", name = "Deutsch", load = function() return join(require("leonida_dispatch/langues/lang_de"), require("leonida_dispatch/langues/lang_de_2")) end },
     { id = "zh-CN", name = "简体中文", load = function() return require("leonida_dispatch/langues/lang_zh_cn") end },
     { id = "ru", name = "Русский", load = function() return join(require("leonida_dispatch/langues/lang_ru"), require("leonida_dispatch/langues/lang_ru_2")) end },

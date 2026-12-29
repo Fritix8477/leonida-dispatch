@@ -10,6 +10,9 @@ return function(M: any)
     local alpha = 1
     local real: any = nil
     local last_frame, resend = "", 0
+    local MOST = 4096 -- vise.events.emit refuses a longer text
+    local last_paint: any = nil
+    local too_long: { [any]: boolean } = {} -- the game draws these
     function V.own_ui_ready(): boolean return own end
 
     vise.events.on("lp.ui.pong", function()
@@ -29,7 +32,7 @@ return function(M: any)
 
     local function colour(c: any): string
         c = c or { 255, 255, 255, 1 }
-        return string.format("%d,%d,%d,%.2f", c[1], c[2], c[3], (c[4] or 1) * alpha)
+        return string.format("%d,%d,%d,%.2g", c[1], c[2], c[3], (c[4] or 1) * alpha)
     end
 
     -- "|" and "~" separate fields and commands; the message is a JSON string the plugin does not unescape
@@ -37,8 +40,12 @@ return function(M: any)
         return (string.gsub(tostring(s), '[~|"\\%c]', " "))
     end
 
+    local function n(v: number): string -- one decimal, "12" instead of "12.0"
+        return string.format("%g", math.floor(v * 10 + 0.5) / 10)
+    end
+
     local function rect(x: number, y: number, w: number, h: number, radius: number, c: any)
-        table.insert(cmds, string.format("R|%.1f|%.1f|%.1f|%.1f|%.1f|%s", x, y, w, h, radius, colour(c)))
+        table.insert(cmds, string.format("R|%s|%s|%s|%s|%s|%s", n(x), n(y), n(w), n(h), n(radius), colour(c)))
     end
 
     -- only what our panels call; sizes are cap heights in kit units (see V.cap)
@@ -55,15 +62,15 @@ return function(M: any)
         text = function(s, x, y, o)
             o = o or {}
             s = if V.locale ~= nil then V.locale.text(s) else s
-            table.insert(cmds, string.format("T|%.1f|%.1f|%.1f|%s|%s|%.1f|%.1f|%.1f|%s|%s", x, y, o.size or 16,
-                string.sub(o.face or "plain", 1, 1), string.sub(o.align or "left", 1, 1), o.wrap or 0,
-                o.line_gap or 0, o.max_width or 0, colour(o.color), clean(s)))
+            table.insert(cmds, string.format("T|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", n(x), n(y), n(o.size or 16),
+                string.sub(o.face or "plain", 1, 1), string.sub(o.align or "left", 1, 1), n(o.wrap or 0),
+                n(o.line_gap or 0), n(o.max_width or 0), colour(o.color), clean(s)))
         end,
         picture = function(path)
             return path
         end,
         image = function(path, x, y, w, h, c)
-            table.insert(cmds, string.format("I|%.1f|%.1f|%.1f|%.1f|%s|%s", x, y, w, h, colour(c), path))
+            table.insert(cmds, string.format("I|%s|%s|%s|%s|%s|%s", n(x), n(y), n(w), n(h), colour(c), path))
         end,
         set_alpha = function(a)
             alpha = a
@@ -89,10 +96,11 @@ return function(M: any)
     }
 
     function V.record(paint: any, ...: any)
-        if not own then
+        if not own or too_long[paint] then
             paint(...)
             return
         end
+        last_paint = paint
         real = V.UI.draw
         local old_text = V.UI.text
         local from = #cmds
@@ -112,7 +120,10 @@ return function(M: any)
         resend += dt
         if #cmds > 0 and own then
             local frame = table.concat(cmds, "~")
-            if frame ~= last_frame or resend >= 0.18 then
+            if #frame > MOST then
+                M.log("menus: too much for leonida_ui (" .. #frame .. "), the game draws this one")
+                too_long[last_paint] = true
+            elseif frame ~= last_frame or resend >= 0.18 then
                 vise.events.emit("lp.ui.frame", frame)
                 resend, last_frame = 0, frame
             end

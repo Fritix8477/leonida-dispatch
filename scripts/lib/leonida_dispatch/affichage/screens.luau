@@ -146,61 +146,62 @@ return function(M: any)
         return true
     end
 
+    -- The look of the radio and the patrol HUD: slanted blades with a brighter end and an icon. The pictures come from
+    -- tools/build-vestiaire.py; the blade is white and takes its colour here. One picture and one icon a row, no more: a whole
+    -- panel has to fit into one message to leonida_ui (4096 bytes, see ownui.luau).
+    local ART = "leonida_dispatch/vestiaire/"
+    local BLUE, ROW = { 30, 124, 255, 1 }, { 58, 86, 110, 1 }
+    local ICONS = { armour = "shield", heal = "medic", ammo = "crosshair", full = "check", uniform = "partner", weapons = "gun",
+        repair = "wrench", refuel = "fuel", garage = "car", showroom = "truck", controls = "doc", off = "flag", vest = "shield" }
+
+    local function blade(x: number, y: number, h: number, on: boolean, icon: string?)
+        V.picture(ART .. "lame.png", x, y, 500, h, if on then BLUE else ROW)
+        if icon ~= nil then
+            V.picture(ART .. icon .. ".png", x + 18, y + h / 2 - 11, 22, 22, WHITE)
+        end
+    end
+
+    -- panel, title and the slide-in; returns the left edge of the contents
+    local function backdrop(p: any, title: string): number
+        local a = math.clamp(p.t / 0.14, 0, 1)
+        V.UI.draw.set_alpha(a)
+        local x = (a - 1) * 24
+        V.picture(ART .. "panneau.png", x, 0, 740, 1080, WHITE)
+        V.put(title, x + 44, 56, 34, "condensed")
+        return x + 36
+    end
+
     local function list_paint(p: any, is_top: boolean)
         if not is_top then
             return
         end
         local Draw = V.UI.draw
-        local W, H = 560, Draw.height()
-        local a = math.clamp(p.t / 0.14, 0, 1)
-        Draw.set_alpha(a)
-        local x = (a - 1) * 24
-        Draw.rect(x, 0, W, H, C.UI_PANEL)
-        Draw.rect(x, 0, W, 4, C.UI_BLUE)
-        local ix = x + 56
-        V.put(p.title, ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
-        V.put(p.sub, ix, 130, 15, "plain", C.UI_SOFT, nil, 448)
-        local ry = 184
-        local step = math.min(60, 600 // #p.rows) -- the text below has to fit
+        local x = backdrop(p, p.title)
+        V.put(p.sub, x + 8, 110, 14, "plain", C.UI_DIM, nil, 480)
+        local ry = 176
+        local step = math.min(54, 612 // #p.rows) -- the text below has to fit
         for i, item in p.rows do
             local on = i == p.sel
-            local y = ry + (i - 1) * step
-            local ink = if on then C.UI_INK else WHITE
-            if on then
-                Draw.round_rect(x + 36, y, 488, step - 6, 7, C.G_P) -- focus row: pink, dark ink
-            else
-                Draw.round_rect(x + 36, y, 488, step - 6, 7, C.G_S)
-            end
-            local right: string? = nil
-            local rcol = if on then C.UI_INK else C.UI_SOFT
-            if item.price ~= nil then
-                right = V.money(item.price)
-                if V.pay < item.price then
-                    rcol = if on then C.UI_RED else C.UI_HOT
-                end
-            end
-            if p.id == "shop" then
-                right = V.piece_label(item.id)
-            end
-            local ty = y + (step - 24) // 2
-            V.put(item.text, x + 56, ty, 18, "condensed", ink)
+            local y, h = ry + (i - 1) * step, step - 6
+            blade(x, y, h, on, ICONS[item.id] or "partner")
+            local right: string? = if item.price ~= nil then V.money(item.price) elseif p.id == "shop" then V.piece_label(item.id) else nil
+            local ty = y + (h - 16) / 2
+            V.put(item.text, x + 74, ty, 16, "condensed", WHITE, nil, if right ~= nil then 290 else 400)
             if right ~= nil then
-                V.put(right, x + 504, ty, 18, "condensed", rcol, "right")
+                V.put(right, x + 484, ty, 16, "condensed",
+                    if item.price ~= nil and V.pay < item.price then C.UI_HOT elseif on then WHITE else C.UI_DIM, "right")
             elseif item.closes then
-                Draw.shape("chevron_right", x + 486, ty - 1, 20, 20, ink)
+                V.put(">", x + 484, ty, 16, "condensed", if on then WHITE else C.UI_DIM, "right")
             end
         end
-        local y = ry + #p.rows * step + 22
         local item = p.rows[p.sel]
-        local text = p.said or item.info
-        Draw.text(text, ix, y, { size = V.cap(15, "plain"), capline = true, wrap = 448, line_gap = 4,
-            color = if p.said ~= nil then WHITE else C.UI_SOFT })
-        Draw.rect(ix, 866, 448, 2, C.UI_LINE)
-        V.put("PAIEMENT DES DROITS", ix, 892, 14, "condensed", C.UI_DIM)
+        Draw.text(p.said or item.info, x + 8, ry + #p.rows * step + 14, { size = V.cap(14, "plain"), capline = true, wrap = 460, line_gap = 4,
+            color = if p.said ~= nil then C.UI_HOT else WHITE })
+        V.put("PAIEMENT DES DROITS", x + 8, 896, 13, "condensed", C.UI_DIM)
         local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
-        V.put(V.money(V.pay), ix, 920, 32, "condensed", if short then C.UI_HOT else WHITE)
-        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then (if item.id == "reapply" then "Equiper" else "Suivant") elseif item.price ~= nil then "Acheter" else "Selectionnez" }, ix, 992, 30)
-        V.draw_prompt({ key = "ui_back", label = if p.id == "locker" then "Partir" else "Retour" }, ix + pw + 34, 992, 30)
+        V.put(V.money(V.pay), x + 8, 922, 32, "condensed", if short then C.UI_HOT else WHITE)
+        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then (if item.id == "reapply" then "Equiper" else "Suivant") elseif item.price ~= nil then "Acheter" else "Selectionnez" }, x + 8, 992, 30)
+        V.draw_prompt({ key = "ui_back", label = if p.id == "locker" then "Partir" else "Retour" }, x + 42 + pw, 992, 30)
         Draw.set_alpha(1)
     end
 
@@ -269,14 +270,14 @@ return function(M: any)
             local on = i == p.sel
             local st = card_state(p, w)
             local x = 90 + PITCH * (i - 1)
-            local tint = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
+            local tint = if on then C.G_W elseif st == "locked" then C.G_M else C.G_W
             if w.id == "taser" then
                 image("bolt", x + CARD_W / 2 - 40, 1036, 80, 80, tint)
             else
                 image(w.id, x + CARD_W / 2 - 120, 1017, 240, 120, tint)
             end
             if st == "locked" or st == "poor" then
-                image(if st == "locked" then "lock" else "warn", x + 20, 1173, 36, 36, if on then C.G_INK else C.G_H)
+                image(if st == "locked" then "lock" else "warn", x + 20, 1173, 36, 36, if on then C.G_W else C.G_H)
             end
         end
     end
@@ -318,12 +319,12 @@ return function(M: any)
             local st = card_state(p, w)
             local x = 90 + PITCH * (i - 1)
             box(x, 1022, CARD_W, 204, if on then C.G_P else C.G_S, 14)
-            local ink = if on then C.G_INK elseif st == "locked" then C.G_M else C.G_W
+            local ink = if on then C.G_W elseif st == "locked" then C.G_M else C.G_W
             write(w.text, x + CARD_W / 2, 1131, 21, ink, "center")
             local icon = st == "locked" or st == "poor"
             local text = if st == "swat" then "GRATUIT" elseif st == "equipped" then "EQUIPE" elseif st == "owned" then "PROPRIETE"
                 elseif st == "locked" then "RANG " .. tostring(w.rank) else V.money(w.price)
-            local col = if on then C.G_INK elseif icon then C.G_H elseif st == "equipped" then C.G_C
+            local col = if on then C.G_W elseif icon then C.G_H elseif st == "equipped" then C.G_C
                 elseif st == "owned" then C.G_M else C.G_W
             write(text, x + CARD_W / 2 + (if icon then 14 else 0), 1180, 21, col, "center")
         end
@@ -372,8 +373,11 @@ return function(M: any)
     -- for lib/leonida_dispatch/carriere/modify.luau: the same guarded panel and the design's coordinates
     V.panel_open, V.store_at, V.store_box, V.store_write = open, at, box, write
 
-    local function store_recorded(p: any, is_top: boolean)
-        V.record(store_paint, p, is_top)
+    -- by our own renderer, like the radio: the game shows only ~360 pieces a frame, and every letter is one
+    local function recorded(paint: any): any
+        return function(p: any, is_top: boolean)
+            V.record(paint, p, is_top)
+        end
     end
 
     -- which = "locker" or "store"; false when the old list menu has to do it
@@ -395,7 +399,7 @@ return function(M: any)
             end
         end
         return open({
-            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = if which == "store" then store_recorded else list_paint,
+            id = which, rows = rows, sel = sel, rank = rank, step = list_step, paint = recorded(if which == "store" then store_paint else list_paint),
             title = if which == "store" then "ARMURERIE" elseif which == "shop" then "UNIFORME" else "VESTIAIRE",
             sub = if which == "store" then "Votre grade : " .. C.RANKS[rank].name elseif which == "shop" then (if V.duty_mode == "swat" then "Tenues tactiques NOOSE." else "Uniformes de police.") else "Equipez-vous avant de partir.",
         })
@@ -438,18 +442,13 @@ return function(M: any)
                 end
                 return true
             end,
-            paint = function(p: any, is_top: boolean)
+            paint = function(p: any, is_top: boolean) -- not recorded: the game has the pictures of the Xbox buttons
                 if not is_top then
                     return
                 end
                 local Draw = V.UI.draw
-                local a = math.clamp(p.t / 0.14, 0, 1)
-                Draw.set_alpha(a)
-                local x = (a - 1) * 24
-                Draw.rect(x, 0, 560, Draw.height(), C.UI_PANEL)
-                Draw.rect(x, 0, 560, 4, C.UI_BLUE)
-                local ix = x + 56
-                V.put("COMMANDES", ix + V.put_star(ix, 72, 34), 76, 26, "condensed")
+                local x = backdrop(p, "COMMANDES")
+                local ix = x + 24
                 local y = 136
                 for _, row in C.CONTROL_ROWS do
                     if row[2] == nil then
@@ -457,10 +456,10 @@ return function(M: any)
                         V.put(row[1], ix, y, 13, "condensed", C.UI_DIM)
                         y += 30
                     else
-                        Draw.round_rect(x + 36, y, 488, 44, 7, C.G_S)
+                        blade(x, y, 44, false)
                         V.put(row[1], ix, y + 15, 14, "plain")
                         local w = V.draw_prompt({ key = row[2], label = "" }, 0, 0, 28, true) - 28 * 0.4
-                        V.draw_prompt({ key = row[2], label = "" }, x + 504 - w, y + 8, 28)
+                        V.draw_prompt({ key = row[2], label = "" }, x + 482 - w, y + 8, 28)
                         y += 49
                     end
                 end
