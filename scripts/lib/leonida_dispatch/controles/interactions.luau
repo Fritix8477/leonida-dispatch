@@ -70,6 +70,12 @@ end
 C.SEARCH_ORDER = { "driver", "passenger", "rear", "trunk" }
 C.SEARCH_AREAS = { driver = "Siege conducteur", passenger = "Siege passager", rear = "Places arriere", trunk = "Coffre" }
 
+-- harmless things lying around, only for the text
+C.CAR_JUNK = {
+    "des emballages de fast-food", "un sandwich entame", "un flamant rose gonflable", "un sac de linge sale",
+    "une pile d'amendes impayees", "une seule tong", "un alligator en caoutchouc", "une canne a peche cassee",
+}
+
 function V.search_area(s: Stop, me: string): (string?, number)
     local x, y = pos(me)
     local cx, cy = pos(s.vehicle)
@@ -123,14 +129,15 @@ function V.search_tick(s: Stop, me: string, dt: number)
     local r: any = s.record
     r.areas = r.areas or {}
     r.areas[job.area] = true
+    local junk = if M.rand() < 0.5 then pick(C.CAR_JUNK) else nil
     if r.contraband ~= nil and r.spot == job.area then
         r.searched = true
         V.result("RECHERCHE", "Vous avez trouve " .. r.contraband.text .. " dans la voiture.")
     elseif r.contraband == nil and r.areas.driver and r.areas.passenger and r.areas.rear and r.areas.trunk then
         r.searched = true
-        V.result("RECHERCHE", "Rien d'illegal dans la voiture.")
+        V.result("RECHERCHE", if junk ~= nil then "Rien d'illegal dans la voiture, juste " .. junk .. "." else "Rien d'illegal dans la voiture.")
     else
-        V.result("RECHERCHE", "Rien dans cette partie. Continuez la fouille.")
+        V.result("RECHERCHE", if junk ~= nil then "Seulement " .. junk .. ". Continuez la fouille." else "Rien dans cette partie. Continuez la fouille.")
     end
 end
 

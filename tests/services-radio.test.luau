@@ -51,15 +51,15 @@ local function fixture()
             return math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2)
         end,
         nearby_vehicles = function() return { "near", "far" } end, is_cop_quiet = function() return false end,
-        make_record = function(kind)
-            return { stolen = kind.stolen == true, warrant = false, registration = "Valid", insurance = "Valid", plate = "NEW" }
-        end,
         add_xp = function(n) w.xp += n end, free = function(car) table.insert(w.freed, car) end,
         follow_blip = blip, move_blip = function() end, point_blip = blip,
         remove_blip = function(id) if id ~= nil then w.blips[id] = nil end end,
         clock = function() return w.clock end, on_duty = function() return w.duty end, stop = function() return w.stop end,
         offer = function() return nil end, stations = function() return { { x = 900, y = 0, z = 1 }, { x = 100, y = 0, z = 1 } } end,
         station_name = function(s) return "Poste " .. s.x end }
+    V.record_for = function(car, kind)
+        return { stolen = kind.stolen == true, warrant = false, registration = "Valid", insurance = "Valid", plate = V.plate_of(car) }
+    end
     require("leonida_dispatch/radio/central")(M)
     return V, w, C
 end

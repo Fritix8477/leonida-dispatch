@@ -378,6 +378,12 @@ return function(M: any): any
         { text = "une arme de poing chargee sans permis", arrest = true },
         { text = "quelques pilules en vrac", arrest = true },
     }
+    C.OPEN_ALCOHOL = {
+        { text = "une bouteille de rhum ouverte", arrest = false },
+        { text = "une canette de biere ouverte", arrest = false },
+        { text = "une bouteille de vodka a moitie vide", arrest = false },
+        { text = "une glaciere pleine de bieres ouvertes", arrest = false },
+    }
     C.LEGAL_BAC = 0.08
 
     -- a Florida-style tag "ABC D12" (no I, O, Q: easy to read out)
@@ -402,7 +408,7 @@ return function(M: any): any
         end
         local contraband = nil
         if rand() < (kind.contraband or 0) then
-            contraband = pick(C.CONTRABAND)
+            contraband = pick(if rand() < 0.3 then C.OPEN_ALCOHOL else C.CONTRABAND)
         end
         local carry = nil
         if rand() < (kind.contraband or 0) * 0.6 then
@@ -454,7 +460,57 @@ return function(M: any): any
                 rec[k] = v
             end
         end
+        -- a drunk driver often still has the drink in the car
+        if rec.contraband == nil and rec.bac >= C.LEGAL_BAC and not kind.on_foot and rand() < 0.5 then
+            rec.contraband = pick(C.OPEN_ALCOHOL)
+        end
         return rec
+    end
+
+    -- One identity per car (on foot: per person), kept for the session: the same car stopped again, or after its plate was
+    -- checked, shows the same name, papers, priors and warrant. Idea: Leonida Patrol 1.1.13 (Zockernext).
+    -- shortcut: keyed by entity handle, which the game reuses after a despawn; store the model too if a wrong name shows up.
+    local known: { [string]: any } = {} -- the latest record of each car
+    local known_n = 0
+    local IDENTITY = { "name", "age", "address", "license", "registration", "insurance", "plate", "owner", "priors" }
+    function V.record_for(key: string, kind: any, is_car: boolean): any
+        local rec, old = make_record(kind), known[key]
+        if old == nil then
+            if is_car and V.plate_of ~= nil then
+                rec.plate = V.plate_of(key) -- the tag the radar shows
+            end
+            if known_n >= 300 then
+                known, known_n = {}, 0
+            end
+            known_n += 1
+        else
+            for _, f in IDENTITY do
+                rec[f] = old[f]
+            end
+            -- a dispatch call may find out something new, a second look at the same car does not
+            local call = kind.id ~= nil and kind.id ~= "self"
+            for k, v in (if call and type(kind.record) == "table" then kind.record else {}) do
+                rec[k] = v
+            end
+            rec.warrant = old.warrant or (call and rec.warrant)
+            rec.warrant_for = if rec.warrant then (rec.warrant_for or old.warrant_for or pick(C.WARRANTS)) else nil
+            rec.stolen = old.stolen or (call and rec.stolen)
+            if rec.stolen and rec.owner == rec.name then
+                rec.owner = pick(C.FIRST_NAMES) .. " " .. pick(C.LAST_NAMES)
+            end
+            if (rec.warrant or rec.stolen) and rec.honest and rand() < 0.65 then
+                rec.honest, rec.nervous = false, rand() < 0.7
+            end
+        end
+        known[key] = rec
+        return rec
+    end
+    -- a ticket or an arrest of ours goes on that car's record
+    function V.add_prior(key: string, text: string)
+        local rec = known[key]
+        if rec ~= nil then
+            table.insert(rec.priors, text .. " (2026)")
+        end
     end
 
     local function arrest_justified(r: any): boolean
@@ -511,6 +567,6 @@ return function(M: any): any
 
     return {
         mask_flags = mask_flags, tflags_text = tflags_text, nearby_vehicles = nearby_vehicles, start_search = start_search,
-        step_search = step_search, make_record = make_record, arrest_justified = arrest_justified, citation_justified = citation_justified,
+        step_search = step_search, arrest_justified = arrest_justified, citation_justified = citation_justified,
     }
 end

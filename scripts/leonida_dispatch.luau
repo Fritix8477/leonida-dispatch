@@ -185,13 +185,18 @@ C.LAST_NAMES = {
     "Holloway", "Ibarra", "Jessup", "Kowalski", "LaRue", "Mendez", "Nolan",
     "Ortega", "Pruitt", "Quintero", "Rourke", "Sandoval", "Tillman",
 }
--- contraband found in a search, and whether it alone justifies an arrest
+-- contraband found in a search, and whether it alone justifies an arrest (open alcohol: C.OPEN_ALCOHOL, suspects/traffic.luau)
 C.CONTRABAND = {
-    { text = "une bouteille de rhum ouverte", arrest = false },
     { text = "un sachet de pilules sans ordonnance", arrest = true },
     { text = "une arme de poing non enregistree", arrest = true },
     { text = "une boite d'appareils electroniques voles", arrest = true },
     { text = "une pile de fausses pieces d'identite", arrest = true },
+    { text = "un sachet de cocaine", arrest = true },
+    { text = "un sachet d'herbe", arrest = true },
+    { text = "quelques grammes de meth", arrest = true },
+    { text = "un fusil a canon scie", arrest = true },
+    { text = "une liasse de cartes bancaires volees", arrest = true },
+    { text = "une pile de plaques d'immatriculation volees", arrest = true },
 }
 
 -- ---------------------------------------------------------------------------
@@ -982,7 +987,7 @@ local traffic_mod: any = require("leonida_dispatch/suspects/traffic")({
     C = C, V = V, MT = MT, rand = rand, rand_int = rand_int, pick = pick, log = log, call = call, valid = valid, pos = pos,
     vehicle_of = vehicle_of, is_dead = is_dead, speed = speed, driver_of = driver_of, is_cop_quiet = is_cop_quiet, hint = hint })
 local mask_flags, tflags_text, nearby_vehicles, start_search = traffic_mod.mask_flags, traffic_mod.tflags_text, traffic_mod.nearby_vehicles, traffic_mod.start_search
-local step_search, make_record, arrest_justified, citation_justified = traffic_mod.step_search, traffic_mod.make_record, traffic_mod.arrest_justified, traffic_mod.citation_justified
+local step_search, arrest_justified, citation_justified = traffic_mod.step_search, traffic_mod.arrest_justified, traffic_mod.citation_justified
 
 -- ---------------------------------------------------------------------------
 -- Vehicle control
@@ -1254,6 +1259,7 @@ local function free_prisoner(p: Prisoner)
     end
 end
 
+C.BOOKED_XP = 200 -- you drove them in yourself (the transport van: 40)
 local function book_prisoner(p: Prisoner, by_transport: boolean, keep: boolean?)
     remove_blip(p.blip)
     if valid(p.ped) then
@@ -1269,7 +1275,7 @@ local function book_prisoner(p: Prisoner, by_transport: boolean, keep: boolean?)
     if by_transport then
         add_xp(40, p.name .. " recupere par le transport des prisonniers")
     else
-        add_xp(80, p.name .. " enregistre au commissariat")
+        add_xp(C.BOOKED_XP, p.name .. " enregistre au commissariat")
     end
     V.note("booked", p.case)
 end
@@ -1310,6 +1316,7 @@ local function finish_with_arrest(s: Stop)
         local bonus = if r.evaded then 40 else 0
         add_xp(100 + bonus, "arrestation legale de " .. r.name)
         V.note("arrest", true)
+        V.add_prior(s.vehicle, r.warrant_for or "Arrestation")
         case = V.make_case(r)
     else
         add_xp(-50, "arrestation injustifiee, " .. r.name .. " n'avait rien fait pour le justifier")
@@ -1347,6 +1354,7 @@ local function finish_with_citation(s: Stop, o: any)
     s.cited[o.text] = true
     s.ticketed = true
     if o.applies(r, s.kind) then
+        V.add_prior(s.vehicle, o.text)
         citations += 1
         V.store.set("citations", citations)
         local backed = o.proof == nil or (r :: any)[o.proof] == true
@@ -1429,7 +1437,7 @@ end
 V.menu_next = nil
 
 require("leonida_dispatch/controles/interactions")({ C = C, V = V, call = call, hint = hint, valid = valid, pos = pos, is_dead = is_dead,
-    vehicle_of = vehicle_of, player_ped = player_ped, dist_between = dist_between, pick = pick, remove_prompt = remove_prompt, stop = function() return stop end })
+    vehicle_of = vehicle_of, player_ped = player_ped, dist_between = dist_between, pick = pick, rand = rand, remove_prompt = remove_prompt, stop = function() return stop end })
 
 local function open_talk_menu()
     local s = stop
@@ -1707,16 +1715,13 @@ local function begin_stop(kind: any, veh: string, drv: string, stage: string)
     local blip = follow_blip(veh, C.COLOR_RED, "suspect")
     stop = {
         kind = kind, stage = stage, vehicle = veh, driver = drv,
-        record = V.known_record(kind, veh) or make_record(kind), blip = blip, prompt = nil,
+        record = V.known_record(kind, veh) or V.record_for(veh, kind, veh ~= drv), blip = blip, prompt = nil,
         timer = 0, lost_timer = 0, boxed_timer = 0, driver_out = false,
         ai_ok = false, ai_timer = 0, held = false,
         mood = V.roll_mood(kind), mood_done = false, stall_tries = 0,
         max_v = 0, news_timer = 12, news_x = nil, news_y = nil,
     }
     log("suspect mood: " .. (stop :: Stop).mood)
-    if V.plate_of ~= nil and veh ~= drv then
-        (stop :: Stop).record.plate = V.plate_of(veh) -- the tag the radar showed
-    end
     if veh ~= drv then
         -- ours from the start: plain traffic AI retasked the driver (no stop, no flight)
         -- and could despawn the car. Handed back in clear_stop / free_vehicle_and_driver.
@@ -2980,7 +2985,7 @@ require("leonida_dispatch/renforts/backup")({ C = C, V = V, log = log, hint = hi
 require("leonida_dispatch/missions/scene")({ C = C, V = V, GameUI = GameUI, log = log, hint = hint, call = call, pos = pos, valid = valid,
     dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, handle_buf = handle_buf,
     follow_blip = follow_blip, remove_blip = remove_blip, driver_of = driver_of, rand = rand, pick = pick,
-    add_xp = add_xp, make_record = make_record, is_cop_quiet = is_cop_quiet, nearby_vehicles = nearby_vehicles, speed = speed,
+    add_xp = add_xp, is_cop_quiet = is_cop_quiet, nearby_vehicles = nearby_vehicles, speed = speed,
     stop = function() return stop end })
 
 -- Traffic makes room for the light bar and at a stop: lib/leonida_dispatch/gyrophares/yield.luau (cars react staggered, stop at the side)
@@ -3114,7 +3119,7 @@ require("leonida_dispatch/affichage/screens")({ C = C, V = V, log = log, toasts 
 -- Plate file, wanted car, shift orders, distress call, GPS routes: lib/leonida_dispatch/radio/central.luau
 require("leonida_dispatch/radio/central")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, is_dead = is_dead,
     rand = rand, rand_int = rand_int, pick = pick, driver_of = driver_of, vehicle_of = vehicle_of, dist_between = dist_between,
-    nearby_vehicles = nearby_vehicles, is_cop_quiet = is_cop_quiet, make_record = make_record, add_xp = add_xp, free = free_vehicle_and_driver,
+    nearby_vehicles = nearby_vehicles, is_cop_quiet = is_cop_quiet, add_xp = add_xp, free = free_vehicle_and_driver,
     follow_blip = follow_blip, move_blip = move_blip, remove_blip = remove_blip,
     point_blip = function(p: any) return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW }) end,
     clock = function() return clock_s end, on_duty = function() return on_duty end, stop = function() return stop end, offer = function() return offer end,

@@ -87,8 +87,7 @@ return function(M: any)
         if f ~= nil then
             return file_text(f)
         end
-        local rec = M.make_record({ warrant = 0.1, contraband = 0.2, stolen = rand() < C.PLATE_STOLEN })
-        rec.plate = V.plate_of(tg.h)
+        local rec = V.record_for(tg.h, { warrant = 0.1, contraband = 0.2, stolen = rand() < C.PLATE_STOLEN }, true)
         if V.bolo ~= nil and V.bolo.car == tg.h then
             rec = V.bolo.rec
         end
@@ -242,8 +241,7 @@ return function(M: any)
             M.free(c.h, c.drv)
             return "Aucun vehicule signale dans ce secteur. Roulez un peu et reessayez."
         end
-        local rec = M.make_record({ stolen = true, contraband = 0.3 })
-        rec.plate = V.plate_of(c.h)
+        local rec = V.record_for(c.h, { id = "bolo", stolen = true, contraband = 0.3 }, true)
         rec.plate_run = true
         V.bolo = { car = c.h, drv = c.drv, rec = rec, plate = rec.plate, clue = c.name or "Modele inconnu", t = 0, news = 0, found = false }
         if not news(V.bolo) then

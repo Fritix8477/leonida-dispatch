@@ -16,7 +16,7 @@ return function(M: any)
     local log, hint, call, pos, valid = M.log, M.hint, M.call, M.pos, M.valid
     local dist_between, vehicle_of, is_dead, handle_buf = M.dist_between, M.vehicle_of, M.is_dead, M.handle_buf
     local follow_blip, remove_blip, driver_of, rand, pick = M.follow_blip, M.remove_blip, M.driver_of, M.rand, M.pick
-    local add_xp, make_record, is_cop_quiet = M.add_xp, M.make_record, M.is_cop_quiet
+    local add_xp, is_cop_quiet = M.add_xp, M.is_cop_quiet
 
     C.SCENE_TALK_M = 4.5 -- walk this close to a driver and the stop key talks
     C.SCENE_MAX_S = 900 -- a scene nobody clears is reassigned after this
@@ -452,7 +452,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
     }
 
     local function new_actor(car: string, ped: string, at_fault: boolean): any
-        local rec = make_record({ contraband = 0.05, warrant = 0.06 })
+        local rec = V.record_for(car, { contraband = 0.05, warrant = 0.06 }, true)
         if at_fault then
             if rand() < 0.28 then
                 rec.bac = math.floor((0.09 + rand() * 0.09) * 100 + 0.5) / 100
@@ -660,6 +660,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         a.cited = true
         local right = i == sc.fault_i
         V.note("ticket", right, right and a.examined)
+        V.add_prior(a.car, "Non-controle du vehicule")
         hint("CONTRAVENTION", string.format("%s : non-controle du vehicule ($%d).%s", a.rec.name, C.SCENE_FINE,
             if right then "" else " (the other driver was at fault)"), 6)
     end
