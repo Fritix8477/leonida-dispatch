@@ -57,7 +57,6 @@ return function(M: any)
         local lat = V.lateral(ex, ey, x, y, rx, ry)
         -- a crossing road, the other side, or a bridge above: not our edge (written so that NaN fails too)
         if not (rx * fx + ry * fy > 0.8 and lat > -3 and lat < 14 and math.abs(ez - z) < 6) then
-            log(string.format("pull aside: road edge not usable (%.1f m right, same way %.2f)", lat, rx * fx + ry * fy))
             return nil
         end
         return ex, ey, rx, ry

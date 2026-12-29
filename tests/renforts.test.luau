@@ -57,6 +57,7 @@ local function world(opts)
         end
         if name == "PED::_WARP_PED_OUT_OF_VEHICLE" then w.seat[a[1]] = nil; return true end
         if name == "PED::_IS_PED_A_COP" then return true, true end
+        if name == "PLAYER::GET_PLAYERS_LAST_VEHICLE" then return true, w.last_car end
         if name == "ENTITY::IS_ENTITY_A_MISSION_ENTITY" then return true, false end
         if name == "ENTITY::GET_ENTITY_FORWARD_VECTOR" then return true, 0, 1, 0 end
         if string.find(name, "NO_LONGER_NEEDED") and string.find(name, "ENTITY::") then table.insert(w.handed, a[1]); return true end
@@ -96,7 +97,7 @@ local function world(opts)
     require("leonida_dispatch/renforts/backup")({ C = C, V = V, log = function(t) table.insert(w.logs, t) end, hint = function() end, call = call,
         valid = function(h) return h ~= nil and w.at[h] ~= nil end,
         pos = function(h) local p = w.at[h]; if p == nil then return nil end; return p[1], p[2], p[3] end,
-        clock = function() return w.now end, stop = function() return nil end, speed = function() return if opts.still then 0 else 10 end,
+        clock = function() return w.now end, stop = function() return w.stop end, speed = function() return if opts.still then 0 else 10 end,
         dist_between = function(a, b) local p, q = w.at[a], w.at[b]; return if p and q then math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) else 1e9 end,
         vehicle_of = vehicle_of, driver_of = driver_of, is_dead = function(h) return w.dead[h] == true end,
         handle_buf = function(h) return h end, nearby_vehicles = cars,
@@ -345,4 +346,69 @@ T.test("renforts: une unite coincee repart de plus pres, jamais sous les yeux du
     for i = 1, 40 do
         T.equal(V.unjam("me", moving, 200 - i * 3, 0.25, 50), false)
     end
+end)
+
+scenario("renforts: pendant une intervention, l'unite reste ; sans intervention, elle repart", nil, function(w)
+    w.stop = { stage = "stopped" }
+    w.V.request_backup("me", "assist")
+    w.run(3)
+    local b = w.arrive("assist")
+    b.t = 500 -- plus que BACKUP_STAY_S
+    w.run(1)
+    T.equal(w.V.backups.assist, b)
+    w.stop = nil -- controle termine
+    w.run(1)
+    T.equal(w.V.backups.assist, nil)
+    w.run(60)
+    w.now += 200
+    w.V.request_backup("me", "assist")
+    w.run(3)
+    w.arrive("assist").t = 500
+    w.run(1)
+    T.equal(w.V.backups.assist, nil)
+end)
+
+scenario("renforts: le groupe s'arrete avant la fin, l'agent attend dans sa voiture", nil, function(w)
+    local over
+    w.V.group_start = function(_, _, on_end) over = on_end; return true end
+    w.V.group_release = function() end
+    w.stop = { stage = "stopped" }
+    w.V.request_backup("me", "assist")
+    w.run(3)
+    local b = w.arrive("assist")
+    w.run(3)
+    b.join_t = 500
+    w.run(1)
+    T.equal(b.join, "in", "toujours avec le joueur apres deux minutes")
+    over("lost")
+    w.run(2)
+    T.equal({ w.V.backups.assist == b, b.join, w.seat[b.ped][1] == b.car }, { true, "no", true })
+end)
+
+scenario("renforts: l'intervention se deplace, l'unite garee suit", nil, function(w)
+    w.stop = { stage = "stopped" }
+    w.V.request_backup("me", "assist")
+    w.run(3)
+    local b = w.arrive("assist")
+    b.join = "no"
+    w.run(12)
+    T.equal(b.phase, "scene")
+    w.at.me = { 200, 0, 0 }
+    w.run(1)
+    T.equal(b.phase, "drive")
+end)
+
+scenario("renforts: chaque unite se gare a sa place derriere la voiture du joueur", { still = true }, function(w)
+    w.V.road_edge = function() return 3 end
+    w.last_car = w.add("car", LOWLINE, 5, 0, 0)
+    w.stop = { stage = "stopped" }
+    local goals = {}
+    vise.events.on("lp.rs.backup.step", function(text)
+        local task, x, y = string.match(tostring(text), "(%a+%d?) drive .* (%-?[%d.]+) (%-?[%d.]+) %-?[%d.]+$")
+        if task ~= nil then goals[task] = { tonumber(x), tonumber(y) } end
+    end)
+    for _, task in { "assist", "assist2" } do w.V.request_backup("me", task); w.run(4) end
+    for _, task in { "assist", "assist2" } do w.V.backups[task].phase, w.V.backups[task].goal_t = "drive", 0 end
+    w.run(1)
+    T.equal(goals, { assist = { 5, -9 }, assist2 = { 5, -17 } })
 end)
