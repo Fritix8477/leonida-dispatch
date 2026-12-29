@@ -18,6 +18,7 @@ return function(M: any)
 
     C.AIM_RANGE_M = 25
     C.AIM_DOT = 0.9 -- cos of about 25 degrees
+    C.ARREST_M = 3.0 -- this close to a person on foot the order button arrests (off again 0.5 m further)
     C.AIM_HOLD_S = 0.4 -- aiming this long counts as a threat
     C.AIM_LOSE_S = 6 -- the threat lasts this long after the gun comes down
     C.HANDS_MS = 10000
@@ -563,13 +564,16 @@ return function(M: any)
                 table.insert(picks, i)
             end
         end
+        if th.near then
+            picks = { picks[1], 0 } -- 0 = arrest; the game shows two rows only
+        end
         local key = th.ped .. ":" .. table.concat(picks, ",")
         if V.cmd_key ~= key then
             V.drop_command_prompt()
             local texts: { string } = {}
             V.cmd_down = {}
             for row, i in picks do
-                table.insert(texts, C.COMMANDS[i].short or C.COMMANDS[i].label)
+                table.insert(texts, if i == 0 then "Arreter" else C.COMMANDS[i].short or C.COMMANDS[i].label)
                 V.cmd_down[row] = key_down(GROUP_KEYS[row]) -- a key already held does not count
             end
             local g = game_ui()
@@ -600,6 +604,14 @@ return function(M: any)
         end
         -- skip a command that does not fit (leaving a car when nobody is in one)
         local picked = V.pick_n
+        if picked == 0 or (picked == nil and th.near) then
+            V.pick_n = nil
+            if th.near then
+                log("command: arrest " .. th.rec.name)
+                V.cuff(th.s)
+            end
+            return
+        end
         local n = picked or th.n
         V.pick_n = nil
         if picked ~= nil and (C.COMMANDS[picked] == nil or not fits(C.COMMANDS[picked], th)) then
@@ -692,6 +704,11 @@ return function(M: any)
         if th ~= nil then
             V.hands_tick(th, dt)
         end
+        if th ~= nil then
+            local s = th.s
+            th.near = s ~= nil and s.stage == "stopped" and not s.cuffed and valid(th.ped) and vehicle_of(me) == nil
+                and vehicle_of(th.ped) == nil and dist_between(me, th.ped) <= C.ARREST_M + (if th.near then 0.5 else 0)
+        end
         if V.want_command then
             V.want_command = false
             if th ~= nil and th.said then
@@ -710,6 +727,6 @@ return function(M: any)
             return nil
         end
         local cmd = C.COMMANDS[th.n]
-        return { key = "command", label = cmd.label }
+        return { key = "command", label = if th.near then "Arreter" else cmd.label }
     end
 end
