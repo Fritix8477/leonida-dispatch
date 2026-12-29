@@ -4,7 +4,7 @@ local T = require("vise_test")
 local function modules()
     local w: any = { t = 0, pos = {}, car_of = nil, last = nil, blocked = {}, kit = 0, busy = false, radio = false }
     local V: any = { pad = false, radio_active = function() return w.radio end }
-    V.UI = { busy = function() return w.busy end, input = { block_game = function() w.kit += 1 end } }
+    V.UI = { busy = function() return w.busy end, input = { block_game = function() w.kit += 1 end, pressed = function() return true end } }
     local M = { C = {}, V = V, log = function() end, now_s = function() return w.t end,
         valid = function(h) return w.pos[h] ~= nil end,
         pos = function(h) local p = w.pos[h]; if p == nil then return nil end; return p[1], p[2], p[3] end,
@@ -88,4 +88,59 @@ T.test("touches: les gyrophares suivent le clavier AZERTY ou QWERTY", function()
     T.equal((lights({ keyboard_layout = "qwerty", layout_checked = true, keybinds = { lights = "A" } })), "A")
     T.equal((lights({ keyboard_layout = "qwerty", keybinds = { lights = "L" } })), "L")
     T.equal((lights({ keyboard_layout = "qwerty", keybinds = { lights = "A", radio = "Q" } })), "A")
+end)
+
+T.test("touches: viser et tirer ne pilotent pas la radio, Retour et Entree si", function()
+    local V, w = modules()
+    w.busy, w.radio = true, true
+    local I = V.UI.input
+    T.equal({ I.pressed("back"), I.pressed("accept"), I.pressed("up") }, { true, true, true }) -- sans la souris : comme avant
+    T.hold("RMB") -- clic droit : le jeu dit aussi "retour"
+    T.wait(50)
+    T.equal(vise.input.is_down(2), true)
+    T.equal({ I.pressed("back"), I.pressed("accept"), I.pressed("up") }, { false, true, true })
+    w.radio = false
+    T.equal(I.pressed("back"), true, "garage et achats : le clic droit revient toujours en arriere")
+    w.radio = true
+    T.hold("BACK")
+    local hit = 0
+    for _ = 1, 5 do
+        if I.pressed("back") then hit += 1 end
+        vise.wait(0)
+    end
+    T.equal(hit, 1, "Retour arriere marche en visant")
+    T.release("BACK")
+    T.release("RMB")
+    T.hold("LMB")
+    T.wait(50)
+    T.equal(I.pressed("accept"), false)
+    T.release("LMB")
+end)
+
+T.test("touches: telephone en main, la croix et Y sont pour lui ; LB ne le sort pas", function()
+    local V, w = modules()
+    local open = false
+    V.phone_open = function() return open end
+    local function hits(): number
+        local n = 0
+        T.pad_hold("Y")
+        for _ = 1, 4 do
+            if V.pad_plain("Y") then n += 1 end
+            vise.wait(0)
+        end
+        T.pad_release("Y")
+        T.wait(50)
+        return n
+    end
+    T.equal(hits(), 1)
+    open = true
+    T.equal(hits(), 0)
+    open = false
+    T.equal(w.blocked[0x4CF871D0], nil)
+    T.pad_hold("LB")
+    T.wait(50)
+    T.equal(hits(), 0, "LB + Y n'est pas Y")
+    V.share_controls()
+    T.equal(w.blocked[0x4CF871D0], true)
+    T.pad_release("LB")
 end)

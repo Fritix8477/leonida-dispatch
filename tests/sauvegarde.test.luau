@@ -114,3 +114,38 @@ T.test("sauvegarde: rien pendant un combat, tout de suite apres", function()
     end
     T.equal(vise.storage.get("xp"), 4321)
 end)
+
+-- VISE refuse une sauvegarde de plus de 64 Ko : le meme refus qu'un disque plein
+T.test("sauvegarde: une ecriture refusee est gardee puis refaite", function()
+    store.flush()
+    local big, n = string.rep("x", 1000), 0
+    while n < 100 and vise.storage.set("plein" .. n, big) ~= false do
+        n += 1
+    end
+    T.truthy(n < 100, "la sauvegarde doit etre pleine")
+    store.set("mission", { texte = big })
+    frames_pass(200)
+    T.equal(vise.storage.get("mission"), nil, "le disque refuse")
+    T.equal(#store.get("mission").texte, 1000, "la valeur n'est pas perdue")
+    store.flush() -- ne tourne pas sans fin
+    for i = 0, n do
+        vise.storage.remove("plein" .. i)
+    end
+    frames_pass(1400) -- 35 s
+    T.truthy(vise.storage.get("mission") ~= nil, "refaite quand la place revient")
+end)
+
+T.test("sauvegarde: la voiture achetee est sur le disque avant l'argent debite", function()
+    store.busy = false
+    frames_pass(400)
+    vise.storage.remove("owned_models")
+    store.set("duty_pay", 77)
+    store.set("owned_models", { "voiture" })
+    local frames = 0
+    while vise.storage.get("duty_pay") ~= 77 and frames < 800 do
+        frames_pass(1)
+        frames += 1
+    end
+    T.truthy(frames < 800, "argent jamais ecrit")
+    T.truthy(vise.storage.get("owned_models") ~= nil, "un plantage ici ferait perdre la voiture")
+end)

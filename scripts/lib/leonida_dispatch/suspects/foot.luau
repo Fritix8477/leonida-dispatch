@@ -124,7 +124,6 @@ return function(M: any)
     }
     C.FOOT_LEVEL_M = 2.5 -- a person stands about level with the officer (not on a roof)
 
-    C.FOOT_PLACE_LEVEL_M = 1.8 -- relative to the verified street height, including the ped's centre offset
     -- people already dealt with (stopped and let go): uninvolved from then on, never picked again as a suspect
     V.done_people = {} :: { [string]: boolean }
 

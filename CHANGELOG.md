@@ -7,6 +7,46 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.43
+
+Version de stabilité, avec deux ajouts : la réparation rapide et des tireurs sur les toits.
+
+### Installation
+
+- L'installation échouait depuis VISE 1.2.1 sur les PC où Windows bloque les scripts PowerShell, ce qui est le réglage d'origine. Le launcher installe de nouveau VISE, sans changer les réglages de Windows.
+- Si le téléchargement ou l'installation de VISE échoue, le launcher utilise sa copie de secours (VISE 1.2.1), puis le VISE déjà présent.
+- Une installation interrompue n'est plus annoncée comme réussie.
+- Choix du dossier plus clair : le launcher demande le dossier de votre build (LARP, Vodka…) et prévient si vous choisissez celui du jeu GTA VI.
+- `vise.ini` : les accents et les réglages existants sont conservés.
+
+### Commandes
+
+- Le raccourci de la radio à la manette se choisit : LB + croix bas, LB + R3 ou LB + View. Réglage dans Radio > Paramètres > Raccourci manette ou dans la page Commandes du launcher.
+- Radio ouverte à la souris : viser avec le clic droit ne ferme plus l'onglet, tirer avec le clic gauche ne valide plus la ligne.
+- LB maintenu : le jeu n'ouvre plus le téléphone en même temps que la radio.
+- Téléphone ouvert : la croix, X et Y ne déclenchent plus d'action du mod.
+
+### En jeu
+
+- Suspects à pied et fusillades : le mod écarte maintenant les positions couvertes par un toit. Les suspects pouvaient apparaître enfermés dans un bâtiment sans intérieur, impossibles à atteindre.
+- Fusillades : dans environ une sur trois, un ou deux tireurs peuvent se placer au bord d'un toit bas, à portée de tir depuis la rue. *(expérimental)*
+- Gilet pare-balles : l'acheter au vestiaire pouvait retirer le haut et le pantalon de l'uniforme. L'uniforme est maintenant refait en entier, gilet compris.
+- Réparation rapide : Radio > Véhicule répare votre véhicule sur place pour 100 $, sans passer par le poste.
+- Lucia : elle ne reçoit plus la tenue copiée de Jason. Chaque personnage garde ses propres vêtements, en service et après.
+- Près d'un commissariat, le mod ne remet plus à zéro un indice de recherche déjà nul. C'est la cause probable du message de perte d'intérêt qui revenait en boucle.
+- Collègue : s'il reste assis quand vous descendez, il descend aussi. Si vous partez sans lui, il vous rejoint dans la voiture.
+- Contraventions : la liste et ses prix sont traduits dans les huit langues.
+
+### Sauvegarde
+
+- Une écriture refusée par Windows est retentée au lieu d'être perdue.
+- Un véhicule acheté est enregistré tout de suite.
+
+### Code
+
+- Environ 1 500 lignes inutilisées retirées, dont les anciens outils d'essai de pièces et d'armes du menu F4.
+- La sirène a son propre module et ses tests. Le contrôle complet vérifie aussi le launcher.
+
 ## FR 1.1.12-fr.3.42
 
 ### Installation

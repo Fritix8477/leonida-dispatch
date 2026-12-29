@@ -353,19 +353,4 @@ return function(M: any)
         return math.min(chance, 0.65)
     end
 
-    function V.roll_foot_flee(r: Record): boolean
-        local guilty = r.carry ~= nil or r.crime_arrest == true or (r.bac ~= nil and r.bac >= C.LEGAL_BAC)
-            or r.crime == "disturbance" or r.warrant == true
-        local chance = if guilty then 0.3 else 0.03
-        if r.warrant == true then
-            chance += 0.2
-        end
-        if r.crime_arrest == true then
-            chance += 0.15
-        end
-        chance *= C.PERSONAS[persona_of(r)].flee
-        local run = rand() < math.min(chance, 0.65)
-        log(string.format("foot flee roll: %s, persona %s, chance %.2f", tostring(run), tostring(r.persona), chance))
-        return run
-    end
 end

@@ -183,21 +183,6 @@ return function(M: any)
         return hash(pick(list))
     end
 
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
-        for _, h in list do
-            local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
-                local hx, hy = pos(h)
-                if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
-                    if not want_empty or driver_of(h) == nil then
-                        return h
-                    end
-                end
-            end
-        end
-        return nil
-    end
-
     -- Use the value-only road query documented for 1.0.2.1. The node query
     -- takes aligned out-pointers and is not needed here.
     function V.is_on_road(x: number, y: number, z: number): boolean
@@ -324,22 +309,29 @@ return function(M: any)
         return road_z or level
     end
 
-    function V.foot_ground_z(x: number, y: number, street: number): number?
+    -- nil, true: a roof covers the spot. Buildings without an interior have ground under them too, and suspects stood
+    -- locked inside (29/12/2026). Trees and bridges count as a roof: another spot is tried.
+    function V.foot_ground_z(x: number, y: number, street: number): (number?, boolean?)
         -- The probe starts 1.5 m above its input. Keep it close to the street so it cannot pick a roof above.
         local z = V.ground_z(x, y, street - 0.4)
-        return if z ~= nil and z >= street - 2 and z <= street + 1.0 then z else nil
+        if z == nil or z < street - 2 or z > street + 1.0 then return nil end
+        local top = V.ground_z(x, y, street + 600) -- above the highest tower
+        if top ~= nil and top > z + 2.5 then return nil, true end
+        return z
+    end
+
+    -- a low, flat roof a gunman can stand on: high enough to be a roof, low enough to be hit from the street
+    function V.roof_z(x: number, y: number, street: number): number?
+        local top = V.ground_z(x, y, street + 600)
+        if top == nil or top < street + 3 or top > street + 8 then return nil end
+        for _, o in { { 0.8, 0 }, { -0.8, 0 }, { 0, 0.8 }, { 0, -0.8 } } do -- not a tree, a sign or a slope
+            local side = V.ground_z(x + o[1], y + o[2], street + 600)
+            if side == nil or math.abs(side - top) > 0.4 then return nil end
+        end
+        return top
     end
 
     -- 1.1.3 foot-search uses the same verified street level as the FR spawn rules.
-    V.street_at = setmetatable({}, { __mode = "k" })
-    function V.street_spot(me: string, place: any): (number?, number?, number?)
-        local street = V.foot_street_z(me, place)
-        if street == nil then return nil end
-        V.street_at[place] = street
-        local z = V.foot_ground_z(place.x, place.y, street)
-        if z ~= nil then return place.x, place.y, z end
-        return nil
-    end
 
     local view_x, view_y = buffer.create(16), buffer.create(16)
     function V.spawn_in_view(x: number, y: number, z: number): boolean
@@ -365,7 +357,7 @@ return function(M: any)
             local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", vehicle_of(me) or me)
             heading = if ok and type(fx) == "number" and type(fy) == "number" then math.atan2(fy, fx) else math.pi / 2
         end
-        local distances = if place ~= nil then { 8, 15, 23 } else { 28, 40, 18 }
+        local distances = if place ~= nil then { 8, 15, 23, 32 } else { 28, 40, 18 }
         for _, radius in distances do
             for _, turn in { 0, 1, -1, 2, -2 } do
                 local a = heading + turn * math.pi / 4
@@ -502,7 +494,7 @@ return function(M: any)
         end
         if j.phase == "find_car" then
             local cars = nearby_vehicles(me)
-            local car = find_near(cars, j.model, j.x, j.y, C.SPAWN_FIND_R_M, true, j.known)
+            local car = V.find_near(cars, j.model, j.x, j.y, C.SPAWN_FIND_R_M, true, j.known)
             j.cars_seen = #cars
             if car ~= nil then
                 j.car = car
@@ -525,7 +517,7 @@ return function(M: any)
                 end
             elseif j.t > C.SPAWN_FIND_S then
                 -- diagnosis: is the model in the list anywhere (any distance), how many cars does the list hold
-                local anywhere = find_near(nearby_vehicles(me), j.model, pos(me), select(2, pos(me)), 100000, false, j.known)
+                local anywhere = V.find_near(nearby_vehicles(me), j.model, pos(me), select(2, pos(me)), 100000, false, j.known)
                 fail(me, j, string.format("car not found within %d m of the spot (list: %d cars, model anywhere in it: %s)",
                     C.SPAWN_FIND_R_M, j.cars_seen or 0, tostring(anywhere ~= nil)))
             end
@@ -533,7 +525,7 @@ return function(M: any)
         end
         if j.phase == "find_ped" then
             local peds = V.nearby_peds(me)
-            local ped = find_near(peds, j.ped_model, j.x, j.y, if j.foot then 12 else 40, false, j.known)
+            local ped = V.find_near(peds, j.ped_model, j.x, j.y, if j.foot then 12 else 40, false, j.known)
             j.peds_seen = #peds
             if ped ~= nil and (j.foot or j.car ~= nil) then
                 if j.foot then
@@ -560,7 +552,7 @@ return function(M: any)
                 j.phase, j.t = "seat", 0.0
             elseif j.t > C.SPAWN_FIND_S then
                 fail(me, j, string.format("person not found (list: %d peds, model anywhere in it: %s)", j.peds_seen or 0,
-                    tostring(find_near(V.nearby_peds(me), j.ped_model, 0, 0, 1e9, false, j.known) ~= nil)))
+                    tostring(V.find_near(V.nearby_peds(me), j.ped_model, 0, 0, 1e9, false, j.known) ~= nil)))
             end
             return
         end

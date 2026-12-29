@@ -81,6 +81,7 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 - Aperçu du véhicule sur validation, avant de l'acheter, de l'équiper ou de le récupérer.
 - Armurerie interactive pour acheter des armes, modifier les accessoires et choisir son équipement de service.
 - Vestiaire pour choisir son uniforme, sa protection, ses soins et ses munitions.
+- Réparation rapide de votre véhicule sur place pour 100 $, dans Radio > Véhicule.
 
 ### Renforts et services de secours
 
@@ -99,7 +100,7 @@ Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si
 ### Launcher Windows
 
 - Installe, met à jour ou retire le mod en conservant votre carrière.
-- Trouve votre dossier de jeu et explique quoi choisir si le dossier ne convient pas.
+- Trouve le dossier de votre build (LARP, Vodka…) et explique quoi choisir si le dossier ne convient pas.
 - Garde **Lancer le jeu**, l'état du mod et les langues sous la main sur toutes les pages.
 - Règle les options, les raccourcis clavier, la langue des textes et celle des voix.
 
@@ -108,7 +109,8 @@ Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si
 Le mod fonctionne sur Windows avec GTA VI (build `1.0.2.1`) et [VISE](https://github.com/letilav0/VISE) 0.8.0 ou plus récent. Le launcher se charge de configurer VISE si nécessaire.
 
 1. Téléchargez le dernier installateur [.exe](https://github.com/Fritix8477/leonida-dispatch/releases/latest) et fermez le jeu.
-2. Ouvrez le launcher, choisissez la langue des textes, celle des voix et votre clavier (demandés au premier lancement et après chaque mise à jour), puis sélectionnez votre dossier de jeu ou de runner.
+2. Ouvrez le launcher, choisissez la langue des textes, celle des voix et votre clavier (demandés au premier lancement et après chaque mise à jour), puis sélectionnez le dossier de votre **build** (LARP, Vodka…).
+   **Attention : ce n'est pas le dossier du jeu GTA VI.** Le bon dossier contient `larp.exe`, `vodka.exe` ou l'exécutable de votre build.
 3. Cliquez sur **Installer le mod**, puis **Lancer le jeu**.
 
 **Vous avez déjà le mod ?** Installez par-dessus, sans rien désinstaller. Si vous avez téléchargé l'archive ZIP sur GTA6-Mods, extrayez-la et lancez l'exécutable inclus pour installer le mod.
@@ -129,13 +131,13 @@ Vous pouvez personnaliser vos commissariats et garages depuis **F4 → Extension
 
 ## Commandes
 
-La radio centralise les commandes. Ouvrez-la avec **F6** ou **LB + croix bas**, naviguez avec les flèches ou la croix directionnelle, validez avec Entrée / **A**, et revenez avec Retour arrière / **B**.
+La radio centralise les commandes. Ouvrez-la avec **F6** ou **LB + croix bas**, naviguez avec les flèches ou la croix directionnelle, validez avec Entrée / **A**, et revenez avec Retour arrière / **B**. Ces deux raccourcis se changent dans **Radio > Paramètres** ou dans la page Commandes du launcher.
 
 Les raccourcis suivants restent disponibles pour les joueurs qui souhaitent accéder directement à certaines actions.
 
 | Action | Manette | Clavier |
 | --- | --- | --- |
-| Ouvrir la radio | LB + croix bas | F6 |
+| Ouvrir la radio | LB + croix bas (ou LB + R3, LB + View) | F6 |
 | Prendre ou quitter le service | Radio → Service | Alt + P |
 | Accepter un appel | Croix droite ou LB + croix droite | Alt + Y |
 | Refuser un appel | LB + croix gauche (appel en attente) | Alt + N |

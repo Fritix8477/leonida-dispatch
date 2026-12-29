@@ -78,7 +78,7 @@ return function(M: any)
         return out
     end
 
-    -- saved: items per model ("shop_items"), paid look per model ("shop_looks"), colours found ("shop_paints")
+    -- saved: paid look per model ("shop_looks")
     local function saved_table(key: string): any
         local t = store.get(key)
         return if type(t) == "table" then t else {}
@@ -106,6 +106,9 @@ return function(M: any)
     end
     V.shop_default_kits = require("leonida_dispatch/garage/kits")
     V.shop_kits = V.shop_default_kits
+    for _, old in { "shop_kits", "shop_items", "shop_paints" } do
+        store.remove(old) -- up to 22 KB that nothing reads any more; VISE refuses a save above 64 KB
+    end
 
     local function hex(n: number): string
         return string.format("%08X", n)
@@ -155,30 +158,7 @@ return function(M: any)
         return tonumber(string.sub(text, 1, 8), 16), tonumber(string.sub(text, 10, 17), 16)
     end
 
-    -- For the log when the lights of a car from the shop are switched on (2026-12-12: siren sounds, bar stays dark):
-    -- what the game says about the parts that carry lights.
-    function V.shop_light_log(car: string)
-        if not V.shop_touched[car] then
-            return
-        end
-        local out: { string } = {}
-        for _, p in { { "bar", 0x3B15E7E2 }, { "sirens_interior", 0x89FF4ACF }, { "interior", 0x216993EA } } do
-            local item = item_in(car, p[2])
-            local inst = "-"
-            if item ~= nil then
-                local ok, on = call("VEHICLE::_IS_MOD_INSTALLED_ON_VEHICLE", "h,u32->b", car, item)
-                inst = if ok then tostring(on) else "?"
-            end
-            table.insert(out, string.format("%s=%s installed %s", p[1], if item ~= nil then hex(item) else "none", inst))
-        end
-        log("shop: light parts: " .. table.concat(out, ", "))
-    end
-
     -- what is fitted on this car: slot -> item
-    function V.game_s(): number
-        local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
-        return if ok and type(ms) == "number" then ms / 1000 else 0
-    end
     -- What the car carries in the slots the shop shows. Asked slot by slot: the game's full part list took one tick per
     -- part (~150, 20 s until a car stood in the showroom). The current item is also named for parts that list misses.
     local function read_car(car: string): { [number]: number }

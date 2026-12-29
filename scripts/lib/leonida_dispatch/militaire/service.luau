@@ -600,7 +600,7 @@ return function(M: any)
     function V.mil_keys()
         local inp, w = vise.input, S.want
         local lb, rb = inp.pad_is_down("LB"), inp.pad_is_down("RB")
-        local function plain(b: string): boolean return not lb and not rb and inp.pad_just_pressed(b) end
+        local plain = V.pad_plain
         local function with_lb(b: string): boolean return lb and not rb and inp.pad_just_pressed(b) end
         local function with_rb(b: string): boolean return rb and not lb and inp.pad_just_pressed(b) end
         if D.open() ~= nil then

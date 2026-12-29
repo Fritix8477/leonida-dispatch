@@ -13,6 +13,14 @@ T.test("militaire: prise et fin de service a la radio, sans melange avec la poli
             T.wait(150)
         end
     end
+    -- sur un disque lent, la sauvegarde espace ses ecritures de 5 s
+    local function saved_as(want: boolean)
+        for _ = 1, 60 do
+            if T.storage_read("leonida_dispatch").mil_on_saved == want then break end
+            T.wait(1000)
+        end
+        T.equal(T.storage_read("leonida_dispatch").mil_on_saved, want)
+    end
     T.wait(12000)
     T.press("F6")
     T.wait(300)
@@ -22,8 +30,7 @@ T.test("militaire: prise et fin de service a la radio, sans melange avec la poli
     pad("A") -- prendre le service militaire
     T.wait(4000)
     T.logged("military: on duty")
-    local saved = T.storage_read("leonida_dispatch")
-    T.equal(saved.mil_on_saved, true)
+    saved_as(true)
     pad("A") -- hangar
     T.logged("radio: page mil_craft")
     pad("B")
@@ -40,7 +47,7 @@ T.test("militaire: prise et fin de service a la radio, sans melange avec la poli
     pad("A")
     T.wait(4000)
     T.logged("military: off duty")
-    T.equal(T.storage_read("leonida_dispatch").mil_on_saved, false)
+    saved_as(false)
     T.equal(T.log_count("panel radio failed"), 0)
     T.equal(T.log_count("military: error"), 0)
 end)

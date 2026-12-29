@@ -39,6 +39,7 @@ return function(M: any)
     function V.forget_uniform()
         V.own_coll, V.cop_coll, V.uniform_worn, V.custom_coll = nil, nil, false, nil
         V.officers, V.fetch, V.look_want, V.look_t = {}, nil, false, nil
+        V.other_looks = {}
         store.remove("uniform_custom_coll")
         store.remove("uniform_own_coll")
         store.remove("uniform_head_coll")
@@ -498,12 +499,13 @@ return function(M: any)
         local dst = if V.own_coll ~= nil and V.native_uniform ~= nil then V.outfit_copy(me) else nil
         if dst == nil then
             log("uniform: no plugin or no copy of the player, nothing changed")
+            V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
             drop_fetch()
             return
         end
         V.outfit_release(V.cop_coll)
         V.cop_coll = dst
-        V.cop_swat = j.swat
+        V.own_vest = false
         V.store_outfit_state()
         local parts: { string } = {}
         for _, row in (if j.swat then {} else C.SHOP) do
@@ -701,10 +703,6 @@ return function(M: any)
             V.uniform_retry = -1
             return
         end
-        if V.cop_coll ~= nil and (V.cop_swat == true) == swat and V.outfit_put_on(V.cop_coll :: number, "uniform") then
-            V.uniform_retry = -1
-            return
-        end
         V.outfit_release(V.cop_coll)
         V.cop_coll = nil
         V.store_outfit_state()
@@ -750,8 +748,33 @@ return function(M: any)
         hint("UNIFORME", "Tenue d'origine indisponible. Utilisez un vestiaire pour vous changer.", 6)
     end
 
+    -- The copies above belong to one body: Jason's uniform was put on Lucia, who stayed in her own clothes, and going off
+    -- duty gave her his. Each of them keeps their own now.
+    -- shortcut: the other one's copies live in memory only, a script reload forgets them; store them if that matters
+    V.other_looks = {} :: any
+    V.look_owner = nil :: string?
+    function V.uniform_owner(me: string, who: string?)
+        if who == nil or who == V.look_owner or V.story_ped ~= nil then return end
+        local before = V.look_owner
+        V.look_owner = who
+        if before == nil then return end
+        V.cancel_swat_uniform(me)
+        V.dress, V.uniform_retry = nil, -1
+        V.other_looks[before] = { own = V.own_coll, cop = V.cop_coll, custom = V.custom_coll, worn = V.uniform_worn }
+        local mine = V.other_looks[who] or {}
+        V.own_coll, V.cop_coll, V.custom_coll, V.uniform_worn = mine.own, mine.cop, mine.custom, mine.worn == true
+        V.store_outfit_state()
+        log("uniform: now " .. who)
+        if M.on_duty() then
+            V.uniform_retry = 1
+        elseif V.uniform_worn then
+            V.take_off_uniform()
+        end
+    end
+
     -- every tick: finishes a load, retries finding an officer while on duty
     function V.update_uniform(me: string, dt: number)
+        V.uniform_owner(me, V.voice_seen)
         for i = #stale_fetches, 1, -1 do
             local j = stale_fetches[i]
             j.left -= dt
@@ -781,14 +804,24 @@ return function(M: any)
         if whole_outfit() then
             V.vest_item, V.vest_want = nil, false
         end
-        -- bought on duty: the current look again, this time with the vest
+        -- bought on duty: the look again, this time with the vest. A uniform is built from an officer once more, as in
+        -- the shop: the game only keeps its shirt and trousers while an officer wearing them is loaded, and a copy of the
+        -- player alone left him naked under the vest (29/12/2026).
         if V.vest_want and V.dress == nil and V.head_job == nil and V.fetch == nil then
             V.vest_want = false
+            V.vest_fill = true
+            if V.uniform_worn then
+                if not V.own_vest and not make_look(me) then
+                    hint("UNIFORME", "Aucun uniforme disponible pour le moment.", 4)
+                end
+                return
+            end
             if V.own_coll == nil then
                 V.own_coll = V.outfit_copy(me)
             end
             local coll = V.outfit_copy(me)
             if coll ~= nil then
+                V.own_vest = true -- his own clothes, not a uniform
                 if V.outfit_put_on(coll, "uniform") then
                     V.outfit_release(V.cop_coll)
                     V.cop_coll = coll
@@ -852,9 +885,13 @@ return function(M: any)
             end
             if d.what == "uniform" then
                 V.uniform_worn = true
+                if V.vest_fill then -- changing clothes may empty the armour just bought
+                    V.vest_fill = false
+                    V.give_armour(me)
+                end
                 hint("UNIFORME", if V.mil_on then "Combinaison de pilote equipee." elseif V.duty_mode == "swat" then "Tenue NOOSE equipee." else "Uniforme equipe.", 3)
             else
-                V.uniform_worn = false
+                V.uniform_worn, V.own_vest = false, false
                 V.outfit_release(V.own_coll) -- only after the ped is dressed
                 V.own_coll = nil
                 if d.retry_uniform and M.on_duty() then V.uniform_retry = 2 end
@@ -922,10 +959,14 @@ return function(M: any)
         V.protection_t = (V.protection_t or 0) - dt
         if not force and V.protection_ped == me and V.protection_t > 0 then return end
         V.protection_t, V.protection_ped = if V.station_area then 0.12 else 0.30, me
-        call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0)
+        -- Only what is not at zero yet: the game told "the police lost interest" again and again near a station.
+        local ok_c, cap = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+        if not (ok_c and cap == 0) then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", 0) end
         if call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", me, true) then
             V.police_ignore_on, V.police_ignore_ped, V.police_blind[me] = true, me, true
         end
+        local ok_w, level = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+        if ok_w and level == 0 then return end
         call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", me)
         -- The restricted-area script can immediately assign a wanted level again.
         -- Use the explicit wanted-level setter used by the VISE trainer in stations.

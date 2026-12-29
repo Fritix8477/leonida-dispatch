@@ -127,6 +127,21 @@ return function(M: any)
         return false
     end
 
+    -- the first ped or vehicle of this model in the list within r of (x, y); never a backup unit's car
+    function V.find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
+        for _, h in list do
+            local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) and not V.is_backup_car(h) then
+                local hx, hy = pos(h)
+                if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r
+                    and (not want_empty or driver_of(h) == nil) then
+                    return h
+                end
+            end
+        end
+        return nil
+    end
+
     -- a suspect car that stands, whether or not the mod already calls it "stopped" (an ignored pull over leaves it "locate")
     function V.can_secure(s: any): boolean
         return s ~= nil and not s.foot and s.stage ~= "pursuit" and s.vehicle ~= nil and M.valid(s.vehicle) and M.speed(s.vehicle) < 1
@@ -930,21 +945,6 @@ return function(M: any)
         V.say({ "j_enroute" })
     end
 
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
-        for _, h in list do
-            local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) and not V.is_backup_car(h) then
-                local hx, hy = pos(h)
-                if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
-                    if not want_empty or driver_of(h) == nil then
-                        return h
-                    end
-                end
-            end
-        end
-        return nil
-    end
-
     -- every tick on duty
     local update_backup_inner
     function V.update_backup(me: string, dt: number)
@@ -1287,7 +1287,7 @@ return function(M: any)
         end
         if b.phase == "find_car" then
             local t_a = now_ms()
-            local car = find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 30, true, b.known)
+            local car = V.find_near(M.nearby_vehicles(me), b.model, b.x, b.y, 30, true, b.known)
             local t_b = now_ms()
             if car ~= nil then
                 b.car = car
@@ -1326,7 +1326,7 @@ return function(M: any)
             return
         end
         if b.phase == "find_ped" then
-            local ped = find_near(V.nearby_peds(me), b.ped_model or C.GHOST_MODEL, b.x, b.y, 40, false, b.known)
+            local ped = V.find_near(V.nearby_peds(me), b.ped_model or C.GHOST_MODEL, b.x, b.y, 40, false, b.known)
             if ped ~= nil and vehicle_of(ped) == nil then
                 b.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)

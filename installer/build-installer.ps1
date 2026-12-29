@@ -7,11 +7,11 @@ $tmp = Join-Path $tmpRoot ("ld-installer-build-" + [Guid]::NewGuid().ToString("N
 New-Item -ItemType Directory -Path $tmp | Out-Null
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Drawing
 
-# mod files
+# mod files; without the version file: the launcher writes it last, so an install cut short never looks complete
 $zipPath = Join-Path $tmp "payload.zip"
 $zip = [IO.Compression.ZipFile]::Open($zipPath, "Create")
 $src = Join-Path $root "scripts"
-Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne "lengths.txt" -and $_.FullName -notmatch '__pycache__' } | ForEach-Object {
+Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -notin "lengths.txt", "fritix-version.txt" -and $_.FullName -notmatch '__pycache__' } | ForEach-Object {
     $rel = $_.FullName.Substring($src.Length + 1).Replace('\', '/')
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, "Optimal") | Out-Null
 }

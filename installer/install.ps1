@@ -74,7 +74,7 @@ function Pick-Folder {
 function Set-ViseIni([string]$ini, $values) {
     $lines = @()
     if (Test-Path -LiteralPath $ini) {
-        $lines = @(Get-Content -LiteralPath $ini)
+        $lines = @(Get-Content -LiteralPath $ini -Encoding UTF8)
         $backup = "$ini.leonida-backup"
         if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $ini $backup }
     }
@@ -103,7 +103,7 @@ function Set-ViseIni([string]$ini, $values) {
         }
     }
     if ($changed.Count -gt 0) {
-        Set-Content -LiteralPath $ini -Value $lines -Encoding ascii
+        [IO.File]::WriteAllLines($ini, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
         Say ("vise.ini: " + ($changed -join ", ")) "Cyan"
     } else {
         Say "vise.ini: already set" "DarkGray"

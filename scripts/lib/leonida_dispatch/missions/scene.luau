@@ -21,7 +21,6 @@ return function(M: any)
     C.SCENE_TALK_M = 4.5 -- walk this close to a driver and the stop key talks
     C.SCENE_MAX_S = 900 -- a scene nobody clears is reassigned after this
     C.SCENE_ABANDON_M = 350
-    C.SCENE_UNIT_BEHIND_M = 40
     C.SCENE_TOW_DELAY_S = 30
     C.SCENE_EMS_DELAY_S = 20
     C.SCENE_TOW_WORK_S = 7
@@ -37,9 +36,6 @@ return function(M: any)
 C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418625E, 0x05387FDE }, { 0xE6190438, 0x00D34C67 }, { 0x5FBD8E4D, 0x080175B2 },
         { 0x85BE39BE, 0x56544852 }, { 0xA239AC32, 0x65BFE5E1 }, { 0xC98DBEA6, 0x84D34F89 }, { 0x814A6407, 0xABAFCCFF },
         { 0xE2F7859B, 0xB980334C }, { 0x805D8F10, 0x8CBAE860 }, { 0x07BE9004, 0x05DDEC30 }, { 0xDDB76582, 0x4EA635DB } }
-    -- the '80 Yankee gets a random body (a box truck in game). Library Vehicle-options.csv: factory configuration 1, truck bed,
--- footboard and side guard. Which bed is the wrecker is not named there: not confirmed in game yet.
-C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA14FC, 0xCA4EF52A } }
 -- vise-validate: model-hash (vehicle catalog of vise-menu: Declasse Ambulance, '80 Interstate Yankee tow truck)
     C.EMS_MODEL = "0x3B0670BEA7102573" -- vise-validate: model-hash
     C.TOW_MODEL = "0xA8E5B3B75595F855" -- vise-validate: model-hash; Rubble tow truck
@@ -61,24 +57,6 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
             V.keep_driver(h, false)
             call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(h))
         end
-    end
-
-    -- ---------------------------------------------------------------------
-    -- Service units (ambulance, tow truck)
-    -- ---------------------------------------------------------------------
-    local function find_near(list: { string }, model: string, x: number, y: number, r: number, want_empty: boolean, skip: { [string]: boolean }?): string?
-        for _, h in list do
-            local ok_m, m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok_m and type(m) == "string" and m:upper() == model:upper() and not (skip ~= nil and skip[h]) then
-                local hx, hy = pos(h)
-                if hx ~= nil and ((hx :: number) - x) ^ 2 + ((hy :: number) - y) ^ 2 < r * r then
-                    if not want_empty or driver_of(h) == nil then
-                        return h
-                    end
-                end
-            end
-        end
-        return nil
     end
 
     local function lights_on(car: string)
@@ -235,7 +213,7 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
         end
         if u.phase == "find_car" then
             local cars = M.nearby_vehicles(me)
-            local car = find_near(cars, u.model, u.x, u.y, 30, true, u.known)
+            local car = V.find_near(cars, u.model, u.x, u.y, 30, true, u.known)
             if car ~= nil then
                 u.car = car
                 V.stage_unit_vehicle(car, true)
@@ -262,13 +240,13 @@ C.TOW_PARTS = { { 0x1C9DD6FE, 0x68A0F7A2 }, { 0x428C78D4, 0xC5B4142F }, { 0xE8EA
                 end
             elseif u.t > 10 then
                 fail_unit(sc, u, string.format("vehicle not found within 30 m of the spawn spot (list: %d cars, model anywhere in it: %s)",
-                    #cars, tostring(find_near(cars, u.model, 0, 0, 1e9, false, u.known) ~= nil)))
+                    #cars, tostring(V.find_near(cars, u.model, 0, 0, 1e9, false, u.known) ~= nil)))
             end
             return
         end
         if u.phase == "find_ped" then
             local peds = V.nearby_peds(me)
-            local ped = find_near(peds, u.ped_model, u.x, u.y, 40, false, u.known)
+            local ped = V.find_near(peds, u.ped_model, u.x, u.y, 40, false, u.known)
             if ped ~= nil and vehicle_of(ped) == nil then
                 u.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)

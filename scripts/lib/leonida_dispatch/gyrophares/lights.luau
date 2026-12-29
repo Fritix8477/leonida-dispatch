@@ -294,8 +294,7 @@ return function(M: any)
         end
     end
 
-    -- L3 in a car: once = lights only (or all off), twice = lights + siren. The siren
-    -- key (V.press_stage) cycles lights only -> lights + siren -> off. On foot L3 stays the game's.
+    -- L3 in a car: once = lights only (or all off), twice = lights + siren. On foot L3 stays the game's.
     C.DOUBLE_TAP_S = 0.35
     V.l3_taps = 0
     V.l3_timer = 0.0
@@ -381,130 +380,219 @@ return function(M: any)
     end
     M.toggle_emergency = toggle_emergency
 
-    -- ---------------------------------------------------------------------------
-    -- One button, three stages: off -> lights only -> lights + siren -> off.
-    -- Reading the car right after L3 is unreliable (the game flips the bar by itself,
-    -- sometimes late, and IS_VEHICLE_SIREN_ON lags a frame or more). So the stage is
-    -- ours: a press only moves V.em_stage; V.update_emergency then steers the car to
-    -- it, one flip at a time with a pause, and keeps checking for 1.5 s after the
-    -- last press so a late flip of the game is corrected too.
-    -- ---------------------------------------------------------------------------
-    V.em_stage = 0
-    V.em_target = nil :: number?
-    V.em_veh = nil :: string?
-    V.em_t = 0.0 -- own clock (seconds)
-    V.em_last_press = -10.0
-    V.em_last_flip = -10.0
-    V.em_flips = 0
-    V.em_idle = 0.0
-
-    local function derive_stage(veh: string): number?
-        local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
-        if not ok then
-            return nil
-        end
-        if on ~= true then
-            return 0
-        end
-        local ok_a, snd = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", veh)
-        if ok_a and snd == true then
-            return 2
-        end
-        return 1
-    end
-
-    -- `mode`: nil = cycle, "lights" = lights on/off, "siren" = siren on/off (siren brings the lights along)
-    function V.press_stage(me: string, mode: string?)
-        local veh = vehicle_of(me)
-        if veh == nil then
-            hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
-            return
-        end
-        if V.em_veh ~= veh then
-            V.em_veh = veh
-            V.em_stage = derive_stage(veh) or 0
-        end
-        if mode == "lights" then
-            V.em_stage = if V.em_stage == 0 then 1 else 0
-        elseif mode == "siren" then
-            V.em_stage = if V.em_stage == 2 then 1 else 2
-        else
-            V.em_stage = (V.em_stage + 1) % 3
-        end
-        if V.em_stage > 0 then
-            V.engine_start(veh)
-        end
-        V.em_target = V.em_stage
-        V.em_last_press = V.em_t
-        V.em_flips = 0
-        local text = if V.em_stage == 0 then "Lumieres eteintes." elseif V.em_stage == 1 then "Lights on, siren off." else "Lumieres et sirene allumees."
-        hint("PATROUILLE", text, 2)
-        log("emergency: stage " .. V.em_stage)
-    end
-
-    -- every tick, with the player ped
-    function V.update_emergency(me: string, dt: number)
-        V.em_t += dt
-        local veh = vehicle_of(me)
-        if veh == nil or V.l3_taps > 0 then
-            return
-        end
-        if V.em_veh ~= veh then
-            V.em_veh, V.em_target = veh, nil
-            V.em_stage = derive_stage(veh) or 0
-            return
-        end
-        local since = V.em_t - V.em_last_press
-        if since < 0.5 then
-            return -- let the game's own flip land first
-        end
-        local target = V.em_target
-        if target == nil then
-            -- nothing pending: follow what the car shows (other keys, the game's own button)
-            V.em_idle += dt
-            if V.em_idle >= 0.5 then
-                V.em_idle = 0
-                local d = derive_stage(veh)
-                if d ~= nil then
-                    V.em_stage = d
+    -- every tick: the siren and light keys (Q, Shift+Q, Alt, L3) and the steps they start
+    function V.tick_siren(me: string, step: number)
+        -- lights only: keep the siren muted (re-applied each second)
+        if V.mute_veh ~= nil then
+            V.mute_timer -= step
+            if V.mute_timer <= 0 then
+                V.mute_timer = 1.0
+                if valid(V.mute_veh) then
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", V.mute_veh, true)
+                else
+                    V.mute_veh = nil
                 end
             end
-            return
         end
-        V.em_idle = 0
-        local want_lights, want_sound = target >= 1, target == 2
-        local ok, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", veh)
-        if not ok then
-            return
-        end
-        if (on == true) ~= want_lights then
-            if V.em_t - V.em_last_flip >= 1.1 and V.em_flips < 4 then
-                V.em_last_flip = V.em_t
-                V.em_flips += 1
-                -- unmute first (muting first left the car dark), then the toggle
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, false)
-                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", veh, want_lights)
-                log(string.format("emergency: flip %d towards stage %d (car says lights=%s)", V.em_flips, target, tostring(on)))
-            end
-        else
-            -- lights are right: set the sound, then keep it (muted bar = lights only)
-            call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", veh, want_lights and not want_sound)
-            V.siren_sound = want_sound
-            V.mute_veh = if want_lights and not want_sound then veh else nil
-            V.mute_timer = 1.0
-            V.lights_veh = if want_lights then veh else nil
-            V.lights_left, V.lights_tries = false, 0
-            if want_lights then
-                V.learn_car(veh)
-            end
-            if since >= 1.5 then
-                log("emergency: car is at stage " .. target)
-                V.em_target = nil
+        if V.siren_check_timer >= 0 then
+            V.siren_check_timer -= step
+            if V.siren_check_timer < 0 and V.siren_check_veh ~= nil and valid(V.siren_check_veh) then
+                local ok_l, now_l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", V.siren_check_veh)
+                local ok_a, now_a = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", V.siren_check_veh)
+                log(string.format("siren: later the car says lights=%s sound=%s (wanted lights=%s)",
+                    if ok_l then tostring(now_l) else "?", if ok_a then tostring(now_a) else "?", tostring(V.siren_want_lights)))
+                -- the game's own button flips the bar too, sometimes late: switch again (at most twice)
+                if ok_l and now_l ~= V.siren_want_lights and (V.siren_retry or 0) < 2 and vehicle_of(me) == V.siren_check_veh then
+                    V.siren_retry = (V.siren_retry or 0) + 1
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", V.siren_check_veh, V.siren_want_lights and not V.siren_want_sound)
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", V.siren_check_veh, V.siren_want_lights)
+                    V.siren_check_timer = 0.8
+                    log("siren: not as wanted, switched again")
+                end
             end
         end
-        if V.em_flips >= 4 and since >= 1.5 then
-            log("emergency: could not reach stage " .. target .. ", giving up")
-            V.em_target = nil
+        M.lap("uniform_lights")
+        if V.shift_check and M.now_s() - V.shift_t > 0.4 then
+            V.shift_check = false
+            local st, car = V.bar, vehicle_of(me)
+            if st ~= nil and st.veh == car and st.pattern > 0 and V.pattern_later == nil then
+                local _, lit = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                if lit ~= true then
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, not st.sound)
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, true)
+                end
+                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, 0, 0, 0)
+                V.pattern_later = { car = car, pattern = st.pattern, t = 0.25 }
+            end
+        end
+        if V.pattern_later ~= nil then
+            local pl = V.pattern_later
+            pl.t -= step
+            if pl.t <= 0 then
+                V.pattern_later = nil
+                if valid(pl.car) then
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", pl.car, pl.pattern, 0, 0)
+                end
+            end
+        end
+        if V.bar_read ~= nil then
+            V.bar_read -= step
+            if V.bar_read <= 0 then
+                V.bar_read = nil
+                local rc = vehicle_of(me)
+                if rc ~= nil then
+                    local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", rc)
+                    local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", rc)
+                    log("bar: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
+                end
+            end
+        end
+        -- Q = lights (on/off), Shift+Q = next light pattern, Alt tap = siren sound.
+        -- Light bar: _SET_EMERGENCY_VEHICLE_SIREN_STATE(veh, 0..5, 0, 0) (0 = off, 1..5 = patterns; confirmed in game
+        -- 2026-12-14; SET_VEHICLE_SIREN only flipped a flag with no visible light). Sound: SET_VEHICLE_HAS_MUTED_SIRENS.
+        if V.want_siren then
+            V.want_siren = false
+            local car = vehicle_of(me)
+            if car == nil then
+                hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
+            elseif V.siren_job == nil then
+                local st = V.bar
+                if st == nil or st.veh ~= car then
+                    st = { veh = car, pattern = 0, sound = false }
+                    V.bar = st
+                end
+                if st.sound then
+                    -- Alt only drives the siren: mute it, the light bar stays
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, true)
+                    st.sound, V.siren_sound = false, false
+                    V.mute_veh, V.mute_timer = car, 1.0
+                    hint("PATROUILLE", "Sirene eteinte.", 2)
+                else
+                    V.siren_job = { car = car, t = 0.0, i = 1, steps = {
+                        { 0.0, "state0" }, { 0.3, "flag_off_if_on" }, { 0.6, "flag_on" }, { 0.9, "pattern" }, { 1.5, "read" },
+                        { 1.55, "done_on" } } }
+                    V.engine_start(car)
+                end
+            end
+        end
+        if V.siren_job ~= nil then
+            local jb = V.siren_job
+            jb.t += step
+            local sj = jb.steps[jb.i]
+            if sj ~= nil and jb.t >= sj[1] then
+                jb.i += 1
+                local act, car = sj[2], jb.car
+                local st = V.bar
+                if not valid(car) then
+                    V.siren_job = nil
+                elseif act == "state0" then
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, 0, 0, 0)
+                elseif act == "flag_off_if_on" then
+                    local _, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                    log("siren job: flag reads " .. tostring(on) .. " before the clean-up")
+                    -- not only when the flag reads true: it reads false after state0 while the siren still sounds
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, false)
+                elseif act == "flag_on" then
+                    call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, false)
+                    call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, true) -- siren on (1B9107B9A2DDFF65, VISE name is wrong); SET_VEHICLE_SIREN gave no sound
+                elseif act == "pattern" then
+                    local pat = V.pattern_pref or 1
+                    pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, pat, 0, 0)
+                    st.pattern, st.sound = pat, true
+                    V.lights_veh, V.mute_veh, V.siren_sound = car, nil, true
+                    V.lights_left, V.lights_tries = false, 0
+                    hint("PATROUILLE", "Lumieres et sirene allumees.", 2)
+                elseif act == "read" then
+                    local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                    local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", car)
+                    log("siren job: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
+                elseif act == "done_off" then
+                    st.pattern, st.sound = 0, false
+                    V.lights_veh, V.siren_sound = nil, false
+                    hint("PATROUILLE", "Lumieres et sirene eteintes.", 2)
+                    V.siren_job = nil
+                elseif act == "done_on" then
+                    V.siren_job = nil
+                end
+            end
+        end
+        if V.want_lights or V.want_pattern then
+            local want_pattern = V.want_pattern
+            V.want_lights, V.want_pattern = false, false
+            local car = vehicle_of(me)
+            if car == nil then
+                hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
+            else
+                local st = V.bar
+                if st == nil or st.veh ~= car then
+                    local ok_l, l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
+                    st = { veh = car, pattern = if ok_l and l == true then (V.pattern_pref or 1) else 0, sound = false }
+                    V.bar = st
+                end
+                local pattern, sound = st.pattern, st.sound
+                do
+                    if want_pattern then
+                        pattern = if pattern == 0 then (V.pattern_pref or 1) else (pattern % 5) + 1
+                    else
+                        if pattern == 0 then
+                            pattern = V.pattern_pref or 1
+                        else
+                            pattern, sound = 0, false
+                        end
+                    end
+                    if pattern > 0 then
+                        V.pattern_pref = pattern
+                        V.engine_start(car)
+                    end
+                    local sub, p3 = 0, 0
+                    local want_pattern_now = pattern
+                    if want_pattern and st.pattern > 0 and pattern > 0 then
+                        -- changing the pattern of a running bar made it go dark: switch it off first, set the new one a moment later
+                        V.pattern_later = { car = car, pattern = pattern, t = 0.25 }
+                        want_pattern_now = 0
+                    end
+                    local ok_e, err_e = pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car,
+                        want_pattern_now, sub, p3)
+                    if not ok_e then
+                        log("bar: siren state native failed: " .. tostring(err_e))
+                        hint("PATROUILLE", "La barre lumineuse est en panne (voir journal).", 3)
+                    else
+                        st.pattern, st.sound = pattern, sound
+                        if pattern == 0 then
+                            call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, false)
+                        end
+                        if pattern > 0 then
+                            -- lights only = muted, so a car muted earlier can still sound later
+                            call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, not sound)
+                        end
+                        V.siren_sound = sound
+                        V.mute_veh = nil
+                        V.lights_veh = if pattern > 0 then car else nil
+                        V.lights_left, V.lights_tries = false, 0
+                        V.siren_check_timer = -1
+                        if pattern > 0 then
+                            V.learn_car(car)
+                        end
+                        V.bar_read = 0.8
+                        log(string.format("bar: pattern=%d sound=%s", pattern, tostring(sound)))
+                        hint("PATROUILLE", if pattern == 0 then "Lumieres eteintes." elseif sound then string.format("Feux (modele %d) et sirene allumes.", pattern)
+                            else string.format("Feux allumes (modele %d), sirene eteinte.", pattern), 2)
+                    end
+                end
+            end
+        end
+        if V.l3_taps > 0 then
+            V.l3_timer -= step
+            -- wait out the window even after two presses: the game flips the
+            -- lights on each press, and those flips must be done before we read
+            if V.l3_timer <= 0 then
+                local taps = V.l3_taps
+                V.l3_taps = 0
+                local car = vehicle_of(me)
+                if car ~= nil and V.is_police_car(car) then
+                    toggle_emergency(me, false, false, taps)
+                end
+            end
         end
     end
 end

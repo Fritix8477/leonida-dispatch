@@ -17,7 +17,6 @@ return function(M: any)
 
     C.PAY_START = 750 -- duty pay on a fresh save
     C.PAY_PER_XP = 1.5 -- dollars for each XP earned
-    C.CAR_SPAWN_BACK_M = 7 -- a new patrol car is put this far behind the player
     C.CAR_MARK_S = 120 -- the marker on your patrol car stays this long
 
     V.pay = store.get("duty_pay")
@@ -33,9 +32,9 @@ return function(M: any)
         return cash
     end
 
-    local function charge(price: number, what: string): boolean
+    local function charge(price: number, what: string, head: string?): boolean
         if V.pay < price then
-            hint("VESTIAIRE", string.format("%s coute $%d, vous avez $%d. Gagnez plus en patrouille.", what, price, V.pay), 5)
+            hint(head or "VESTIAIRE", string.format("%s coute $%d, vous avez $%d. Gagnez plus en patrouille.", what, price, V.pay), 5)
             return false
         end
         V.pay -= price
@@ -143,20 +142,9 @@ return function(M: any)
     end
 
     -- ---------------------------------------------------------------------
-    -- Patrol car: the nearest empty police car around the station gets a
-    -- marker and is unlocked; with none in sight a new one is put behind the
-    -- player (VISE::_CREATE_VEHICLE "u64,v3,f32->i32", VISE 0.4.0 cookbook;
-    -- experimental in this mod).
+    -- Patrol car: your car gets a marker and is unlocked.
     -- ---------------------------------------------------------------------
-    V.car_order = nil -- { phase, model, waited, x, y, z, h }
     V.car_mark = nil -- { blip, veh, t }
-
-    local function police_model(): string?
-        if V.fav_model ~= nil and V.police_models[V.fav_model] ~= nil then
-            return V.fav_model
-        end
-        return C.PATROL_CARS[1] -- not V.police_models: it also learns riot vans
-    end
 
     local function mark_car(me: string, veh: string)
         local x, y, z = pos(veh)
@@ -237,23 +225,11 @@ return function(M: any)
         end)
     end)
 
-    local function find_parked_car(me: string): string?
-        local best, best_d = nil, math.huge
-        for _, veh in M.nearby_vehicles(me) do
-            if V.is_police_car(veh) and driver_of(veh) == nil then
-                local d = dist_between(me, veh)
-                if d < best_d then
-                    best, best_d = veh, d
-                end
-            end
-        end
-        return best
-    end
-
     -- Repair: the nearest police car within C.REPAIR_M that nobody else drives.
     -- VEHICLE::SET_VEHICLE_FIXED "h->" (verified, vise-menu trainer). The player's last
     -- car comes first; it is always repaired (dents do not show in the health values).
     C.REPAIR_M = 60
+    C.QUICK_REPAIR_PRICE = 100
     local function find_repair_car(me: string): string?
         local mine = vehicle_of(me)
         if mine ~= nil and V.is_police_car(mine) then
@@ -282,27 +258,6 @@ return function(M: any)
             end
         end
         return best
-    end
-
-    local function order_car(me: string): boolean
-        local model = police_model()
-        local x, y, z = pos(me)
-        if model == nil or x == nil then
-            hint("VESTIAIRE", "Aucun modele connu. Approchez-vous d'un vehicule de police.", 5)
-            return false
-        end
-        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
-        if not ok or type(fx) ~= "number" then
-            fx, fy = 0, 1
-        end
-        -- the player faces the station door: behind them is the street side
-        local cx = (x :: number) - fx * C.CAR_SPAWN_BACK_M
-        local cy = (y :: number) - (fy :: number) * C.CAR_SPAWN_BACK_M
-        call("STREAMING::REQUEST_MODEL", "u64->", model)
-        V.car_order = { phase = "load", model = model, waited = 0, x = cx, y = cy, z = (z :: number) + 0.5,
-            h = math.atan2(-fx, fy :: number) }
-        log(string.format("locker: ordering patrol car %s at (%.1f, %.1f)", model, cx, cy))
-        return true
     end
 
     -- every tick on duty
@@ -452,53 +407,11 @@ return function(M: any)
                 V.car_mark = nil
             end
         end
-        local o = V.car_order
-        if o == nil then
-            return
-        end
-        o.waited += dt
-        if o.phase == "made" then
-            if o.waited > 3 then
-                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
-                V.car_order = nil
-            end
-            return
-        end
-        local ok_l, loaded = call("STREAMING::HAS_MODEL_LOADED", "u64->b", o.model)
-        if not ok_l or loaded ~= true then
-            if o.waited > 5 then
-                log("locker: patrol car model did not load")
-                hint("VESTIAIRE", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
-                V.pay += C.LOCKER_CAR_PRICE
-                store.set("duty_pay", V.pay)
-                call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
-                V.car_order = nil
-            end
-            return
-        end
-        local ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32",
-            o.model, o.x, o.y, o.z, o.h)
-        if ok and taken == 0 then
-            return -- the queue is busy: again next tick
-        end
-        if ok and taken == 1 then
-            o.phase, o.waited = "made", 0
-            log("locker: patrol car created")
-            hint("VESTIAIRE", "Une vehicule de patrouille a ete amenee derriere vous.", 5)
-            return
-        end
-        log("locker: no patrol car: " .. (if ok then "the game refused the request" else tostring(taken)))
-        hint("VESTIAIRE", "Le parc automobile n'a pas de voiture pour le moment. Votre argent a ete rembourse.", 5)
-        V.pay += C.LOCKER_CAR_PRICE
-        store.set("duty_pay", V.pay)
-        call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", o.model)
-        V.car_order = nil
     end
 
     -- ---------------------------------------------------------------------
     -- The menu
     -- ---------------------------------------------------------------------
-    C.LOCKER_CAR_PRICE = 300
     C.LOCKER = {
         { id = "armour", text = "Gilet pare-balles", price = 150, info = "Vous donne une armure corporelle." },
         { id = "heal", text = "Trousse de premiers secours", price = 75, info = "Pleine sante, adrenaline et analgesiques." },
@@ -825,6 +738,19 @@ return function(M: any)
         end
     end
 
+    -- radio, page Vehicule: the car you sit in, else yours nearby, repaired on the spot
+    function V.quick_repair(me: string)
+        local veh = vehicle_of(me) or find_repair_car(me)
+        if not rs_ready then
+            hint("GARAGE", "Plugin leonida_rs.asi indisponible. Relancez le jeu.", 6)
+        elseif veh == nil then
+            hint("GARAGE", "Aucun vehicule a reparer pres de vous.", 5)
+        elseif charge(C.QUICK_REPAIR_PRICE, "Reparation rapide", "GARAGE") then
+            rs_send("repair", V.hex(veh))
+            hint("GARAGE", string.format("Vehicule repare. Il reste $%d.", V.pay), 5)
+        end
+    end
+
     -- runs on the tick after a pick
     function V.locker_buy(me: string, index: number)
         if not rs_ready then
@@ -859,24 +785,6 @@ return function(M: any)
         end
         if item.id == "garage" then
             V.bring_car(me)
-            return
-        end
-        if item.id == "car" then
-            if V.car_order ~= nil then
-                hint("VESTIAIRE", "Votre voiture est en route.", 4)
-                return
-            end
-            local parked = find_parked_car(me)
-            if parked ~= nil then
-                if charge(item.price, item.text) then
-                    mark_car(me, parked)
-                end
-                return
-            end
-            if charge(item.price, item.text) and not order_car(me) then
-                V.pay += item.price -- nothing could be ordered: money back
-                store.set("duty_pay", V.pay)
-            end
             return
         end
         if item.id == "refuel" then

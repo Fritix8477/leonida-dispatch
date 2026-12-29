@@ -128,7 +128,6 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | `shop` | Pièces et peintures d'un véhicule acheté |
 | `shopdata` | Couleurs et pièces proposées |
 | `kits` | Équipement police de deux voitures |
-| `modscan` | Lecture des pièces et livrées d'un véhicule |
 | `vehicle_names` | Noms des véhicules |
 
 ### `gyrophares/` : feux et circulation
@@ -183,7 +182,7 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | Les consignes de patrouille et leurs primes | `radio/central.luau` : `ORDERS` |
 | L'apparence du launcher | `installer/Installer.cs` |
 
-Après un changement, lancez `.\tools\verifier.ps1` : il contrôle tout le mod en une dizaine de secondes.
+Après un changement, lancez `.\tools\verifier.ps1` : il contrôle tout le mod en moins d'une minute.
 
 ## Le nom `leonida_dispatch`
 

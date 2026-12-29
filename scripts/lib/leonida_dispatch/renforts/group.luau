@@ -10,11 +10,10 @@
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
-    local log, hint, call, valid = M.log, M.hint, M.call, M.valid
-    local dist_between, vehicle_of, driver_of = M.dist_between, M.vehicle_of, M.driver_of
-    local is_dead, is_cop_quiet, handle_buf = M.is_dead, M.is_cop_quiet, M.handle_buf
+    local log, call, valid = M.log, M.call, M.valid
+    local dist_between, vehicle_of = M.dist_between, M.vehicle_of
+    local is_dead, handle_buf = M.is_dead, M.handle_buf
 
-    C.GROUP_PICK_M = 25 -- the officer must be this close to be picked
     C.GROUP_RANGE_M = 150 -- separation range of the group
     C.GROUP_LOST_M = 150
     C.GROUP_CHECK_S = 0.25
@@ -37,7 +36,6 @@ return function(M: any)
         infinite_clips = 107,
     }
 
-    V.group_want = false -- set by the F4 button, handled in the tick
     V.group_ped = nil :: string? -- other code leaves this officer alone
     V.group_test = nil :: any
 
@@ -143,24 +141,6 @@ return function(M: any)
         end
     end
 
-    local function nearest_officer(me: string): string?
-        if V.nearby_peds_broken then
-            return nil
-        end
-        local best: string?, best_d = nil, C.GROUP_PICK_M
-        local partner = if V.partner ~= nil then (V.partner :: any).ped else nil
-        local ghost = if V.ghost ~= nil then V.ghost.ped else nil
-        for _, h in V.nearby_peds(me) do
-            if h ~= me and h ~= partner and h ~= ghost and not is_dead(h) and vehicle_of(h) == nil and is_cop_quiet(h) then
-                local d = dist_between(me, h)
-                if d < best_d then
-                    best, best_d = h, d
-                end
-            end
-        end
-        return best
-    end
-
     -- the player's group: the one the game already has, else a new one led by the player
     local function player_group(me: string): string?
         local group = ask("PED::GET_PED_GROUP_INDEX", "h->h", me)
@@ -250,38 +230,15 @@ return function(M: any)
         return rs_ready
     end
 
-    -- the F4 button
-    local function start_test(me: string)
-        local cop = nearest_officer(me)
-        if cop == nil then
-            hint("EXPERIENCE", "Aucun agent a pied a moins de 25 m.", 4)
-            log("group: no officer on foot within " .. tostring(C.GROUP_PICK_M) .. " m")
-        elseif V.group_start(me, cop, nil) then
-            hint("EXPERIENCE", "Officier ajoute a votre groupe. Marchez, conduisez, combattez. Appuyez a nouveau sur le bouton pour relacher.", 7)
-        else
-            hint("EXPERIENCE", "Cela n'a pas fonctionne. Voir etau.log.", 6)
-        end
-    end
-
-    -- the test tells what happened itself; the partner does it in on_end
-    local function test_hint(g: any, text: string)
-        if g.on_end == nil then
-            hint("EXPERIENCE", text, 6)
-        end
-    end
-
     -- why the plugin's watch takes the officer out again
     local function stop_watch(g: any, code: string)
         if code == "wheel" then
             C.GROUP_FIXED_SEAT = true
             V.group_release("wheel")
-            test_hint(g, "L'officier a pris le volant. Test arrete. Le prochain essai utilisera le siege passager.")
         elseif code == "notjoined" then
             V.group_release("the game did not take them into the group")
-            test_hint(g, "Le jeu n'a pas ajoute l'officier a votre groupe.")
         elseif code == "attack" then
             V.group_release("attack")
-            test_hint(g, "L'officier vous a attaque. Test arrete.")
         else
             V.ai_off.group = true
             log("group: off for this session: the plugin could not call a native")
@@ -333,17 +290,6 @@ return function(M: any)
                 vise.events.emit("lp.rs.ping")
             end
         end
-        if V.group_want then
-            V.group_want = false
-            if V.partner ~= nil then
-                hint("EXPERIENCE", "Vous avez deja un collegue. Renvoyez-les d'abord.", 4)
-            elseif V.group_test ~= nil then
-                V.group_release("button")
-                hint("EXPERIENCE", "Officier libere de votre groupe.", 4)
-            else
-                start_test(me)
-            end
-        end
         local g = V.group_test
         if g == nil then
             return
@@ -363,12 +309,10 @@ return function(M: any)
             V.group_release("a native failed")
         elseif not valid(g.ped) or is_dead(g.ped) then
             V.group_release("dead")
-            test_hint(g, "L'officier est a terre ou a disparu.")
         elseif me ~= g.leader then
             V.group_release("the player character changed")
         elseif dist_between(me, g.ped) > C.GROUP_LOST_M then
             V.group_release("lost")
-            test_hint(g, "L'officier n'a pas suivi.")
         else
             send_check(g, me)
             watch_fights(g, g.ped)

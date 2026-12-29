@@ -51,7 +51,7 @@ return function(M: any)
     -- true once when D-pad Up alone has been held long enough (a short press stays the game's)
     function V.up_held(free: boolean): boolean
         local inp = vise.input
-        if free and V.bk == nil and not inp.pad_is_down("LB") and not inp.pad_is_down("RB") and inp.pad_just_pressed("DPAD_UP") then
+        if free and V.bk == nil and V.pad_plain("DPAD_UP") then
             held = clock()
         end
         if held == nil or not inp.pad_is_down("DPAD_UP") or inp.pad_is_down("LB") or inp.pad_is_down("RB") then

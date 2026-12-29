@@ -32,6 +32,7 @@ local function fixture()
     V.panel_open = function(p) p.t = 0; V.panel = p; opened += 1; return true end
     V.block_controls = function() end
     V.bind_hit = function() return false end
+    V.radio_pad_hit = function() return false end
     V.put = function(s) T.equal(type(s), "string"); pieces += #s end
     V.cap = function(size) return size end
     V.picture = function(path, _, _, w, h)

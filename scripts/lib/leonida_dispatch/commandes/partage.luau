@@ -7,6 +7,10 @@
 --              key kept down) kept the game's actions off with nothing on screen, so that wait is short now.
 --   prompts    the game has one interaction at a time: with a TALK prompt on a colleague, or a door prompt, near the
 --              player's own car, F and the trunk went to the wrong one unless the player walked into the car.
+--   phone      with the game's phone in hand its buttons (D-pad, Y, X) are for the phone, not for the mod; and LB +
+--              D-pad must not take the phone out.
+--   aiming     the kit reads "back" and "accept" from the game too, where the mouse has them: aiming closed the radio
+--              page and a shot chose a line of it.
 --   Alt+P      LARP and VISE's keyboard module turn P into the pause button: the game's menu opened over the duty choice.
 return function(M: any)
     local C: any, V: any, log = M.C, M.V, M.log
@@ -21,6 +25,19 @@ return function(M: any)
 
     C.PAUSE_CONTROLS = { 0xD82E0BD2, 0x4A903C11 } -- joaat: INPUT_FRONTEND_PAUSE, _ALTERNATE
 
+    C.MOUSE_ACTIONS = { accept = { 1, "RETURN", "A" }, back = { 2, "BACK", "B" } } -- mouse button, then the real key and button
+
+    -- a controller button on its own, while the phone is not out
+    function V.pad_plain(button: string): boolean
+        local inp = vise.input
+        return inp.pad_just_pressed(button) and not inp.pad_is_down("LB") and not inp.pad_is_down("RB") and not V.phone_open()
+    end
+
+    function V.phone_open(): boolean
+        local ok, open = pcall(function() return vise.gameui.phone.is_open() end) -- not in every VISE
+        return ok and open == true
+    end
+
     local tamed: any = nil
     local closed_at: number? = nil
     -- every tick once the kit is there: the kit calls Input.block_game through its table
@@ -29,6 +46,11 @@ return function(M: any)
             for _, h in C.PAUSE_CONTROLS do
                 call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, true)
                 call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, h, true)
+            end
+        end
+        if vise.input.pad_is_down("LB") then -- from LB down, so before the D-pad
+            for _, h in C.RADIO_KEY_BLOCK do
+                call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false)
             end
         end
         local input = V.UI ~= nil and V.UI.input
@@ -50,6 +72,14 @@ return function(M: any)
             local now = M.now_s()
             if closed_at == nil then closed_at = now end
             if now - (closed_at :: number) < C.MENU_RELEASE_S then block() end
+        end
+        local pressed = input.pressed
+        input.pressed = function(action: string): boolean
+            local m = C.MOUSE_ACTIONS[action]
+            if m ~= nil and V.radio_active ~= nil and V.radio_active() and vise.input.is_down(m[1]) then
+                return vise.input.just_pressed(m[2]) or vise.input.pad_just_pressed(m[3])
+            end
+            return pressed(action)
         end
         log("input: controls shared with the game")
     end

@@ -35,9 +35,6 @@ return function(M: any)
         end
     end
     V.native_jobs = {} :: { any }
-    V.native_test_want = false
-    V.native_ping_want = false
-    V.native_fight_want = false
     V.native_fights = {} :: { any }
     C.NATIVE_FIGHT_S = 5.0
 
@@ -295,16 +292,6 @@ return function(M: any)
         call("CAMERA::DESTROY_CAM", "i32,b->", cam, false)
     end
 
-    -- Test tools only (user-approved 2026-12-18): a part on the held weapon, and an inspect animation.
-    -- _ADD_WEAPON_OBJECT_COMPONENTS is unverified; array layout read from the game code (ReverseEngineering/FINDINGS.md).
-    -- slot-mod ids (struct a5791c62, mapped to models via presets), NOT model or component hashes: unknown ones are dropped
-    local PARTS = {
-        { "suppressor", 0xa789560f }, { "flashlight", 0x7fdafdbc }, { "holo sight", 0x3fb2591a }, { "long magazine", 0xc341b5d9 },
-    }
-    local CLIPS = { "base", "idle_a", "enter", "exit", "idle_b" }
-    local INSPECT = vise.joaat("ambient@iteminteraction@inspection@weapons@shortarms@revolver@righthand@male@1h")
-    local part_at, clip_at = 0, 0
-    local anim_wait: number? = nil
 
     -- a script array: count at +0x08, stride at +0x10, items from +0x28
     function V.part_array(hash: number): buffer
@@ -315,65 +302,6 @@ return function(M: any)
         return a
     end
 
-    -- part test with diagnosis (plugin 0.4.22): read the list, 1.5 s later change it, 1.5 s later read again
-    local job: any = nil
-    local ASK = "A789560F 7FDAFDBC 3FB2591A C341B5D9 82896332"
-
-    local function run_job(dt: number)
-        if job == nil then
-            return
-        end
-        job.t += dt
-        if job.step == 1 and job.t >= 1.5 then
-            job.step = 2
-            if job.part[1] == "long magazine" then -- the stock magazine holds the slot (_REMOVE is unverified)
-                local ran, removed = call("0x6F96CA1470CDD36D", "h,sbuf->b", job.gun, V.part_array(0x82896332))
-                log("weapon test: remove stock magazine call " .. tostring(ran) .. ", result " .. tostring(removed))
-            end
-            local done, added = call("0x7EB4D8252084C7E1", "h,sbuf->b", job.gun, V.part_array(job.part[2]))
-            log("weapon test: " .. job.part[1] .. " call " .. tostring(done) .. ", result " .. tostring(added))
-            hint("ESSAI D'ARME", job.part[1] .. ": envoye", 4)
-        elseif job.step == 2 and job.t >= 3.0 then
-            send({ op = "wparts", weapon = M.hex(job.gun), ask = ASK, tag = "after " .. job.part[1] })
-            job = nil
-        end
-    end
-
-    function V.weapon_test(me: string, dt: number)
-        run_job(dt)
-        local want = V.weapon_test_want
-        V.weapon_test_want = nil
-        if want == "part" then
-            local ok, gun = call("WEAPON::GET_CURRENT_PED_WEAPON_ENTITY_INDEX", "h,i32->h", me, 0)
-            if not (ok and valid(gun)) then
-                log("weapon test: no weapon in hand (" .. tostring(gun) .. ")")
-                return
-            end
-            part_at = part_at % #PARTS + 1
-            local part = PARTS[part_at]
-            log("weapon test: adding " .. part[1])
-            send({ op = "wparts", weapon = M.hex(gun), ask = ASK, tag = "before " .. part[1] })
-            job = { gun = gun, part = part, t = 0.0, step = 1 }
-        elseif want == "anim" then
-            clip_at = clip_at % #CLIPS + 1
-            anim_wait = 3.0
-            V.ai("anim", "STREAMING::REQUEST_ANIM_DICT", "u32->", INSPECT)
-        end
-        if anim_wait ~= nil then
-            anim_wait -= dt
-            local ok, loaded = call("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", INSPECT)
-            if ok and loaded then
-                anim_wait = nil
-                local played = V.play_anim(me, INSPECT, vise.joaat(CLIPS[clip_at]), 6000, 0)
-                log("weapon test: clip " .. CLIPS[clip_at] .. " sent " .. tostring(played))
-                hint("ESSAI D'ARME", "extrait d'animation : " .. CLIPS[clip_at], 4)
-            elseif anim_wait <= 0 then
-                anim_wait = nil
-                log("weapon test: animation dictionary did not load")
-                hint("ESSAI D'ARME", "l'animation ne s'est pas chargee", 4)
-            end
-        end
-    end
 
     local function held_weapon(me: string): string?
         local ok, gun = call("WEAPON::GET_CURRENT_PED_WEAPON_ENTITY_INDEX", "h,i32->h", me, 0)
@@ -535,84 +463,9 @@ return function(M: any)
                 V.native_call("0x158C3F087DC97878", "h:" .. M.hex(me))
             end
         end
-        if V.modscan_want then
-            V.modscan_want = false
-            pcall(V.modscan, me)
-        end
-        V.weapon_test(me, dt)
         if V.mod_tick ~= nil then
             V.mod_tick(me, dt)
         end
-        if V.modtest_want ~= nil then
-            local w = V.modtest_want
-            V.modtest_want = nil
-            local ok, err = pcall(V.modtest_run, me, w)
-            if not ok then
-                log("modtest: ERROR: " .. tostring(err))
-            end
-        end
-        if V.part_want ~= nil then
-            local at = V.part_want
-            V.part_want = nil
-            local ok, err = pcall(V.part_toggle, me, at)
-            if not ok then
-                log("part: ERROR: " .. tostring(err))
-            end
-        end
-        if V.modcmp ~= nil then
-            local ok, err = pcall(V.modcmp_tick, me, dt)
-            if not ok then
-                V.modcmp = nil
-                log("modcmp: ERROR: " .. tostring(err))
-            end
-        end
-        if V.modtest_auto ~= nil then
-            local ok, err = pcall(V.modtest_auto_tick, me, dt)
-            if not ok then
-                V.modtest_auto = nil
-                log("modtest: ERROR, run ended: " .. tostring(err))
-            end
-        end
-        if V.modscan_job ~= nil then
-            pcall(V.modscan_tick)
-        end
-        if V.native_ping_want then
-            V.native_ping_want = false
-            V.native_ping()
-        end
-        if V.native_test_want or V.native_fight_want then
-            local mode = V.native_fight_want -- true: attacks the officer, "ped": attacks another person nearby
-            V.native_test_want = false
-            V.native_fight_want = false
-            -- the nearest persons within 25 m (never the player, never a cop)
-            local mx, my, mz = pos(me)
-            local first: string? = nil
-            local second: string? = nil
-            local d1, d2 = 25.0, 25.0
-            if mx ~= nil then
-                for _, h in V.nearby_peds(me) do
-                    if h ~= V.group_ped and V.is_person(me, h) and not is_cop_quiet(h) then
-                        local d = dist_between(me, h)
-                        if d ~= nil and d < d1 then
-                            second, d2 = first, d1
-                            first, d1 = h, d
-                        elseif d ~= nil and d < d2 then
-                            second, d2 = h, d
-                        end
-                    end
-                end
-            end
-            if first == nil then
-                log("native: test, no ped within 25 m")
-            elseif mode == "ped" and second == nil then
-                log("native: test, need two people within 25 m")
-            else
-                log("native: test, giving a pistol to a ped " .. string.format("%.1f", d1) .. " m away" ..
-                    (if mode == "ped" then ", it attacks another person" else ", it attacks you"))
-                V.native_give(first, "pistol", { fight = mode ~= false, target = if mode == "ped" then second else nil })
-            end
-        end
-
         local fights = V.native_fights
         for i = #fights, 1, -1 do
             local f = fights[i]

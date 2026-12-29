@@ -56,6 +56,7 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
     pad("DPAD_DOWN")
     pad("DPAD_DOWN") -- settings
     pad("A")
+    pad("DPAD_DOWN")
     pad("DPAD_DOWN") -- languages
     pad("A")
     pad("DPAD_DOWN")
@@ -64,6 +65,7 @@ T.test("localization: radio selects Spanish and keeps controller navigation", fu
     T.wait(1500)
     T.equal(T.storage_read("leonida_dispatch").language, "es")
     pad("B")
+    pad("DPAD_DOWN")
     pad("DPAD_DOWN")
     pad("DPAD_DOWN") -- voice language
     pad("A")
@@ -147,6 +149,21 @@ T.test("localization: a message made of several texts is translated whole", func
             T.truthy(string.find(text, "50", 1, true) ~= nil, item.id)
             T.truthy(string.find(text, "injustifi", 1, true) == nil or item.id == "es", item.id)
             T.truthy(string.find(text, "n'avait", 1, true) == nil, item.id)
+        end
+    end
+    L.select("fr")
+end)
+
+T.test("localization: the list of citations is translated with its prices", function()
+    local L = require("leonida_dispatch/langues/locale")
+    T.truthy(L.select("en"))
+    T.equal(L.text("Exces de vitesse ($180)"), "Speeding ($180)")
+    T.equal(L.text("Conduite desordonnee ($300)"), "Disorderly conduct ($300)")
+    for _, item in L.languages do
+        T.truthy(L.select(item.id))
+        for _, row in { "Passer un feu rouge", "Permis de conduire expire", "Conteneur ouvert", "Flaner" } do
+            T.equal(L.text(row .. " ($120)"), L.text(row) .. " ($120)")
+            T.truthy(L.text(row) ~= row or item.id == "fr", item.id .. ": " .. row)
         end
     end
     L.select("fr")

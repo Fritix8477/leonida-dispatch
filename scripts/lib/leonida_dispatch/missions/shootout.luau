@@ -8,6 +8,8 @@ return function(M: any)
 
     local close_distance = 55
     local max_prepare_time = 35
+    local ROOF_CHANCE = 0.3 -- a gunman on a roof in about one shootout out of three
+    local ROOF_HIDDEN_S = 30 -- the last ones on a roof, out of sight this long: they got away
     local hostile_group = 0xC9FFCC0C -- joaat("lp_shootout_hostiles")
     local rival_group = 0xA7A36997
     local cleanup_pending = {}
@@ -131,13 +133,16 @@ return function(M: any)
 
     local function find_spots(me: string, place: any, street: number): { any }
         local spots = {}
+        local covered = 0
         local lead = M.rand() * math.pi * 2
-        for i = 0, 39 do
+        for i = 0, 55 do
+            if i >= 40 and #spots >= 10 then break end -- wider only around a large building
             local ring = math.floor(i / 8)
             local angle = lead + (i % 8) * math.pi / 4 + ring * math.pi / 12
             local radius = 10 + ring * 6
             local x, y = place.x + math.cos(angle) * radius, place.y + math.sin(angle) * radius
-            local z = V.foot_ground_z(x, y, street)
+            local z, roof = V.foot_ground_z(x, y, street)
+            if roof then covered += 1 end
             if z ~= nil then
                 local gap = true
                 for _, other in spots do
@@ -151,6 +156,7 @@ return function(M: any)
                 end
             end
         end
+        log(string.format("shootout: %d spots in the open, %d under a roof left out", #spots, covered))
         local mx, my = pos(me)
         if mx ~= nil and my ~= nil then
             table.sort(spots, function(a, b)
@@ -158,6 +164,32 @@ return function(M: any)
             end)
         end
         return spots
+    end
+
+    -- Roof edges facing the officer, one per direction: from the middle of a roof a gunman could not be hit.
+    local function find_roofs(me: string, place: any, street: number): { any }
+        local list = {}
+        local mx, my = pos(me)
+        if mx == nil or my == nil then return list end
+        local toward = math.atan2(my - place.y, mx - place.x)
+        for _, turn in { 0, 1, -1, 2, -2 } do
+            if #list >= 3 then break end
+            local angle, edge = toward + turn * math.pi / 5, nil
+            for radius = 2, 40, 1.5 do
+                local x, y = place.x + math.cos(angle) * radius, place.y + math.sin(angle) * radius
+                if edge ~= nil and V.foot_ground_z(x, y, street) ~= nil then
+                    table.insert(list, edge)
+                    break
+                end
+                local z = V.roof_z(x, y, street)
+                if z ~= nil then
+                    edge = { x = x, y = y, z = z + 0.8, h = angle - math.pi / 2, roof = true, radius = radius }
+                elseif edge ~= nil and radius - edge.radius >= 2 then
+                    edge = nil -- a higher part of the building, not its edge
+                end
+            end
+        end
+        return list
     end
 
     function V.begin_shootout(me: string, kind: any, place: any): boolean
@@ -185,7 +217,7 @@ return function(M: any)
         local support = kind.scene_support or (if kind.officerdown then "police" elseif allies > 0 and M.rand() < 0.4 then "swat" else "police")
         V.shootout = { kind = kind, place = place, street = street, spots = spots, actors = {}, elapsed = 0, phase = "prepare",
             left = 0, team_two = team_two, goal = count + allies, attempt = 0, prep_time = 0, prep_done = false,
-            swat = swat, reserve = reserve, allies = allies, allies_spawned = 0, hostiles_spawned = 0,
+            swat = swat, reserve = reserve, roofs = if M.rand() < ROOF_CHANCE then (if count >= 6 then 2 else 1) else 0, allies = allies, allies_spawned = 0, hostiles_spawned = 0,
             support = support, arrival_support = kind.scene_support ~= nil or kind.officerdown or M.rand() < 0.35 }
         log(string.format("shootout: %s, staging %d of %d actors", kind.id, count, planned))
         hint("DISPATCH", "Plusieurs suspects armes ont ete signales. Approchez du secteur.", 6)
@@ -206,7 +238,7 @@ return function(M: any)
         local i = (s.hostiles_spawned or 0) + 1
         local team = if pending.ally then 3 elseif i % 2 == 0 and i / 2 <= s.team_two then 2 else 1
         local ok, health = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", pending.ped)
-        local actor = { ped = pending.ped, team = team, x = pending.x, y = pending.y, z = pending.z,
+        local actor = { ped = pending.ped, team = team, roof = pending.roof, x = pending.x, y = pending.y, z = pending.z,
             focus_player = not pending.ally and (s.reinforcements == true or (s.team_two == 0 and s.allies == 0 and not s.kind.officerdown) or i % 4 ~= 0), weapon = pending.weapon,
             health = if ok and type(health) == "number" and health > 0 then health else nil }
         table.insert(s.actors, actor)
@@ -219,7 +251,13 @@ return function(M: any)
             s.left += 1
             if M.mark_enemy~=nil then actor.blip=M.mark_enemy(pending.ped) end
         end
-        if not pending.ally then
+        if pending.roof then
+            s.roofs -= 1
+            if not s.roof_told then
+                s.roof_told = true
+                hint("DISPATCH", "Tireur signale sur un toit. Mettez-vous a couvert.", 6)
+            end
+        elseif not pending.ally then -- the evidence stays at street level
             s.search_point = { x = pending.x, y = pending.y, z = pending.z }
             if s.first_search_point == nil then
                 s.first_search_point = s.search_point
@@ -253,15 +291,26 @@ return function(M: any)
                 return
             end
             s.spot_poll = 0.2
-            local index = nil
-            for i, spot in s.spots do
-                local distance = (spot.x - mx) ^ 2 + (spot.y - my) ^ 2
-                if distance >= 22 ^ 2 and distance <= 78 ^ 2
-                    and (distance >= 58 ^ 2 or not V.spawn_in_view(spot.x, spot.y, spot.z)) then
-                    index = i
-                    break
+            local function usable(list: { any }): number?
+                for i, spot in list do
+                    local distance = (spot.x - mx) ^ 2 + (spot.y - my) ^ 2
+                    if distance >= 22 ^ 2 and distance <= 78 ^ 2
+                        and (distance >= 58 ^ 2 or not V.spawn_in_view(spot.x, spot.y, spot.z)) then
+                        return i
+                    end
                 end
+                return nil
             end
+            local ally = not s.reinforcements and s.hostiles_spawned >= 1 and s.allies_spawned < s.allies
+            local spots, index = s.spots, nil
+            if (s.roofs or 0) > 0 and not ally and s.hostiles_spawned >= 1 then -- the first one is always in the street
+                if s.roof_spots == nil then
+                    s.roof_spots = find_roofs(me, s.place, s.street)
+                    log(string.format("shootout: %d roof edges found for %d gunmen", #s.roof_spots, s.roofs))
+                end
+                spots, index = s.roof_spots, usable(s.roof_spots)
+            end
+            if index == nil then spots, index = s.spots, usable(s.spots) end
             if index == nil then
                 if M.place_dist(me, s.place) <= close_distance then
                     s.no_spot = (s.no_spot or 0) + 0.2
@@ -270,15 +319,19 @@ return function(M: any)
                 return -- keep these spots for when the officer has approached
             end
             s.no_spot = 0
-            local spot = table.remove(s.spots, index)
+            local spot = table.remove(spots, index)
+            -- again from close by: a building may not have been loaded when the spots were chosen
+            if not spot.roof and V.foot_ground_z(spot.x, spot.y, s.street) == nil then
+                log("shootout: a spot turned out to be under a roof, left out")
+                return
+            end
             s.attempt += 1
-            local ally = not s.reinforcements and s.hostiles_spawned >= 1 and s.allies_spawned < s.allies
             local model = if ally then (if s.support == "swat" then "0xE30935864A8FDB5A" elseif s.allies_spawned == 0 then "0x36CB5213A45139F9" else "0x48FA43A3052A9F80") else "0x" .. M.pick(pool.peds_m) -- vise-validate: model-hash
             call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", spot.x, spot.y, spot.z)
             local requested = call("STREAMING::REQUEST_MODEL", "u64->", model)
             if requested then
                 s.pending = { x = spot.x, y = spot.y, z = spot.z, h = spot.h, model = model,
-                    phase = "load", timer = 0, poll = 0, model_held = true, ally = ally }
+                    phase = "load", timer = 0, poll = 0, model_held = true, ally = ally, roof = spot.roof }
             else
                 log("shootout: model request failed at attempt " .. tostring(s.attempt))
             end
@@ -482,6 +535,21 @@ return function(M: any)
         local ok_a, alpha = call("ENTITY::GET_ENTITY_ALPHA", "h->i32", actor.ped)
         local hidden = (ok_v and shown == false) or (ok_a and type(alpha) == "number" and alpha < 32)
         if hidden then V.show_spawned_ped(actor.ped) end
+        if actor.roof and z ~= nil and z < actor.z - 2.5 then
+            actor.roof = nil -- came down: a gunman like the others
+            log("shootout: a gunman left the roof")
+        end
+        if actor.roof and s.roof_last then
+            -- a point just over his head: at his chest the line would stop on his own body
+            local ok, seen = call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_COORD", "h,v3,b,b->b", me, x, y, z and z + 1.0, true, false)
+            actor.unseen = if ok and seen == true then 0 else (actor.unseen or 0) + 0.6
+            if actor.unseen >= ROOF_HIDDEN_S then
+                log("shootout: the last gunman on the roof is out of reach, he got away")
+                hint("DISPATCH", "Le tireur du toit a pris la fuite.", 5)
+                retire(actor)
+                return true
+            end
+        end
         actor.missing = if absent or hidden then (actor.missing or 0) + 0.6 else 0
         if actor.missing >= 9 then
             log("shootout: retiring unreachable actor in " .. tostring(s.kind.id))
@@ -612,6 +680,10 @@ return function(M: any)
                     table.insert(remaining, actor)
                 end
             end
+        end
+        s.roof_last = s.prep_done and s.reserve == 0
+        for _, actor in remaining do
+            if actor.team ~= 3 and not actor.roof then s.roof_last = false end
         end
         -- A last weapon request or a wave without a streamed spawn point must
         -- never leave the player waiting for enemies that do not exist.

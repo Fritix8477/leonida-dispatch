@@ -1220,12 +1220,8 @@ local function clear_stop(release: boolean)
     remove_blip(s.blip)
     remove_prompt(s.prompt)
     if V.talk_open then
-        if V.stop_page ~= nil then
-            V.close_stop_page()
-        else
-            if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
-            GameUI.close_menu()
-        end
+        if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
+        GameUI.close_menu()
         V.talk_open = false
     end
     if release and s.cuffed then
@@ -1598,10 +1594,9 @@ require("leonida_dispatch/affichage/hud_unit")({ C = C, V = V, log = log, clock_
 require("leonida_dispatch/affichage/notifications")({ C = C, V = V, log = log, clock_s = function() return clock_s end })
 
 
--- The traffic stop page: lib/leonida_dispatch/affichage/stop_page.luau
+-- The traffic stop's question and citation menus: lib/leonida_dispatch/affichage/stop_page.luau
 require("leonida_dispatch/affichage/stop_page")({
-    C = C, V = V, log = log, valid = valid, wrap = wrap, hint = hint, finish_with_arrest = finish_with_arrest,
-    finish_with_citation = finish_with_citation, finish_with_release = finish_with_release, open_talk_menu = open_talk_menu,
+    C = C, V = V, log = log, hint = hint, finish_with_citation = finish_with_citation, open_talk_menu = open_talk_menu,
     stop = function(): any return stop end })
 
 -- ---------------------------------------------------------------------------
@@ -2220,7 +2215,7 @@ require("leonida_dispatch/suspects/mind")({ C = C, V = V, log = log, hint = hint
     dist_between = dist_between, vehicle_of = vehicle_of })
 
 -- Emergency lights and siren, light bar kept on while the player is out (engine kept running): lib/leonida_dispatch/gyrophares/lights.luau (repair: last car first, refuel)
-local lights_mod: any = { C = C, V = V, log = log, call = call, valid = valid, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, hint = hint, pos = pos, handle_buf = handle_buf }
+local lights_mod: any = { C = C, V = V, log = log, call = call, valid = valid, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, hint = hint, pos = pos, handle_buf = handle_buf, lap = MT.lap }
 require("leonida_dispatch/gyrophares/lights")(lights_mod)
 local toggle_emergency = lights_mod.toggle_emergency
 
@@ -2549,6 +2544,7 @@ local function now_s(): number
     local ok, ms = call("MISC::GET_GAME_TIMER", "->i32")
     return if ok and type(ms) == "number" then ms / 1000 else 0
 end
+lights_mod.now_s = now_s
 require("leonida_dispatch/commandes/controls")({ C = C, V = V, now_s = now_s })
 require("leonida_dispatch/affichage/reperes")({ C = C, V = V, log = log, call = call, pos = pos, clock = vise.time.clock })
 require("leonida_dispatch/commandes/partage")({ C = C, V = V, log = log, now_s = now_s, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of })
@@ -3027,7 +3023,7 @@ local function call_transport()
 end
 
 -- Patrol partner: talk to officers, ride together: lib/leonida_dispatch/renforts/partner.luau
-require("leonida_dispatch/renforts/partner")({ C = C, V = V, GameUI = GameUI, pick = pick, log = log, call = call, valid = valid, handle_buf = handle_buf, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, follow_blip = follow_blip, remove_blip = remove_blip, remove_prompt = remove_prompt, task_call = task_call, officer_spots = officer_spots, scan_officers = scan_officers, seat_free = seat_free, stop = function() return stop end })
+require("leonida_dispatch/renforts/partner")({ C = C, V = V, GameUI = GameUI, pick = pick, log = log, call = call, valid = valid, handle_buf = handle_buf, pos = pos, dist_between = dist_between, vehicle_of = vehicle_of, is_dead = is_dead, is_cop_quiet = is_cop_quiet, hint = hint, follow_blip = follow_blip, remove_blip = remove_blip, remove_prompt = remove_prompt, task_call = task_call, officer_spots = officer_spots, scan_officers = scan_officers, seat_free = seat_free, speed = speed, stop = function() return stop end })
 
 -- Backup unit and radio traffic: lib/leonida_dispatch/renforts/backup.luau
 -- 2026-12-17: backup tasks, two pursuit units, transport officer, lane at any standing car, backup siren ; 2026-12-19: group, yield and shop dressing run in the Rust plugin; showroom without the part scan; measurement off ; 2026-12-19: backup driving runs in the Rust plugin ; measurement on again, into vise.log, GameUI parts timed; no native prompt groups (frame drops); command line stays beside document cards; lights without a hidden driver (test); command group back bottom right; command group removed again (lag); command group back, never polled; voice through the Rust plugin, group kept after a press (modules reload only when this file changes)
@@ -3156,8 +3152,6 @@ require("leonida_dispatch/controles/command")({ C = C, V = V, GameUI = GameUI, l
 -- 2026-12-19: teleport can run in the Rust plugin
 require("leonida_dispatch/technique/teleport")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, vehicle_of = vehicle_of,
     get_stations = function(): { Station } return stations end, station_name = station_name })
-require("leonida_dispatch/garage/modscan")({ C = C, V = V, log = log, hint = hint, pos = pos, handle_buf = handle_buf, call = call, valid = valid, dist_between = dist_between,
-    vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles })
 require("leonida_dispatch/technique/native")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, pos = pos, dist_between = dist_between, is_dead = is_dead,
     is_cop_quiet = is_cop_quiet, hex = function(h: string): string return V.hex(h) end,
     on_duty = function() return on_duty end })
@@ -3243,6 +3237,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         elseif id == "lights" then V.want_lights = true
         elseif id == "siren" then V.want_siren = true
         elseif id == "pattern" then V.want_pattern = true
+        elseif id == "repair" then V.quick_repair(me)
         elseif id == "help" then V.controls_want = true
         elseif id == "language" then
             V.want_language = value
@@ -3251,6 +3246,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             V.set_voice_language(value)
             return "Langue appliquee."
         elseif id == "preset" then return V.binding_layout(value)
+        elseif id == "radio_pad" then return V.set_radio_pad(value)
         elseif id == "reset" then return V.reset_bindings()
         elseif id == "toggle" then
             if value == "callouts" then
@@ -3610,13 +3606,11 @@ V.tick_body = function(dt: number)
     local menu_busy = V.radio_active() or V.panel ~= nil or V.show ~= nil or V.bk ~= nil
         or V.ui_busy or GameUI.is_menu_open()
     local radio_key = V.bind_hit("radio")
-    local radio_pad = pad_chord("DPAD_DOWN")
+    local radio_pad = V.radio_pad_hit()
     if on_duty and offer ~= nil and (not menu_busy or V.radio_shortcuts()) then
-        local plain_right = not vise.input.pad_is_down("LB") and not vise.input.pad_is_down("RB")
-            and vise.input.pad_just_pressed("DPAD_RIGHT")
         if V.bind_hit("decline") or pad_chord("DPAD_LEFT") then
             V.want_decline = true
-        elseif key_accept() or pad_chord("DPAD_RIGHT") or plain_right then
+        elseif key_accept() or pad_chord("DPAD_RIGHT") or V.pad_plain("DPAD_RIGHT") then
             want_accept = true
         end
     end
@@ -3632,20 +3626,16 @@ V.tick_body = function(dt: number)
         end
     elseif not menu_busy then
         if key_duty() then want_duty = true end
-        local plain_left = on_duty and not vise.input.pad_is_down("LB")
-            and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("DPAD_LEFT")
         if V.up_held(on_duty) then V.want_backup = true end
-        if key_stop() or pad_chord("DPAD_UP") or plain_left then want_stop = true end
-        if on_duty and not vise.input.pad_is_down("LB") and not vise.input.pad_is_down("RB")
-            and vise.input.pad_just_pressed("Y") then
+        if key_stop() or pad_chord("DPAD_UP") or (on_duty and V.pad_plain("DPAD_LEFT")) then want_stop = true end
+        if on_duty and V.pad_plain("Y") then
             V.want_talk_y = true
         end
         if key_end() or (offer == nil and pad_chord("DPAD_LEFT")) then want_end = true end
         -- RB + right also opens ViceHook's menu: without a prisoner the chord stays silent
         if key_transport() or (#prisoners > 0 and pad_chord_rb("DPAD_RIGHT")) then want_transport = true end
         if V.key_backup() and on_duty then V.want_backup = true end
-        if on_duty and (key_command() or (V.threat ~= nil and not vise.input.pad_is_down("LB")
-                and not vise.input.pad_is_down("RB") and vise.input.pad_just_pressed("X"))) then
+        if on_duty and (key_command() or (V.threat ~= nil and V.pad_plain("X"))) then
             V.want_command = true
         end
         local siren_tap = alt_tapped()
@@ -3725,7 +3715,6 @@ V.tick_body = function(dt: number)
             if V.ui_missed > 30 then
                 log("ui kit tick stopped, plain menus from now on")
                 V.UI = nil
-                V.stop_page = nil
                 V.talk_open = false
             end
         else
@@ -3763,10 +3752,6 @@ V.tick_body = function(dt: number)
             end
         end
         if not scene_card then V.card = nil end
-    end
-    if V.stop_page ~= nil and not V.ui_busy then
-        V.stop_page = nil -- closed by the kit (B on the main page)
-        V.talk_open = false
     end
 
     if V.menu_next ~= nil and V.panel == nil and not GameUI.is_menu_open() then
@@ -3861,220 +3846,7 @@ V.tick_body = function(dt: number)
             V.drop_ghost("off duty")
         end
     end
-    -- lights only: keep the siren muted (re-applied each second)
-    if V.mute_veh ~= nil then
-        V.mute_timer -= step
-        if V.mute_timer <= 0 then
-            V.mute_timer = 1.0
-            if valid(V.mute_veh) then
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", V.mute_veh, true)
-            else
-                V.mute_veh = nil
-            end
-        end
-    end
-    if V.siren_check_timer >= 0 then
-        V.siren_check_timer -= step
-        if V.siren_check_timer < 0 and V.siren_check_veh ~= nil and valid(V.siren_check_veh) then
-            local ok_l, now_l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", V.siren_check_veh)
-            local ok_a, now_a = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", V.siren_check_veh)
-            log(string.format("siren: later the car says lights=%s sound=%s (wanted lights=%s)",
-                if ok_l then tostring(now_l) else "?", if ok_a then tostring(now_a) else "?", tostring(V.siren_want_lights)))
-            -- the game's own button flips the bar too, sometimes late: switch again (at most twice)
-            if ok_l and now_l ~= V.siren_want_lights and (V.siren_retry or 0) < 2 and vehicle_of(me) == V.siren_check_veh then
-                V.siren_retry = (V.siren_retry or 0) + 1
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", V.siren_check_veh, V.siren_want_lights and not V.siren_want_sound)
-                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", V.siren_check_veh, V.siren_want_lights)
-                V.siren_check_timer = 0.8
-                log("siren: not as wanted, switched again")
-            end
-        end
-    end
-    MT.lap("uniform_lights")
-    V.update_emergency(me, step)
-    if V.shift_check and now_s() - V.shift_t > 0.4 then
-        V.shift_check = false
-        local st, car = V.bar, vehicle_of(me)
-        if st ~= nil and st.veh == car and st.pattern > 0 and V.pattern_later == nil then
-            local _, lit = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
-            if lit ~= true then
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, not st.sound)
-                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, true)
-            end
-            pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, 0, 0, 0)
-            V.pattern_later = { car = car, pattern = st.pattern, t = 0.25 }
-        end
-    end
-    if V.pattern_later ~= nil then
-        local pl = V.pattern_later
-        pl.t -= step
-        if pl.t <= 0 then
-            V.pattern_later = nil
-            if valid(pl.car) then
-                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", pl.car, pl.pattern, 0, 0)
-            end
-        end
-    end
-    if V.bar_read ~= nil then
-        V.bar_read -= step
-        if V.bar_read <= 0 then
-            V.bar_read = nil
-            local rc = vehicle_of(me)
-            if rc ~= nil then
-                local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", rc)
-                local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", rc)
-                log("bar: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
-            end
-        end
-    end
-    -- Q = lights (on/off), Shift+Q = next light pattern, Alt tap = siren sound.
-    -- Light bar: _SET_EMERGENCY_VEHICLE_SIREN_STATE(veh, 0..5, 0, 0) (0 = off, 1..5 = patterns; confirmed in game
-    -- 2026-12-14; SET_VEHICLE_SIREN only flipped a flag with no visible light). Sound: SET_VEHICLE_HAS_MUTED_SIRENS.
-    if V.want_siren then
-        V.want_siren = false
-        local car = vehicle_of(me)
-        if car == nil then
-            hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
-        elseif V.siren_job == nil then
-            local st = V.bar
-            if st == nil or st.veh ~= car then
-                st = { veh = car, pattern = 0, sound = false }
-                V.bar = st
-            end
-            if st.sound then
-                -- Alt only drives the siren: mute it, the light bar stays
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, true)
-                st.sound, V.siren_sound = false, false
-                V.mute_veh, V.mute_timer = car, 1.0
-                hint("PATROUILLE", "Sirene eteinte.", 2)
-            else
-                V.siren_job = { car = car, t = 0.0, i = 1, steps = {
-                    { 0.0, "state0" }, { 0.3, "flag_off_if_on" }, { 0.6, "flag_on" }, { 0.9, "pattern" }, { 1.5, "read" },
-                    { 1.55, "done_on" } } }
-                V.engine_start(car)
-            end
-        end
-    end
-    if V.siren_job ~= nil then
-        local jb = V.siren_job
-        jb.t += step
-        local sj = jb.steps[jb.i]
-        if sj ~= nil and jb.t >= sj[1] then
-            jb.i += 1
-            local act, car = sj[2], jb.car
-            local st = V.bar
-            if not valid(car) then
-                V.siren_job = nil
-            elseif act == "state0" then
-                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, 0, 0, 0)
-            elseif act == "flag_off_if_on" then
-                local _, on = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
-                log("siren job: flag reads " .. tostring(on) .. " before the clean-up")
-                -- not only when the flag reads true: it reads false after state0 while the siren still sounds
-                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, false)
-            elseif act == "flag_on" then
-                call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, false)
-                call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, true) -- siren on (1B9107B9A2DDFF65, VISE name is wrong); SET_VEHICLE_SIREN gave no sound
-            elseif act == "pattern" then
-                local pat = V.pattern_pref or 1
-                pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car, pat, 0, 0)
-                st.pattern, st.sound = pat, true
-                V.lights_veh, V.mute_veh, V.siren_sound = car, nil, true
-                V.lights_left, V.lights_tries = false, 0
-                hint("PATROUILLE", "Lumieres et sirene allumees.", 2)
-            elseif act == "read" then
-                local _, rl = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
-                local _, ra = call("VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON", "h->b", car)
-                log("siren job: car says lights=" .. tostring(rl) .. " sound=" .. tostring(ra))
-            elseif act == "done_off" then
-                st.pattern, st.sound = 0, false
-                V.lights_veh, V.siren_sound = nil, false
-                hint("PATROUILLE", "Lumieres et sirene eteintes.", 2)
-                V.siren_job = nil
-            elseif act == "done_on" then
-                V.siren_job = nil
-            end
-        end
-    end
-    if V.want_lights or V.want_pattern then
-        local want_pattern = V.want_pattern
-        V.want_lights, V.want_pattern = false, false
-        local car = vehicle_of(me)
-        if car == nil then
-            hint("PATROUILLE", "Montez d'abord dans une voiture de police.", 3)
-        else
-            local st = V.bar
-            if st == nil or st.veh ~= car then
-                local ok_l, l = call("VEHICLE::IS_VEHICLE_SIREN_ON", "h->b", car)
-                st = { veh = car, pattern = if ok_l and l == true then (V.pattern_pref or 1) else 0, sound = false }
-                V.bar = st
-            end
-            local pattern, sound = st.pattern, st.sound
-            do
-                if want_pattern then
-                    pattern = if pattern == 0 then (V.pattern_pref or 1) else (pattern % 5) + 1
-                else
-                    if pattern == 0 then
-                        pattern = V.pattern_pref or 1
-                    else
-                        pattern, sound = 0, false
-                    end
-                end
-                if pattern > 0 then
-                    V.pattern_pref = pattern
-                    V.engine_start(car)
-                end
-                local sub, p3 = 0, 0
-                local want_pattern_now = pattern
-                if want_pattern and st.pattern > 0 and pattern > 0 then
-                    -- changing the pattern of a running bar made it go dark: switch it off first, set the new one a moment later
-                    V.pattern_later = { car = car, pattern = pattern, t = 0.25 }
-                    want_pattern_now = 0
-                end
-                local ok_e, err_e = pcall(vise.native.call, "VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE", "h,i32,i32,i32->", car,
-                    want_pattern_now, sub, p3)
-                if not ok_e then
-                    log("bar: siren state native failed: " .. tostring(err_e))
-                    hint("PATROUILLE", "La barre lumineuse est en panne (voir journal).", 3)
-                else
-                    st.pattern, st.sound = pattern, sound
-                    if pattern == 0 then
-                        call("VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS", "h,b->", car, false)
-                    end
-                    if pattern > 0 then
-                        -- lights only = muted, so a car muted earlier can still sound later
-                        call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, not sound)
-                    end
-                    V.siren_sound = sound
-                    V.mute_veh = nil
-                    V.lights_veh = if pattern > 0 then car else nil
-                    V.lights_left, V.lights_tries = false, 0
-                    V.em_target = nil
-                    V.siren_check_timer = -1
-                    if pattern > 0 then
-                        V.learn_car(car)
-                    end
-                    V.bar_read = 0.8
-                    log(string.format("bar: pattern=%d sound=%s", pattern, tostring(sound)))
-                    hint("PATROUILLE", if pattern == 0 then "Lumieres eteintes." elseif sound then string.format("Feux (modele %d) et sirene allumes.", pattern)
-                        else string.format("Feux allumes (modele %d), sirene eteinte.", pattern), 2)
-                end
-            end
-        end
-    end
-    if V.l3_taps > 0 then
-        V.l3_timer -= step
-        -- wait out the window even after two presses: the game flips the
-        -- lights on each press, and those flips must be done before we read
-        if V.l3_timer <= 0 then
-            local taps = V.l3_taps
-            V.l3_taps = 0
-            local car = vehicle_of(me)
-            if car ~= nil and V.is_police_car(car) then
-                toggle_emergency(me, false, false, taps)
-            end
-        end
-    end
+    V.tick_siren(me, step)
     -- adding / removing a station needs the same menu row twice within 5 s, so
     -- a stray press while navigating the menu with a pad changes nothing
     local kind = want_add_station
@@ -4335,7 +4107,6 @@ vise.on_tick(MT.watch("ui", function(_dt: number)
     if not ok_ui then
         log("ui kit tick failed, plain menus from now on: " .. tostring(err_ui))
         V.UI = nil
-        V.stop_page = nil
         V.talk_open = false
     end
 end))
@@ -4581,44 +4352,3 @@ end)
 vise.events.on("vise.mods.restore_all", function()
     want_end = true
 end)
--- uniform: retry without cap
--- locker: patrol car row removed
--- probe
--- probe2
--- garage
--- lights: staged siren button
--- lights: slower flips
--- lights: L3 back to game semantics
--- calls added
--- reload: shorter driver-check text, fewer shade bands (kit piece budget)
--- reload: accident scene module
--- reload: radar and events
--- reload: radar look
--- reload: mph
--- reload: accident spacing
--- reload: radar v3
--- reload: partner rebuilt on the ped group
--- reload: menu module, car shop rework
--- build: 2026-12-12 introduction
-
--- reload: suspects may start in parked cars
--- reload: story pause
--- reload: uniform queue
--- reload: hands anim
--- reload: arrest clip length
--- reload: cuff placing waits for hands behind back ; 2026-12-19: the Lua copies of the rust modules are gone ; 1.1.6: measurement off
--- reload: early turn
--- reload: weapon test removes the stock muzzle
--- reload: weapon test uses component names
--- reload: weapon parts diagnosis
--- reload: weapon test uses slot-mod ids
--- reload: store hides the officer
--- reload: store fades the officer
--- reload: modify learns the weapon model
--- reload: store floats the weapon
--- reload: parts for the long guns
--- reload: store weapon centred
--- reload: weapon pose and parts on the floated weapon
--- reload: smaller modify HUD, sky behind the weapon
--- reload: reused weapon objects are made visible again
--- reload: sky background taken out again

@@ -14,7 +14,7 @@ static class GameFolder
     static readonly string[] Exact = { "bandaid", "clancy", "ctavi", "darlinglucia", "fatality", "justcity", "kestrel-next",
         "kovak", "leila", "palmline", "port", "ravana", "revive-runtime", "sixmoon", "vivid", "xcl", "whiskey", "vice-tay",
         "foxhound", "ditto", "xmem", "xmem-win", "vice", "off-record", "ghostx-engine", "shadder-v10-engine", "jhx",
-        "viking-engine", "sludgemu", "jbox" };
+        "viking-engine", "sludgemu", "jbox", "suspect-native" };
     static readonly string[] NotRunner = { "setup", "install", "unins", "crash", "updat", "launcher", "helper", "trainer",
         "-test", "_test", "-debug", "_debug", "-bench", "_bench", "larp-convert", "larp-baker", "larp-shader-baker",
         "larp-pack", "larpgpufixer", "tequila-native", "darner-native", "leonidadispatch", "leonidapatrol" };
@@ -22,6 +22,10 @@ static class GameFolder
 
     static bool Has(string dir, string file) { return File.Exists(Path.Combine(dir, file)); }
     static string[] Files(string dir, string pattern) { try { return Directory.GetFiles(dir, pattern); } catch { return new string[0]; } }
+
+    static string[] Folders(string dir) { try { return Directory.GetDirectories(dir); } catch { return new string[0]; } }
+    // GTA VI itself: what most new players pick
+    static bool IsGame(string dir) { return Has(dir, "game_scarlett_master.exe") || Files(dir, "*.rpf").Length > 0; }
 
     // the program that runs the game, or null; a launcher next to it does not count
     public static string Runtime(string dir, bool search = false)
@@ -42,13 +46,14 @@ static class GameFolder
         try { return Has(dir, "vise_core.dll") && Has(dir, "xinput1_4.dll") && System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir, "xinput1_4.dll"))).IndexOf("vise_xinput_", StringComparison.Ordinal) < 0; }
         catch { return false; }
     }
-    public static bool ViseReady(string dir) { return Has(dir, "vise_core.dll") && Has(dir, "xinput1_4.dll") && !ViseReplaced(dir); }
+    // Coroq and Kelvaroq ignore xinput1_4.dll: VISE has a hook of its own there
+    public static bool ViseReady(string dir) { return Has(dir, "vise_core.dll") && (Has(dir, "vise_kelvaroq_hook.dll") || (Has(dir, "xinput1_4.dll") && !ViseReplaced(dir))); }
     // VISE is there but does not start, so the mod does not either: why, or null
     public static string ViseProblem(string dir)
     {
         if (!Has(dir, "vise_core.dll") || ViseReady(dir)) return null;
         if (ViseReplaced(dir)) return LauncherLocale.T("VISE a été remplacé par un autre gestionnaire (ViceHook). Le mod ne se charge plus : réinstallez-le ici.");
-        if (Has(dir, "xinput1_4.dll.off")) return LauncherLocale.T("VISE est désactivé. Renommez xinput1_4.dll.off en xinput1_4.dll dans le dossier du jeu.");
+        if (Has(dir, "xinput1_4.dll.off")) return LauncherLocale.T("VISE est désactivé. Renommez xinput1_4.dll.off en xinput1_4.dll dans le dossier du build.");
         return LauncherLocale.T("Il manque xinput1_4.dll, que l'antivirus a pu retirer. Sans lui VISE et le mod ne démarrent pas : réinstallez-le ici.");
     }
     // ViceHook puts its menu beside the runner, or under the runner's name in the user's local data
@@ -91,12 +96,12 @@ static class GameFolder
     // why nothing can be installed here, in words a player can act on
     public static string Problem(string dir)
     {
-        if (dir.Length == 0) return LauncherLocale.T("Parcourez ou détectez votre installation de GTA VI.");
+        if (dir.Length == 0) return LauncherLocale.T("Celui de LARP, Vodka… et non celui du jeu GTA VI.");
         if (!Directory.Exists(dir)) return LauncherLocale.T("Ce dossier n'existe pas.");
         if (IsLarp(dir)) return LauncherLocale.T("LARP MORE BETTER n'est pas prêt : ouvrez larp-launcher.exe, terminez « Prepare to Play », puis revenez.");
-        if (Has(dir, "game_scarlett_master.exe") || Files(dir, "*.rpf").Length > 0)
-            return LauncherLocale.T("Ce sont les fichiers du jeu. Choisissez le dossier du runner (larp.exe, vodka.exe…).");
-        return LauncherLocale.T("Aucun runner ici. Choisissez le dossier qui contient larp.exe, vodka.exe ou votre runner.");
+        if (IsGame(dir) || Folders(dir).Any(IsGame))
+            return LauncherLocale.T("C'est le dossier du jeu GTA VI. Choisissez celui de votre build (LARP, Vodka…).");
+        return LauncherLocale.T("Aucun build ici. Choisissez le dossier qui contient larp.exe, vodka.exe ou l'exe de votre build.");
     }
 
     // a file of the package, beside the runtime or one level above it (LARP: bin\larp.exe, launcher at the root)

@@ -15,8 +15,9 @@ local SLOW_GAP_S = 5.0 -- ...on le laisse finir
 local PATIENT: { [string]: number } = {
     our_blips = 45, road_pts = 60, work = 12, session_ms = 8, dispatch_rotation = 20, shift = 20, shift_orders = 12,
     xp = 4, duty_pay = 4, reputation = 4, misconduct = 4, arrests = 4, citations = 4, pursuits_won = 4,
-    police_models = 45, owned_models = 45, traffic_ped_flags = 45,
+    police_models = 45, traffic_ped_flags = 45,
 }
+local RETRY_S = 30     -- ecriture refusee (disque plein, fichier pris, sauvegarde de 64 Ko pleine) : nouvel essai apres ce temps
 local BUSY_S = 60      -- en plein combat ou en poursuite (store.busy), tout attend jusque-la
 
 store.busy = false
@@ -105,7 +106,9 @@ local function write_one(at: number): boolean
         ok, done = pcall(vise.storage.set, key, value)
     end
     if not ok or done == false then
-        vise.log("leonida_dispatch: store: '" .. key .. "' not saved: " .. tostring(done))
+        vise.log("leonida_dispatch: store: '" .. key .. "' not saved, new try later: " .. tostring(done))
+        put(key, value)
+        waiting[key].retry = RETRY_S
     end
     return true
 end
@@ -113,7 +116,8 @@ end
 -- la premiere cle dont l'attente est finie
 local function due(): number?
     for i, key in order do
-        if waiting[key].age >= (if store.busy then BUSY_S else (PATIENT[key] or HOLD_S)) then
+        local w = waiting[key]
+        if w.age >= (w.retry or (if store.busy then BUSY_S else (PATIENT[key] or HOLD_S))) then
             return i
         end
     end
@@ -156,7 +160,7 @@ end
 
 -- fermeture du jeu : tout part maintenant
 function store.flush()
-    while #order > 0 do
+    for _ = 1, #order do -- une fois chacune : une ecriture refusee revient dans la file
         write_one(1)
     end
 end

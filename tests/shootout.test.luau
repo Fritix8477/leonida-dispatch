@@ -12,6 +12,7 @@ local function fixture()
     end
     V.foot_street_z = function() return 0 end
     V.foot_ground_z = function() return 0 end
+    V.roof_z = function() return nil end
     V.spawn_in_view = function() return false end
     V.native_give = function() return true end
     V.native_arm = function() end
@@ -157,4 +158,96 @@ T.test("shootout: leaving the area for good hands the call over, coming back in 
     T.truthy(V.shootout ~= nil)
     for _ = 1, 30 do V.update_shootout("player", 0.5) end
     T.equal(V.shootout, nil)
+end)
+
+T.test("shootout: aucun suspect sous un toit, meme si le batiment se charge apres le choix", function()
+    local V = fixture()
+    local wall = 20
+    V.foot_ground_z = function(x, y)
+        if x * x + y * y < wall * wall then return nil, true end
+        return 0
+    end
+    T.equal(V.begin_shootout("player", { id = "test", shootout = { 3, 0 } }, { x = 0, y = 0, z = 0 }), true)
+    T.truthy(#V.shootout.spots >= 10)
+    for _, spot in V.shootout.spots do
+        T.truthy(spot.x ^ 2 + spot.y ^ 2 >= wall * wall)
+    end
+    wall = 500
+    local before = #V.shootout.spots
+    V.update_shootout("player", 0.1)
+    T.equal({ V.shootout.pending == nil, #V.shootout.spots }, { true, before - 1 })
+end)
+
+T.test("suspect: un sol couvert par un toit est refuse, un sol degage est garde", function()
+    local V: any, C: any = {}, {}
+    require("leonida_dispatch/suspects/suspect")(setmetatable({ C = C, V = V }, { __index = function() return function() end end }))
+    local roof: number? = nil
+    V.ground_z = function(_, _, zref) return if zref > 100 then roof or 3 else 3 end
+    T.equal({ V.foot_ground_z(0, 0, 3) }, { 3 })
+    roof = 4.5 -- une marche, un trottoir, une voiture basse
+    T.equal({ V.foot_ground_z(0, 0, 3) }, { 3 })
+    roof = 9
+    T.equal(select(2, V.foot_ground_z(0, 0, 3)), true)
+    T.equal(V.foot_ground_z(0, 0, 3) == nil, true)
+end)
+
+T.test("suspect: un toit bas et plat convient a un tireur, pas un arbre ni une tour", function()
+    local V: any = {}
+    require("leonida_dispatch/suspects/suspect")(setmetatable({ C = {}, V = V }, { __index = function() return function() end end }))
+    local height, slope = 6, 0
+    V.ground_z = function(x) return height + x * slope end
+    T.equal(V.roof_z(0, 0, 0), 6)
+    slope = 1
+    T.equal(V.roof_z(0, 0, 0), nil)
+    slope, height = 0, 40
+    T.equal(V.roof_z(0, 0, 0), nil)
+    height = 0
+    T.equal(V.roof_z(0, 0, 0), nil)
+end)
+
+T.test("shootout: un tireur se place au bord du toit, face au policier, et la preuve reste dans la rue", function()
+    local V, _, _, positions = fixture()
+    -- un batiment carre de 24 m, haut de 6 m
+    local function inside(x, y) return math.max(math.abs(x), math.abs(y)) <= 12 end
+    V.foot_ground_z = function(x, y) if inside(x, y) then return nil, true end return 0 end
+    V.roof_z = function(x, y) return if math.max(math.abs(x), math.abs(y)) <= 11.2 then 6 else nil end
+    positions.player = { 50, 0, 0 }
+    V.begin_shootout("player", { id = "test", shootout = { 4, 0 } }, { x = 0, y = 0, z = 0 })
+    local s = V.shootout
+    s.allies, s.roofs = 0, 1
+    local roof = nil
+    for i = 1, 3 do
+        s.spot_poll = 0
+        V.update_shootout("player", 0.1)
+        local p = s.pending
+        T.truthy(p ~= nil)
+        if p.roof then roof = p end
+        if i == 1 then T.equal(p.roof, nil, "le premier suspect est dans la rue") end
+        p.phase, p.ped, p.armed, p.weapon = "arm", "g" .. i, true, "pistol"
+        positions[p.ped] = { p.x, p.y, p.z }
+        V.update_shootout("player", 0.1)
+        T.truthy(s.search_point.z < 3, "preuve au niveau de la rue")
+    end
+    T.truthy(roof ~= nil)
+    T.truthy(roof.x > 8 and roof.x <= 11.2 and roof.z > 6, "au bord, du cote du policier")
+    T.equal(s.roofs, 0, "un seul tireur en hauteur")
+end)
+
+T.test("shootout: le dernier tireur du toit hors de vue s'enfuit, il ne bloque pas la mission", function()
+    for _, street_gunman in { true, false } do
+        local V, _, _, positions, _, _, removed = fixture()
+        positions.player, positions.suspect, positions.other = { 30, 0, 0 }, { 0, 0, 6.8 }, { 5, 0, 0 }
+        local actors = { { ped = "suspect", team = 1, released = true, roof = true, z = 6.8, focus_player = true, weapon = "pistol", blip = 17 } }
+        if street_gunman then
+            table.insert(actors, { ped = "other", team = 1, released = true, z = 0, focus_player = true, weapon = "pistol" })
+        end
+        V.shootout = { phase = "fight", elapsed = 0, check = 0, prep_done = true, place = { x = 0, y = 0, z = 0 }, street = 0,
+            actors = actors, kind = { id = "test" }, reserve = 0, spots = {}, swat = false,
+            search_point = { x = 0, y = 0, z = 0 }, first_search_point = { x = 0, y = 0, z = 0 } }
+        for _ = 1, 40 do V.update_shootout("player", 0.6) end
+        T.equal(V.shootout.phase, "fight", "24 s : il est encore la")
+        for _ = 1, 20 do V.update_shootout("player", 0.6) end
+        T.equal(V.shootout.phase, if street_gunman then "fight" else "search")
+        T.equal(#removed, if street_gunman then 0 else 1)
+    end
 end)

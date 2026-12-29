@@ -44,11 +44,11 @@ Le [guide du mod](GUIDE-DU-MOD.md) décrit chaque dossier et chaque module.
 | [tools/](tools) | Contrôle, compilation des plugins, traductions et voix |
 | [installer/](installer) | Lanceur Windows et script de compilation |
 
-`leonida_native.asi` est distribué en binaire (version 0.4.23). Le dépôt contient une version antérieure de ses sources, dans `plugins-source/leonida_fr_swat/` : ne le recompilez pas à partir de là. Le nom de la sauvegarde y a été adapté avec [tools/adapter-plugin-natif.py](tools/adapter-plugin-natif.py), qui décrit la modification.
+`leonida_native.asi` est distribué en binaire (version 0.4.23). Il vient du projet d'origine, dont le dépôt n'est plus en ligne. La source la plus proche est la 0.4.6 : elle est conservée dans `plugins-source/leonida_fr_swat/`, y compris les parties que `LEONIDA_SWAT_ONLY` n'utilise pas. Ne supprimez pas ces parties et ne recompilez pas `leonida_native.asi` à partir de là. Le nom de la sauvegarde y a été adapté avec [tools/adapter-plugin-natif.py](tools/adapter-plugin-natif.py), qui décrit la modification.
 
 ## Outils
 
-Le contrôle complet lance les tests, la validation statique, la recherche de noms non déclarés, la vérification de la taille des scripts et celle de `mods.json`. Il dure une dizaine de secondes et travaille sur une copie temporaire.
+Le contrôle complet lance les tests, ceux du launcher s'il est compilé, la validation statique, la recherche de noms non déclarés, la vérification de la taille des scripts et celle de `mods.json`. Il dure moins d'une minute et travaille sur une copie temporaire.
 
 ```powershell
 .\tools\verifier.ps1

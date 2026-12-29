@@ -16,7 +16,7 @@ return function(M: any)
     local bridge: any = nil
     local raw_seen: any = nil
     local duty: any, settings: any, places: any = nil, nil, nil
-    local tests: any, tools: any, missions: any = nil, nil, nil
+    local tests: any, missions: any = nil, nil
     local stages: { () -> () } = {}
     local sync_t = 0.0
     local poll_t = 0.0
@@ -298,63 +298,15 @@ return function(M: any)
         end
     end
 
-    local function build_tools()
-        tools = bridge:add_menu("leonida_dispatch_tools", tr("Leonida Dispatch : Outils de tests"), tr("Pieces automobiles et experiences. Peut mal se comporter."))
-        for i, part in C.POLICE_PARTS do
-            local at = i
-            tools:add_action("ppart_" .. tostring(at), tr("Piece de voiture eteinte/allumee : " .. part.name), tr(""), function()
-                V.part_want = at
-            end)
-        end
-        for _, t in {
-            { "modcmp", "Car parts: compare with a normal car", "Stand next to a patrol car. Press again to stop.", "compare" },
-            { "modtest_next", "Car parts: take off one by one", "6 s each. Press again to stop.", "auto" },
-            { "modtest_restore", "Car parts: put all back", "", "restore" },
-        } do
-            local what = t[4]
-            tools:add_action(t[1], tr(t[2]), tr(t[3]), function()
-                V.modtest_want = what
-            end)
-        end
-        tools:add_action("wpn_part", tr("Test d'arme : fixer une piece (pistolet)"), tr("Tenez le pistolet. Non verifie : peut planter."), function()
-            V.weapon_test_want = "part"
-        end)
-        tools:add_action("wpn_anim", tr("Test d'arme : inspecter l'animation"), tr("Nom du clip suivant a chaque pression."), function()
-            V.weapon_test_want = "anim"
-        end)
-        tools:add_action("modscan", tr("Pieces detachees automobiles : ecrire la liste dans le journal"), tr(""), function()
-            V.modscan_want = true
-        end)
-    end
-    local function build_experiments()
-        tools:add_action("native_ping", tr("Plugin natif : ping"), tr("Repondez dans le journal."), function()
-            V.native_ping_want = true
-        end)
-        tools:add_action("native_give_test", tr("Une personne armee m'attaque (5 s)"), tr("Personne la plus proche a moins de 25 m, photos reelles."), function()
-            V.native_fight_want = true
-        end)
-        tools:add_action("native_ped_fight", tr("Une personne armee en attaque une autre (5 s)"), tr("Tous deux a moins de 25 m, aucun agent."), function()
-            V.native_fight_want = "ped"
-        end)
-        tools:add_action("group_test", tr("L'officier rejoint mon groupe / part"), tr("Officier le plus proche a pied a moins de 25 m."), function()
-            V.group_want = true
-        end)
-        tools:add_action("combat_test", tr("Le collegue attaque le suspect (5 s)"), tr("A besoin d'un collegue et d'un appel. Peut planter le jeu."), function()
-            V.want_combat_test = true
-        end)
-    end
-
     -- the test pages come and go with the switch
     local dev_built, dev_listed = false, false
     local function update_dev()
         if V.dev_menus and not dev_built then
             dev_built, dev_listed = true, true
             table.insert(stages, build_tests)
-            table.insert(stages, build_tools)
-            table.insert(stages, build_experiments)
         elseif dev_built and #stages == 0 and V.dev_menus ~= dev_listed then
             dev_listed = V.dev_menus
-            for _, p in { tests, tools } do
+            for _, p in { tests } do
                 if p ~= nil then
                     local at = table.find(bridge._shared, p)
                     if dev_listed and at == nil then
@@ -372,7 +324,7 @@ return function(M: any)
     function V.menu_build(): boolean
         if V.locale_changed then
             V.locale_changed = false
-            bridge, duty, settings, places, tests, tools, missions = nil, nil, nil, nil, nil, nil, nil
+            bridge, duty, settings, places, tests, missions = nil, nil, nil, nil, nil, nil
             stages = {}
             dev_built, dev_listed, V.menu_ready = false, false, false
         end

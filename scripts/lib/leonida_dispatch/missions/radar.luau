@@ -18,7 +18,6 @@ return function(M: any)
 
     C.RADAR_RANGE_M = 70
     C.RADAR_LANE_M = 2.8
-    C.RADAR_FAST_KMH = 60 -- mph
     C.EVENT_MIN_S = 180 -- (was 50-120 s, 2026-12-14: events came too often)
     C.EVENT_MAX_S = 360
     C.EVENT_LIFE_S = 70

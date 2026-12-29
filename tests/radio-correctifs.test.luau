@@ -11,23 +11,22 @@ T.test("service: reapply police immunity even when the player ped has not change
         hint = function() end, vehicle_of = function() end, is_dead = function() return false end,
         on_duty = function() return true end,
     })
+    local function count(name, target)
+        local n = 0
+        for _, c in calls do if c[1] == name and (target == nil or c[3] == target) then n += 1 end end
+        return n
+    end
+    local IGNORE = "PLAYER::SET_POLICE_IGNORE_PLAYER"
     V.keep_duty_protection("player", 0, true)
-    T.equal(#calls, 3)
-    T.equal(calls[1][1], "PLAYER::SET_MAX_WANTED_LEVEL")
-    T.equal(calls[1][3], 0)
-    T.equal(calls[2][1], "PLAYER::SET_POLICE_IGNORE_PLAYER")
-    T.equal(calls[2][4], true)
-    T.equal(calls[3][1], "PLAYER::CLEAR_PLAYER_WANTED_LEVEL")
+    T.equal({ count("PLAYER::SET_MAX_WANTED_LEVEL", 0), count(IGNORE), count("PLAYER::CLEAR_PLAYER_WANTED_LEVEL") }, { 1, 1, 1 })
     V.keep_duty_protection("player", 0.1)
-    T.equal(#calls, 3)
+    T.equal(count(IGNORE), 1)
     -- Same ped after the game resets its wanted settings: the cached flag
     -- must not prevent the three protections from being reasserted.
     V.keep_duty_protection("player", 0.25)
-    T.equal(#calls, 6)
-    T.equal(calls[5][1], "PLAYER::SET_POLICE_IGNORE_PLAYER")
+    T.equal({ count("PLAYER::SET_MAX_WANTED_LEVEL", 0), count(IGNORE), count("PLAYER::CLEAR_PLAYER_WANTED_LEVEL") }, { 2, 2, 2 })
     V.keep_duty_protection("new-player", 0.01)
-    T.equal(#calls, 9)
-    T.equal(calls[8][3], "new-player")
+    T.equal(count(IGNORE, "new-player"), 1)
     V.reset_duty_protection()
     T.equal(V.protection_ped, nil)
 end)

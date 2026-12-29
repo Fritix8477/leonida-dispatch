@@ -114,6 +114,9 @@ translate = function(text: string, depth: number): string
     local value = whole(text, depth)
     if value ~= nil then return value end
     if depth < DEEP then
+        -- a row with its price: "Exces de vitesse ($180)"
+        local label, price = string.match(text, "^(.+)(%s%(%$%d+%))$")
+        if label ~= nil then return translate(label, depth + 1) .. price end
         -- spaces or brackets around a known text
         local open, inner, close = string.match(text, "^([%s(]*)(.-)([%s)]*)$")
         if inner ~= "" and inner ~= text

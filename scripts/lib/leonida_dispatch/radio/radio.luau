@@ -20,10 +20,10 @@ return function(M: any)
     local categories = {
         central = "CENTRAL ET MISSIONS", citizen = "INTERACTION CITOYEN",
         support = "RENFORTS ET SECOURS", duty = "SERVICE ET EQUIPEMENT",
-        vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER",
+        vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER", pads = "RACCOURCI MANETTE",
         missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", voices = "LANGUE DES VOIX", transmissions = "TRANSMISSIONS RADIO",
     }
-    local parents = { languages = "settings", voices = "settings", bindings = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
+    local parents = { languages = "settings", voices = "settings", bindings = "settings", pads = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
     for id, title in V.central_titles or {} do categories[id] = title end
     for id, title in V.mil_titles or {} do categories[id] = title end
     for id, parent in V.central_parents or {} do parents[id] = parent end
@@ -57,7 +57,7 @@ return function(M: any)
                 row("Interaction citoyen", "page", "Controles, suspects, agents et scenes.", false, "citizen"),
                 row("Renforts et secours", "page", "Police, poursuite, secours et depannage.", false, "support"),
                 row("Service et equipement", "page", "Prise de service, vestiaire et garage.", true, "duty"),
-                row("Vehicule", "page", "Gyrophares, sirene et modes lumineux.", false, "vehicle"),
+                row("Vehicule", "page", "Gyrophares, sirene, modes lumineux et reparation.", false, "vehicle"),
                 settings, military,
             }
         elseif category == "root" then
@@ -66,7 +66,7 @@ return function(M: any)
                 row("Interaction citoyen", "page", "Controles, suspects, agents et scenes.", s.duty, "citizen"),
                 row("Renforts et secours", "page", "Police, poursuite, secours et depannage.", s.duty, "support"),
                 row("Service et equipement", "page", "Prise de service, vestiaire et garage.", true, "duty"),
-                row("Vehicule", "page", "Gyrophares, sirene et modes lumineux.", s.duty, "vehicle"),
+                row("Vehicule", "page", "Gyrophares, sirene, modes lumineux et reparation.", s.duty, "vehicle"),
                 row("Parametres", "page", "Reglages et raccourcis modifiables.", true, "settings"),
             }
         elseif category == "central" then
@@ -144,11 +144,13 @@ return function(M: any)
                 row("Gyrophares", "lights", "Allumer ou eteindre les gyrophares.", s.duty and s.in_car),
                 row("Sirene", "siren", "Activer ou couper la sirene.", s.duty and s.in_car),
                 row("Mode lumineux", "pattern", "Changer le motif des gyrophares.", s.duty and s.in_car),
+                row("Reparation rapide", "repair", "Reparer votre vehicule sur place pour $100.", s.duty),
                 row("Garage de police", "garage", "Rejoindre le garage ou choisir un vehicule.", s.duty and not s.in_car),
             }
         elseif category == "settings" then
             return {
                 row("Raccourcis clavier", "page", "Modifier les touches directement en jeu.", true, "bindings"),
+                row("Raccourci manette", "page", "Choisir les boutons qui ouvrent la radio.", true, "pads"),
                 row("Langue", "page", "Choisir la langue du mod.", true, "languages"),
                 row("Langue des voix", "page", "Choisir la langue des voix.", true, "voices"),
                 row("Clavier AZERTY", "preset", "Gyrophares A, mode lumineux Shift+A.", true, "azerty"),
@@ -181,6 +183,12 @@ return function(M: any)
             for _, language in V.voice_languages or {} do
                 table.insert(list, row(language.name, "voice_language", "Choisir la langue des voix.", true, language.id,
                     if on == language.id then "ON" else nil))
+            end
+            return list
+        elseif category == "pads" then
+            local list = {}
+            for _, p in C.RADIO_PADS do
+                table.insert(list, row(p.label, "radio_pad", "Choisir les boutons qui ouvrent la radio.", true, p.id, if V.radio_pad == p then "ON" else nil))
             end
             return list
         elseif category == "bindings" then
@@ -273,8 +281,7 @@ return function(M: any)
             end
             return true
         end
-        local close = p.t > 0.10 and (V.bind_hit("radio")
-                or (vise.input.pad_is_down("LB") and vise.input.pad_just_pressed("DPAD_DOWN")))
+        local close = p.t > 0.10 and (V.bind_hit("radio") or V.radio_pad_hit())
         if close then
             return false
         elseif I.pressed("back") or vise.input.just_pressed("ESCAPE") then

@@ -43,12 +43,17 @@ try {
     Is "runner moins courant accepte" ([GameFolder]::Runtime((At "autre"))) (At "autre\tequila.exe")
     Is "runner moins courant ignore par la recherche des disques" ([GameFolder]::Runtime((At "autre"), $true)) ""
     Tree "jeu" "game_scarlett_master.exe", "common.rpf"
-    Is "fichiers du jeu : message" ([GameFolder]::Problem((At "jeu")) -like "Ce sont les fichiers du jeu*") $true
+    Is "fichiers du jeu : message" ([GameFolder]::Problem((At "jeu")) -like "C'est le dossier du jeu GTA VI*") $true
+    Tree "gta" "GTA VI\game_scarlett_master.exe", "GTA VI\common.rpf"
+    Is "dossier au-dessus du jeu : message" ([GameFolder]::Problem((At "gta")) -like "C'est le dossier du jeu GTA VI*") $true
     Tree "vise" "vise_core.dll", "inconnu.exe"
     Resolves "VISE deja la, runner inconnu" "vise" "vise"
     Is "VISE sans son chargeur : pas pris pour ViceHook" ([GameFolder]::ViseReplaced((At "vise"))) $false
     Is "chargeur absent : pas pret" ([GameFolder]::ViseReady((At "vise"))) $false
     Is "chargeur absent : message" ([GameFolder]::ViseProblem((At "vise")) -like "Il manque xinput1_4.dll*") $true
+    Tree "coroq" "Coroq.exe", "vise_core.dll", "vise_kelvaroq_hook.dll"
+    Is "Coroq : VISE sans xinput1_4.dll est complet" ([GameFolder]::ViseReady((At "coroq"))) $true
+    Is "Coroq : aucun probleme signale" ([GameFolder]::ViseProblem((At "coroq"))) ""
     Tree "coupe" "vise_core.dll", "xinput1_4.dll.off"
     Is "VISE desactive par le joueur : message" ([GameFolder]::ViseProblem((At "coupe")) -like "VISE est d*Renommez*") $true
     Is "sans ViceMenu" ([GameFolder]::HasViceMenu((At "vise"))) $false
@@ -59,7 +64,7 @@ try {
     [IO.File]::WriteAllText((At "vise\xinput1_4.dll"), "MZ vise_xinput_get_raw_state")
     Is "VISE en place" ([GameFolder]::ViseReady((At "vise"))) $true
     Tree "vide" "notes.txt"
-    Is "dossier vide : message" ([GameFolder]::Problem((At "vide")) -like "Aucun runner ici*") $true
+    Is "dossier vide : message" ([GameFolder]::Problem((At "vide")) -like "Aucun build ici*") $true
     Is "dossier absent" ([GameFolder]::Problem((At "rien"))) "Ce dossier n'existe pas."
     Is "guillemets et chemin vide" ([GameFolder]::Resolve('  ""  ')) ""
     Is "caracteres interdits" ([GameFolder]::Resolve('C:\a|b<>')) 'C:\a|b<>'

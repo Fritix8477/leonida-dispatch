@@ -45,8 +45,6 @@ return function(M: any)
     -- the car: give the partner NO task orders here.
     -- ---------------------------------------------------------------------------
     V.partner = nil :: Partner?
-    V.want_combat_test = false
-    V.combat_test = nil :: any
     V.cop_near = nil :: string? -- an officer on foot close enough to talk to
     V.cop_scan_timer = 0.0
     V.cop_menu_open = false
@@ -388,6 +386,38 @@ return function(M: any)
         end
     end
 
+    -- The group AI sometimes leaves them behind: seated while the player is out and needs help, or on foot while the
+    -- player drives off (the plugin's boarding help only runs at a standstill). Only then they are moved.
+    C.PARTNER_OUT_S = 3
+    C.PARTNER_LEFT_S, C.PARTNER_LEFT_M = 1.5, 15
+    function V.partner_keeps_up(me: string, p: any, dt: number)
+        local mine, his = vehicle_of(me), vehicle_of(p.ped)
+        if p.waiting or not p.joined or mine == his then
+            p.out_t, p.out_n, p.left_t = 0, 0, 0
+        elseif mine == nil then
+            p.out_t, p.left_t = if M.speed(his) < 1 then (p.out_t or 0) + dt else 0, 0
+            if p.out_t > C.PARTNER_OUT_S then
+                p.out_t, p.out_n = 0, (p.out_n or 0) + 1
+                if p.out_n > 2 or not V.ai("leave", "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", p.ped, 0, 0) then
+                    call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped)
+                end
+                log("partner: told to get out, try " .. tostring(p.out_n))
+            end
+        else
+            p.out_t, p.left_t = 0, if M.speed(mine) >= 4 then (p.left_t or 0) + dt else 0
+            if p.left_t > C.PARTNER_LEFT_S and dist_between(me, p.ped) > C.PARTNER_LEFT_M then
+                p.left_t = 0
+                for seat = 0, 2 do
+                    if M.seat_free(mine, seat) then
+                        call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", p.ped, mine, seat)
+                        log("partner: left behind, seated in " .. tostring(seat))
+                        break
+                    end
+                end
+            end
+        end
+    end
+
     -- lights.luau put a partner left in the car behind the wheel to keep the light bar on. The group AI gets out
     -- with the player, so nobody is moved around any more: the hidden driver (V.ghost) keeps the bar on instead.
     function V.partner_in(_veh: string): any
@@ -434,35 +464,6 @@ return function(M: any)
                 hint("PARTENAIRE", "Vous n'avez pas de collegue pour le moment.", 3)
             end
         end
-        -- EXPERIMENT (user-approved 2026-12-11, F4 action only, never automatic): the partner
-        -- (an armed officer) engages the suspect for a few seconds. TASK_COMBAT_PED has only a
-        -- research signature "h,h,u32,i32,i32,i32->" (ped, target, combatFlags, threatFlags,
-        -- durationMs, p5); an error switches the "combat" group off for the session.
-        if V.want_combat_test then
-            V.want_combat_test = false
-            local cp, cs = V.partner, M.stop()
-            if cp == nil then
-                hint("EXPERIENCE", "Vous avez d'abord besoin d'un collegue de patrouille (parlez a un officier a pied).", 5)
-            elseif cs == nil or not valid(cs.driver) or cs.driver == cp.ped then
-                hint("EXPERIENCE", "Commencez par lancer un appel : le collegue engage le suspect.", 5)
-            else
-                local ok = V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", cp.ped, cs.driver, 0, 16, 5000, 0)
-                log("experiment: partner combat task: " .. tostring(ok))
-                V.combat_test = { ped = cp.ped, t = 0.0 }
-                hint("EXPERIENCE", if ok then cp.name .. " engage le suspect pendant 5 secondes." else "La tache de combat n'est pas disponible.", 5)
-            end
-        end
-        local ct = V.combat_test
-        if ct ~= nil then
-            ct.t += dt
-            if ct.t > 6 then
-                V.combat_test = nil
-                if valid(ct.ped) then
-                    call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ct.ped, false, false)
-                end
-                log("experiment: partner combat test over")
-            end
-        end
         local p = V.partner
         if p == nil then
             return
@@ -476,5 +477,6 @@ return function(M: any)
         V.group_hold(p.waiting)
         p.stage = if vehicle_of(p.ped) ~= nil then "in_car" else "follow"
         V.partner_works(p, dt)
+        V.partner_keeps_up(me, p, dt)
     end
 end

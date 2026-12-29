@@ -17,17 +17,14 @@ return function(M: any)
     -- in the game's font. Our own overlay fonts (vise.ui.load_font) are NOT used:
     -- in game they drew as blue/white blocks (2026-12-11).
     -- ---------------------------------------------------------------------------
-    C.HUD_BLUE = { 84, 136, 255, 1 }
     C.HUD_RED = { 255, 110, 110, 1 }
-    C.HUD_GREY = { 200, 206, 218, 1 }
     V.hud_failed = false
     V.kit_hud_on = false
 
     C.HUD_SOFT = { 230, 234, 242, 1 } -- second-level text: near white, readable over bright sky
     C.HUD_CHIP_BLUE = { 47, 95, 208, 1 }
-    C.HUD_CHIP_RED = { 198, 40, 40, 1 }
     C.PAD_ICON = {
-        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", X = "btn_x", Y = "btn_y", A = "btn_a", B = "btn_b",
+        LB = "btn_lb", RB = "btn_rb", L3 = "btn_l3", R3 = "btn_r3", View = "btn_view", X = "btn_x", Y = "btn_y", A = "btn_a", B = "btn_b",
         ["D-pad Left"] = "btn_dpad_left", ["D-pad Right"] = "btn_dpad_right",
         ["D-pad Up"] = "btn_dpad_up", ["D-pad Down"] = "btn_dpad_down",
     }
@@ -161,7 +158,6 @@ return function(M: any)
     -- report and the locker list change look together. RGBA 0-255, alpha 0..1 (panel 78 %).
     C.G_D = { 8, 20, 32, 0.78 }
     C.G_INK = { 8, 20, 32, 1 }
-    C.G_L = { 16, 31, 48, 1 }
     C.G_S = { 32, 51, 67, 1 }
     C.G_T = { 54, 75, 96, 1 }
     C.G_M = { 182, 199, 214, 1 }

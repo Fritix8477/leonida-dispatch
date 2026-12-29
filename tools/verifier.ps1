@@ -76,6 +76,18 @@ try {
     }
     Write-Host ("Tests : {0} reussis, {1} echoues, {2} fichiers" -f $passed, $lost, $tests.Count)
 
+    # --- launcher, apres les tests du mod : ses vraies installations occupent le disque et les faussent
+    $launcher = @()
+    if (-not $Filtre) {
+        $built = Test-Path (Join-Path $root "LeonidaDispatchLauncher.exe")
+        foreach ($t in Get-ChildItem (Join-Path $root "tests\launcher") -Filter "*.ps1") {
+            if (-not $built -and $t.Name -ne "dossiers.ps1") { Write-Host "saute $($t.Name) : launcher non compile" -ForegroundColor Yellow; continue }
+            $log = Join-Path $tmp "launcher-$($t.BaseName).txt"
+            $p = Start-Process powershell -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$($t.FullName)`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+            $null = $p.Handle
+            $launcher += [pscustomobject]@{ Name = $t.Name; Process = $p; Log = $log }
+        }
+    }
     if (-not $Filtre) {
         # --- validation statique, avec les modules communs de VISE a cote de ceux du mod
         $static = Join-Path $tmp "statique\scripts"
@@ -124,6 +136,13 @@ try {
             $failed += "mods.json : $($d.InputObject) $what"
         }
         Write-Host ("mods.json : {0} fichiers, {1} ecart(s)" -f ($listed.Count + $folders.Count), $diff.Count)
+
+        foreach ($r in $launcher) {
+            $r.Process.WaitForExit()
+            if ($r.Process.ExitCode -eq 0) { Write-Host "ok    launcher\$($r.Name)"; continue }
+            $failed += "launcher : $($r.Name)"
+            Get-Content -LiteralPath $r.Log, "$($r.Log).err" | Write-Host
+        }
     }
 } finally {
     if ($tmp.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $tmp)) {

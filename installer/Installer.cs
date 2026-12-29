@@ -522,13 +522,17 @@ class KeyRow : Control
         if (k >= Keys.NumPad0 && k <= Keys.NumPad9) return "NUMPAD" + (k - Keys.NumPad0);
         return null;
     }
+    // the controller buttons of this action, when there is a choice
+    public string[] PadChoices; public int PadIdx;
+    void NextPad() { PadIdx = (PadIdx + 1) % PadChoices.Length; Invalidate(); }
     void SetBinding(string b) { Binding = b; Listening = false; Note = ""; Invalidate(); if (Changed != null) Changed(this, EventArgs.Empty); }
     public void ResetToDefault() { SetBinding(Default); }
     protected override void OnMouseEnter(EventArgs e) { hot = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { hot = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseUp(MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left) { Listening = true; Note = ""; Focus(); Invalidate(); }
+        if (e.Button == MouseButtons.Left && PadChoices != null && e.X >= PadX) NextPad();
+        else if (e.Button == MouseButtons.Left) { Listening = true; Note = ""; Focus(); Invalidate(); }
         else if (e.Button == MouseButtons.Right) ResetToDefault();
         base.OnMouseUp(e);
     }
@@ -539,6 +543,7 @@ class KeyRow : Control
     {
         if (!Listening)
         {
+            if (keyData == Keys.Right && PadChoices != null) { NextPad(); return true; }
             if (keyData == Keys.Enter || keyData == Keys.Space) { Listening = true; Note = ""; Invalidate(); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -575,8 +580,12 @@ class KeyRow : Control
         string txt = Listening ? (Note.Length > 0 ? Note : LauncherLocale.T("APPUYEZ SUR UNE TOUCHE")) : Binding;
         using (var f = new Font(LauncherLocale.Font("Segoe UI Semibold"), Listening ? 8.5f : 10f))
             TextRenderer.DrawText(g, txt, f, Rectangle.Round(cap), Conflict && !Listening ? Theme.Red : Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        if (PadChoices != null)
+            using (var p = Theme.Slant(new RectangleF(PadX - 14, 4, CapW, Height - 9), 8))
+            using (var b = new SolidBrush(Theme.Field))
+            using (var pen = new Pen(Theme.Border)) { g.FillPath(b, p); g.DrawPath(pen, p); }
         using (var f = new Font(LauncherLocale.Font("Segoe UI"), 10f))
-            TextRenderer.DrawText(g, Pad, f, new Rectangle(PadX, 0, Width - PadX - 14, Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, PadChoices != null ? PadChoices[PadIdx] : Pad, f, new Rectangle(PadX, 0, Width - PadX - 14, Height), PadChoices != null ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 }
 
@@ -1004,6 +1013,7 @@ class MainForm : Form
     const int WinW = 1240, TopH = 62, PageH = 602, FootY = TopH + PageH, WinH = FootY + 76, HeroH = 352, Pad = 28, ContentW = WinW - 2 * Pad, Half = (ContentW - 16) / 2, Col2 = Pad + Half + 16;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string list);
 
     DarkCombo folders = new DarkCombo(false);
@@ -1067,6 +1077,8 @@ class MainForm : Form
         new[] { "pattern", LauncherLocale.T("Changer le mode lumineux"), KeyboardLayout.Azerty ? "Shift+A" : "Shift+Q", LauncherLocale.T("Radio → Véhicule") },
     };
     KeyRow[] keyRows = new KeyRow[KeyDefs.Length];
+    // C.RADIO_PADS in commandes/controls.luau, same order
+    static readonly string[] RadioPads = { "down", "r3", "view" };
 
     public MainForm()
     {
@@ -1240,12 +1252,13 @@ class MainForm : Form
         p.Controls.Add(hero);
 
         var gameCard = Card(p, Pad, HeroH + 10, ContentW, 150);
-        PlaceLabel(gameCard, LauncherLocale.T("Installation du mod"), fBtnBig, Theme.Text, 22, 12, 330, 26);
-        PlaceLabel(gameCard, LauncherLocale.T("Sélectionnez un dossier compatible."), fSub, Theme.Muted, 356, 15, ContentW - 356 - 36, 22, gameInfo);
+        PlaceLabel(gameCard, LauncherLocale.T("Dossier de votre build"), fBtnBig, Theme.Text, 22, 12, 330, 26);
+        PlaceLabel(gameCard, LauncherLocale.T("Celui de LARP, Vodka… et non celui du jeu GTA VI."), fSub, Theme.Muted, 356, 15, ContentW - 356 - 36, 22, gameInfo);
         gameInfo.TextAlign = ContentAlignment.TopRight; gameInfo.AutoEllipsis = true;
         folders.Font = new Font(LauncherLocale.Font("Segoe UI"), 11f);
         folders.SetBounds(22, 49, 740, 30);
-        folders.AccessibleName = LauncherLocale.T("Dossier du runner GTA VI");
+        folders.AccessibleName = LauncherLocale.T("Dossier de votre build");
+        folders.HandleCreated += (s, e) => SendMessage(folders.Handle, 0x1703, IntPtr.Zero, LauncherLocale.T("Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA")); // CB_SETCUEBANNER: shown while empty
         btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(774, 45, 190, 38);
         btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(972, 45, 190, 38);
         btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(22, 92, 742, 44);
@@ -1314,6 +1327,7 @@ class MainForm : Form
         {
             var r = new KeyRow { Title = KeyDefs[i][1], Default = KeyDefs[i][2], Binding = KeyDefs[i][2], Pad = KeyDefs[i][3] };
             r.SetBounds(6, 8 + i * 35, ContentW - (i == 0 ? 26 : 12), 35); r.Line = i < KeyDefs.Length - 1; r.AccessibleName = r.Title; keyRows[i] = r; table.Controls.Add(r);
+            if (KeyDefs[i][0] == "radio") r.PadChoices = new[] { KeyDefs[i][3], "LB + R3", "LB + View" };
             r.Changed += (s, e) => CheckConflicts();
         }
         keyNote.AutoSize = false; keyNote.SetBounds(480, 550, WinW - 480 - Pad, 42); keyNote.ForeColor = Theme.Muted; keyNote.Font = fSub; keyNote.BackColor = Theme.Bg;
@@ -1323,7 +1337,7 @@ class MainForm : Form
         btnKeyDef.Text = LauncherLocale.T("Réinitialiser"); btnKeyDef.Font = fBtn; btnKeyDef.SetBounds(262, 550, 200, 42);
         p.Controls.AddRange(new Control[] { keyNote, btnKeySave, btnKeyDef });
         btnKeySave.Click += (s, e) => SaveControls();
-        btnKeyDef.Click += (s, e) => { foreach (var r in keyRows) r.Binding = r.Default; CheckConflicts(); foreach (var r in keyRows) r.Invalidate(); };
+        btnKeyDef.Click += (s, e) => { foreach (var r in keyRows) { r.Binding = r.Default; r.PadIdx = 0; } CheckConflicts(); foreach (var r in keyRows) r.Invalidate(); };
     }
 
     void BuildUpdates(DPanel p)
@@ -1499,7 +1513,7 @@ class MainForm : Form
         PlaceLabel(guide, LauncherLocale.T("Démarrer une patrouille"), fBtnBig, Theme.Text, 20, 15, Half - 40, 28);
         string[] titles = { LauncherLocale.T("1. Installer le mod"), LauncherLocale.T("2. Prendre son service"), LauncherLocale.T("3. Personnaliser la patrouille") };
         string[] details = {
-            LauncherLocale.T("Sélectionnez le dossier GTA VI depuis l'accueil. VISE est installé automatiquement si nécessaire."),
+            LauncherLocale.T("Dans l'accueil, choisissez le dossier de votre build (LARP, Vodka…), pas celui du jeu. VISE est installé automatiquement si nécessaire."),
             LauncherLocale.T("Lancez GTA VI, rejoignez un commissariat et choisissez la patrouille classique ou SWAT."),
             LauncherLocale.T("Réglez votre expérience de jeu dans Paramètres et vos raccourcis dans Commandes.")
         };
@@ -1512,7 +1526,7 @@ class MainForm : Form
         PlaceLabel(diagnostics, LauncherLocale.T("Diagnostic du jeu"), fBtnBig, Theme.Text, 20, 15, Half - 40, 28);
         PlaceLabel(diagnostics, LauncherLocale.T("Pour un signalement, joignez vise.log et le nom de votre runner. Les mesures (préfixe measure:) apparaissent dans vise.log après activation dans Paramètres."), fSub, Theme.Muted, 20, 49, Half - 40, 80);
         btnHelpLog.Kind = PBtn.K.Primary; btnHelpLog.Text = LauncherLocale.T("Ouvrir vise.log"); btnHelpLog.Glyph = "\uE8A5"; btnHelpLog.Font = fBtn; btnHelpLog.SetBounds(20, 150, Half / 2 - 25, 44);
-        btnHelpFolder.Text = LauncherLocale.T("Dossier du jeu"); btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(Half / 2 + 5, 150, Half / 2 - 25, 44);
+        btnHelpFolder.Text = LauncherLocale.T("Dossier du build"); btnHelpFolder.Glyph = "\uE838"; btnHelpFolder.Font = fBtn; btnHelpFolder.SetBounds(Half / 2 + 5, 150, Half / 2 - 25, 44);
         btnHelpData.Text = LauncherLocale.T("Données de carrière"); btnHelpData.Font = fBtn; btnHelpData.SetBounds(20, 204, Half / 2 - 25, 44);
         var measure = new PBtn { Text = LauncherLocale.T("Performances"), Glyph = "\uE9D9", Font = fBtn };
         measure.SetBounds(Half / 2 + 5, 204, Half / 2 - 25, 44);
@@ -1558,7 +1572,7 @@ class MainForm : Form
     {
         try
         {
-            if (Target.Length == 0) { Say(LauncherLocale.T("Sélectionnez d'abord le dossier du jeu.")); return; }
+            if (Target.Length == 0) { Say(LauncherLocale.T("Sélectionnez d’abord le dossier de votre build.")); return; }
             string d = Path.GetFullPath(dir);
             if (create && !Directory.Exists(d) && IsVise(Target)) Directory.CreateDirectory(d);
             if (!Directory.Exists(d)) { Say(LauncherLocale.T("Ce dossier n’existe pas encore : ") + d); return; }
@@ -1641,7 +1655,7 @@ class MainForm : Form
 
     // Every install fetches the newest VISE release from GitHub. The bundle inside this exe (resource vise_bundle.zip) is
     // only the fallback without a connection; older than MinVise does not work with our plugin.
-    const string BundledVise = "1.2.0", MinVise = "0.8.0";
+    const string BundledVise = "1.2.1", MinVise = "0.8.0";
     const string ViseReleases = "https://github.com/letilav0/VISE/releases/";
 
     static string Sha(string file)
@@ -1750,12 +1764,13 @@ class MainForm : Form
     }
 
     // Makes sure the newest VISE is there: installs it with its own Install-VISE.cmd (non-interactive mode) when it is missing or older.
+    // A new release that does not install must not block the mod: the bundle inside this exe comes next, then the VISE already there.
     // VISE has the last word on the folder: when it chose another one, target follows it.
     bool EnsureVise(ref string target)
     {
         bool has = GameFolder.ViseReady(target);
-        string ver = has ? ViseVersion(target) : null;
-        bool usable = has && ver != null && CompareVersion(ver, MinVise) >= 0;
+        string ver = has ? ViseVersion(target) : null; // no version file: put there by hand or by another tool, and still working
+        bool usable = has && (ver == null || CompareVersion(ver, MinVise) >= 0);
         if (!IsRunner(target))
         {
             if (usable) { Say("VISE " + ver + LauncherLocale.T(" détecté.")); return true; }
@@ -1766,68 +1781,79 @@ class MainForm : Form
         try
         {
             Directory.CreateDirectory(tmp);
-            string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
-            string newest = BundledVise, downloaded = null;
             try
             {
-                downloaded = FetchNewestVise(tmp, ver, out newest);
+                string newest, downloaded = FetchNewestVise(tmp, ver, out newest);
                 if (downloaded == null) { Say("VISE " + ver + LauncherLocale.T(" détecté (à jour).")); return true; }
+                if (InstallVise(File.OpenRead(downloaded), Path.Combine(tmp, "a"), newest, ref target)) return true;
             }
-            catch (Exception ex)
-            {
-                newest = BundledVise;
-                Say(LauncherLocale.T("Impossible de récupérer la dernière version de VISE : ") + ex.Message);
-                if (usable) { Say(LauncherLocale.T("Conservation de VISE ") + ver + "."); return true; }
-            }
-            Say(LauncherLocale.T("Installation de VISE ") + newest + " ...");
-            using (var res = downloaded != null ? File.OpenRead(downloaded) : Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"))
-            {
-                if (res == null) { Say(LauncherLocale.T("L’archive VISE intégrée est absente. Installez VISE avec Install-VISE.cmd.")); return false; }
-                using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
-                    foreach (var e in zip.Entries)
-                    {
-                        if (e.FullName.EndsWith("/")) continue;
-                        string rel = e.FullName.Replace('/', '\\');
-                        int cut = rel.IndexOf('\\'); // the zip has one top folder
-                        if (cut >= 0) rel = rel.Substring(cut + 1);
-                        string dest = Path.GetFullPath(Path.Combine(tmp, rel));
-                        if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-                        Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        e.ExtractToFile(dest, true);
-                    }
-            }
-            string cmd = Path.Combine(tmp, "Install-VISE.cmd");
-            if (!File.Exists(cmd)) { Say(LauncherLocale.T("L’archive VISE est incomplète (Install-VISE.cmd absent).")); return false; }
-            var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\" /install \"" + target + "\"\"")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp };
-            var output = new StringBuilder();
-            using (var pr = Process.Start(psi))
-            {
-                pr.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
-                pr.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
-                pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
-                bool done = false;
-                for (int i = 0; i < 1200 && !done; i++) { done = pr.WaitForExit(100); Application.DoEvents(); }
-                if (!done) { try { pr.Kill(); } catch { } Say(LauncherLocale.T("L’installation de VISE a dépassé le délai prévu.")); return false; }
-                pr.WaitForExit();
-                string[] lines; lock (output) lines = output.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var l in lines.Skip(Math.Max(0, lines.Length - 6))) Say("  " + l.Trim());
-                var chosen = Regex.Match(string.Join("\n", lines), @"(?:Runner|Native runtime) verified\b.*? in (\S.*)");
-                if (pr.ExitCode == 0 && !File.Exists(Path.Combine(target, "vise_core.dll")) && chosen.Success
-                    && File.Exists(Path.Combine(chosen.Groups[1].Value.Trim(), "vise_core.dll"))) target = chosen.Groups[1].Value.Trim();
-                if (pr.ExitCode != 0 || !File.Exists(Path.Combine(target, "vise_core.dll")))
-                {
-                    Say(LauncherLocale.T("Installation de VISE impossible (code ") + pr.ExitCode + LauncherLocale.T("). Installez-le avec Install-VISE.cmd du VISE Runner Bundle."));
-                    return false;
-                }
-            }
-            string still = GameFolder.ViseProblem(target); // the antivirus may take the file back at once
-            if (still != null) { Say(still); return false; }
-            Say("VISE " + newest + LauncherLocale.T(" installé."));
+            catch (Exception ex) { Say(LauncherLocale.T("Impossible de récupérer la dernière version de VISE : ") + ex.Message); }
+            if (!usable || (ver != null && CompareVersion(ver, BundledVise) < 0))
+                try { if (InstallVise(Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"), Path.Combine(tmp, "b"), BundledVise, ref target)) return true; }
+                catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); }
+            if (!usable || !GameFolder.ViseReady(target)) return false;
+            Say(LauncherLocale.T("Conservation de VISE ") + ver + ".");
             return true;
         }
         catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); return false; }
         finally { try { Directory.Delete(tmp, true); } catch { } }
+    }
+
+    bool InstallVise(Stream bundle, string tmp, string version, ref string target)
+    {
+        Say(LauncherLocale.T("Installation de VISE ") + version + " ...");
+        string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
+        using (bundle)
+        using (var zip = new ZipArchive(bundle, ZipArchiveMode.Read))
+            foreach (var e in zip.Entries)
+            {
+                if (e.FullName.EndsWith("/")) continue;
+                string rel = e.FullName.Replace('/', '\\');
+                int cut = rel.IndexOf('\\'); // the zip has one top folder
+                if (cut >= 0) rel = rel.Substring(cut + 1);
+                string dest = Path.GetFullPath(Path.Combine(tmp, rel));
+                if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                e.ExtractToFile(dest, true);
+            }
+        string cmd = Path.Combine(tmp, "Install-VISE.cmd");
+        if (!File.Exists(cmd)) { Say(LauncherLocale.T("L’archive VISE est incomplète (Install-VISE.cmd absent).")); return false; }
+        var oem = Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); // a console writes accents in it
+        var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\" /install \"" + target + "\"\"")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp,
+              StandardOutputEncoding = oem, StandardErrorEncoding = oem };
+        // Since 1.2.1 VISE's installer is a .ps1 file, and Windows refuses those by default. For this process only.
+        psi.EnvironmentVariables["PSExecutionPolicyPreference"] = "RemoteSigned";
+        var output = new StringBuilder();
+        using (var pr = Process.Start(psi))
+        {
+            pr.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+            pr.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+            pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
+            bool done = false;
+            for (int i = 0; i < 3000 && !done; i++) { done = pr.WaitForExit(100); Application.DoEvents(); }
+            if (!done)
+            {
+                // the whole tree: cmd alone would leave VISE's installer writing behind our back
+                try { using (var kill = Process.Start(new ProcessStartInfo("taskkill.exe", "/f /t /pid " + pr.Id) { UseShellExecute = false, CreateNoWindow = true })) kill.WaitForExit(5000); } catch { }
+                Say(LauncherLocale.T("L’installation de VISE a dépassé le délai prévu.")); return false;
+            }
+            pr.WaitForExit();
+            string[] lines; lock (output) lines = output.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var l in lines.Skip(Math.Max(0, lines.Length - 6))) Say("  " + l.Trim());
+            var chosen = Regex.Match(string.Join("\n", lines), @"(?:Runner|Native runtime) verified\b.*? in (\S.*)");
+            if (pr.ExitCode == 0 && !File.Exists(Path.Combine(target, "vise_core.dll")) && chosen.Success
+                && File.Exists(Path.Combine(chosen.Groups[1].Value.Trim(), "vise_core.dll"))) target = chosen.Groups[1].Value.Trim();
+            if (pr.ExitCode != 0 || !File.Exists(Path.Combine(target, "vise_core.dll")))
+            {
+                Say(LauncherLocale.T("Installation de VISE impossible (code ") + pr.ExitCode + LauncherLocale.T("). Installez-le avec Install-VISE.cmd du VISE Runner Bundle."));
+                return false;
+            }
+        }
+        string still = GameFolder.ViseProblem(target); // the antivirus may take the file back at once
+        if (still != null) { Say(still); return false; }
+        Say("VISE " + version + LauncherLocale.T(" installé."));
+        return true;
     }
 
     static bool IsVise(string d) { try { return GameFolder.HasVise(d); } catch { return false; } }
@@ -1848,6 +1874,7 @@ class MainForm : Form
         rowSeriesS.Enabled = ok && GameFolder.LaunchScript(Target) != null; rowSeriesS.Invalidate();
         btnStart.Enabled = !installing && ok && (GameFolder.Starter(Target) != null || GameFolder.LaunchScript(Target) != null);
         string version = installed ? InstalledVersion(Target) : null;
+        gameInfo.ForeColor = Target.Length == 0 ? Theme.Amber : !ok ? Theme.Red : Theme.Muted;
         if (Target.Length == 0) { SetChip(LauncherLocale.T("Dossier à sélectionner"), Theme.Muted); gameInfo.Text = GameFolder.Problem(Target); }
         else if (!ok) { SetChip(LauncherLocale.T("Dossier non reconnu"), Theme.Red); gameInfo.Text = GameFolder.Problem(Target); }
         else if (GameFolder.ViseProblem(Target) != null) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Amber); gameInfo.Text = GameFolder.ViseProblem(Target); }
@@ -1882,7 +1909,7 @@ class MainForm : Form
         searching = true;
         btnSearch.Enabled = btnInstall.Enabled = btnRemove.Enabled = false;
         SetChip(LauncherLocale.T("Recherche en cours…"), Theme.Sky);
-        Say(LauncherLocale.T("Recherche des dossiers de GTA VI en cours…"));
+        Say(LauncherLocale.T("Recherche de votre build en cours…"));
         var t = new Thread(() =>
         {
             var found = new List<string>();
@@ -1906,7 +1933,7 @@ class MainForm : Form
                     folders.Items.Clear();
                     foreach (var f in found) folders.Items.Add(f);
                     if (found.Count > 0 && Target.Length == 0) folders.Text = found[0];
-                    Say(found.Count == 0 ? LauncherLocale.T("Aucun dossier trouvé. Utilisez Parcourir.") : found.Count + LauncherLocale.T(" dossier(s) détecté(s)."));
+                    Say(found.Count == 0 ? LauncherLocale.T("Aucun build trouvé. Utilisez Parcourir.") : found.Count + LauncherLocale.T(" dossier(s) détecté(s)."));
                     UpdateState();
                 }));
             }
@@ -1935,7 +1962,7 @@ class MainForm : Form
     {
         using (var dlg = new FolderBrowserDialog())
         {
-            dlg.Description = LauncherLocale.T("Choisissez le dossier de votre runner : celui qui contient larp-launcher.exe, larp.exe, vodka.exe…");
+            dlg.Description = LauncherLocale.T("Choisissez le dossier de votre build (LARP, Vodka…), pas celui du jeu GTA VI. Il contient larp-launcher.exe, larp.exe, vodka.exe…");
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 folders.Text = GameFolder.Resolve(dlg.SelectedPath);
@@ -2146,7 +2173,7 @@ class MainForm : Form
         set("tick_hz", "144", true); // VISE default 60: on VODKA a third of the frames then had no tick and the UI flickered
         if (changed.Count > 0)
         {
-            File.WriteAllLines(ini, lines.ToArray(), Encoding.ASCII);
+            File.WriteAllLines(ini, lines.ToArray(), new UTF8Encoding(false));
             Say(LauncherLocale.T("vise.ini: ") + string.Join(", ", changed.ToArray()));
         }
         else Say(LauncherLocale.T("vise.ini : déjà configuré"));
@@ -2235,7 +2262,7 @@ class MainForm : Form
             if (head < 0) { lines.Insert(0, "[vise]"); head = 0; }
             lines.Insert(head + 1, key + " = " + val);
         }
-        File.WriteAllLines(ini, lines.ToArray(), Encoding.ASCII);
+        File.WriteAllLines(ini, lines.ToArray(), new UTF8Encoding(false));
     }
 
     void SetNote(Label l, string text, Color tone) { l.Text = text; l.ForeColor = tone; }
@@ -2262,6 +2289,8 @@ class MainForm : Form
         }
         rowTick.Idx = tick; rowTick.Enabled = ok; rowTick.Invalidate();
         string kb = st != null ? st.Get("keybinds") : null;
+        string rp = st != null ? st.Get("radio_pad") : null;
+        keyRows[0].PadIdx = rp == null ? 0 : Math.Max(0, Array.IndexOf(RadioPads, rp.Trim('"')));
         for (int i = 0; i < keyRows.Length; i++)
         {
             string b = keyRows[i].Default;
@@ -2275,7 +2304,7 @@ class MainForm : Form
         btnSetSave.Enabled = ok;
         loadedFor = Target;
         CheckConflicts();
-        if (!ok) { SetNote(setNote, LauncherLocale.T("Sélectionnez le dossier du jeu dans l’accueil."), Theme.Muted); SetNote(keyNote, LauncherLocale.T("Sélectionnez le dossier du jeu dans l’accueil."), Theme.Muted); }
+        if (!ok) { SetNote(setNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); SetNote(keyNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); }
         else SetNote(setNote, "", Theme.Muted);
     }
 
@@ -2291,14 +2320,14 @@ class MainForm : Form
         }
         btnKeySave.Enabled = !any && IsVise(Target);
         if (any) SetNote(keyNote, LauncherLocale.T("Deux actions utilisent le même raccourci. Modifiez l’une d’elles."), Theme.Red);
-        else SetNote(keyNote, LauncherLocale.T("LB + croix bas : service au commissariat, renforts en patrouille. Sirène : G ou RB + croix bas."), Theme.Muted);
+        else SetNote(keyNote, LauncherLocale.T("Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas."), Theme.Muted);
     }
 
     void SaveSettings()
     {
         try
         {
-            if (!IsVise(Target)) { SetNote(setNote, LauncherLocale.T("Sélectionnez d’abord le dossier du jeu."), Theme.Red); return; }
+            if (!IsVise(Target)) { SetNote(setNote, LauncherLocale.T("Sélectionnez d’abord le dossier de votre build."), Theme.Red); return; }
             if (GameRunning(Target)) { SetNote(setNote, LauncherLocale.T("Fermez le jeu avant d’enregistrer."), Theme.Red); return; }
             var st = StoreFile.Load(StorePath);
             if (st == null) { SetNote(setNote, LauncherLocale.T("Impossible de lire les données enregistrées."), Theme.Red); return; }
@@ -2318,7 +2347,7 @@ class MainForm : Form
     {
         try
         {
-            if (!IsVise(Target)) { SetNote(keyNote, LauncherLocale.T("Sélectionnez d’abord le dossier du jeu."), Theme.Red); return; }
+            if (!IsVise(Target)) { SetNote(keyNote, LauncherLocale.T("Sélectionnez d’abord le dossier de votre build."), Theme.Red); return; }
             if (GameRunning(Target)) { SetNote(keyNote, LauncherLocale.T("Fermez le jeu avant d’enregistrer."), Theme.Red); return; }
             var st = StoreFile.Load(StorePath);
             if (st == null) { SetNote(keyNote, LauncherLocale.T("Impossible de lire les données enregistrées."), Theme.Red); return; }
@@ -2330,6 +2359,7 @@ class MainForm : Form
             }
             sb.Append('}');
             st.Set("keybinds", sb.ToString());
+            st.Set("radio_pad", "\"" + RadioPads[keyRows[0].PadIdx] + "\"");
             st.Set("layout_checked", "true"); // these keys were chosen here: the mod leaves them alone
             st.Save(StorePath);
             SetNote(keyNote, LauncherLocale.T("Commandes enregistrées. Actives au prochain lancement."), Theme.Green);

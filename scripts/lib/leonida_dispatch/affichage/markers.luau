@@ -89,7 +89,6 @@ return function(M: any): any
         store.set("owned_models", list)
         V.unlocked = {} -- every parked car of the model is looked at again
     end
-    C.STATION_LOT_M = 70
 
     local function learn_police_model(model: string)
         if V.police_models[model] or model == C.NOT_PATROL_CAR then

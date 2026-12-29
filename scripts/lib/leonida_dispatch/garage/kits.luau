@@ -1,5 +1,5 @@
 -- Leonida Dispatch: the police parts of the two patrol cars of the shop, as learned in game (2026-12-14), so a fresh install
--- offers both cars at once. short model -> { "SLOT:ITEM", ... } (same format as storage "shop_kits").
+-- offers both cars at once. short model -> { "SLOT:ITEM", ... }.
 
 local kits = {
     -- the other shop cars: roof light bar (Florinida Research Library) plus SERVICE below

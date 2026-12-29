@@ -529,6 +529,7 @@ return function(M: any)
             return
         end
         local name = C.VOICE_CHARS[hash]
+        V.voice_seen = name -- nil until the game has answered (the uniform needs to know)
         if name ~= nil and name ~= V.voice_char then
             V.voice_char = name
             log("dispatch voice: officer is " .. name)

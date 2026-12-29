@@ -129,6 +129,31 @@ return function(M: any)
         return message
     end
 
+    -- the controller buttons of the radio: LB held, then one of these
+    C.RADIO_PADS = {
+        { id = "down", label = "LB + D-pad Down", button = "DPAD_DOWN" },
+        { id = "r3", label = "LB + R3", button = "R3" },
+        { id = "view", label = "LB + View", button = "VIEW" },
+    }
+    V.radio_pad = C.RADIO_PADS[1]
+    function V.set_radio_pad(id: any): string
+        for _, p in C.RADIO_PADS do
+            if p.id == id then
+                V.radio_pad = p
+                vise.storage.set("radio_pad", id)
+            end
+        end
+        for _, name in { "radio", "duty", "backup", "hud" } do -- all of them go through the radio
+            if C.CONTROLS[name] ~= nil then C.CONTROLS[name][2] = V.radio_pad.label end
+        end
+        return "Commandes enregistrees."
+    end
+    if vise.storage.get("radio_pad") ~= nil then V.set_radio_pad(vise.storage.get("radio_pad")) end
+
+    function V.radio_pad_hit(): boolean
+        return vise.input.pad_is_down("LB") and vise.input.pad_just_pressed(V.radio_pad.button)
+    end
+
     function V.capture_binding(): string?
         local input = vise.input
         for _, key in C.CHORD_KEYS do

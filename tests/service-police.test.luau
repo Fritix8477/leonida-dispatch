@@ -139,3 +139,54 @@ T.test("service: Alt+P, puis AltGr+P, sans ouvrir la pause du jeu", function()
     end
     T.equal(T.storage_read("leonida_dispatch").on_duty_saved, false)
 end)
+
+T.test("police: au poste, le niveau de recherche n'est efface que s'il y en a un", function()
+    local V: any, level, cap, n = {}, 0, 5, 0
+    require("leonida_dispatch/carriere/uniform")({ C = {}, V = V, log = function() end, hint = function() end,
+        vehicle_of = function() end, is_dead = function() return false end, on_duty = function() return true end,
+        valid = function() return true end,
+        call = function(name, _, a)
+            if name == "PLAYER::GET_PLAYER_WANTED_LEVEL" then return true, level end
+            if name == "PLAYER::GET_MAX_WANTED_LEVEL" then return true, cap end
+            if name == "PLAYER::SET_MAX_WANTED_LEVEL" then cap = a; n += 1 end
+            if name == "PLAYER::CLEAR_PLAYER_WANTED_LEVEL" then level = 0; n += 1 end
+            if name == "PLAYER::SET_PLAYER_WANTED_LEVEL" then n += 1 end
+            return true, true
+        end })
+    for _ = 1, 50 do V.keep_station_area("me", true, true, 1) end
+    T.equal({ cap, n }, { 0, 1 }, "le jeu n'annonce plus en boucle la fin des recherches")
+    level = 2
+    V.keep_station_area("me", true, true, 1)
+    T.equal(level, 0)
+end)
+
+T.test("coequipier: il descend avec le joueur et n'est pas laisse derriere", function()
+    local cars: any, speeds: any, d, orders, seated = { me = "auto", cop = "auto" }, { auto = 0 }, 5, 0, nil
+    local V: any = { ai = function(_, name) if name == "TASK::TASK_LEAVE_ANY_VEHICLE" then orders += 1 end return true end }
+    require("leonida_dispatch/renforts/partner")({ C = {}, V = V, log = function() end, valid = function() return true end,
+        vehicle_of = function(h) return cars[h] end, dist_between = function() return d end,
+        speed = function(h) return speeds[h] end, seat_free = function(_, seat) return seat == 1 end,
+        call = function(name, _, _, _, seat)
+            if name == "PED::_WARP_PED_OUT_OF_VEHICLE" then cars.cop = nil end
+            if name == "PED::SET_PED_INTO_VEHICLE" then seated, cars.cop = seat, "auto" end
+        end })
+    local p = { ped = "cop", joined = true, waiting = false }
+    local function run(s: number) for _ = 1, s * 4 do V.partner_keeps_up("me", p, 0.25) end end
+    run(10)
+    T.equal(orders, 0, "ensemble en voiture : rien")
+    cars.me = nil
+    run(2)
+    T.equal(orders, 0, "le temps de descendre tout seul")
+    run(12)
+    T.equal({ orders, cars.cop == nil }, { 2, true }, "deux ordres, puis dehors")
+    cars.me = "auto"
+    run(10)
+    T.equal(seated, nil, "a l'arret, le plugin s'en occupe")
+    speeds.auto, d = 9, 20
+    p.waiting = true
+    run(4)
+    T.equal(seated, nil, "il attend sur ordre")
+    p.waiting = false
+    run(2)
+    T.equal(seated, 1)
+end)

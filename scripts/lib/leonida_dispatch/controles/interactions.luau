@@ -55,7 +55,6 @@ function V.detach_car(car: string): boolean
     V.keep_driver(s.driver, true)
     remove_prompt(s.prompt)
     s.prompt = nil
-    if V.stop_page ~= nil then V.close_stop_page() end
     if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
     V.talk_open = false
     local data: any = s.record
