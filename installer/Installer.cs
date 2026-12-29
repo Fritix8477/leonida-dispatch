@@ -1881,6 +1881,7 @@ class MainForm : Form
         else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Sky); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
         else if (installed) { SetChip(version == Version ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), version == Version ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
         else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Sky); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
+        if (installed && GameFolder.NeedsSuspect(Target)) gameInfo.Text = LauncherLocale.T("Lancez le jeu depuis le launcher de Suspect.");
         btnInstall.Text = installed ? (version == Version ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
         bool ready = installed && version == Version && GameFolder.ViseReady(Target);
         btnInstall.Kind = ready ? PBtn.K.Secondary : PBtn.K.Primary;
@@ -1922,6 +1923,9 @@ class MainForm : Form
                 }
                 catch { }
             }
+            // Suspect keeps its engines in the player's hidden data, deeper than the walk above goes
+            foreach (string home in new[] { "Suspect", "VIctorySuspect" })
+                Walk(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), home), 1, found);
             found.RemoveAll(d => File.Exists(Path.Combine(d, "Install-VISE.cmd")) || d.ToLowerInvariant().Contains("backup"));
             found.Sort((a, b) => File.Exists(Path.Combine(b, "vise.log")).CompareTo(File.Exists(Path.Combine(a, "vise.log"))));
             try

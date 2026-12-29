@@ -63,6 +63,15 @@ try {
     Is "VISE remplace par ViceHook" ([GameFolder]::ViseReplaced((At "vise"))) $true
     [IO.File]::WriteAllText((At "vise\xinput1_4.dll"), "MZ vise_xinput_get_raw_state")
     Is "VISE en place" ([GameFolder]::ViseReady((At "vise"))) $true
+    Tree "Suspect" "versions\v3.1.0\suspect-classic.exe", "versions\v2.4.0\victory-suspect.exe", "native\suspect-native.exe", "native\native\suspect-native-maker.exe", "native\native\suspect-native.exe"
+    foreach ($m in @("versions\v3.1.0", "suspect-classic"), @("versions\v2.4.0", "victory-suspect"), @("native", "suspect-native"), @("native\native", "suspect-native")) {
+        $d = "Suspect\" + $m[0]
+        Resolves "Suspect, $($m[0]) choisi" $d $d
+        Is "Suspect, $($m[0]) : trouve par la recherche" ([GameFolder]::Runtime((At $d), $true)) (At "$d\$($m[1]).exe")
+        Is "Suspect, $($m[0]) : jamais ouvert sans son launcher" ([GameFolder]::Starter((At $d))) ""
+    }
+    Tree "slauncher" "Suspect-Launcher.exe"
+    Is "Suspect-Launcher.exe seul : pas un build" ([GameFolder]::Runtime((At "slauncher"))) ""
     Tree "vide" "notes.txt"
     Is "dossier vide : message" ([GameFolder]::Problem((At "vide")) -like "Aucun build ici*") $true
     Is "dossier absent" ([GameFolder]::Problem((At "rien"))) "Ce dossier n'existe pas."

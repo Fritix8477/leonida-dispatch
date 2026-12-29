@@ -7,6 +7,14 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.44
+
+### Launcher
+
+- Suspect Classic 3.x est reconnu : le launcher répondait « Aucun build ici ».
+- « Détecter » trouve aussi les moteurs de Suspect, rangés dans un dossier caché de Windows.
+- Avec Suspect, le jeu se lance depuis le launcher de Suspect : le nôtre l'indique au lieu d'ouvrir un moteur qui ne démarre pas seul.
+
 ## FR 1.1.12-fr.3.43
 
 Version de stabilité, avec deux ajouts : la réparation rapide et des tireurs sur les toits.

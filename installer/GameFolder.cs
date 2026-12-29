@@ -7,17 +7,18 @@ using System.Linq;
 // from its root since 0.9. This picks the same folder as VISE's Install-VISE.cmd (its $RUNNER_PATTERNS).
 static class GameFolder
 {
-    static readonly string[] Common = { "larp", "vodka", "minixs", "jaxe", "dilih", "sousa", "aura" }; // enough for the disk search
+    static readonly string[] Common = { "larp", "vodka", "minixs", "jaxe", "dilih", "sousa", "aura",
+        "suspect-classic", "suspect-native", "victory-suspect" }; // enough for the disk search
     static readonly string[] Others = { "cointosser", "lmb", "cnf", "inevitable", "fidelity-hustler", "scarlett", "thanos",
         "kittygasm", "tequila", "gimzzy", "gimmzy", "minivi", "darner", "victory", "oceandrive", "revictory", "nvictory",
         "flint-vi", "pengvin", "vesper", "hustler", "vibox", "yotikz", "dagorhir", "vcrr", "legend", "leonida" };
     static readonly string[] Exact = { "bandaid", "clancy", "ctavi", "darlinglucia", "fatality", "justcity", "kestrel-next",
         "kovak", "leila", "palmline", "port", "ravana", "revive-runtime", "sixmoon", "vivid", "xcl", "whiskey", "vice-tay",
         "foxhound", "ditto", "xmem", "xmem-win", "vice", "off-record", "ghostx-engine", "shadder-v10-engine", "jhx",
-        "viking-engine", "sludgemu", "jbox", "suspect-native" };
+        "viking-engine", "sludgemu", "jbox" };
     static readonly string[] NotRunner = { "setup", "install", "unins", "crash", "updat", "launcher", "helper", "trainer",
         "-test", "_test", "-debug", "_debug", "-bench", "_bench", "larp-convert", "larp-baker", "larp-shader-baker",
-        "larp-pack", "larpgpufixer", "tequila-native", "darner-native", "leonidadispatch", "leonidapatrol" };
+        "larp-pack", "larpgpufixer", "tequila-native", "darner-native", "native-maker", "leonidadispatch", "leonidapatrol" };
     static readonly string[] Inside = { "bin", @"Larp\bin", @"runtime\bin", "native", "amd", "vesper", "LARPSLOP", "engine", "runtime", "release", "dist" };
 
     static bool Has(string dir, string file) { return File.Exists(Path.Combine(dir, file)); }
@@ -113,10 +114,13 @@ static class GameFolder
     }
     public static string LaunchScript(string dir) { return dir.Length == 0 ? null : Package(dir).Select(d => Path.Combine(d, "launch.ps1")).FirstOrDefault(File.Exists); }
 
+    // Suspect's engines do nothing when opened alone: Suspect-Launcher.exe, which can be anywhere, tells them where the game is
+    public static bool NeedsSuspect(string dir) { return Path.GetFileName(Runtime(dir) ?? "").IndexOf("suspect", StringComparison.OrdinalIgnoreCase) >= 0; }
+
     // what the player starts: the runner's own launcher when there is one
     public static string Starter(string dir)
     {
-        if (dir.Length == 0) return null;
+        if (dir.Length == 0 || NeedsSuspect(dir)) return null;
         return Package(dir).SelectMany(d => Files(d, "*.exe")).FirstOrDefault(f =>
         {
             string n = Path.GetFileNameWithoutExtension(f).ToLowerInvariant();
