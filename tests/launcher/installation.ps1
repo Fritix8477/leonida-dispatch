@@ -71,7 +71,7 @@ try {
     Is "installation coupee : pas de version" (Test-Path "$coupe\scripts\leonida_dispatch\fritix-version.txt") $false
     Is "ZIP du mod : installe" (Done $d) 0
     Is "ZIP du mod : sa version" (Get-Content "$depuis\scripts\leonida_dispatch\fritix-version.txt" -ErrorAction SilentlyContinue) "1.1.12-fr.3.1"
-    Is "ZIP du mod : modules" (Test-Path "$depuis\scripts\lib\leonida_dispatch\rue\board.luau") $true
+    Is "ZIP du mod : modules" (Test-Path "$depuis\scripts\lib\leonida_dispatch\rue\incident.luau") $true
     Is "ZIP du mod : plugins" ((Get-FileHash "$depuis\plugins\leonida_native.asi").Hash) ((Get-FileHash "$root\plugins\leonida_native.asi").Hash)
     Is "VISE : scripts actives" ([IO.File]::ReadAllText("$depuis\vise.ini") -match "enable_luau_watch = true") $true
     Is "VISE : memoire du mod" ([IO.File]::ReadAllText("$depuis\vise.ini") -match "max_memory_bytes = 33554432") $true
