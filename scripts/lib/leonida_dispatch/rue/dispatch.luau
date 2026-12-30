@@ -2,8 +2,8 @@
 -- A kind of call with its own way to start is a block:  V.call_type{ name, order, match = fn(kind) -> bool, arrive_m,
 --   start = fn(me, kind, place?) -> bool (place nil: right here), none = fn(place?) -> text when nothing is there }
 -- Everything else (accidents, armed groups, suspects) starts the way it always did, see V.start_call.
+-- One call at a time, one marker on the map (Fritix, 2026-12-30).
 -- State: V.offer (waiting for an answer), V.offer_place, V.offer_timer, V.respond (on the way), V.next_call (seconds).
--- Several open calls at once: rue/board.luau (V.offer_call / V.respond.call = the number there).
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -19,18 +19,8 @@ return function(M: any)
     C.CALL_RESPOND_S = 300
     C.BLIP_YELLOW = 0x96085F9C
 
-    V.offer, V.offer_place, V.offer_call, V.respond = nil, nil, nil, nil
+    V.offer, V.offer_place, V.respond = nil, nil, nil
     V.offer_timer, V.next_call = 0, 30
-    -- without the board (its part or the plugin is off) there is one offer at a time
-    function V.board_active(): boolean
-        return false
-    end
-    function V.board_gap(_x: number, _y: number): number
-        return math.huge
-    end
-    for _, name in { "board_take", "board_back", "board_drop", "board_arrive", "board_now", "open_board", "board_rumour" } do
-        V[name] = function() end
-    end
     function V.next_call_in(min: number?, max: number?)
         V.next_call = rand_int(min or C.CALLOUT_MIN_S, max or C.CALLOUT_MAX_S)
     end
@@ -89,29 +79,21 @@ return function(M: any)
         end
         return list[1]
     end
-    -- the next call and its place. skip = fn(kind): not this one. nil = nothing fits
-    function V.pick_call(me: string, skip: ((any) -> boolean)?): (any, any)
+    -- the next call and its place. nil = nothing fits
+    function V.pick_call(me: string): (any, any)
         local kinds: { any } = {}
         for _, k in if V.duty_mode == "swat" then C.SWAT_CALLOUTS else C.CALLOUTS do
-            if (skip == nil or not skip(k)) and V.rep_weight(k) > 0 then
+            if V.rep_weight(k) > 0 then
                 table.insert(kinds, k)
             end
         end
-        local night = V.is_night()
-        for _ = 1, 4 do
-            local kind, place = V.dispatch_rotation.choose(me, kinds, night)
-            if kind == nil then
-                return nil, nil
-            elseif place == nil or V.board_gap(place.x, place.y) > 0 then
-                if kind.require_place and place == nil then
-                    return nil, nil
-                end
-                V.dispatch_rotation.record(kind, place) -- also the ones on the board that are never offered
-                log("dispatch rotation: " .. kind.id .. " at " .. (if place ~= nil then place.name else "local"))
-                return kind, place
-            end
+        local kind, place = V.dispatch_rotation.choose(me, kinds, V.is_night())
+        if kind == nil or kind.require_place and place == nil then
+            return nil, nil
         end
-        return nil, nil -- everything in reach already has an open call
+        V.dispatch_rotation.record(kind, place)
+        log("dispatch rotation: " .. kind.id .. " at " .. (if place ~= nil then place.name else "local"))
+        return kind, place
     end
 
     -- ---------------------------------------------------------------------
@@ -170,21 +152,18 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     -- On the way
     -- ---------------------------------------------------------------------
-    -- call_n: its number on the board. Already on the way to another one: that one is open again
-    function V.begin_respond(me: string, kind: any, place: any, call_n: number?)
+    function V.begin_respond(me: string, kind: any, place: any)
         local old = V.respond
         if old ~= nil then
             V.cancel_respond(nil, true)
             V.drop_prepared(old)
-            V.board_back(old.call)
         end
         local id, err = GameUI.blip({ coords = { x = place.x, y = place.y, z = place.z },
             style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW, icon = "callout" })
         if id == nil then
             log("call marker failed: " .. tostring(err))
         end
-        V.respond = { kind = kind, place = place, blip = id, timer = 0, call = call_n }
-        V.board_take(call_n)
+        V.respond = { kind = kind, place = place, blip = id, timer = 0 }
         V.set_route(place.x, place.y, place.z)
         log(string.format("respond: %s at %s (%.0f, %.0f), %.0f m", kind.id, place.name, place.x, place.y,
             V.place_dist(me, place)))
@@ -222,9 +201,7 @@ return function(M: any)
     end
     -- the officer calls it off: others can have it
     function V.give_back_call()
-        local n = V.respond.call
         V.cancel_respond("Intervention annulee.")
-        V.board_back(n)
         V.next_call_in()
     end
 
@@ -241,7 +218,6 @@ return function(M: any)
         end
         if r.timer > C.CALL_RESPOND_S and distance > 150 then
             V.cancel_respond("You took too long. Call reassigned to another unit.")
-            V.board_drop(r.call)
             V.next_call_in()
             return
         end
@@ -250,7 +226,6 @@ return function(M: any)
             if r.shootout_started then
                 if V.shootout == nil or V.shootout.phase == "fight" then
                     V.cancel_respond(nil, true)
-                    V.board_arrive(r.call)
                 end
             elseif distance <= C.CALL_PREPARE_SHOOTOUT_M and r.pre_poll <= 0 then
                 r.pre_poll = 0.75
@@ -260,7 +235,6 @@ return function(M: any)
                     r.ground_attempts = (r.ground_attempts or 0) + 1
                     if r.ground_attempts < 16 then return end
                     V.cancel_respond(nil)
-                    V.board_drop(r.call)
                     hint("DISPATCH", "Le secteur n'est pas accessible. Intervention close.", 6)
                     V.next_call_in()
                 end
@@ -281,7 +255,6 @@ return function(M: any)
             if r.kind.join_pursuit and V.pre ~= nil and V.pre.snapped and V.sp == nil and distance <= 95
                 and V.use_pre_suspect(me, r.kind) then
                 V.cancel_respond(nil, true)
-                V.board_arrive(r.call)
                 return
             end
         end
@@ -290,7 +263,6 @@ return function(M: any)
             return
         end
         V.cancel_respond(nil, true)
-        V.board_arrive(r.call)
         V.start_call(me, r.kind, r.place)
     end
 
@@ -298,26 +270,22 @@ return function(M: any)
     -- Offers
     -- ---------------------------------------------------------------------
     function V.drop_offer()
-        V.offer, V.offer_place, V.offer_call, V.offer_timer = nil, nil, nil, 0
+        V.offer, V.offer_place, V.offer_timer = nil, nil, 0
         if V.offer_toast ~= nil then
             V.offer_toast.expires = M.clock()
             V.offer_toast = nil
         end
     end
 
-    -- the accept key: the call on screen; with none on screen the list of open calls
     function V.accept_offer(me: string)
-        local kind, place, call_n = V.offer, V.offer_place, V.offer_call
-        if kind == nil then
-            V.open_board(me)
-            return
-        elseif V.busy(false, "offer") ~= nil then
+        local kind, place = V.offer, V.offer_place
+        if kind == nil or V.busy(false, "offer") ~= nil then
             return
         end
         V.drop_offer()
         log("call accepted: " .. kind.id)
         if place ~= nil then
-            V.begin_respond(me, kind, place, call_n)
+            V.begin_respond(me, kind, place)
         elseif V.start_call(me, kind, nil) then
             V.say({ "j_enroute" })
         end
@@ -326,15 +294,14 @@ return function(M: any)
         if V.offer == nil then
             return
         end
-        V.board_drop(V.offer_call)
         V.drop_offer()
         V.next_call_in()
         hint("CENTRAL", "10-4, appel reaffecte a une autre unite.", 4)
         V.say({ V.voice_pick("gone") })
     end
 
-    function V.make_offer(me: string, kind: any, place: any?, call_n: number?)
-        V.offer, V.offer_timer, V.offer_place, V.offer_call = kind, C.CALLOUT_ACCEPT_S, place, call_n
+    function V.make_offer(me: string, kind: any, place: any?)
+        V.offer, V.offer_timer, V.offer_place = kind, C.CALLOUT_ACCEPT_S, place
         local kind_clip = V.voice_pick("kind_" .. kind.id, 1 + #(kind.more or {}))
         local variant = tonumber(string.match(kind_clip, "%d+$")) or 1
         local brief = if variant == 1 then kind.brief else kind.more[variant - 1]
@@ -370,26 +337,16 @@ return function(M: any)
             end
             V.offer_timer -= dt
             if V.offer_timer <= 0 then
-                local still_open = V.offer_call ~= nil
                 V.drop_offer()
-                if not still_open then -- else it waits on the board
-                    V.next_call_in()
-                    hint("DISPATCH", "Appel reaffecte a une autre unite.", 4)
-                    V.say({ V.voice_pick("gone") })
-                end
+                V.next_call_in()
+                hint("DISPATCH", "Appel reaffecte a une autre unite.", 4)
+                V.say({ V.voice_pick("gone") })
             end
             return
         end
         local requested = V.radio_force_dispatch == true
         V.radio_force_dispatch = false
         if (covered and not requested) or V.busy() ~= nil or (not M.callouts_enabled() and not requested) then
-            return
-        end
-        if V.board_active() and not requested then
-            if V.next_call <= 0 then -- asked for one
-                V.next_call_in()
-                V.board_now()
-            end
             return
         end
         V.next_call -= dt
@@ -404,6 +361,6 @@ return function(M: any)
             end
             return
         end
-        V.make_offer(me, kind, place, nil)
+        V.make_offer(me, kind, place)
     end
 end

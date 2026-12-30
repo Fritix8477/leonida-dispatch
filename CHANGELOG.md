@@ -12,9 +12,10 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 ### Interventions
 
 - 25 nouveaux appels : prise d'otage, forcené, braquage de banque, fourgon blindé, descente chez un gang, dispute, personne disparue, bagarre, évadé, client de taxi qui ne paie pas… Chacun a plusieurs déroulements possibles.
-- Jusqu'à quatre appels restent ouverts dans la radio, avec leur priorité (Code 1 à 3). Vous pouvez changer d'appel en route.
-- Un appel ignoré peut s'aggraver, ou être pris par une autre patrouille.
-- Négociez avec les forcenés et les preneurs d'otage, interrogez les témoins. La prise d'otage et la descente se débloquent à 50 de réputation.
+- Un seul appel à la fois, avec sa priorité (Code 1 à 3) et un seul repère sur la carte.
+- Fourgon blindé et braquage de banque : les braqueurs tirent vraiment, puis tentent de fuir en voiture avec l'argent. L'objectif change selon la situation et chaque suspect a son repère.
+- Prise d'otage : le suspect tient son otage en joue et sa patience baisse. Parlez-lui, interrogez ses proches, offrez-lui une voiture ou donnez l'assaut avec vos collègues.
+- Négociez avec les forcenés, interrogez les témoins. La prise d'otage et la descente se débloquent à 50 de réputation.
 - Patrouille SWAT : les plus dangereux de ces appels arrivent aussi en service SWAT.
 
 ### Suspects
@@ -61,6 +62,9 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 - Un détenu monte de nouveau dans votre voiture quand une place se libère.
 - Pointer votre arme n'annule plus la réaction d'un suspect sur le point d'agir.
+- Ce que disent les gens s'affiche dans votre langue, et non plus en anglais.
+- Fusillades : les tireurs ne restent plus figés, et une fusillade bloquée finit toujours par se terminer.
+- Une poursuite qui part loin de l'intervention n'est plus comptée comme un abandon.
 
 ## FR 1.1.12-fr.3.50
 

@@ -27,6 +27,42 @@ return function(M: any)
 
     local live: { [any]: boolean } = {} -- the scenes that are standing
 
+    -- Who hates whom. Without it the game lets nobody shoot at somebody their own people do not mind: the gang stood in
+    -- front of the truck crew for three minutes (Fritix, 2026-12-30). Same steps as missions/shootout.
+    local COP, PLAYER = 0xA49E591C, 0x6F0783F5
+    local SIDES = { 0xA85C4D72, 0xA125BF05 } -- joaat("lp_scene_1"), joaat("lp_scene_2"); kept for the session
+    local function set_group(h: string, group: number)
+        call("PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", h, group)
+    end
+    local function make_foes()
+        for i, group in SIDES do
+            call("PED::ADD_RELATIONSHIP_GROUP", "u32,buf->b", group, buffer.create(16)) -- there already: changes nothing
+            for _, other in { COP, PLAYER, SIDES[3 - i] } do
+                call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "i32,u32,u32->", 5, group, other)
+                call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS", "i32,u32,u32->", 5, other, group)
+            end
+        end
+    end
+    -- everybody on side 0 counts as police, a truck crew too
+    local function take_side(e: any, h: string, side: number)
+        local ok, was = call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->i32", h)
+        local group = if side == 0 then COP else SIDES[side]
+        if group ~= nil and ok and type(was) == "number" and was % 0x100000000 ~= group then
+            e.groups[h] = was % 0x100000000
+            set_group(h, group)
+        end
+        V.keep_driver(h, false)
+        for attribute, on in { [5] = true, [7] = true, [8] = false, [43] = true } do -- fights, does not flee
+            call("PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", h, attribute, on)
+        end
+    end
+    local function leave_side(e: any, h: string)
+        if e.groups[h] ~= nil and valid(h) then
+            set_group(h, e.groups[h])
+        end
+        e.groups[h] = nil
+    end
+
     -- a person or car of a scene
     function V.on_stage(h: string): boolean
         for e in live do
@@ -144,7 +180,8 @@ return function(M: any)
         end
         local e: any = { name = name, x = sx, y = sy, z = z, fx = fx, fy = fy, next_t = 0, look_t = 0, arm_t = 0,
             queue = {}, wants = {}, arms = {}, dress = {}, people = {}, cars = {}, claimed = {}, used = {},
-            held = {}, sides = {}, kept = {}, own = {}, engaged = false } -- kept: cars of the world, never deleted
+            held = {}, sides = {}, kept = {}, own = {}, engaged = false, -- kept: cars of the world, never deleted
+            car_of = {}, groups = {} } -- car_of[role]; groups[h] = the one they had before the fight
         for _, v in nearby_vehicles(me) do
             e.claimed[v] = true -- never take a car of the traffic for one of ours
         end
@@ -191,6 +228,7 @@ return function(M: any)
         end
         table.insert(e.cars, best)
         e.kept[best], e.claimed[best], e.own[best] = true, true, true
+        e.car_of[w.role] = best
         table.insert(e.used, { x = bx, y = by, car = true })
         log(string.format("%s: uses a parked car as %s", e.name, w.role))
         return true
@@ -243,6 +281,14 @@ return function(M: any)
             table.insert(e.used, { x = w.x, y = w.y, car = w.kind == "car" })
         end
         if w.kind == "car" then
+            local same = false
+            for _, o in e.wants do
+                same = same or o.model == w.model
+            end
+            local old = if same then nil else V.find_new("car", me, w.model, w.x, w.y, e.z, 15, e.claimed)
+            if old ~= nil then
+                e.claimed[old] = true -- from an earlier call here: not the one asked for now
+            end
             local ok, taken = pcall(vise.native.call, "VISE::_CREATE_VEHICLE", "u64,v3,f32->i32", w.model, w.x, w.y,
                 e.z + 0.5, w.h)
             if ok and taken == 0 and w.age < 5 then
@@ -261,6 +307,7 @@ return function(M: any)
             return
         end
         e.sides[h] = o.side
+        take_side(e, h, o.side)
         if o.weapons ~= nil then
             local a = { ped = h, weapon = pick(o.weapons), side = e.sides[h], on_player = o.on_player == true, nerves = o.nerves == true }
             table.insert(e.arms, if a.side == 0 then 1 else #e.arms + 1, a)
@@ -271,6 +318,7 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", h, true, true)
         if w.kind == "car" then
             table.insert(e.cars, h)
+            e.car_of[w.role] = h
             call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", h, w.x, w.y, e.z + 0.3, false, false, false, 0.0)
             call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, math.deg(w.h))
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", h, false, 0, false)
@@ -397,6 +445,7 @@ return function(M: any)
     -- the shooting starts: everybody is let go and gets their weapon
     function V.stage_engage(me: string, e: any)
         e.engaged = true
+        make_foes()
         vise.events.emit("lp.rs.fight.start", V.hex(me))
         for h, o in e.held do
             if valid(h) then
@@ -427,10 +476,19 @@ return function(M: any)
             freeze(h, false)
         end
     end
+    -- takes no part in the fight any more, but the police still shoot at them
+    function V.stage_leave(e: any, h: string)
+        V.stage_free(e, h)
+        if e.sides[h] ~= nil then
+            vise.events.emit("lp.rs.fight.leave", V.hex(h))
+        end
+        e.held[h], e.sides[h] = nil, nil
+    end
     -- one of them is somebody else's business now (a suspect, sent away): not cleared up, no part in a fight
     function V.stage_drop(e: any, h: string)
-        V.stage_free(e, h)
-        e.held[h], e.sides[h], e.own[h] = nil, nil, nil
+        V.stage_leave(e, h)
+        leave_side(e, h)
+        e.own[h] = nil
         for _, list in e.people do
             local i = table.find(list, h)
             if i ~= nil then
@@ -452,6 +510,7 @@ return function(M: any)
             for _, h in list do
                 if valid(h) then
                     V.stage_free(e, h)
+                    leave_side(e, h)
                     if not is_dead(h) then
                         call("TASK::CLEAR_PED_TASKS", "h,b->", h, true)
                     end

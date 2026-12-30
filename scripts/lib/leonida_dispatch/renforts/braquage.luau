@@ -13,6 +13,10 @@ return function(M: any)
     -- All six 0 = the task's own defaults: no shot is fired.
     local AIM, AIM_SIG = "TASK::TASK_GO_TO_ENTITY_WHILE_AIMING_AT_ENTITY", "h,h,h,f32,f32,i32,i32,i32,i32,i32,i32->"
 
+    function V.aim_at(ped: string, to: string, at: string, pace: number, stand: number)
+        V.ai("aim", AIM, AIM_SIG, ped, to, at, pace, stand, 0, 0, 0, 0, 0, 0)
+    end
+
     local helpers: { [string]: any } = {}
 
     -- the driver to help with, his car, and whether he is attacking; nil when nobody is needed
@@ -88,7 +92,7 @@ return function(M: any)
             end
         elseif st.t >= C.AIM_AGAIN_S and not V.native_fighting(ped) then
             st.t = 0 -- again now and then: the order ends when he has arrived
-            V.ai("aim", AIM, AIM_SIG, ped, car, driver, 2.0, C.AIM_STAND_M, 0, 0, 0, 0, 0, 0)
+            V.aim_at(ped, car, driver, 2.0, C.AIM_STAND_M)
         end
         return true
     end

@@ -30,6 +30,16 @@ T.test("appels: une fuite n'est gagnee que si le suspect est pris", function()
     T.equal((V.incident_verdict("me", scene(gone, { runs = 1, has_bad = true, caught = true }))), "good")
 end)
 
+T.test("appels: une poursuite partie loin de la scene se termine selon la prise, pas en abandon", function()
+    local V = incidents()
+    local function gang() return { { def = {}, bad = true, state = "there" }, { def = {}, bad = true, state = "arrested" } } end
+    local far = { x = 900, y = 0, cars = {} }
+    T.equal((V.incident_verdict("me", scene(gang(), { stage = far, runs = 1, has_bad = true, caught = true }))), "good")
+    T.equal((V.incident_verdict("me", scene(gang(), { stage = far, runs = 1, has_bad = true }))), "ok")
+    T.equal((V.incident_verdict("me", scene(gang(), { stage = far, has_bad = true }))), "bad")
+    T.equal((V.incident_verdict("me", scene(gang(), { runs = 1, has_bad = true }))), nil) -- one still stands there
+end)
+
 T.test("appels: une fete se termine quand l'hote est emmene, et reste ouverte tant qu'il est la", function()
     local V = incidents()
     local host = { def = { topics = {}, kind = {} }, state = "arrested" }

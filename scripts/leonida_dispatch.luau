@@ -1674,8 +1674,10 @@ V.misconduct = V.store.get("misconduct")
 if type(V.misconduct) ~= "number" then
     V.misconduct = 0
 end
+V.gave_up = {} :: { [string]: number } -- in the middle of a gunfight: a shot already on its way is no misconduct
+C.GAVE_UP_S = 5
 function V.shot_by_player(me: string, victim: string): boolean
-    return V.last_shot ~= nil and clock_s - (V.last_shot :: number) <= C.SHOT_WINDOW_S
+    return clock_s - (V.gave_up[victim] or -C.GAVE_UP_S) >= C.GAVE_UP_S and V.last_shot ~= nil and clock_s - (V.last_shot :: number) <= C.SHOT_WINDOW_S
         and dist_between(me, victim) <= C.SHOT_RANGE_M
 end
 function V.use_of_force(me: string, stage_in: string, r: any, survived: boolean?)
@@ -1986,9 +1988,7 @@ require("leonida_dispatch/missions/shootout")({ V = V, log = log, call = call, h
     is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist, vehicle_of = vehicle_of,
     mark_enemy=function(ped)return follow_blip(ped,C.COLOR_RED,"suspect_foot")end,remove_enemy=remove_blip,
     mark_search = function(p: any)
-        local r = V.respond -- won from far away: the officer never "arrived"
-        V.cancel_respond(nil, true)
-        if r ~= nil then V.board_arrive(r.call) end
+        V.cancel_respond(nil, true) -- won from far away: the officer never "arrived"
         V.set_route(p.x, p.y, p.z)
         return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW })
     end,
@@ -2960,8 +2960,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             duty = on_duty, mil = V.mil_on, swat = V.duty_mode == "swat", suspended = clock_s < V.suspended_until,
             station = me ~= nil and near_station(me), in_car = in_car,
             offer = V.offer ~= nil, offer_title = if V.offer ~= nil then V.offer.title else nil,
-            busy = V.busy(false, "offer") ~= nil, calls = if V.board_active() then V.board_count() else nil,
-            can_choose = V.busy(false, "respond") == nil or V.busy(false, "respond") == "offer",
+            busy = V.busy(false, "offer") ~= nil,
             pursuit = s ~= nil and not s.foot and s.stage == "pursuit", secure = V.can_secure(s),
             partner = V.partner ~= nil, prisoners = #prisoners,
             threat = V.threat ~= nil and V.threat.said,
@@ -2978,7 +2977,6 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         elseif id == "duty" then want_duty = true
         elseif id == "accept" then want_accept = true
         elseif id == "decline" then V.want_decline = true
-        elseif id == "calls" then V.want_board = true
         elseif id == "callout" then want_callout_now = true
         elseif id == "mission" then V.test = { kind = value, label = value, dispatch = true }
         elseif id == "end" then want_end = true
@@ -3096,7 +3094,7 @@ do
         end }
     require("leonida_dispatch/rue/liens")(D)
     for _, name in { "mates", "spot", "create", "carshots", "stage", "brain", "runner", "evidence", "world", "people", "life",
-        "incident", "incidents", "copscenes", "ask", "parked", "board", "medic", "trafficevents", "attackers", "happenings" } do
+        "incident", "incidents", "copscenes", "ask", "parked", "medic", "trafficevents", "attackers", "happenings" } do
         V.part("leonida_dispatch/rue/" .. name, D)
     end
 end
@@ -3217,9 +3215,6 @@ local function update_hud(me: string)
                 h.prompt = if V.bolo ~= nil then { key = "finish", label = "Abandonner la recherche" } else { key = "radio", label = "Ouvrir la radio" }
             end
             h.order = V.shift_order()
-            if V.board_active() and V.board_count() > 0 then
-                h.prompt2 = { key = "calls", label = "Voir les appels" }
-            end
         end
         if #prisoners > 0 then
             table.insert(lines, string.format("Detenus en detention : %d", #prisoners))
@@ -3414,9 +3409,7 @@ V.tick_body = function(dt: number)
         or V.ui_busy or GameUI.is_menu_open()
     local radio_key = V.bind_hit("radio")
     local radio_pad = V.radio_pad_hit()
-    if on_duty and V.offer == nil and not menu_busy and V.board_active() then
-        if key_accept() or pad_chord("DPAD_RIGHT") then V.want_board = true end -- the list of open calls
-    elseif on_duty and V.offer ~= nil and (not menu_busy or V.radio_shortcuts()) then
+    if on_duty and V.offer ~= nil and (not menu_busy or V.radio_shortcuts()) then
         if V.bind_hit("decline") or pad_chord("DPAD_LEFT") then
             V.want_decline = true
         elseif key_accept() or pad_chord("DPAD_RIGHT") or V.pad_plain("DPAD_RIGHT") then
@@ -3751,10 +3744,6 @@ V.tick_body = function(dt: number)
             want_accept = false
             V.accept_offer(me)
         end
-        if V.want_board then
-            V.want_board = false
-            V.open_board(me)
-        end
         if want_stop then
             want_stop = false
             local s = stop
@@ -3875,7 +3864,7 @@ V.tick_body = function(dt: number)
             hint("PATROUILLE", "Vous n'etes pas en service. Prenez d'abord votre service (" .. ctl("duty") .. ").", 4)
         end
         want_accept, want_stop, want_end, want_transport, want_callout_now = false, false, false, false, false
-        V.want_decline, V.radio_force_dispatch, V.want_talk_y, V.want_board = false, false, false, false
+        V.want_decline, V.radio_force_dispatch, V.want_talk_y = false, false, false
     end
 
     V.update_shootout(me, step)

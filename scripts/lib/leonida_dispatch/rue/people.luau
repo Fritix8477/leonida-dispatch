@@ -348,8 +348,8 @@ return function(M: any)
             says(p, pick(list))
         end },
         { name = "news", order = 15, again = true, label = "What's going on around here?", run = function(ctx: any)
-            local place = V.board_rumour(ctx.me)
-            says(ctx.p, if place ~= nil then "I heard sirens over at " .. place .. "." else pick(CALM_NEWS))
+            local place = if V.respond ~= nil then V.respond.place else V.offer_place -- the call that is open right now
+            says(ctx.p, if place ~= nil then "I heard sirens over at " .. place.name .. "." else pick(CALM_NEWS))
         end },
         { name = "seen", order = 20, again = true, label = "Seen anything unusual?", run = saw_something },
         { name = "silly", order = 30, again = true, label = "Say something stupid", run = silly },

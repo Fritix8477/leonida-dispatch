@@ -117,8 +117,8 @@ translate = function(text: string, depth: number): string
         -- a row with its price: "Exces de vitesse ($180)"
         local label, price = string.match(text, "^(.+)(%s%(%$%d+%))$")
         if label ~= nil then return translate(label, depth + 1) .. price end
-        -- spaces or brackets around a known text
-        local open, inner, close = string.match(text, "^([%s(]*)(.-)([%s)]*)$")
+        -- spaces, brackets or quotes around a known text (whatever somebody says is quoted)
+        local open, inner, close = string.match(text, '^([%s("]*)(.-)([%s)"]*)$')
         if inner ~= "" and inner ~= text
             and (string.find(open, "(", 1, true) ~= nil) == (string.find(close, ")", 1, true) ~= nil) then
             return open .. translate(inner, depth + 1) .. close

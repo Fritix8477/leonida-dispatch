@@ -72,13 +72,12 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | `scene` | Accidents, dépanneuse et ambulance |
 | `radar` | Radar de patrouille et événements au hasard sur la route |
 
-### `rue/` : les appels ouverts et la vie de la rue
+### `rue/` : les appels avec des gens et la vie de la rue
 
 | Fichier | Rôle |
 | --- | --- |
 | `incidents` | Les 25 interventions avec du monde sur place : le fichier à ouvrir pour en ajouter ou en régler une |
 | `incident`, `stage`, `life` | Installent une scène, choisissent son déroulement et font vivre les gens |
-| `board` | Le tableau : jusqu'à quatre appels ouverts, priorité, autres patrouilles, aggravation |
 | `dispatch` | Un appel, de la proposition à l'arrivée sur place |
 | `world` | Ce qui arrive en patrouille sans appel, et à quel rythme |
 | `happenings`, `trafficevents`, `copscenes`, `attackers` | Les événements eux-mêmes : passants, conducteurs, collègues, agresseurs |

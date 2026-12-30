@@ -42,7 +42,7 @@ Votre radio portative s'affiche en bas à droite de l'écran, en noir pour la po
 Recevez des appels radio tout au long de votre service. Les situations vont des incidents du quotidien aux opérations à haut risque.
 
 - 64 types d'intervention, avec une priorité de 1 à 3 et plusieurs déroulements possibles.
-- Jusqu'à quatre appels ouverts à la fois : choisissez, ou laissez une autre patrouille s'en charger.
+- Fourgon blindé attaqué et banque braquée, avec une fuite en voiture possible.
 - Prises d'otage et forcenés à négocier, témoins à interroger, personnes disparues à retrouver.
 - Vols à l'étalage, vols à l'arraché et accidents de la circulation.
 - Poursuites de suspects à pied ou en véhicule.

@@ -34,7 +34,6 @@ macro_rules! modules {
 modules! {
     attack,
     backup,
-    board,
     fight,
     gate,
     group,

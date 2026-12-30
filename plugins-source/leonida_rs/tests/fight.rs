@@ -6,6 +6,9 @@ use std::sync::Mutex;
 
 static DEAD: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 static IN_COMBAT: Mutex<bool> = Mutex::new(true);
+/// Only (who, with whom) is in combat, whatever IN_COMBAT says.
+static PAIR: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+static SHOOTING: Mutex<Option<u64>> = Mutex::new(None);
 
 /// Everyone stands on a line, at x = their number.
 fn reply(native: u64, c: &mut NativeCtx) {
@@ -16,7 +19,10 @@ fn reply(native: u64, c: &mut NativeCtx) {
     } else if native == hash("PED::IS_PED_DEAD_OR_DYING") {
         c.returns[0] = u64::from(DEAD.lock().unwrap().contains(&id));
     } else if native == hash("PED::IS_PED_IN_COMBAT") {
-        c.returns[0] = u64::from(*IN_COMBAT.lock().unwrap());
+        let pair = *PAIR.lock().unwrap();
+        c.returns[0] = u64::from(*IN_COMBAT.lock().unwrap() || pair == Some((id, c.args[2])));
+    } else if native == hash("PED::IS_PED_SHOOTING") {
+        c.returns[0] = u64::from(*SHOOTING.lock().unwrap() == Some(id));
     } else {
         c.returns[0] = 1;
     }
@@ -79,6 +85,23 @@ fn shoot_out() {
     let (combat, go_to) = (hash("TASK::TASK_COMBAT_PED"), hash("TASK::TASK_GO_TO_ENTITY"));
     let order: Vec<_> = take_calls().into_iter().map(|c| c.0).filter(|c| [combat, go_to].contains(c)).collect();
     assert_eq!(order, [combat, go_to, combat], "in turns");
+
+    // fights somebody else than ordered, or fires: left alone. Nothing at all: the player is the target soon
+    DEAD.lock().unwrap().clear();
+    host.send("lp.rs.fight.start", &format!("\"{}\"", hex(1)));
+    join(2, 0, "any");
+    join(3, 0, "any");
+    join(5, 1, "any");
+    orders(1.0);
+    *PAIR.lock().unwrap() = Some((5, 2));
+    assert!(!orders(10.0).iter().any(|o| o.0 == 5), "in combat with another enemy");
+    *PAIR.lock().unwrap() = None;
+    *SHOOTING.lock().unwrap() = Some(5);
+    assert!(!orders(10.0).iter().any(|o| o.0 == 5), "firing");
+    *SHOOTING.lock().unwrap() = None;
+    assert!(orders(14.0).contains(&(5, 1)), "no use: the player is next");
+    host.send("lp.rs.fight.leave", &format!("\"{}\"", hex(5)));
+    assert!(!orders(10.0).iter().any(|o| o.0 == 5), "left the fight");
 
     // two gangs and the player: they fight each other first
     DEAD.lock().unwrap().clear();

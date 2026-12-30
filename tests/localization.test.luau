@@ -35,9 +35,37 @@ T.test("localization: every language, dynamic values, glyphs and persistence", f
     T.truthy(L.select("fr"))
     T.equal(L.needs_images(), false)
     T.equal(L.text("Vehicule vole"), "Véhicule volé")
+    -- what people say comes in quotes: it stayed English until FR.3.51
+    T.equal(L.text('"Stay back! I mean it!"'), '"Reculez ! Je suis sérieux !"')
     T.equal(vise.storage.get("language"), "fr")
     T.equal(L.select("unknown"), false)
     T.equal(L.current(), "fr")
+end)
+
+T.test("localization: everything said in a call is translated", function()
+    local L = require("leonida_dispatch/langues/locale")
+    local quiet = setmetatable({}, { __index = function() return function() end end }) :: any
+    local kinds, C = {}, { CALLOUTS = {}, SWAT_CALLOUTS = {} }
+    quiet.add_incident = function(k) table.insert(kinds, k) end
+    quiet.run = function(_, f, ...) f(...); return true end
+    require("leonida_dispatch/rue/incidents")(setmetatable({ C = C, V = quiet }, { __index = function() return function() end end }) :: any)
+    T.truthy(#kinds > 20, #kinds .. " calls")
+    T.truthy(L.select("fr"))
+    local left = {}
+    local function look(text)
+        for _, s in if type(text) == "table" then text else { text } do
+            if string.find(s, "^@") == nil and L.text('"' .. s .. '"') == '"' .. s .. '"' then table.insert(left, s) end
+        end
+    end
+    for _, k in kinds do
+        look({ k.incident.goal, k.incident.win, k.incident.saved, k.incident.evidence })
+        for _, t in k.incident.turns or {} do look(t.text) end
+        for _, d in k.incident.cast do
+            look(d.ask); look(d.lines); look(d.lies); look(d.clue)
+            for _, t in d.topics or {} do look(t.label); look(t.says); look(t.no); look(t.lie) end
+        end
+    end
+    T.equal(table.concat(left, " | "), "")
 end)
 
 T.test("localization: radio selects Spanish and keeps controller navigation", function()

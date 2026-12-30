@@ -109,7 +109,6 @@
     "scripts/leonida_dispatch/weapons/warn.png",
     "scripts/lib/leonida_dispatch/rue/ask.luau",
     "scripts/lib/leonida_dispatch/rue/attackers.luau",
-    "scripts/lib/leonida_dispatch/rue/board.luau",
     "scripts/lib/leonida_dispatch/rue/brain.luau",
     "scripts/lib/leonida_dispatch/rue/carshots.luau",
     "scripts/lib/leonida_dispatch/rue/copscenes.luau",

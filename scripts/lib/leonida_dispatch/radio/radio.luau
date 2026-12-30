@@ -74,8 +74,6 @@ return function(M: any)
                 row("Accepter l'appel", "accept", s.offer_title or "Aucun appel en attente.", s.duty and s.offer),
                 row("Refuser l'appel", "decline", "Confier l'appel a une autre unite.", s.duty and s.offer),
                 row("Demander une intervention", "callout", "Demander un nouvel appel au central.", s.duty and not s.busy and not s.offer),
-                row("Appels en cours", "calls", if s.calls ~= nil then "Choisir ou changer d'intervention, meme en route." else "Aucun appel ouvert pour le moment.",
-                    s.duty and s.can_choose and (s.calls or 0) > 0, nil, if (s.calls or 0) > 0 then tostring(s.calls) else nil),
                 row("Choisir une mission", "page", "Catalogue des interventions de votre service.", s.duty and not s.busy and not s.offer, "missions"),
                 row("Terminer l'intervention", "end", "Cloturer ou abandonner l'intervention en cours.", s.duty and s.busy),
                 row("Codes radio", "page", "Statut, code 4, disponible, bien recu.", s.duty, "codes"),

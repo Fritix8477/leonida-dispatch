@@ -10,7 +10,6 @@ return function(M: any)
 
     C.XP = { ticket_proof = 50, ticket = 35, ticket_contested = -10, dui_scene = 80, dui_scene_untested = 20,
         incident_1 = 50, incident_2 = 80, incident_3 = 140, event_redlight = 30, event_speed = 35, event_reckless = 40 }
-    C.CONTROLS.calls = { C.CONTROLS.accept[1], "LB + D-pad Right" }
     -- what the units of a scene drive: every patrol car with a police livery (rue/zones.luau)
     C.UNIT_CARS = table.clone(C.PATROL_CARS)
     for _, id in { "0xBF0A70C52349C98F", "0x090032E09079F6FE", "0x0969E976D376E60B" } do -- vise-validate: model-hash
@@ -65,7 +64,6 @@ return function(M: any)
     V.incident_let_go = V.incident_let_go or function() end
     V.mates_clear = V.mates_clear or function() end
     V.brain_ready = V.brain_ready or function() return false end
-    V.board_count = V.board_count or function() return 0 end
     V.mates = V.mates or {}
     V.run_moves = V.run_moves or function() return false end
 
