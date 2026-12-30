@@ -15,7 +15,7 @@ local SLOW_GAP_S = 5.0 -- ...on le laisse finir
 local PATIENT: { [string]: number } = {
     our_blips = 45, road_pts = 60, work = 12, session_ms = 8, dispatch_rotation = 20, shift = 20, shift_orders = 12,
     xp = 4, duty_pay = 4, reputation = 4, misconduct = 4, arrests = 4, citations = 4, pursuits_won = 4,
-    police_models = 45, traffic_ped_flags = 45,
+    career = 4, police_models = 45, traffic_ped_flags = 45,
 }
 local RETRY_S = 30     -- ecriture refusee (disque plein, fichier pris, sauvegarde de 64 Ko pleine) : nouvel essai apres ce temps
 local BUSY_S = 60      -- en plein combat ou en poursuite (store.busy), tout attend jusque-la

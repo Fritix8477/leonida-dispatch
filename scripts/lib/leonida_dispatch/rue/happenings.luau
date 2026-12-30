@@ -113,7 +113,7 @@ return function(M: any)
     end
 
     local VISITS: { any } = {
-        { name = "report", title = "Somebody reports something", weight = 1.4, patrol = true,
+        { name = "report", title = "Somebody reports something", weight = 1.4,
             hello = { "Officer! Officer! You have to come, quick!", "Hey! Police! There's a guy over there..." },
             ask = "Slow down. What happened?", lines = { "He's right around the corner, acting crazy!", "Somebody has to do something!" },
             topics = {
@@ -219,7 +219,7 @@ return function(M: any)
         V.happening({ name = "visit_" .. v.name, title = v.title, weight = v.weight, night = v.night, during = v.during,
             from = "foot", life = v.life or 60, far = 60,
             start = function(e: any, me: string): boolean
-                if vehicle_of(me) ~= nil or v.patrol and V.duty_mode == "swat" then -- it leads to a small call
+                if vehicle_of(me) ~= nil then
                     return false
                 end
                 local h = V.passers(me, 5, 35)[1]

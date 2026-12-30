@@ -41,11 +41,16 @@ Votre radio portative s'affiche en bas à droite de l'écran, en noir pour la po
 
 Recevez des appels radio tout au long de votre service. Les situations vont des incidents du quotidien aux opérations à haut risque.
 
+- 64 types d'intervention, avec une priorité de 1 à 3 et plusieurs déroulements possibles.
+- Jusqu'à quatre appels ouverts à la fois : choisissez, ou laissez une autre patrouille s'en charger.
+- Prises d'otage et forcenés à négocier, témoins à interroger, personnes disparues à retrouver.
 - Vols à l'étalage, vols à l'arraché et accidents de la circulation.
 - Poursuites de suspects à pied ou en véhicule.
 - Individus armés, fusillades entre gangs et embuscades.
 - Alertes armées dans des commerces, stations-service et banques.
 - Fusillades avec plusieurs suspects, vagues de renforts ennemis et sécurisation de la zone.
+
+En patrouille, des rencontres et des incidents surviennent aussi au hasard dans la rue, sans repère sur la carte. Ils se coupent dans **Radio → Paramètres → Événements de patrouille**.
 
 Vous pouvez également choisir directement une intervention dans **Radio → Central et missions → Choisir une mission**.
 
@@ -54,6 +59,8 @@ Vous pouvez également choisir directement une intervention dans **Radio → Cen
 - Faites ranger les véhicules sur le côté de la route.
 - Demandez les papiers du conducteur, vérifiez son permis et sa plaque d'immatriculation.
 - Effectuez un alcootest et décidez de la suite du contrôle.
+- Contrôlez aussi les passagers, repérez les mensonges et déplacez le contrôle avec « Suivez mon véhicule ».
+- Contrôlez les voitures garées : amende et mise en fourrière.
 - Verbalisez, menottez ou arrêtez les suspects selon les circonstances.
 - Conduisez les détenus au commissariat ou demandez leur transport.
 
@@ -78,6 +85,7 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 ### Garage, armurerie et vestiaire
 
 - Catalogue de 18 modèles de police, dont une moto, répartis en catégories, avec sélection des livrées.
+- Personnalisation pièce par pièce : rampe, pare-buffle, feux, sirène, ordinateur, livrée et peinture.
 - Aperçu du véhicule sur validation, avant de l'acheter, de l'équiper ou de le récupérer.
 - Armurerie interactive pour acheter des armes, modifier les accessoires et choisir son équipement de service.
 - Vestiaire pour choisir son uniforme, sa protection, ses soins et ses munitions.
@@ -95,11 +103,12 @@ Les menus, notifications, objectifs, interactions et appels du central sont disp
 
 ### Fluidité et petits PC
 
-Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si votre PC est modeste, activez le **Mode petit PC** dans **Radio → Paramètres** ou dans le launcher : quatre suspects au maximum par fusillade, trois renforts et aucun incident de circulation aléatoire. Il est désactivé par défaut.
+Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si votre PC est modeste, activez le **Mode petit PC** dans **Radio → Paramètres** ou dans le launcher : quatre suspects au maximum par fusillade, trois renforts, aucun passager et aucun événement de patrouille. Il est désactivé par défaut.
 
 ### Launcher Windows
 
 - Installe, met à jour ou retire le mod en conservant votre carrière.
+- Met à jour le mod seul, ou l'installe depuis une archive ZIP.
 - Trouve le dossier de votre build (LARP, Vodka…) et explique quoi choisir si le dossier ne convient pas.
 - Garde **Lancer le jeu**, l'état du mod et les langues sous la main sur toutes les pages.
 - Règle les options, les raccourcis clavier, la langue des textes et celle des voix.

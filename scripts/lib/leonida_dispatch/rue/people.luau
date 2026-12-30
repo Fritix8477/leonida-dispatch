@@ -251,7 +251,8 @@ return function(M: any)
             end
             p.named, r.checked = true, true
             hint("ID CHECK", V.id_text(r), 12)
-            V.show_license(r, true)
+            V.show_license(r)
+            V.card.till = M.clock() + 12 -- nobody is stopped: as long as the text, and the talk
             V.radio_id(r)
             if r.warrant and not p.ran_id and rand() < 0.5 then
                 V.turn_on(p.h, ctx.me, if rand() < 0.75 then "run" else "fists")
@@ -440,7 +441,7 @@ return function(M: any)
     local function show_prompts(me: string, list: { any })
         local keep: { [string]: boolean } = {}
         for i = 1, if V.talk_open then 0 else math.min(#list, C.PERSON_PROMPT_MAX) do
-            keep[list[i][1]] = true
+            keep[list[i][1]] = not V.car_first(me, list[i][2]) or nil -- F and the trunk stay with your car
         end
         for h, pr in prompts do
             local ok, there = pcall(function()

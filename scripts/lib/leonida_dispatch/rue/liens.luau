@@ -45,7 +45,8 @@ return function(M: any)
     function V.person_first(me: string, s: Stop): boolean
         local h = V.person_near
         return s ~= nil and s.stage == "stopped" and h ~= nil and valid(h) and vehicle_of(me) == nil
-            and (not valid(s.driver) or dist_between(me, h) < dist_between(me, s.driver))
+            and (not valid(s.driver) or dist_between(me, h) < math.min(dist_between(me, s.driver),
+                if valid(s.vehicle) then dist_between(me, s.vehicle) else math.huge)) -- a truck: its driver sits far up
     end
     -- who Y alone talks to: in a call anybody there, on the street only when no car is what Y is meant for
     C.TALK_Y_M = 2.2
@@ -57,7 +58,7 @@ return function(M: any)
             return h
         end
         local d = dist_between(me, h)
-        return if d <= C.TALK_Y_M and not V.car_first(me, d) then h else nil
+        return if d <= C.TALK_Y_M and V.car_reach(me) == nil then h else nil -- next to your own car Y is its door
     end
     -- parts that can be missing (V.part): nothing of theirs is there then
     V.incident_actor = V.incident_actor or function() return nil end

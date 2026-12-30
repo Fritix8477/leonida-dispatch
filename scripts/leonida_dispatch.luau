@@ -3218,7 +3218,6 @@ local function update_hud(me: string)
             end
             h.order = V.shift_order()
             if V.board_active() and V.board_count() > 0 then
-                h.order = string.format("Appels en cours : %d", V.board_count())
                 h.prompt2 = { key = "calls", label = "Voir les appels" }
             end
         end
@@ -3555,7 +3554,8 @@ V.tick_body = function(dt: number)
         log("document card failed: " .. V.card_error)
         V.card_error = nil
     end
-    if V.card ~= nil and (stop == nil or stop.record ~= V.card.rec) then
+    if V.card ~= nil and (stop == nil or stop.record ~= V.card.rec)
+        and not (V.card.till ~= nil and (V.talk_open or clock_s < V.card.till)) then
         local scene_card = false
         if V.scene ~= nil then
             for _, actor in V.scene.actors do

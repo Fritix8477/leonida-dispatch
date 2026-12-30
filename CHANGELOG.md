@@ -7,6 +7,58 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.51
+
+### Interventions
+
+- 25 nouveaux appels : prise d'otage, forcené, braquage de banque, fourgon blindé, descente chez un gang, dispute, personne disparue, bagarre, évadé, client de taxi qui ne paie pas… Chacun a plusieurs déroulements possibles.
+- Jusqu'à quatre appels restent ouverts dans la radio, avec leur priorité (Code 1 à 3). Vous pouvez changer d'appel en route.
+- Un appel ignoré peut s'aggraver, ou être pris par une autre patrouille.
+- Négociez avec les forcenés et les preneurs d'otage, interrogez les témoins. La prise d'otage et la descente se débloquent à 50 de réputation.
+- Patrouille SWAT : les plus dangereux de ces appels arrivent aussi en service SWAT.
+
+### Suspects
+
+- Chaque suspect a son caractère : il peut mentir sur son nom, faire semblant d'obéir, puis changer d'avis. Des signes vous préviennent avant qu'il ne réagisse.
+- Jusqu'à trois passagers, que vous pouvez contrôler, fouiller et arrêter.
+- Fuite à pied : il se fatigue, zigzague, se cache, jette ses preuves ou vole une voiture. Une preuve retrouvée compte au tribunal.
+- Il peut tirer depuis sa voiture en fuite (expérimental).
+- Un suspect qui vous échappe peut revenir plus tard, recherché.
+- Un suspect à terre peut être sauvé par une ambulance.
+
+### Contrôles
+
+- « Suivez mon véhicule » : emmenez le conducteur dans un endroit plus sûr.
+- Nouvelles questions selon la situation, mensonges à confronter, choix de calmer ou d'avertir.
+- Voitures garées : contrôle, amende et fourrière. Amende pour véhicule dangereux.
+- Demandez ses papiers à un passant. Ramassez les armes tombées au sol.
+
+### Patrouille
+
+- Rencontres et incidents au hasard dans la rue, sans repère ni notification. Réglage : Radio > Paramètres > Événements de patrouille.
+
+### Renforts
+
+- Les renforts portent les couleurs de la police locale.
+- Jusqu'à six unités en poursuite. Une unité perdue est remplacée et une seule percute le suspect.
+- Un collègue peut être blessé et avoir besoin d'une ambulance.
+
+### Garage
+
+- Nouvelle personnalisation : une seule voiture par modèle, avec toutes ses pièces (rampe, pare-buffle, feux, sirène, ordinateur, coffre, livrée, peinture). Votre dernière configuration est gardée.
+
+### Launcher
+
+- Le mod se met à jour sans changer de launcher.
+- « Depuis un ZIP » installe le mod à partir d'une archive.
+- Le chargement des scripts de VISE est activé s'il était coupé.
+- Réinitialiser les réglages ne touche plus à vos raccourcis.
+
+### Corrections
+
+- Un détenu monte de nouveau dans votre voiture quand une place se libère.
+- Pointer votre arme n'annule plus la réaction d'un suspect sur le point d'agir.
+
 ## FR 1.1.12-fr.3.50
 
 ### Corrections

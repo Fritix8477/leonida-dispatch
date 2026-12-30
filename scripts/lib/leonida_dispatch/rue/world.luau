@@ -195,8 +195,8 @@ return function(M: any)
     end
 
     -- where the officer is right now: nil = nothing should happen
-    local function moment(): (boolean, string?)
-        local job = V.busy(false)
+    local function moment(going: boolean?): (boolean, string?)
+        local job = V.busy(false, if going then "offer" else nil) -- an offered call does not end what is under way
         if job == nil then
             return true, nil
         end
@@ -205,7 +205,7 @@ return function(M: any)
     end
 
     local function fits(def: any, me: string, during: string?): boolean
-        if def.during ~= during then
+        if def.during ~= during or V.duty_mode == "swat" and not def.traffic then -- SWAT: only what happens in traffic
             return false
         end
         return def.from == nil or (def.from == "car") == (vehicle_of(me) ~= nil)
@@ -279,7 +279,7 @@ return function(M: any)
                         far = false
                     end
                 end
-                local free, during = moment()
+                local free, during = moment(true)
                 if far then
                     V.end_happening("far away")
                 elseif (not free or during ~= e.def.during) and V.busy() ~= "search" then -- searching: the car of the event may be next
@@ -290,7 +290,7 @@ return function(M: any)
         end
 
         local free, during = moment()
-        if not V.world_on or V.light_mode or not free then
+        if not V.world_on or V.light_mode or not free or V.offer_covered() then -- not behind the garage or a menu
             return
         end
         V.world_t -= dt

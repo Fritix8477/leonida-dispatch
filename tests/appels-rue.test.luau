@@ -86,6 +86,18 @@ T.test("appels: chacun a sa priorite, et le SWAT recoit otages, forcenes et braq
     for _, id in { "party", "missing", "cabfare", "vandalism", "purse" } do T.truthy(not swat[id], id) end
 end)
 
+T.test("manette: a cote de sa voiture, Y ouvre la portiere ; sinon il parle au passant", function()
+    local reach = 3 :: number?
+    local V: any = { part = false, incident_actor = function() return nil end }
+    for _, name in { "job", "system", "topic", "talker", "happening" } do V[name] = function() end end
+    require("leonida_dispatch/rue/liens")(fake({ C = { CONTROLS = { accept = { "Y" } }, PATROL_CARS = {} }, V = V, valid = function(h) return h ~= nil end,
+        dist_between = function() return 1.5 end, vehicle_of = function() return nil end }))
+    V.person_near, V.car_reach = "passant", function() return reach end
+    T.equal(V.talk_person("me", nil), nil)
+    reach = nil
+    T.equal(V.talk_person("me", nil), "passant")
+end)
+
 T.test("armes: plusieurs a la fois passent par le canal du plugin, sinon par le fichier", function()
     local V: any = {}
     local given = {}

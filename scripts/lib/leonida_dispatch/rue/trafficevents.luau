@@ -46,7 +46,7 @@ return function(M: any)
 
     -- the officer sees an offence and pulls the car over
     local function offence(name: string, title: string, v: number)
-        V.happening({ name = name, title = title, weight = 1, life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
+        V.happening({ name = name, title = title, weight = 1, traffic = true, life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
             start = function(e: any, me: string): boolean
                 local list: { any } = {}
                 for _, c in V.traffic_near(me, 20, 75) do
@@ -117,7 +117,7 @@ return function(M: any)
     local CARJACK = V.add_kind({ id = "carjack", title = "Carjacking", flee = 1, warrant = 0.4, stolen = 1 })
 
     -- somebody with a reason sees the patrol car and is gone
-    V.happening({ name = "panic", title = "Driver sees you and floors it", weight = 1.2, from = "car", life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
+    V.happening({ name = "panic", title = "Driver sees you and floors it", weight = 1.2, from = "car", traffic = true, life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
         start = function(e: any, me: string): boolean
             local list = V.traffic_near(me, 8, 55)
             if #list == 0 then
@@ -140,7 +140,7 @@ return function(M: any)
         end })
 
     -- a thief on foot gets into somebody's waiting car
-    V.happening({ name = "carjack", title = "Carjacking in front of you", weight = 1, night = 1.5, life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
+    V.happening({ name = "carjack", title = "Carjacking in front of you", weight = 1, night = 1.5, traffic = true, life = C.TRAFFIC_LIFE_S, far = C.TRAFFIC_GONE_M,
         start = function(e: any, me: string): boolean
             for _, c in V.traffic_near(me, 8, 60) do
                 if speed(c.h) < 1 then
