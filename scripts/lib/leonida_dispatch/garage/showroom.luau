@@ -12,6 +12,7 @@
 -- V.delete_entity (main script), VISE::_CREATE_VEHICLE (heading in RADIANS).
 -- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
+local perso = require("leonida_dispatch/garage/perso")
 local store = require("leonida_dispatch/technique/store")
 
 return function(M: any)
@@ -72,7 +73,7 @@ return function(M: any)
             presets = { 0x86A3B6ED }, liveries = { 0xA4D12725 } },
         ["0x3E44C05A19E2EBBD"] = { name = "Hauners APC Police", category = "SWAT", price = 0, xp = 0, swat_only = true, presets = { 0xC1445B20 } }, -- vise-validate: model-hash
     }
-    for _, offer in C.SHOP_PRESETS do
+    for model, offer in C.SHOP_PRESETS do
         offer.preset = offer.presets[1] -- the backup module uses the default police recipe
         offer.variants = {}
         for i, livery in offer.liveries or {} do
@@ -82,6 +83,11 @@ return function(M: any)
             for i, preset in offer.presets do
                 table.insert(offer.variants, { key = string.format("P%08X", preset), name = "Police " .. i, preset = preset })
             end
+        end
+        -- put together part by part instead of by the game's preset, which refuses every other paint. Last: the first
+        -- variant is the one looks and cars from before belong to.
+        if perso.kits[string.sub(model, -8)] ~= nil then
+            table.insert(offer.variants, { key = "CUSTOM", name = "Sur mesure", custom = true })
         end
     end
 
@@ -701,7 +707,7 @@ return function(M: any)
                 s.completed = true
                 s.dress = V.shop_dress_service(s.car, model)
                 s.phase, s.wait = if s.dress ~= nil then "dress" else "settle", 0
-            elseif preset ~= nil then
+            elseif preset ~= nil and not s.variant.custom then
                 local verified = false
                 -- A police variant may use roof, grille or other emergency hardware, or a factory livery.
                 for _, slot in { 0x805D8F10, 0x3B15E7E2, 0x290F4879, 0x3DF45510, 0x6BB95519, 0xC8027E7E } do
@@ -778,7 +784,13 @@ return function(M: any)
         end
         V.show = nil
         if s.shop ~= nil then
-            V.shop_revert(s) -- the car stays in the world: nobody paid for these changes
+            local undo = V.shop_revert(s) -- your own car stays in the world: nobody paid for these changes
+            if undo ~= nil and s.own ~= nil and s.own.car == undo.car then
+                V.shop_undo = undo
+                while now and not V.shop_look_step(undo) do end
+            else
+                s.look_job = undo -- half undone: drop_car does not keep it as a finished preview
+            end
         end
         s.shop = nil
         if keep then
@@ -810,6 +822,9 @@ return function(M: any)
 
     -- every tick, on and off duty: the hidden player comes back
     function V.shop_settle(dt: number)
+        if V.shop_undo ~= nil and (not valid(V.shop_undo.car) or V.shop_look_step(V.shop_undo)) then
+            V.shop_undo = nil
+        end
         local pending = closing_spawn
         if pending ~= nil then
             pending.remaining -= dt
@@ -1031,9 +1046,22 @@ return function(M: any)
         store.set("garage_variants", selected_variants)
     end
 
+    -- the paint row of a car the game's preset built: the same model again, made to measure, back in the shop on that row
+    function V.shop_to_custom(s: any)
+        local undo = V.shop_revert(s)
+        if undo ~= nil and s.own ~= nil and s.own.car == undo.car then V.shop_undo = undo end
+        local model = s.models[s.idx]
+        for i, variant in variants_of(s.offers[model]) do
+            if variant.custom then s.variants[model] = i end
+        end
+        s.orbit, s.reopen = nil, "paint"
+        preview(s)
+    end
+
     local function back_to_catalogue(s: any)
         drop_car(s)
         own_home(s)
+        s.reopen = nil
         s.phase, s.t, s.note = "catalogue", 0, nil
     end
 
@@ -1105,6 +1133,10 @@ return function(M: any)
             return
         end
         if loading then
+            return
+        end
+        if s.phase == "ready" and s.reopen ~= nil then
+            s.phase = "read"
             return
         end
         if s.phase == "ready" then

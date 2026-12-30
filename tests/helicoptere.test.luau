@@ -29,7 +29,9 @@ local function fixture(world: any): any
     }
     local function call(name: string, _sig: string, ...: any): (boolean, any, any, any)
         local a = { ... }
-        if name == "ENTITY::GET_ENTITY_FORWARD_VECTOR" then
+        if name == "ENTITY::SET_ENTITY_COORDS_NO_OFFSET" then
+            world.at[a[1]] = { a[2], a[3], a[4] }
+        elseif name == "ENTITY::GET_ENTITY_FORWARD_VECTOR" then
             return true, 0, 1, 0
         elseif name == "ENTITY::GET_ENTITY_MODEL" then
             return true, world.model[a[1]]
@@ -43,7 +45,7 @@ local function fixture(world: any): any
         end
         return true, nil
     end
-    require("leonida_dispatch/renforts/air_support")({ V = V, log = vise.log, call = call, hint = function() end,
+    require("leonida_dispatch/renforts/air_support")({ V = V, log = vise.log, call = call, hint = function(_, text) world.said = text end,
         pos = function(h: string)
             local p = world.at[h]
             if p ~= nil then
@@ -54,7 +56,7 @@ local function fixture(world: any): any
         valid = function(h: any) return h ~= nil and world.at[h] ~= nil end, is_dead = function() return false end,
         vehicle_of = function(p: string) return world.inside[p] end, nearby_vehicles = function() return world.cars end,
         dist_between = function() return 50 end, stop = function() return world.stop end, on_duty = function() return true end,
-        mark = function() world.blips += 1 return 7 end, remove_blip = function() world.blips -= 1 end })
+        says = nil, mark = function() world.blips += 1 return 7 end, remove_blip = function() world.blips -= 1 end })
     return V
 end
 
@@ -86,9 +88,9 @@ T.test("helicoptere: en vol, le nettoyage retire appareil, pilote et repere", fu
     local V = fixture(w)
     V.air_support_want = true
     run(V, 3)
-    appear_ped(w)
-    run(V, 2)
     appear_heli(w)
+    run(V, 4)
+    appear_ped(w)
     run(V, 6)
     T.equal(V.air_support.phase, "flight")
     T.equal(w.blips, 1)
@@ -104,17 +106,17 @@ T.test("helicoptere: demande encore en attente au rechargement, la nouvelle vers
     local V = fixture(w)
     V.air_support_want = true
     run(V, 3)
-    appear_ped(w)
-    run(V, 1) -- helicoptere demande, pas encore apparu
-    T.truthy(w.ask_car ~= nil and w.at.heli == nil)
-    V.clear_air_support("me") -- dernier geste de l'ancienne version
-    T.equal(w.at.pilot, nil)
-    local after = fixture(w) -- la nouvelle version
     appear_heli(w)
+    run(V, 2) -- pilote demande, pas encore apparu
+    T.truthy(w.ask_ped ~= nil and w.at.pilot == nil)
+    V.clear_air_support("me") -- dernier geste de l'ancienne version
+    T.equal(w.at.heli, nil)
+    local after = fixture(w) -- la nouvelle version
+    appear_ped(w)
     run(after, 4)
-    T.equal(w.at.heli, nil, "l'helicoptere arrive en retard est retire")
+    T.equal(w.at.pilot, nil, "le pilote arrive en retard est retire")
     T.truthy(w.at.cop ~= nil, "un policier deja la, au meme modele, reste")
-    run(after, 45) -- le pilote, deja retire, n'est plus attendu au bout de 8 s
+    run(after, 45) -- l'helicoptere, deja retire, n'est plus attendu au bout de 8 s
     T.equal(vise.storage.get("air_pending"), nil)
 end)
 
@@ -126,4 +128,68 @@ T.test("helicoptere: une nouvelle partie oublie l'ancienne demande", function()
     run(V, 5)
     T.equal(#w.deleted, 0)
     T.equal(vise.storage.get("air_pending"), nil)
+end)
+
+T.test("helicoptere: le joueur roule vite, sans route derriere lui : l'equipage est trouve quand meme", function()
+    local w = new_world()
+    local V = fixture(w)
+    V.is_on_road = function() return false end
+    -- listes du jeu : 60 m autour du joueur ; la recherche autour d'un point voit le reste
+    local function near(x, y, _z, r, what)
+        local out = {}
+        for _, h in (if what == 1 then w.peds else w.cars) do
+            local p = w.at[h]
+            if p ~= nil and (p[1] - x) ^ 2 + (p[2] - y) ^ 2 < r * r then table.insert(out, h) end
+        end
+        return out
+    end
+    V.entities_near = near
+    V.nearby_peds = function() return near(w.at.me[1], w.at.me[2], 0, 60, 1) end
+    V.air_support_want = true
+    local asked_car, asked_ped = 0, 0
+    for i = 1, 60 do
+        w.at.me = { 0, i * 9, 0 } -- 45 m/s
+        w.at.suspect_car = { 0, i * 9 + 30, 0 }
+        V.update_air_support("me", 0.2)
+        if w.ask_car ~= nil and w.at.heli == nil then
+            asked_car += 1
+            if asked_car == 6 then appear_heli(w) end -- 1,2 s plus tard, la ou il etait demande
+        elseif w.ask_ped ~= nil and w.at.pilot == nil then
+            asked_ped += 1
+            if asked_ped == 6 then appear_ped(w) end
+        end
+        if w.inside.pilot == nil then w.at.heli = w.at.heli and { w.at.heli[1], w.at.heli[2], w.at.heli[3] } end
+    end
+    T.equal(V.air_support ~= nil and V.air_support.phase, "flight")
+    T.equal(w.blips, 1)
+end)
+
+T.test("helicoptere: rien n'arrive, trois essais puis le joueur est prevenu", function()
+    local w = new_world()
+    local V = fixture(w)
+    V.air_support_want = true
+    for _ = 1, 400 do V.update_air_support("me", 0.2) end
+    T.equal(V.air_support, nil)
+    T.equal(V.air_support_want, false)
+    T.equal(w.said, "Central : aucun helicoptere disponible pour le moment.")
+end)
+
+T.test("helicoptere: distance, un appareil qui n'avance pas est ramene puis pilote par le mod", function()
+    local w = new_world()
+    local V = fixture(w)
+    local steered = 0
+    V.fly_aircraft = function() steered += 1 end
+    V.new_flight = function(x, y, z, h, v) return { x = x, y = y, z = z, h = h, v = v } end
+    V.air_support_want = true
+    run(V, 3)
+    appear_heli(w)
+    run(V, 4)
+    appear_ped(w)
+    run(V, 6)
+    for i = 1, 200 do
+        w.at.suspect_car = { 0, 30 + i * 6, 0 }
+        V.update_air_support("me", 0.2)
+    end
+    T.truthy(steered > 0)
+    T.truthy(w.at.suspect_car[2] - w.at.heli[2] < 400)
 end)

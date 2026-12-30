@@ -7,6 +7,20 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.46
+
+### Garage
+
+- Les couleurs restent sur la voiture : une version « Sur mesure » accepte la peinture. Les versions de police d'origine gardent la leur, et la ligne Peinture mène à la version sur mesure.
+- Personnalisation bien plus riche : modèle de rampe, feux de côté, couleur et rythme des feux, flashs des vitres, feux de calandre, avant, arrière, bas de caisse et carrosserie, projecteur, lecteurs de plaques, antennes, pare-buffle, grille, jantes et livrées par service. Les choix dépendent du véhicule.
+- Nouveau panneau dans le style de la radio et du vestiaire, avec le prix de chaque pièce et le total.
+
+### Renforts et coéquipier
+
+- Fin de poursuite : les collègues descendent et braquent le conducteur, puis remontent en voiture une fois qu'il est menotté. S'il attaque, ils ripostent.
+- Coéquipier : il descend tout de suite s'il y a un danger, braque le conducteur en fuite et tire pendant les fusillades.
+- Hélicoptère : il apparaît en l'air derrière vous, même en pleine poursuite. S'il ne peut pas venir, le central le dit.
+
 ## FR 1.1.12-fr.3.45
 
 ### En jeu

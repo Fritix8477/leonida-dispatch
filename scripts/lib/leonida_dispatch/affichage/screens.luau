@@ -170,6 +170,7 @@ return function(M: any)
         V.put(title, x + 44, 56, 34, "condensed")
         return x + 36
     end
+    V.blade, V.backdrop = blade, backdrop -- for the garage (garage/shop.luau)
 
     local function list_paint(p: any, is_top: boolean)
         if not is_top then

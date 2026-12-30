@@ -381,6 +381,9 @@ return function(M: any)
         call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", h, vx, vy, f.vz)
     end
 
+    -- pour l'helicoptere de police (renforts/air_support.luau)
+    V.entities_near, V.fly_aircraft, V.new_flight = A.near, A.fly, A.flight
+
     -- bateau : cap et vitesse a plat, la houle reste au jeu
     function A.sail(e: any, x: number, y: number, v: number, dt: number): number
         local bx, by = pos(e.h)

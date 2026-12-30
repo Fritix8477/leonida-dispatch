@@ -748,12 +748,18 @@ return function(M: any)
                 V.request_backup(me, unit)
             end
         end
-        for _, task in { "assist", "assist2", "assist3", "swat" } do
-            local unit = if V.backups ~= nil then V.backups[task] else nil
-            if not (s.prep_done and s.pending == nil and unit ~= nil and unit.phase == "scene") then continue end
+        for _, task in { "partner", "assist", "assist2", "assist3", "swat" } do
+            local mate = task == "partner"
+            local unit = if mate then V.partner elseif V.backups ~= nil then V.backups[task] else nil
+            if not (s.prep_done and s.pending == nil and unit ~= nil) then continue end
+            if mate then
+                if not unit.joined or unit.waiting then continue end
+            elseif unit.phase ~= "scene" then
+                continue
+            end
             unit.scene_orders = unit.scene_orders or {}
             local sent = false
-            for _, member in (if V.backup_members ~= nil then V.backup_members(unit, true) else { { ped = unit.ped } }) do
+            for _, member in (if not mate and V.backup_members ~= nil then V.backup_members(unit, true) else { { ped = unit.ped } }) do
                 local ped = member.ped
                 if not valid(ped) or is_dead(ped) or M.vehicle_of(ped) ~= nil then continue end
                 local best, target = math.huge, nil

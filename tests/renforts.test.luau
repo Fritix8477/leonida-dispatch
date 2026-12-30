@@ -412,3 +412,67 @@ scenario("renforts: chaque unite se gare a sa place derriere la voiture du joueu
     w.run(1)
     T.equal(goals, { assist = { 5, -9 }, assist2 = { 5, -17 } })
 end)
+
+-- the fleeing car stops: { aims = who aims at whom, fights = who shoots at whom }
+local function chase_ends(w, task)
+    local orders = { aims = {}, fights = {} }
+    local ai = w.V.ai
+    w.V.ai = function(group, name, sig, h, car, foe, ...)
+        if group == "aim" then
+            orders.aims[h] = foe
+            T.equal({ ... }, { 2.0, w.C.AIM_STAND_M, 0, 0, 0, 0, 0, 0 }, "aucun tir demande")
+        end
+        return ai(group, name, sig, h, car)
+    end
+    w.V.native_fighting = function(ped) return orders.fights[ped] ~= nil end
+    w.V.native_give = function(ped, id, o)
+        w.weapon[ped] = id
+        if o.fight then orders.fights[ped] = o.target else o.on_done(true) end
+        return true
+    end
+    w.stop = { stage = "pursuit", vehicle = w.add("car", LOWLINE, 20, 0, 0), driver = w.add("man", "x", 20, 0, 0), record = { evaded = true }, kind = {} }
+    w.V.request_backup("me", task)
+    w.run(6)
+    return w.V.backups[task], orders
+end
+
+scenario("renforts: la poursuite s'arrete, les collegues descendent et braquent le conducteur, puis remontent", { still = true }, function(w)
+    local b, orders = chase_ends(w, "chase")
+    w.arrive("chase")
+    w.run(3)
+    T.equal(orders.aims, {}, "en poursuite, personne ne descend")
+    T.equal(w.seat[b.ped][1], b.car)
+    w.stop.stage = "halting"
+    w.run(2)
+    T.equal(w.seat[b.ped], nil, "dehors des l'arret")
+    T.equal({ w.weapon[b.ped], orders.aims[b.ped] }, { "pistol", w.stop.driver })
+    w.stop.stage, w.stop.armed = "armed_fight", { fight = true }
+    w.run(3)
+    T.equal(orders.fights[b.ped], w.stop.driver, "il attaque : on riposte")
+    w.stop.stage, w.stop.armed, orders.fights = "stopped", nil, {}
+    w.run(3)
+    w.stop.cuffed = true
+    w.run(2)
+    T.equal(w.seat[b.ped][1], b.car, "menotte : retour a la voiture")
+end)
+
+scenario("renforts: une unite SWAT descend au complet pour braquer, avec le Duke 556", { still = true }, function(w)
+    local b, orders = chase_ends(w, "swat")
+    w.arrive("swat")
+    w.stop.stage = "stopped"
+    w.run(6)
+    local n = 0
+    for _, m in w.V.backup_members(b) do
+        n += 1
+        T.equal({ w.weapon[m.ped], orders.aims[m.ped] }, { "rifle", w.stop.driver })
+    end
+    T.equal(n, 3)
+end)
+
+scenario("renforts: un simple controle ne fait braquer personne", { still = true }, function(w)
+    local _, orders = chase_ends(w, "assist")
+    w.arrive("assist")
+    w.stop.stage, w.stop.record.evaded = "stopped", false
+    w.run(5)
+    T.equal(orders.aims, {})
+end)

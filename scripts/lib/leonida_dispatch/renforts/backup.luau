@@ -28,6 +28,7 @@ return function(M: any)
     local handle_buf, follow_blip, remove_blip = M.handle_buf, M.follow_blip, M.remove_blip
     local driver_of, rand, pick = M.driver_of, M.rand, M.pick
     require("leonida_dispatch/renforts/backup_crew")(M) -- patrol fleet, crew of a NOOSE vehicle
+    require("leonida_dispatch/renforts/braquage")(M) -- officers get out and help with the suspect
 
     C.BACKUP_SPAWN_M = 70
     C.BACKUP_FAR_MIN_M, C.BACKUP_FAR_WANT_M, C.BACKUP_FAR_MAX_M = 100, 140, 190 -- the unit starts this far away and drives up
@@ -46,6 +47,7 @@ return function(M: any)
     C.BACKUP_FAR_M = 400
     C.BACKUP_GROUP_S = 120 -- without a call the officer helps you this long (in your ped group), then goes back to the car
     C.BACKUP_JOIN = true
+    C.HELP_NEAR_M = 60 -- a unit this close to the suspect gets out for him
     C.BACKUP_UNITS = { "2-Adam-12", "3-Lincoln-7", "1-Mary-4", "4-Edward-9", "2-Tom-3" }
 
     C.BACKUP_VULNERABLE_S = 8 -- an officer cannot be hurt until this long after the unit was set down
@@ -559,6 +561,7 @@ return function(M: any)
     local function stop_combat(b: any)
         for _, m in V.backup_members(b) do
             local ped = m.ped
+            V.help_stop(ped)
             for _, jobs in { V.native_jobs or {}, V.native_fights or {} } do
                 for i = #jobs, 1, -1 do
                     if jobs[i].ped == ped then table.remove(jobs, i) end
@@ -1075,6 +1078,30 @@ return function(M: any)
         return false
     end
 
+    -- a driver who fled is held at gunpoint by everyone of the unit; true while that lasts
+    local function hold_driver(b: any): boolean
+        local driver = V.help_target()
+        if driver ~= nil and V.shootout == nil and dist_between(driver, b.car) <= C.HELP_NEAR_M then
+            b.helps = true
+            if b.join == nil then b.join = "no" end
+            for _, m in V.backup_members(b, true) do
+                V.help_step(m.ped, b.help_dt, if b.task == "swat" then "rifle" else "pistol")
+            end
+            return true
+        end
+        if b.helps then
+            b.helps = false
+            for _, m in V.backup_members(b, true) do V.help_stop(m.ped) end
+            if b.join ~= "in" then -- back to the car, like at the end of a group
+                b.join, b.leave_t = "leave", 0
+                if dist_between(b.ped, b.car) <= 60 then
+                    call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", b.ped, b.car, 10000, -1, 2.0, 1)
+                end
+            end
+        end
+        return false
+    end
+
     -- on scene the officer may help in your group; true while that keeps the unit busy
     local function officer_time(me: string, dt: number, b: any): boolean
         -- the officer gets out and helps for a while (in the player's ped group), then goes back to the car
@@ -1132,7 +1159,8 @@ return function(M: any)
                     call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", b.ped, b.car, -1)
                     inside = true
                 end
-                if inside and b.incident ~= nil then -- the group ended, the call did not: the unit waits in its car
+                -- the group ended, the call did not: the unit waits in its car, or drives on when the suspect does
+                if inside and (b.incident ~= nil or (M.stop() ~= nil and M.stop().stage == "pursuit")) then
                     V.keep_driver(b.ped, true)
                     b.join = "no"
                 elseif inside then
@@ -1220,7 +1248,8 @@ return function(M: any)
                     return
                 end
             elseif b.phase == "scene" then
-                busy = officer_time(me, dt, b)
+                b.help_dt = dt
+                busy = hold_driver(b) or officer_time(me, dt, b)
                 if V.backups[b.task] ~= b then
                     return
                 end

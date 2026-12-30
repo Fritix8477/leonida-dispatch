@@ -396,7 +396,8 @@ return function(M: any)
             p.out_t, p.out_n, p.left_t = 0, 0, 0
         elseif mine == nil then
             p.out_t, p.left_t = if M.speed(his) < 1 then (p.out_t or 0) + dt else 0, 0
-            if p.out_t > C.PARTNER_OUT_S then
+            local danger = V.shootout ~= nil or V.help_target ~= nil and V.help_target() ~= nil
+            if p.out_t > (if danger and (p.out_n or 0) == 0 then 0.2 else C.PARTNER_OUT_S) then
                 p.out_t, p.out_n = 0, (p.out_n or 0) + 1
                 if p.out_n > 2 or not V.ai("leave", "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", p.ped, 0, 0) then
                     call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", p.ped)
@@ -478,5 +479,11 @@ return function(M: any)
         p.stage = if vehicle_of(p.ped) ~= nil then "in_car" else "follow"
         V.partner_works(p, dt)
         V.partner_keeps_up(me, p, dt)
+        -- on foot with you he aims at a driver who fled, and fires back (a shootout gives its own orders: shootout.luau)
+        if p.joined and not p.waiting and vehicle_of(me) == nil and vehicle_of(p.ped) == nil and V.shootout == nil then
+            V.help_step(p.ped, dt, "pistol")
+        else
+            V.help_stop(p.ped)
+        end
     end
 end

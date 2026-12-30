@@ -52,3 +52,167 @@ T.test("garage: the service parts of the Montagne keep the livery and the paint 
     end
     T.truthy(bar)
 end)
+
+-- A car as the game keeps it: changes wait in a queue, an add into a full or locked slot is lost without a word, and the
+-- police preset keeps the paint slot locked.
+local PAINT = 0xFDB508CB
+local function shop_world(preset: boolean, model: string?)
+    local perso = require("leonida_dispatch/garage/perso")
+    local key = model or "D879B1C4"
+    local w: any = { parts = {}, queue = {}, slot_of = {}, hexed = function(n) return string.format("%08X", n) end, said = {}, charged = 0 }
+    local C, V
+    C, V = { SHOW_INPUT_DELAY_S = 0 }, { pay = 5000, hex = function(s) return s end, unhex = function(s) return s end, show_aim = function() end,
+        shop_offer = function() return { name = "Voiture" } end, take_show_car = function() w.taken = true end,
+        close_showroom = function() end, charge = function(n) w.charged += n return true end }
+    w.C, w.V, w.key = C, V, key
+    local function call(name, _, _, a)
+        if name == "VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE" then return true, w.parts[a] or 0 end
+        if name == "VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE" then table.insert(w.queue, { true, a }) end
+        if name == "VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE" then table.insert(w.queue, { false, a }) end
+        return true, true
+    end
+    require("leonida_dispatch/garage/shop")({ C = C, V = V, log = function() end, hint = function() end, driver_of = function() return nil end,
+        valid = function() return true end, call = call })
+    for _, row in C.SHOP_ROWS do
+        for k, options in perso.options do
+            local listed = if row.id == "lights" then C.SHOP_LIGHT_SETS else options[row.id]
+            for group in string.gmatch(listed or "", "%S+") do
+                local last = nil
+                for text in string.gmatch(group, "%x+") do last = tonumber(text, 16) end
+                w.slot_of[last] = row.slots[1]
+            end
+        end
+    end
+    for _, p in V.shop_paints do w.slot_of[tonumber(p.item, 16)] = PAINT end
+    for _, list in C.SHOP_LIVERIES do for text in string.gmatch(list, "%x+") do w.slot_of[tonumber(text, 16)] = 0x805D8F10 end end
+    for _, text in perso.kits[key] do
+        local slot, item = tonumber(string.sub(text, 1, 8), 16), tonumber(string.sub(text, 10), 16)
+        w.slot_of[item] = slot
+        w.parts[slot] = item
+    end
+    function w.flush()
+        for _, op in w.queue do
+            local slot = w.slot_of[op[2]] or op[2] -- an opener has a slot of its own
+            if op[1] then
+                if w.parts[slot] == nil and not (preset and slot == PAINT) then w.parts[slot] = op[2] end
+            elseif w.parts[slot] == op[2] then
+                w.parts[slot] = nil
+            end
+        end
+        w.queue = {}
+    end
+    w.s = { look_key = key, models = { key }, idx = 1, variant = if preset then { key = "P1", preset = 1 } else { key = "CUSTOM", custom = true } }
+    T.equal(V.shop_start(w.s, "car", "0x00000000" .. key), true)
+    function w.row(id)
+        for i, row in w.s.shop.rows do if row.id == id then w.s.shop.at = i return row end end
+        return nil
+    end
+    function w.run(seconds)
+        for _ = 1, math.ceil(seconds / 0.05) do
+            if w.s.shop == nil then return end
+            V.shop_step("me", 0.05, w.s)
+            w.flush()
+        end
+    end
+    function w.press(button)
+        local seen = false
+        for n = 1, 60 do -- a press right at the start of a run may go unseen
+            if n % 20 == 1 then T.pad_press(button) end
+            seen = vise.input.pad_just_pressed(button)
+            if seen then break end
+            T.wait(n % 20 == 0 and 120 or 1)
+        end
+        T.truthy(seen, "press not seen: " .. button)
+        V.shop_step("me", 0.05, w.s)
+        w.flush()
+        T.wait(120)
+    end
+    return w
+end
+
+T.test("garage: a colour stays on the made-to-measure car, is paid once and comes back with the look", function()
+    local w = shop_world(false)
+    T.truthy(w.row("paint"))
+    w.press("DPAD_RIGHT")
+    w.press("DPAD_RIGHT") -- quick presses: only the last colour goes on the car
+    w.run(2)
+    local shop = w.s.shop
+    T.equal(string.format("%d %s", shop.paint, shop.paints[shop.paint].name), "3 WHITE")
+    local colour = shop.paints[shop.paint].item
+    T.truthy(colour ~= 0x07446F7B)
+    T.equal(w.parts[PAINT], colour)
+    w.press("DPAD_LEFT")
+    w.press("DPAD_RIGHT")
+    w.press("X") -- at once: it pays by itself when the car has the colour
+    w.run(2)
+    T.equal(w.taken, true)
+    T.equal(w.charged, w.C.SHOP_PAINT_PRICE)
+    T.equal(w.V.shop_looks.D879B1C4.paint, w.hexed(colour))
+    w.parts[PAINT] = 0x07446F7B
+    local job = w.V.shop_look_job("car", "0x00000000D879B1C4", "D879B1C4")
+    while not w.V.shop_look_step(job) do w.flush() end
+    T.equal(w.parts[PAINT], colour)
+end)
+
+T.test("garage: the paint row of a preset car leads to the made-to-measure version", function()
+    local w = shop_world(true)
+    local asked = 0
+    w.V.shop_to_custom = function() asked += 1 end
+    T.truthy(w.row("paint"))
+    w.press("A")
+    T.equal(asked, 1)
+    T.equal(#w.queue, 0)
+end)
+
+T.test("garage: bar style, lamps and liveries change, B puts everything back, a paid choice comes back", function()
+    local w = shop_world(false)
+    local before = table.clone(w.parts)
+    w.row("bar") w.press("DPAD_RIGHT")
+    w.row("lights") w.press("DPAD_RIGHT")
+    w.row("grille") w.press("DPAD_RIGHT")
+    w.row("livery") w.press("DPAD_RIGHT")
+    w.run(2)
+    T.equal(w.parts[0x3B15E7E2], 0x60199928)
+    T.equal(w.parts[0x2964C66A], 0x5603AC09)
+    T.equal(w.parts[0xC8027E7E], 0xA8B17BE4)
+    T.equal(w.parts[0x16C01131], 0x16C01131)
+    T.truthy(w.parts[0x805D8F10] ~= before[0x805D8F10])
+    w.press("B")
+    T.equal(w.s.phase, "look")
+    while not w.V.shop_look_step(w.s.look_job) do w.flush() end
+    for slot, item in before do T.equal(w.parts[slot], item) end
+    T.equal(w.parts[0xC8027E7E], nil)
+
+    w.V.shop_start(w.s, "car", "0x00000000D879B1C4")
+    w.row("bar") w.press("DPAD_LEFT") w.press("DPAD_LEFT") -- style 2 -> style 1 -> none: the side lights go with it
+    w.run(2)
+    T.equal(w.parts[0x3B15E7E2], nil)
+    T.equal(w.parts[0x3DAFD9EE], nil)
+    w.press("DPAD_RIGHT")
+    w.run(2)
+    w.press("X")
+    w.run(1)
+    T.equal(w.V.shop_looks.D879B1C4.picks.bar, "5D95D924")
+    -- the next car of this model: fresh from the kit
+    w.V.reset_shop_state("car")
+    w.parts = table.clone(before)
+    local job = w.V.shop_look_job("car", "0x00000000D879B1C4", "D879B1C4")
+    while not w.V.shop_look_step(job) do w.flush() end
+    T.equal(w.parts[0x3B15E7E2], 0x5D95D924)
+    T.equal(w.parts[0x3DAFD9EE], nil)
+end)
+
+T.test("garage: full police look puts every lamp on, one row after the other", function()
+    local w = shop_world(false, "9626C217")
+    w.row("bar") w.press("DPAD_LEFT") -- style 1 -> none
+    w.run(2)
+    w.row("full") w.press("A")
+    local most = 0
+    for _ = 1, 100 do
+        w.V.shop_step("me", 0.05, w.s)
+        most = math.max(most, #w.queue)
+        w.flush()
+    end
+    T.truthy(most <= 6)
+    for _, slot in { 0x3B15E7E2, 0x3DAFD9EE, 0xC8027E7E, 0x1B69FD33, 0x42A54BA9, 0xAACA74E4, 0x89FF4ACF, 0x7057084C } do T.truthy(w.parts[slot] ~= nil) end
+end)

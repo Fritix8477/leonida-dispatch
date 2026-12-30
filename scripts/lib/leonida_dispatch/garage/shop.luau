@@ -7,6 +7,7 @@
 -- Part of leonida_dispatch.luau; the main script calls the returned function once.
 
 local store = require("leonida_dispatch/technique/store")
+local perso = require("leonida_dispatch/garage/perso")
 
 return function(M: any)
     local C: any, V: any = M.C, M.V
@@ -16,15 +17,35 @@ return function(M: any)
     C.SHOP_PART_PRICE = 50
     C.SHOP_PAINT_PRICE = 400
     -- view: camera place relative to the car (forward, right, up, metres)
+    -- extra: not part of the full police look; keep: always one of the choices, never taken off
     C.SHOP_ROWS = {
         { id = "full", name = "FULL POLICE LOOK", slots = {}, view = { 5.5, 5.0, 2.2 }, info = "Met toutes les pieces de police, dans la peinture d'origine." },
         { id = "bar", name = "ROOF LIGHT BAR", slots = { 0x3B15E7E2 }, view = { 5.5, 4.5, 2.8 }, info = "Les lumieres bleues sur le toit." },
+        { id = "barsides", name = "FEUX DE COTE DU TOIT", slots = { 0x3DAFD9EE }, view = { 1.5, 6.5, 2.8 }, info = "Deux feux de plus, sous la rampe du toit." },
+        { id = "lights", name = "COULEUR DES FEUX", slots = { 0x2964C66A }, view = { 5.5, 4.5, 2.8 }, keep = true, info = "Rouge et bleu ou tout bleu, et le rythme des feux. Allumez-les pour voir la difference." },
         { id = "inside", name = "INSIDE LIGHTS", slots = { 0x216993EA }, view = { -6.5, 3.5, 1.7 }, info = "Les lumieres bleues derriere les fenetres." },
-        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Gauche / droite : choisir la livree." },
+        { id = "strobes", name = "FLASHS DES VITRES", slots = { 0x89FF4ACF }, view = { 6.5, 2.0, 1.7 }, info = "Les flashs derriere le pare-brise et la vitre arriere." },
+        { id = "grille", name = "FEUX DE CALANDRE", slots = { 0xC8027E7E }, view = { 6.5, 2.5, 1.1 }, info = "Les feux dans la calandre." },
+        { id = "front", name = "FEUX AVANT", slots = { 0x1B69FD33 }, view = { 6.5, 3.0, 0.9 }, info = "Les feux dans le pare-chocs avant." },
+        { id = "rear", name = "FEUX ARRIERE", slots = { 0x42A54BA9 }, view = { -6.5, 3.0, 1.1 }, info = "Les feux dans le pare-chocs arriere." },
+        { id = "sides", name = "FEUX DE BAS DE CAISSE", slots = { 0xAACA74E4 }, view = { 1.0, 7.0, 0.9 }, info = "Les feux le long des bas de caisse." },
+        { id = "body", name = "FEUX DE CARROSSERIE", slots = { 0x290F4879 }, view = { 2.5, 7.0, 1.6 }, info = "Les feux sur les flancs de la voiture." },
+        { id = "spot", name = "PROJECTEUR", slots = { 0xA3F3538A }, view = { 4.0, 4.5, 1.7 }, info = "La lampe de recherche, pres du retroviseur." },
+        { id = "readers", name = "LECTEURS DE PLAQUES", slots = { 0x3932473B }, view = { -5.0, 4.5, 2.2 }, extra = true, info = "Les petites cameras qui lisent les plaques." },
+        { id = "aerials", name = "ANTENNES", slots = { 0xEE6777A4 }, view = { -5.5, 4.5, 2.6 }, extra = true, info = "Les antennes radio sur le coffre et le toit." },
         { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "La barre d'acier a l'avant." },
         { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "La grille derriere les sieges." },
+        { id = "rims", name = "JANTES", slots = { 0x5FBD8E4D }, view = { 2.5, 5.5, 0.9 }, extra = true, keep = true, info = "Gauche / droite : choisir les jantes." },
+        { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Gauche / droite : choisir la livree." },
         { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Choisissez parmi 16 couleurs." },
     }
+    -- The six light sets a roof bar works with, for every model with a list in perso.luau (same parts on all of them)
+    C.SHOP_LIGHT_SETS = "7E6C0562 5603AC09 17D1D9DD 82972784 62B94DC3 870403EA"
+    C.SHOP_BLUE_SET = 0x870403EA -- blue only, Leonida Highway Patrol
+    local departments: { [number]: string } = {}
+    for _, entry in perso.departments do
+        for text in string.gmatch(entry[2], "%x+") do departments[tonumber(text, 16) :: number] = entry[1] end
+    end
     -- what the Montagne patrol car carries: lets a part come back that was taken off before the shop knew it
     C.SHOP_PAINT_ORDER = {}
     for i, name in { "WHITE", "SILVER", "GREY", "BEIGE", "BROWN", "DARK RED", "RED", "ORANGE", "YELLOW", "GREEN", "DARK GREEN",
@@ -179,9 +200,11 @@ return function(M: any)
         local key = short(model)
         local known: { [number]: number } = {}
         for slot, item in C.SHOP_SEED[key] or {} do known[slot] = item end
-        for _, text in V.shop_kits[key] or {} do
-            local slot, item = parse(text)
-            if slot ~= nil and item ~= nil and slot ~= C.SHOP_PAINT_SLOT then known[slot] = item end
+        for _, kit in { perso.kits[key] or {}, V.shop_kits[key] or {} } do
+            for _, text in kit do
+                local slot, item = parse(text)
+                if slot ~= nil and item ~= nil and slot ~= C.SHOP_PAINT_SLOT then known[slot] = item end
+            end
         end
         for slot_hex, item_hex in V.shop_items[key] or {} do
             local slot, item = tonumber(slot_hex, 16), tonumber(item_hex, 16)
@@ -214,7 +237,7 @@ return function(M: any)
     -- The game fits parts through a queue, and it never lists about 20 of them as installed although they are on the car
     -- (seen in game 2026-12-12: roof bar and push bar on the car, both "missing"). So a missing entry proves nothing: what
     -- we put on a car is remembered here, car -> { row id = on }. Storage "shop_state" (handles as hex) for script reloads.
-    V.shop_state = {} :: { [string]: { [string]: boolean } }
+    V.shop_state = {} :: { [string]: { [string]: any } }
     local state_read = false
     local function read_state() -- not at load time: V.unhex comes later in the main script
         if state_read then
@@ -228,7 +251,7 @@ return function(M: any)
             end
         end
     end
-    local function set_state(car: string, id: string, on: boolean)
+    local function set_state(car: string, id: string, on: any) -- false = off, "ITEM" (or true, older) = on
         read_state()
         local st = V.shop_state[car] or {}
         V.shop_state[car] = st
@@ -249,19 +272,53 @@ return function(M: any)
         read_state()
         V.shop_state[car] = nil
     end
-    -- is this row's part on the car? Our own record first, else what the game lists
-    local function row_on(car: string, row: any, has: { [number]: number }, known: { [number]: number }): boolean
+    -- What a row can be set to on this car: a list of { item, ... } (two when the lamp needs the part that makes room for it).
+    -- The part the car is known to come with is always one of them.
+    local function choices_of(model: string, row: any, known: { [number]: number }): { { number } }
+        local out: { { number } } = {}
+        local slot = row.slots[1]
+        if slot == nil or row.id == "livery" then return out end
+        local options = perso.options[short(model)]
+        local listed = if options == nil then nil elseif row.id == "lights" and options.bar ~= nil then C.SHOP_LIGHT_SETS else options[row.id]
+        local seen = false
+        for group in string.gmatch(listed or "", "%S+") do
+            local items = {}
+            for text in string.gmatch(group, "%x+") do table.insert(items, tonumber(text, 16) :: number) end
+            seen = seen or table.find(items, known[slot] or 0) ~= nil
+            table.insert(out, items)
+        end
+        if known[slot] ~= nil and not seen then table.insert(out, 1, { known[slot] }) end
+        return out
+    end
+    local function choice_with(choices: { { number } }, item: number?): number?
+        for i, items in choices do
+            if item ~= nil and table.find(items, item) then return i end
+        end
+        return nil
+    end
+    -- which choice is on the car (0 = none)? Our own record first, else what the game lists
+    local function pick_of(car: string, row: any, choices: { { number } }, has: { [number]: number }, known: { [number]: number }): number
         read_state()
         local st = V.shop_state[car]
-        if st ~= nil and st[row.id] ~= nil then
-            return st[row.id]
+        local mine: any = if st ~= nil then st[row.id] else nil
+        if mine == false then return 0 end
+        local slot = row.slots[1]
+        return (if type(mine) == "string" then choice_with(choices, tonumber(mine, 16)) else nil) or choice_with(choices, has[slot])
+            or (if mine ~= nil then choice_with(choices, known[slot]) or 1 else 0)
+    end
+    -- the changes that take a row from one choice to another: { { true = put on, item }, ... }
+    local function pick_ops(ops: { any }, choices: { { number } }, from: number, to: number, now: number?)
+        local old, new = choices[from] or {}, choices[to] or {}
+        for _, item in old do
+            if not table.find(new, item) then table.insert(ops, { false, item }) end
         end
-        for _, slot in row.slots do
-            if has[slot] ~= nil and has[slot] == known[slot] then
-                return true
-            end
+        if now ~= nil and not table.find(new, now) and not table.find(old, now) then table.insert(ops, { false, now }) end
+        for _, item in new do
+            if now ~= item and not table.find(old, item) then table.insert(ops, { true, item }) end
         end
-        return false
+    end
+    local function pick_state(choices: { { number } }, at: number): any
+        return if at == 0 then false else hex(choices[at][1])
     end
     -- Once (2026-12-12): versions before this one saved "bar off" for cars whose bar the game just did not list, and
     -- learned a list of parts to leave out that held the roof bar and the siren.
@@ -282,11 +339,11 @@ return function(M: any)
     -- Backup, transport and showroom cars: no scan of the car (2026-12-14: reading its ~150 parts took
     -- ~770 ms per 20 parts in game), only the looks: bar, inside lights, livery, push bar, cage and the paint layers, in the
     -- order of the learned kit. Paint layers replace what is there; the others go into slots that are empty on an ordinary car.
-    function V.shop_dress_fast(car: string, model: string): any?
+    function V.shop_dress_fast(car: string, model: string, full: any?): any?
         local key = short(model)
         -- service cars are built from the shipped list: a list learned in game can come from an odd car (17 parts
         -- differed for the Lowline, its light bar stayed dark)
-        local kit = V.shop_default_kits[key] or V.shop_kits[key]
+        local kit = full or V.shop_default_kits[key] or V.shop_kits[key]
         if type(kit) ~= "table" then
             return nil
         end
@@ -392,7 +449,7 @@ return function(M: any)
 
     -- The showroom car: the same kit, but chassis, wear and dirt stay, and the parts it gets are noted as "on".
     function V.shop_dress_show(car: string, model: string): any?
-        local job = V.shop_dress_fast(car, model)
+        local job = V.shop_dress_fast(car, model, perso.kits[short(model)])
         if job == nil then
             return nil
         end
@@ -400,18 +457,18 @@ return function(M: any)
         for _, slot in C.MODCMP_KEEP or {} do
             keep[slot] = true
         end
-        local ops: { any }, on: { [number]: boolean } = {}, {}
+        local ops: { any }, on: { [number]: any } = {}, {}
         for _, op in job.ops do
             if not keep[op.slot] then
                 table.insert(ops, op)
-                on[op.slot] = true
+                on[op.slot] = hex(op.item)
             end
         end
         job.ops = ops
         for _, row in C.SHOP_ROWS do
             for _, slot in row.slots do
                 if on[slot] then
-                    set_state(car, row.id, true)
+                    set_state(car, row.id, on[slot])
                 end
             end
         end
@@ -430,33 +487,53 @@ return function(M: any)
         shop.check, shop.again = C.SHOP_CHECK_S, true
     end
 
-    local function set_part(shop: any, row: any, on: boolean)
-        if row.id == "livery" then
-            shop.liv = if not on then 0 elseif shop.liv > 0 then shop.liv else 1
+    local function set_livery(shop: any, row: any)
+        local slot = row.slots[1]
+        -- the one fitted before may not be listed by the game: take it off by name
+        if shop.fitted ~= nil and item_in(shop.car, slot) ~= shop.fitted then
+            remove(shop.car, shop.fitted)
         end
-        for _, slot in row.slots do
-            local item = shop.known[slot]
-            if row.id == "livery" and slot == liv_slot(shop.model) then
-                -- the one fitted before may not be listed by the game: take it off by name
-                if shop.fitted ~= nil and item_in(shop.car, slot) ~= shop.fitted then
-                    remove(shop.car, shop.fitted)
-                end
-                item = shop.liveries[math.max(shop.liv, 1)]
-                shop.fitted = if on then item else nil
-                set_slot(shop, slot, shop.fitted)
-            elseif item ~= nil then
-                if not on and item_in(shop.car, slot) ~= item then
-                    remove(shop.car, item) -- on the car, but not listed by the game
-                end
-                set_slot(shop, slot, if on then item else nil)
-            end
+        shop.fitted = shop.liveries[shop.liv]
+        set_slot(shop, slot, shop.fitted)
+        log(string.format("shop: livery %d of %d = %s", shop.liv, #shop.liveries, if shop.fitted ~= nil then hex(shop.fitted) else "off"))
+    end
+
+    local function put_pick(shop: any, row: any)
+        local choices, slot = shop.choices[row.id], row.slots[1]
+        local ops: { any } = {}
+        pick_ops(ops, choices, shop.put[row.id], shop.pick[row.id], item_in(shop.car, slot))
+        local good = true
+        for _, op in ops do
+            local done = if op[1] then add(shop.car, op[2]) else remove(shop.car, op[2])
+            good = good and done
         end
-        shop.on[row.id] = on
-        set_state(shop.car, row.id, on) -- written to storage only when paid: a script reload here drops the trial changes
+        local items = choices[shop.pick[row.id]]
+        shop.put[row.id] = shop.pick[row.id]
+        shop.failed[slot] = if good then nil else true
+        shop.want[slot] = if items ~= nil then items[#items] else false
+        shop.check, shop.again = C.SHOP_CHECK_S, true
+        set_state(shop.car, row.id, pick_state(choices, shop.pick[row.id])) -- written to storage only when paid: a script reload here drops the trial changes
+    end
+
+    -- The panel changes at once, the car a moment later: the game takes one change per slot at a time, a second one while the
+    -- first still waits is lost and leaves the slot locked.
+    C.SHOP_PUT_S = 0.25
+    local function later(shop: any, row: any, wait: number?)
+        shop.due[row.id] = wait or C.SHOP_PUT_S
+    end
+    local function set_pick(shop: any, row: any, at: number, wait: number?)
+        shop.pick[row.id] = at
+        later(shop, row, wait)
+        if row.id == "bar" and at == 0 and (shop.pick.barsides or 0) > 0 then -- they hang under the bar
+            shop.pick.barsides, shop.due.barsides = 0, C.SHOP_PUT_S
+        end
     end
 
     -- paint: index into shop.paints; item nil = black (nothing in the slot)
     local function set_paint(shop: any, at: number)
+        if item_in(shop.car, 0xC22B0BD3) == nil then
+            add(shop.car, 0xFB76CEB1) -- no finish, no colour: it opens the paint slot (the second try of check_slots puts the colour in)
+        end
         set_slot(shop, C.SHOP_PAINT_SLOT, shop.paints[at].item)
         shop.paint = at
         -- test 2026-12-20: a chosen colour does not show on the preset cars. Which other paint layer is filled?
@@ -511,23 +588,51 @@ return function(M: any)
         end
     end
 
+    local function due_step(shop: any, dt: number)
+        for _, row in shop.rows do
+            local t = shop.due[row.id]
+            if t ~= nil then
+                shop.due[row.id] = t - dt
+                if t <= dt then
+                    shop.due[row.id] = nil
+                    if row.id == "paint" then
+                        set_paint(shop, shop.paint)
+                    elseif row.id == "livery" then
+                        set_livery(shop, row)
+                    else
+                        put_pick(shop, row)
+                    end
+                end
+            end
+        end
+    end
+
     -- everything on, original paint?
     local function is_full(shop: any): boolean
         for _, row in shop.rows do
-            if #row.slots > 0 and not shop.on[row.id] then
+            if #row.slots > 0 and not row.extra and (if row.id == "livery" then shop.liv else shop.pick[row.id]) == 0 then
                 return false
             end
         end
         return shop.paints[shop.paint].name == "ORIGINAL" or shop.paints[1].name ~= "ORIGINAL"
     end
     local function make_full(shop: any)
+        local wait = 0
         for _, row in shop.rows do
-            if #row.slots > 0 and not shop.on[row.id] then
-                set_part(shop, row, true)
+            if #row.slots > 0 and not row.extra then
+                wait += 0.08 -- one row after the other: many parts in one frame can crash the game
+                if row.id == "livery" then
+                    if shop.liv == 0 then
+                        shop.liv = 1
+                        later(shop, row, wait)
+                    end
+                elseif shop.pick[row.id] == 0 then
+                    set_pick(shop, row, choice_with(shop.choices[row.id], shop.known[row.slots[1]]) or 1, wait)
+                end
             end
         end
         if shop.paints[1].name == "ORIGINAL" and shop.paint ~= 1 then
-            set_paint(shop, 1)
+            shop.paint, shop.due.paint = 1, wait + 0.08
         end
     end
 
@@ -541,15 +646,18 @@ return function(M: any)
         has[ls] = item_in(car, ls)
         local known = items_of(model, has)
         local shop: any = { car = car, model = model, known = known, at = 1, t = 0.0, msg = nil, msg_t = 0.0, want = {}, check = nil, again = false,
-            name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, on = {}, base = {}, paints = {}, paint = 0, base_paint = 0,
+            name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, choices = {}, pick = {}, put = {}, base = {}, due = {}, paints = {}, paint = 0, base_paint = 0,
             liveries = {}, liv = 0, base_liv = 0, failed = {} }
         shop.liveries = liveries_of(model, known[ls], has[ls])
+        -- the game's own police preset shuts the paint slot; the made-to-measure version of the car has it open
+        shop.locked = s.variant ~= nil and s.variant.preset ~= nil
+        shop.custom = perso.kits[short(model)] ~= nil
         for _, base_row in C.SHOP_ROWS do
             local row = row_of(model, base_row)
-            local can, on = #row.slots == 0, row_on(car, row, has, known)
-            for _, slot in row.slots do
-                can = can or known[slot] ~= nil
-            end
+            local choices = choices_of(model, row, known)
+            local can, on = #row.slots == 0 or #choices > (if row.keep then 1 else 0), 0
+            if #choices > 0 then on = pick_of(car, row, choices, has, known) end
+            if row.id == "paint" then can = not shop.locked or shop.custom end
             if row.id == "livery" then
                 -- not listed by the game: the one you paid for is what the car carries
                 local look = V.shop_looks[shop.look_key or short(model)]
@@ -558,14 +666,16 @@ return function(M: any)
                 local listed = table.find(shop.liveries, has[ls]) or table.find(shop.liveries, paid)
                     or table.find(shop.liveries, selected) or table.find(shop.liveries, known[ls])
                 can = #shop.liveries > 0
-                shop.liv = listed or (if can then 1 else 0)
-                on = can
+                shop.liv = if look ~= nil and look.livery == "OFF" and has[ls] == nil then 0 else listed or (if can then 1 else 0)
                 shop.base_liv = shop.liv
                 shop.fitted = shop.liveries[shop.liv]
             end
             if can then
                 table.insert(shop.rows, row)
-                shop.on[row.id], shop.base[row.id] = on, on
+                if s.reopen == row.id then shop.at = #shop.rows end
+                if #choices > 0 then
+                    shop.choices[row.id], shop.pick[row.id], shop.put[row.id], shop.base[row.id] = choices, on, on, on
+                end
             end
         end
         local factory, now = known[C.SHOP_PAINT_SLOT], has[C.SHOP_PAINT_SLOT]
@@ -600,8 +710,8 @@ return function(M: any)
             shop.paint = #shop.paints
         end
         shop.base_paint = shop.paint
-        s.shop = shop
-        V.show_aim(s, car, shop.rows[1].view)
+        s.shop, s.reopen = shop, nil
+        V.show_aim(s, car, shop.rows[shop.at].view)
         log(string.format("shop: open, model %s, %d rows, %d paints", model, #shop.rows, #shop.paints))
         return true
     end
@@ -616,7 +726,7 @@ return function(M: any)
         if row.id == "paint" then
             return shop.paint ~= shop.base_paint
         end
-        return shop.on[row.id] ~= shop.base[row.id]
+        return shop.pick[row.id] ~= shop.base[row.id]
     end
     local function price(row: any): number
         return if row.id == "paint" then C.SHOP_PAINT_PRICE else C.SHOP_PART_PRICE
@@ -632,41 +742,63 @@ return function(M: any)
     end
     local function value_of(shop: any, row: any): string
         if row.id == "paint" then
-            return shop.paints[shop.paint].name
+            return if shop.locked then "SUR MESURE" else shop.paints[shop.paint].name
         elseif row.id == "full" then
             return if is_full(shop) then "ON" else "OFF"
-        elseif row.id == "livery" then
-            return if shop.liv == 0 then "OFF" else string.format("%d OF %d", shop.liv, #shop.liveries)
         end
-        return if shop.on[row.id] then "ON" else "OFF"
+        local at, n = shop.liv, #shop.liveries
+        if row.id ~= "livery" then at, n = shop.pick[row.id], #shop.choices[row.id] end
+        if at == 0 then
+            return "OFF"
+        elseif row.id == "lights" then
+            local blue = shop.choices.lights[at][1] == C.SHOP_BLUE_SET
+            return if blue then "TOUT BLEU" else string.format("ROUGE ET BLEU %d", at)
+        end
+        return if n == 1 then "ON" else string.format("%d / %d", at, n)
+    end
+    local function info_of(shop: any): string
+        local row = shop.rows[shop.at]
+        if row.id == "paint" and shop.locked then
+            return "Cette version garde sa peinture. Appuyez pour passer a la version sur mesure, qui accepte les couleurs."
+        elseif row.id == "livery" and shop.liv > 0 then
+            return departments[shop.liveries[shop.liv]] or row.info
+        end
+        return row.info
     end
 
     -- everything that was not paid for goes back
-    function V.shop_revert(s: any)
+    -- The changes to do come back as a job for V.shop_look_step (nil: nothing to undo), one part at a time.
+    function V.shop_revert(s: any): any?
         local shop = s.shop
         s.shop = nil
         if shop == nil or not valid(shop.car) then
-            return
+            return nil
         end
+        local job = { car = shop.car, ops = {} :: { any }, rows = {} :: { [string]: any }, at = 1 }
         for _, row in shop.rows do
-            if #row.slots > 0 and changed(shop, row) then
-                if row.id == "livery" then
-                    shop.liv = shop.base_liv
-                end
-                set_part(shop, row, shop.base[row.id])
+            local slot = row.slots[1]
+            if row.id == "livery" and shop.fitted ~= shop.liveries[shop.base_liv] then
+                pick_ops(job.ops, { { shop.fitted or 0 }, { shop.liveries[shop.base_liv] } }, if shop.fitted ~= nil then 1 else 0,
+                    if shop.base_liv > 0 then 2 else 0, item_in(shop.car, slot))
+            elseif shop.choices[row.id] ~= nil and shop.put[row.id] ~= shop.base[row.id] then
+                pick_ops(job.ops, shop.choices[row.id], shop.put[row.id], shop.base[row.id], item_in(shop.car, slot))
+                job.rows[row.id] = pick_state(shop.choices[row.id], shop.base[row.id])
             end
         end
         if shop.paint ~= shop.base_paint then
-            set_paint(shop, shop.base_paint)
+            pick_ops(job.ops, { { shop.paints[shop.base_paint].item } }, 0, 1, item_in(shop.car, C.SHOP_PAINT_SLOT))
         end
         log("shop: closed, nothing kept")
+        return if #job.ops > 0 then job else nil
     end
 
     local function pay(me: string, s: any, shop: any)
-        if shop.check ~= nil then
+        if shop.check ~= nil or next(shop.due) ~= nil then
+            shop.paying = true -- goes on by itself once the car has taken the last change
             shop.msg, shop.msg_t = "Verification de la modification en cours.", 2
             return
         end
+        shop.paying = false
         if next(shop.failed or {}) ~= nil then
             shop.msg, shop.msg_t = "Modification non confirmee. Choisissez une autre option ou revenez en arriere.", 4
             return
@@ -687,20 +819,22 @@ return function(M: any)
         local previous = V.shop_looks[shop.look_key or short(shop.model)] or {}
         local off: { string } = {}
         local on: { string } = {}
-        local toggles = {}
+        local toggles, picks = {}, if type(previous.picks) == "table" then table.clone(previous.picks) else {}
         for _, id in previous.off or {} do toggles[id] = false end
         for _, id in previous.on or {} do toggles[id] = true end
         for _, row in shop.rows do
             if #row.slots > 0 and row.id ~= "livery" and changed(shop, row) then
-                toggles[row.id] = shop.on[row.id]
+                local at = shop.pick[row.id]
+                toggles[row.id] = at > 0
+                picks[row.id] = if at > 0 then hex(shop.choices[row.id][at][1]) else nil
             end
         end
         for id, enabled in toggles do if enabled then table.insert(on, id) else table.insert(off, id) end end
         local p = shop.paints[shop.paint]
         local paint = if shop.paint ~= shop.base_paint then (if p.item ~= nil then hex(p.item) else "black") else previous.paint
         local livery = shop.liveries[shop.liv]
-        V.shop_looks[shop.look_key or short(shop.model)] = { off = off, on = on, paint = paint,
-            livery = if shop.liv ~= shop.base_liv and livery ~= nil then hex(livery) else previous.livery }
+        V.shop_looks[shop.look_key or short(shop.model)] = { off = off, on = on, picks = picks, paint = paint,
+            livery = if shop.liv == shop.base_liv then previous.livery elseif livery ~= nil then hex(livery) else "OFF" }
         save_state()
         store.set("shop_looks", V.shop_looks)
         log(string.format("shop: paid $%d, off: %s, paint %s", sum, table.concat(off, " "), tostring(paint)))
@@ -720,7 +854,7 @@ return function(M: any)
         has[ls] = item_in(car, ls)
         V.shop_touched[car] = true
         local known = items_of(model, has)
-        local job = { car = car, ops = {} :: { any }, rows = {} :: { [string]: boolean }, at = 1 }
+        local job = { car = car, ops = {} :: { any }, rows = {} :: { [string]: any }, at = 1 }
         local function queue_fit(slot: number, item: number?)
             local now = item_in(car, slot)
             if now == item then
@@ -744,24 +878,22 @@ return function(M: any)
                 table.insert(job.ops, { false, known[ls] })
             end
             queue_fit(ls, pick)
+        elseif look.livery == "OFF" then
+            queue_fit(ls, nil)
         end
         for _, base_row in C.SHOP_ROWS do
             local row = row_of(model, base_row)
             local on = choices[row.id]
-            if #row.slots > 0 and on ~= nil and row_on(car, row, has, known) ~= on then
-                for _, slot in row.slots do
-                    if on and known[slot] ~= nil then
-                        queue_fit(slot, known[slot])
-                    elseif not on then
-                        if has[slot] ~= nil then
-                            table.insert(job.ops, { false, has[slot] })
-                        end
-                        if known[slot] ~= nil and known[slot] ~= has[slot] then
-                            table.insert(job.ops, { false, known[slot] })
-                        end
-                    end
+            local list = if on ~= nil then choices_of(model, row, known) else {}
+            if #list > 0 then
+                local saved = if type(look.picks) == "table" then look.picks[row.id] else nil
+                local from = pick_of(car, row, list, has, known)
+                local to = if not on then 0 else (if type(saved) == "string" then choice_with(list, tonumber(saved, 16)) else nil)
+                    or choice_with(list, known[row.slots[1]]) or 1
+                if from ~= to then
+                    pick_ops(job.ops, list, from, to, has[row.slots[1]])
+                    job.rows[row.id] = pick_state(list, to)
                 end
-                job.rows[row.id] = on
             end
         end
         if look.paint == "black" then
@@ -821,7 +953,12 @@ return function(M: any)
             hint("GARAGE DE POLICE", "La voiture a ete chassee.", 4)
             return
         end
+        due_step(shop, dt)
         check_slots(shop, dt)
+        if shop.paying and shop.check == nil and next(shop.due) == nil then
+            pay(me, s, shop)
+            return
+        end
         if shop.t < C.SHOW_INPUT_DELAY_S then
             return
         end
@@ -845,7 +982,8 @@ return function(M: any)
             V.show_aim(s, shop.car, shop.rows[shop.at].view)
         elseif press or left or right then
             local row = shop.rows[shop.at]
-            shop.msg = nil
+            shop.msg, shop.paying = nil, false
+            local dir = if left then -1 else 1
             if row.id == "full" then
                 if is_full(shop) then
                     shop.msg, shop.msg_t = "Tout est deja installe.", 3.0
@@ -853,26 +991,32 @@ return function(M: any)
                     make_full(shop)
                 end
             elseif row.id == "livery" then
-                local n = #shop.liveries
-                shop.liv = (shop.liv - 1 + (if left then -1 else 1)) % n + 1
-                set_part(shop, row, true)
-                log(string.format("shop: livery %d of %d = %s", shop.liv, #shop.liveries,
-                    if shop.fitted ~= nil then hex(shop.fitted) else "off"))
+                -- a car without a livery shows its paint: only where the paint can be changed
+                local first = if shop.locked or not shop.custom then 1 else 0
+                shop.liv = (shop.liv - first + dir) % (#shop.liveries - first + 1) + first
+                later(shop, row)
             elseif row.id == "paint" then
-                local n = #shop.paints
-                set_paint(shop, if left then (shop.paint - 2) % n + 1 else shop.paint % n + 1)
+                if shop.locked then
+                    V.shop_to_custom(s)
+                    return
+                end
+                shop.paint = (shop.paint - 1 + dir) % #shop.paints + 1
+                later(shop, row)
             else
-                set_part(shop, row, not shop.on[row.id])
+                local first = if row.keep then 1 else 0
+                set_pick(shop, row, (shop.pick[row.id] - first + dir) % (#shop.choices[row.id] - first + 1) + first)
             end
         elseif inp.pad_just_pressed("X") or inp.just_pressed("SPACE") then
             pay(me, s, shop)
         elseif inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
             local car = shop.car
-            V.shop_revert(s)
+            local undo = V.shop_revert(s)
             s.orbit = nil
             s.t = 0 -- the same press must not close the showroom too
             if s.variant ~= nil and s.variant.preset ~= nil then
                 s.phase, s.wait, s.preset_attempts = "preset", 0, 0
+            elseif undo ~= nil then
+                s.look_job, s.phase = undo, "look"
             end
             V.show_aim(s, car)
         end
@@ -881,54 +1025,48 @@ return function(M: any)
     -- ---------------------------------------------------------------------
     -- The panel (game font; the game draws at most ~360 sprites a frame)
     -- ---------------------------------------------------------------------
-    function V.draw_shop_kit(shop: any)
-        local UI = V.UI
-        local Draw = UI.draw
-        local H = Draw.height()
-        local x, w = 70, 540
-        local ink, white = { 16, 20, 28, 1 }, { 255, 255, 255, 1 }
-        local function text(t: string, tx: number, ty: number, cap: number, color: any, align: string?, plain: boolean?)
-            local face = if plain then "plain" else "condensed"
-            UI.text(t, tx, ty, { size = Draw.cap_size(cap, face), face = face, capline = true,
-                tracking = if plain then 0 else 0.8, color = color, align = align or "left" })
-        end
-        Draw.rect(0, 0, x + w + 20, H, { 12, 16, 24, 0.9 })
-        Draw.shape("fade_right", x + w + 20, 0, 120, H, { 12, 16, 24, 0.9 })
-        V.draw_chip("GARAGE DE POLICE", x, 110, 14, C.HUD_CHIP_BLUE, false)
-        text(shop.name, x, 168, 34, white)
-        local y = 250
-        for i, row in shop.rows do
-            local here = i == shop.at
-            if here then
-                Draw.rect(x - 16, y, w + 32, 64, white)
-            end
-            local col = if here then ink else white
+    local ICONS = { full = "check", push = "shield", cage = "shield", rims = "wheel", livery = "doc", paint = "brush", readers = "crosshair", aerials = "wrench" }
+    local SHOWN = 10 -- rows; the whole panel has to fit into one message to leonida_ui (4096 bytes)
+    local function paint_shop(shop: any)
+        local Draw = V.UI.draw
+        local white = { 255, 255, 255, 1 }
+        local x = V.backdrop(shop, shop.name)
+        V.put(string.format("%d / %d", shop.at, #shop.rows), x + 8, 110, 14, "plain", C.UI_DIM)
+        local first = math.clamp(shop.at - SHOWN // 2, 1, math.max(1, #shop.rows - SHOWN + 1))
+        for i = first, math.min(first + SHOWN - 1, #shop.rows) do
+            local row, on = shop.rows[i], i == shop.at
+            local y = 170 + (i - first) * 50
+            V.blade(x, y, 44, on, ICONS[row.id] or "beacon")
             local value = value_of(shop, row)
-            text(row.name, x, y + 22, 20, col)
-            text(value, x + w, y + 22, 20, col, "right")
+            V.put(row.name, x + 74, y + 14, 16, "condensed", white, nil, 226)
+            V.put(value, x + 484, y + 14, 16, "condensed", if changed(shop, row) then { 255, 206, 92, 1 } elseif on then white else C.UI_DIM, "right", 170)
             local p = shop.paints[shop.paint]
             if row.id == "paint" and p.r ~= nil then
-                local vw = Draw.measure(value, Draw.cap_size(20, "condensed"), "condensed", 0.8)
-                Draw.rect(x + w - vw - 40, y + 20, 26, 24, { p.r, p.g, p.b, 1 })
+                Draw.rect(x + 296, y + 12, 22, 20, { p.r, p.g, p.b, 1 })
             end
-            if changed(shop, row) then
-                text(string.format("$%d", price(row)), x + 330, y + 22, 20, if here then { 36, 80, 184, 1 } else { 169, 193, 255, 1 }, "right")
-            end
-            y += 68
         end
-        text(shop.msg or shop.rows[shop.at].info, x, y + 26, 14, if shop.msg ~= nil then { 255, 190, 120, 1 } else C.HUD_SOFT, "left", true)
-        text("Turn the camera: A / D or right stick.", x, y + 52, 14, C.HUD_SOFT, "left", true)
-        text(string.format("TOTAL $%d", total(shop)), x, H - 220, 24, white)
-        text(string.format("IL VOUS RESTE $%d", V.pay), x + w, H - 217, 18, { 139, 224, 166, 1 }, "right")
-        local px = x
-        for _, p in { { key = "shop_change", label = "Modifier" }, { key = "shop_pay", label = if total(shop) == 0 then "Recuperer" else "Payer et recuperer" }, { key = "shop_back", label = "Retour" } } do
-            px += V.draw_prompt(p, px, H - 160, 30) + 34
+        local now = shop.rows[shop.at]
+        Draw.text(shop.msg or info_of(shop), x + 8, 690, { size = V.cap(14, "plain"), capline = true, wrap = 460, line_gap = 4,
+            color = if shop.msg ~= nil then C.UI_HOT else white })
+        if changed(shop, now) then V.put(V.money(price(now)), x + 8, 762, 18, "condensed", { 255, 206, 92, 1 }) end
+        V.put("Turn the camera: A / D or right stick.", x + 8, 800, 13, "plain", C.UI_DIM, nil, 460)
+        local sum = total(shop)
+        V.put(string.format("TOTAL $%d", sum), x + 8, 850, 24, "condensed", if sum > V.pay then C.UI_HOT else white)
+        V.put("PAIEMENT DES DROITS", x + 8, 896, 13, "condensed", C.UI_DIM)
+        V.put(V.money(V.pay), x + 8, 922, 32, "condensed")
+        local px = x + 8
+        for _, p in { { key = "shop_change", label = "Modifier" }, { key = "shop_pay", label = if sum == 0 then "Recuperer" else "Payer" }, { key = "shop_back", label = "Retour" } } do
+            px += V.draw_prompt(p, px, 992, 30) + 20
         end
+        Draw.set_alpha(1)
+    end
+    function V.draw_shop_kit(shop: any)
+        V.record(paint_shop, shop)
     end
 
     -- plain overlay version, only when the game-font HUD is off
     function V.draw_shop_plain(shop: any)
-        vise.ui.draw_rect(40, 120, 460, 90 + #shop.rows * 26, 0.03, 0.04, 0.055, 0.88, 8)
+        vise.ui.draw_rect(40, 120, 560, 90 + #shop.rows * 26, 0.03, 0.04, 0.055, 0.88, 8)
         V.locale.overlay.draw_text(60, 132, "GARAGE DE POLICE   " .. shop.name, 1, 1, 1, 1)
         for i, row in shop.rows do
             V.locale.overlay.draw_text(60, 136 + i * 26, (if i == shop.at then "> " else "   ") .. V.locale.text(row.name) .. ": " .. V.locale.text(value_of(shop, row)), 1, 1, 1, 1)

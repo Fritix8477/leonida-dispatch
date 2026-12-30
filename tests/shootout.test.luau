@@ -105,6 +105,20 @@ T.test("shootout: armed criminal attacks a classic patrol on approach", function
     T.equal(tasks[1][3], "player")
 end)
 
+T.test("shootout: le coequipier riposte lui aussi, sauf s'il attend sur ordre", function()
+    for _, waiting in { false, true } do
+        local V, _, _, positions = fixture()
+        positions.player = { 55, 0, 0 }
+        local order = nil
+        V.native_give = function(ped, id, o) order = { ped, id, o.target, o.fight } return true end
+        V.partner = { ped = "cop", joined = true, waiting = waiting }
+        V.shootout = { phase = "ready", elapsed = 0, prep_done = true, place = { x = 0, y = 0, z = 0 },
+            actors = { { ped = "suspect", team = 1, focus_player = true, weapon = "pistol" } }, kind = {}, team_two = 0, reserve = 0, spots = {} }
+        V.update_shootout("player", 0.1)
+        T.equal(order, if waiting then nil else { "cop", "pistol", "suspect", true })
+    end
+end)
+
 T.test("shootout: both patrol types must collect evidence before the call completes", function()
     for _, swat in {false,true} do
         local V, _, dead, positions, result = fixture()

@@ -179,6 +179,10 @@ T.test("coequipier: il descend avec le joueur et n'est pas laisse derriere", fun
     T.equal(orders, 0, "le temps de descendre tout seul")
     run(12)
     T.equal({ orders, cars.cop == nil }, { 2, true }, "deux ordres, puis dehors")
+    cars.cop, V.help_target, p.out_n = "auto", function() return "suspect" end, 0
+    run(0.5)
+    T.equal(orders, 3, "suspect a braquer : il descend tout de suite")
+    cars.cop = nil
     cars.me = "auto"
     run(10)
     T.equal(seated, nil, "a l'arret, le plugin s'en occupe")
