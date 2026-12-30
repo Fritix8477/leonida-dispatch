@@ -7,6 +7,16 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.49
+
+### Garage
+
+- Moto de police : la Western Sovereign est dans la catégorie Motos, avec sept versions (Vice City, Vice Beach, Vice-Dale, Capri, Leonard County, Lummox County et Leonida Highway Patrol). X change de version. Pièces et livrées : Florinida FR (ItsMK1).
+
+### Corrections
+
+- Service militaire : hors service, toute la base Mile Zero vous laisse entrer, et plus seulement les 250 m autour du point de service. Si vous attaquez, les gardes ripostent.
+
 ## FR 1.1.12-fr.3.48
 
 ### Imprévus

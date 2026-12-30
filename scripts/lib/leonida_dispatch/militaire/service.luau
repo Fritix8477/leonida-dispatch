@@ -110,7 +110,8 @@ return function(M: any)
     -- ---------------------------------------------------------------------------
     -- Les deux points de la base : prise de service et garage. Sur la carte, sur place et avec un bouton, comme la police.
     -- ---------------------------------------------------------------------------
-    local DUTY_R, SAFE_R = 30, 250 -- rayon de prise de service ; rayon ou l'on peut venir sans etre pris pour un intrus
+    local DUTY_R = 30 -- rayon de prise de service
+    local SAFE_R = 780 -- autour du centre de la base : toute la base, sans la ville de Southwind a l'est (830 m et plus)
     local function point_dist(me: string, p: any): number
         local x, y, z = pos(me)
         if x == nil then return math.huge end
@@ -120,7 +121,7 @@ return function(M: any)
         return point_dist(me, K.DUTY) <= DUTY_R
     end
     function V.mil_area(me: string): boolean -- le script principal y protege le joueur, comme autour d'un commissariat
-        return point_dist(me, K.DUTY) <= SAFE_R
+        return base_dist(me) <= SAFE_R
     end
     local places: { any } = {
         { at = K.DUTY, icon = "military_station", label = "BASE", x = K.DUTY.x, y = K.DUTY.y, z = K.DUTY.z, press = function() S.want.duty = true end,
@@ -170,24 +171,35 @@ return function(M: any)
     end
 
     -- les gardes de la base tirent sur tout intrus : ceux qui sont pres du pilote restent tranquilles
+    -- visitor : hors service, tous ceux qui attaquent le joueur sont calmes, pas seulement les modeles connus
     local calmed: { [string]: boolean } = {}
-    local function calm_guards(me: string)
+    local ignored: string? = nil -- le joueur que tout le monde ignore, le temps d'entrer
+    local function calm_guards(me: string, visitor: boolean?)
         for _, h in V.nearby_peds(me) do
             local ok, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
-            if ok and type(model) == "string" and K.GUARDS[string.upper(model)]
-                and not A.mine(h) and not M.is_dead(h) then
-                if not calmed[h] then
+            local guard = ok and type(model) == "string" and K.GUARDS[string.upper(model)] == true
+            if (guard or visitor) and not A.mine(h) and not M.is_dead(h) then
+                local ok_f, fighting = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, me)
+                fighting = ok_f and fighting == true
+                if (guard or fighting) and not calmed[h] then
                     calmed[h] = true
                     V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true)
+                    if fighting then log("military: a guard stops shooting, model " .. tostring(model)) end
                 end
-                local ok_f, fighting = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, me)
-                if ok_f and fighting == true then
+                if fighting then
                     call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", h, false, false)
                 end
             end
         end
     end
+    local function ignore_player(me: string?)
+        if ignored == me then return end
+        if ignored ~= nil and valid(ignored) then call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", ignored, false) end
+        ignored = if me ~= nil and call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", me, true) then me else nil
+        log("military: the base lets the player in: " .. tostring(ignored ~= nil))
+    end
     local function release_guards()
+        ignore_player(nil)
         for h in calmed do
             if valid(h) then V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, false) end
         end
@@ -203,6 +215,7 @@ return function(M: any)
         if store.get("mil_cap") == nil then
             store.set("mil_cap", if ok and type(cap) == "number" and cap > 0 then cap else 5)
         end
+        ignore_player(nil) -- en service, les ennemis doivent reagir
         V.mil_on = true
         store.set("mil_on_saved", true)
         V.join_police(me, true)
@@ -845,8 +858,14 @@ return function(M: any)
             if next(S.want) ~= nil then run_keys(me) end
             slow -= dt
             if slow <= 0 then -- venir a pied ou en voiture jusqu'au point de service sans etre pris pour un intrus
-                slow = 1
-                if V.mil_area(me) then calm_guards(me) elseif next(calmed) ~= nil then release_guards() end
+                slow = 0.5
+                if V.mil_area(me) and not V.station_attack then -- station_attack : le joueur a attaque, la base se defend
+                    local visitor = not M.on_duty()
+                    ignore_player(if visitor then me else nil)
+                    calm_guards(me, visitor)
+                elseif ignored ~= nil or next(calmed) ~= nil then
+                    release_guards()
+                end
             end
             if #A.late > 0 or #A.list > 0 then A.update(me, dt) end -- les derniers retardataires
             return
@@ -905,6 +924,7 @@ return function(M: any)
         if S.errors >= 4 then -- la meme erreur revient : le service s'arrete proprement, la police continue
             S.broken = true
             pcall(V.mil_end, me)
+            pcall(release_guards)
             hint("SERVICE MILITAIRE", "Service arrete apres une erreur. Le journal vise.log contient le detail.")
         end
     end

@@ -6,7 +6,7 @@ local LAZER, BUZZARD = "0x6C0088BE0B1440A1", "0x964E35F77D2E6F77"
 
 local function world(): any
     local w: any = { at = {}, vel = {}, dead = {}, model = {}, peds = {}, cars = {}, sets = {}, n = 0, ground = 0, booms = 0, titles = {}, hints = {},
-        blips = 0, store = {}, engine = {}, health = {}, blasts = {}, marks = {}, prompts = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, wanted = {}, ask = {} }
+        blips = 0, store = {}, engine = {}, health = {}, blasts = {}, marks = {}, prompts = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, cleared = {}, wanted = {}, ask = {} }
     w.at.me, w.at.plane = { -7000, -6500, 500 }, { -7000, -6500, 500 }
     w.model.plane, w.inside.me = LAZER, "plane"
     w.vel.plane = { 0, 90, 0 }
@@ -98,6 +98,9 @@ local function game(w: any): any
         elseif name == "VEHICLE::GET_VEHICLE_ENGINE_HEALTH" then return true, w.engine[a[1]] or 1000
         elseif name == "VEHICLE::SET_VEHICLE_ENGINE_HEALTH" then w.engine[a[1]] = a[2]
         elseif name == "ENTITY::GET_ENTITY_HEALTH" then return true, w.health[a[1]] or 1000
+        elseif name == "PED::IS_PED_IN_COMBAT" then return true, w.fighting ~= nil and w.fighting[a[1]] == true
+        elseif name == "TASK::CLEAR_PED_TASKS_IMMEDIATELY" then w.cleared[a[1]] = true
+        elseif name == "PLAYER::SET_EVERYONE_IGNORE_PLAYER" then w.ignored = a[2]
         elseif name == "PED::IS_PED_SHOOTING" then return true, w.shooting == true
         elseif name == "PAD::IS_CONTROL_PRESSED" then return true, w.trigger == true
         elseif name == "WEAPON::_GET_PROJECTILE_LAUNCHED_BY_PED" then return true, w.rocket
@@ -287,6 +290,31 @@ T.test("militaire: le service se prend a la base, pas pendant un service de poli
     V.mil_action("mil_duty", nil, "me")
     run(w, V, 0.2)
     T.equal({ V.mil_on, w.joined, w.uniform, w.store.mil_on_saved }, { false, false, false, false })
+end)
+
+T.test("militaire: hors service, la base entiere laisse entrer le joueur, sauf s'il attaque", function()
+    local w = world()
+    local V = game(w)
+    w.inside.me, w.at.plane = nil, nil
+    local guard = add(w, "ped", "0x00000000000000AB", -6450, -6700, 3) -- un modele que le mod ne connait pas
+    local passer = add(w, "ped", "0x00000000000000CD", -6452, -6700, 3)
+    w.fighting = { [guard] = true }
+    w.at.me = { -6300, -6550, 3 } -- la ville : rien ne change
+    run(w, V, 1)
+    T.equal({ V.mil_area("me"), w.ignored == true, w.cleared[guard] == nil }, { false, false, true })
+    w.at.me = { -6460, -6700, 3 } -- l'entree, a plus de 500 m du point de service
+    run(w, V, 1)
+    T.equal({ V.mil_area("me"), w.ignored, w.cleared[guard], w.cleared[passer] == nil }, { true, true, true, true })
+    V.station_attack = true -- le joueur tire : la base se defend
+    run(w, V, 1)
+    T.equal(w.ignored, false)
+    V.station_attack = false
+    run(w, V, 1)
+    T.equal(w.ignored, true)
+    w.at.me = { -6980, -6605, 3 }
+    V.mil_action("mil_duty", nil, "me")
+    run(w, V, 0.2)
+    T.equal({ V.mil_on, w.ignored }, { true, false }, "en service, les ennemis voient le joueur")
 end)
 
 T.test("militaire: avion detourne, negociation reussie puis escorte", function()

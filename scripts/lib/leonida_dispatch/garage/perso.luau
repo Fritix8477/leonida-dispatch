@@ -141,6 +141,27 @@ M.departments = {
     { "Wildlife Conservation", "E6D704FD" },
 }
 
+-- The police motorcycle (Western Sovereign 107): the game has no police preset for it, so each department is a part list.
+-- ":00000000" empties a slot. Parts, liveries, light sets and paints: Florinida FR (ItsMK1, GPL-3.0), seen in game there.
+local BIKE = "C22B0BD3:FB76CEB1 6BB95519:DF00DD2C F7DF3BD4:5E8E6661 6E24E5B7:4FD248B1 F28477CE:8B98EFEA " ..
+    "3F7F3587:00000000 80116E55:00000000 0B6BE600:00000000 278DD8A3:00000000 5B2D3E8A:00000000 170C3D78:00000000 F8B27977:00000000 " ..
+    "487B1907:00000000 983BA8FD:00000000 7BD41E6F:00000000 F9CD9857:00000000 11480FE5:00000000 06DEF7CD:00000000 46268FEE:00000000"
+M.bikes = {}
+for _, row in {
+    -- name, livery, light set, paint, its gloss
+    { "Vice City Police", "24157728", "5603AC09", "8260E7E2", "82C0CEA7" },
+    { "Vice Beach Police", "5FD4E5B7", "5603AC09", "8260E7E2", "82C0CEA7" },
+    { "Vice-Dale Police", "92E1643F", "5603AC09", "E57D2029", "3C8E18E3" },
+    { "City of Capri Police", "EAD22D4E", "7E6C0562", "8260E7E2", "82C0CEA7" },
+    { "Leonard County Sheriff", "8D61F695", "17D1D9DD", "E57D2029", "3C8E18E3" },
+    { "Lummox County Sheriff", "3404DE72", "62B94DC3", "CD483452", "D063CED8" },
+    { "Leonida Highway Patrol", "F33B2997", "870403EA", "CD483452", "D063CED8" },
+} do
+    local kit = string.split(BIKE, " ")
+    for i, slot in { "805D8F10", "2964C66A", "FDB508CB", "ACE68306" } do table.insert(kit, slot .. ":" .. row[i + 1]) end
+    table.insert(M.bikes, { key = "B" .. row[2], name = row[1], kit = kit })
+end
+
 M.kits = {
     ["2349C98F"] =
         "02C719AD:1A0723F2 07FD5385:86DC1A2A 08C08BC7:A20F4FC3 0C11AE5A:B0CE883C 0D18AAB9:FA62E35F 1324C9DA:EAB2BA57 " ..

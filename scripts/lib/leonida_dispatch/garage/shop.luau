@@ -353,7 +353,10 @@ return function(M: any)
         -- stayed dark although the game said "lights on" (2026-12-17)
         for _, text in kit do
             local slot, item = parse(text)
-            if slot ~= nil and item ~= nil and fix[slot] == nil then
+            if slot ~= nil and item == 0 then -- nothing in this slot: take off what the car came with
+                local now = item_in(car, slot)
+                if now ~= nil then table.insert(ops, { false, now }) end
+            elseif slot ~= nil and item ~= nil and fix[slot] == nil then
                 table.insert(ops, { slot = slot, item = item, replace = true })
             end
         end
@@ -448,8 +451,8 @@ return function(M: any)
     end
 
     -- The showroom car: the same kit, but chassis, wear and dirt stay, and the parts it gets are noted as "on".
-    function V.shop_dress_show(car: string, model: string): any?
-        local job = V.shop_dress_fast(car, model, perso.kits[short(model)])
+    function V.shop_dress_show(car: string, model: string, kit: { string }?): any?
+        local job = V.shop_dress_fast(car, model, kit or perso.kits[short(model)])
         if job == nil then
             return nil
         end
@@ -459,7 +462,9 @@ return function(M: any)
         end
         local ops: { any }, on: { [number]: any } = {}, {}
         for _, op in job.ops do
-            if not keep[op.slot] then
+            if op.slot == nil then
+                table.insert(ops, op)
+            elseif not keep[op.slot] then
                 table.insert(ops, op)
                 on[op.slot] = hex(op.item)
             end

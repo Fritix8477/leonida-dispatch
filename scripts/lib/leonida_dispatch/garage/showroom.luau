@@ -67,6 +67,7 @@ return function(M: any)
         ["0x090032E09079F6FE"] = { name = "Bravado Bison 1800 Police", category = "Tout-terrain", price = 1500, xp = 2500, presets = { 0x272B583F, 0x916E4C03, 0x2F56BEA2 } }, -- vise-validate: model-hash
         ["0xFDA9BEA1D416F987"] = { name = "Mer-Can Blast Police", category = "Tout-terrain", price = 500, xp = 250, presets = { 0x825481B7 } }, -- vise-validate: model-hash
         ["0x4B82320CC5293143"] = { name = "Dinka Verus Police", category = "Tout-terrain", price = 400, xp = 0, presets = { 0xB129588A } }, -- vise-validate: model-hash
+        ["0x9E726DFFC8D22DEC"] = { name = "Western Sovereign Police", category = "Motos", price = 350, xp = 0, presets = {}, variants = perso.bikes }, -- vise-validate: model-hash
         ["0x0BB9FDEFC4BDE3DB"] = { name = "Brute Police Riot - NOOSE", category = "SWAT", price = 0, xp = 0, swat_only = true, -- vise-validate: model-hash
             presets = { 0x0948AC66, 0x178648E1, 0x07EC61DC, 0x3675F43A, 0xC727EE13 }, liveries = { 0x9F8F7F78, 0x5CE54375, 0x65528BFD, 0x67518262 } },
         ["0x813B4B530E463889"] = { name = "Hauners Brigade Police", category = "SWAT", price = 0, xp = 0, swat_only = true, -- vise-validate: model-hash
@@ -75,7 +76,7 @@ return function(M: any)
     }
     for model, offer in C.SHOP_PRESETS do
         offer.preset = offer.presets[1] -- the backup module uses the default police recipe
-        offer.variants = {}
+        offer.variants = offer.variants or {}
         for i, livery in offer.liveries or {} do
             table.insert(offer.variants, { key = string.format("L%08X", livery), name = "Livree " .. i, preset = offer.preset, livery = livery })
         end
@@ -698,7 +699,10 @@ return function(M: any)
             call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", s.car, false, 0, false)
             call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", s.car, true)
             local preset = C.SHOP_PRESETS[model]
-            if s.variant.livery ~= nil then
+            if s.variant.kit ~= nil then
+                s.dress = V.shop_dress_show(s.car, model, s.variant.kit)
+                s.phase, s.wait = "dress", 0
+            elseif s.variant.livery ~= nil then
                 s.phase, s.wait = "swat_livery", 0
             elseif preset ~= nil and preset.swat_only then
                 s.phase = "look_start"

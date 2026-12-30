@@ -39,6 +39,33 @@ T.test("garage: Montagne exposes the original 22 liveries even when the slot is 
     T.equal(job.ops[#job.ops][2],0x66413F71)
 end)
 
+T.test("garage: the police motorcycle gets its department's parts, and the civilian ones come off", function()
+    local C, V = {}, { hex = function(s) return s end, unhex = function(s) return s end }
+    local parts = { [0x983BA8FD] = 0x84B22D05, [0xFDB508CB] = 0x11111111 } -- a random bike with panniers
+    require("leonida_dispatch/garage/shop")({ C = C, V = V, log = function() end, hint = function() end, valid = function() return true end,
+        call = function(name, _, _, slot)
+            if name == "VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE" then return true, parts[slot] or 0 end
+            return true, true
+        end })
+    local bikes, liveries = require("leonida_dispatch/garage/perso").bikes, {}
+    T.equal(#bikes, 7)
+    for _, bike in bikes do
+        local job, put, off = V.shop_dress_show("bike", "0x9E726DFFC8D22DEC", bike.kit), {}, {}
+        for _, op in job.ops do
+            if op.slot ~= nil then put[op.slot] = op.item else table.insert(off, op) end
+            T.truthy(op.item ~= 0)
+        end
+        T.equal(off, { { false, 0x84B22D05 } })
+        T.equal({ put[0x6BB95519], put[0x6E24E5B7] }, { 0xDF00DD2C, 0x4FD248B1 }) -- siren, radio
+        T.truthy(put[0x2964C66A] and put[0xFDB508CB] and put[0xACE68306])
+        liveries[put[0x805D8F10]] = true
+    end
+    local n = 0
+    for _ in liveries do n += 1 end
+    T.equal(n, 7)
+    T.equal({ bikes[1].name, tonumber("24157728", 16), liveries[0x24157728] }, { "Vice City Police", 0x24157728, true })
+end)
+
 T.test("garage: the service parts of the Montagne keep the livery and the paint of the chosen recipe", function()
     local C,V = {MODCMP_KEEP={0xD418625E}},{hex=function(s)return s end,unhex=function(s)return s end}
     require("leonida_dispatch/garage/shop")({C=C,V=V,log=function()end,hint=function()end,valid=function()return true end,
