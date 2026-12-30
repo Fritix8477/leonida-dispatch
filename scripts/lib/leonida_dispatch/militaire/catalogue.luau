@@ -9,15 +9,21 @@ K.AIRPORT = { name = "H J Edwards Airport", x = -5918.5, y = -2384.3, z = 2.7 }
 
 -- kind : "jet" = avion de chasse, "heli" = helicoptere. lift : hauteur de creation au-dessus du sol
 -- armed : le pilote a des armes dans le jeu. Sinon, pas de mission de combat (sauf si on le voit tirer).
+-- guns : le jeu cree ces helicopteres sans armes, ce sont des pieces a monter. Celles de ses propres versions armees,
+--   qui tirent bien en jeu (Save Garage, ticket 195). unless : emplacement deja pris par d'autres supports lateraux.
 K.CRAFT = {
     { id = "lazer", name = "P-996 LAZER", kind = "jet", brief = "Avion de chasse arme : missiles, canon et leurres.",
         model = "0x6C0088BE0B1440A1", lift = 2.2, r = 9, armed = true, flares = 8 }, -- vise-validate: model-hash
     { id = "buzzard", name = "Buzzard", kind = "heli", brief = "Helicoptere d'attaque leger, rapide et maniable.",
-        model = "0x964E35F77D2E6F77", lift = 1.4, r = 6, armed = true, flares = 6 }, -- vise-validate: model-hash
+        model = "0x964E35F77D2E6F77", lift = 1.4, r = 6, armed = true, flares = 6, -- vise-validate: model-hash
+        guns = { { slot = 0xF77D2A3E, item = 0x52122FC6 }, { slot = 0x9A9019BC, item = 0xD0675FD2 } } },
     { id = "annihilator", name = "Annihilator", kind = "heli", brief = "Helicoptere arme avec places pour les soldats.",
         model = "0x1D2791CEE56C976B", lift = 1.8, r = 8, armed = true, flares = 8 }, -- vise-validate: model-hash
     { id = "valkyrie", name = "Valkyrie", kind = "heli", brief = "Transport de troupes, ideal pour les extractions.",
-        model = "0x8BE72B3190F3264E", lift = 1.8, r = 8, armed = false, flares = 8 }, -- vise-validate: model-hash
+        model = "0x8BE72B3190F3264E", lift = 1.8, r = 8, armed = true, flares = 8, -- vise-validate: model-hash
+        guns = { { slot = 0x9A9019BC, item = 0x42DEF39B }, -- canon de nez
+            { slot = 0x87C4912B, item = 0xDC7E0002, unless = 0xC057654A }, -- portes ouvertes, pour les mitrailleuses
+            { slot = 0xAE14C0C5, item = 0xF41B5611, unless = 0xC057654A } } },
     { id = "cargobob", name = "Cargobob", kind = "heli", brief = "Helicoptere lourd pour le transport et le sauvetage.",
         model = "0x27169B29EB40B641", lift = 2.6, r = 11, armed = false, flares = 10 }, -- vise-validate: model-hash
 }

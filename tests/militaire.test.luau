@@ -6,7 +6,9 @@ local LAZER, BUZZARD = "0x6C0088BE0B1440A1", "0x964E35F77D2E6F77"
 
 local function world(): any
     local w: any = { at = {}, vel = {}, dead = {}, model = {}, peds = {}, cars = {}, sets = {}, n = 0, ground = 0, booms = 0, titles = {}, hints = {},
-        blips = 0, store = {}, engine = {}, health = {}, blasts = {}, marks = {}, prompts = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, cleared = {}, wanted = {}, ask = {} }
+        blips = 0, store = {}, engine = {}, health = {}, blasts = {}, marks = {}, prompts = {}, inside = {}, heading = 0, refuse = false, hide = 0, deleted = 0, cleared = {}, parts = {}, adds = 0,
+        slot_of = { [0x52122FC6] = 0xF77D2A3E, [0xD0675FD2] = 0x9A9019BC, [0x42DEF39B] = 0x9A9019BC,
+            [0xDC7E0002] = 0x87C4912B, [0xF41B5611] = 0xAE14C0C5 }, wanted = {}, ask = {} }
     w.at.me, w.at.plane = { -7000, -6500, 500 }, { -7000, -6500, 500 }
     w.model.plane, w.inside.me = LAZER, "plane"
     w.vel.plane = { 0, 90, 0 }
@@ -98,6 +100,15 @@ local function game(w: any): any
         elseif name == "VEHICLE::GET_VEHICLE_ENGINE_HEALTH" then return true, w.engine[a[1]] or 1000
         elseif name == "VEHICLE::SET_VEHICLE_ENGINE_HEALTH" then w.engine[a[1]] = a[2]
         elseif name == "ENTITY::GET_ENTITY_HEALTH" then return true, w.health[a[1]] or 1000
+        elseif name == "VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE" then return true, (w.parts[a[1]] or {})[a[2]] or 0
+        elseif name == "VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE" then
+            w.adds += 1
+            w.parts[a[1]] = w.parts[a[1]] or {}
+            if w.no_fit ~= true then w.parts[a[1]][assert(w.slot_of[a[2]], "piece inconnue")] = a[2] end
+        elseif name == "VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE" then
+            for slot, item in w.parts[a[1]] do
+                if item == a[2] then w.parts[a[1]][slot] = nil end
+            end
         elseif name == "PED::IS_PED_IN_COMBAT" then return true, w.fighting ~= nil and w.fighting[a[1]] == true
         elseif name == "TASK::CLEAR_PED_TASKS_IMMEDIATELY" then w.cleared[a[1]] = true
         elseif name == "PLAYER::SET_EVERYONE_IGNORE_PLAYER" then w.ignored = a[2]
@@ -601,6 +612,34 @@ T.test("militaire: hangar, appareil pres du joueur, decollage assiste et retour 
     T.truthy(string.find(V.mil_action("mil_land", nil, "me"), "Atterrissage") ~= nil)
     T.truthy(w.at[jet][3] < 6, "revenu a sa place")
     T.truthy((V.mil_action("mil_plane", "buzzard", "me") :: string) ~= nil, "refuse, deja dans un appareil")
+end)
+
+T.test("militaire: le Buzzard et le Valkyrie recoivent leurs armes", function()
+    local VALKYRIE = "0x8BE72B3190F3264E"
+    local GUNS = { [BUZZARD] = { [0xF77D2A3E] = 0x52122FC6, [0x9A9019BC] = 0xD0675FD2 },
+        [VALKYRIE] = { [0x9A9019BC] = 0x42DEF39B, [0x87C4912B] = 0xDC7E0002, [0xAE14C0C5] = 0xF41B5611 } }
+    for model, guns in GUNS do
+        local w, V = on_duty(nil, model)
+        local car = w.inside.me
+        w.parts[car] = { [0x9A9019BC] = 0x0F8DDE1E } -- une autre version : son support est remplace
+        run(w, V, 5)
+        T.equal(w.parts[car], guns)
+        T.equal({ w.adds <= 3, V.mil.S.guns == nil, V.mil.W.armed }, { true, true, true })
+    end
+    -- des supports lateraux deja la : on garde ses portes, on ajoute seulement le canon
+    local w, V = on_duty(nil, VALKYRIE)
+    local car = w.inside.me
+    w.parts[car] = { [0xC057654A] = 0x34CD5778, [0x87C4912B] = 0xCCCB0126 }
+    run(w, V, 5)
+    T.equal(w.parts[car], { [0xC057654A] = 0x34CD5778, [0x87C4912B] = 0xCCCB0126, [0x9A9019BC] = 0x42DEF39B })
+    -- le jeu refuse : on s'arrete. Le LAZER, lui, a deja ses armes
+    w, V = on_duty(nil, BUZZARD)
+    w.no_fit = true
+    run(w, V, 10)
+    T.equal({ w.adds, V.mil.S.guns == nil }, { 16, true })
+    w, V = on_duty(nil, LAZER)
+    run(w, V, 2)
+    T.equal(w.adds, 0)
 end)
 
 T.test("militaire: propositions variees et adaptees a l'appareil", function()

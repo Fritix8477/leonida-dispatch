@@ -238,7 +238,7 @@ return function(M: any)
         A.save()
         release_guards()
         V.mil_on = false
-        S.offer, S.hold, S.auto, S.plane, S.own, S.spot, S.wing = nil, nil, false, nil, nil, nil, nil
+        S.offer, S.hold, S.auto, S.plane, S.own, S.spot, S.wing, S.guns = nil, nil, false, nil, nil, nil, nil, nil
         store.set("mil_on_saved", false)
         V.hud = nil
         if me ~= nil then
@@ -283,6 +283,41 @@ return function(M: any)
             if g == nil or math.abs(g - mid) > 0.7 then return nil end
         end
         return mid
+    end
+
+    -- Monte les armes d'un helicoptere, une piece a la fois : le jeu les pose un instant apres la demande.
+    local function mount_guns(car: string, craft: any)
+        S.guns = if craft.guns ~= nil then { car = car, craft = craft, i = 1, try = 0, wait = 0.4 } else nil
+    end
+    local function item_in(car: string, slot: number): number?
+        local ok, item = call("VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE", "h,u32->u32", car, slot)
+        return if ok and type(item) == "number" and item ~= 0 and item ~= 0xFFFFFFFF then item else nil
+    end
+    local function step_guns(dt: number)
+        local g = S.guns
+        g.wait -= dt
+        if g.wait > 0 then return end
+        g.wait = 0.3
+        if not valid(g.car) then S.guns = nil; return end
+        local gun = g.craft.guns[g.i]
+        if gun == nil then
+            S.guns = nil
+            local ok, armed = call("VEHICLE::DOES_VEHICLE_HAVE_WEAPONS", "h->b", g.car)
+            log("military: " .. g.craft.name .. " guns mounted, the game says armed: " .. tostring(ok and armed))
+            return
+        end
+        local now = item_in(g.car, gun.slot)
+        if now == gun.item or g.try >= 8 or (gun.unless ~= nil and item_in(g.car, gun.unless) ~= nil) then
+            if g.try >= 8 then log(string.format("military: %s, part %08X did not fit", g.craft.name, gun.item)) end
+            g.i, g.try, g.wait = g.i + 1, 0, 0
+            return
+        end
+        g.try += 1
+        if now ~= nil then
+            call("VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", g.car, now)
+        else
+            call("VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE", "h,u32,b->", g.car, gun.item, false)
+        end
     end
 
     local function search_spot(me: string)
@@ -332,6 +367,7 @@ return function(M: any)
                     on_fail = function() hint("HANGAR", "L'appareil n'a pas pu etre amene. Reessayez un peu plus loin.") end,
                     on_ready = function(e)
                         S.own = e
+                        mount_guns(e.h, craft)
                         A.blip(e, C.BLIP_YELLOW)
                         e.on_dead = function()
                             S.own = nil
@@ -377,6 +413,7 @@ return function(M: any)
         if S.armed ~= veh then
             S.armed = veh
             W.arm(craft)
+            mount_guns(veh, craft) -- un appareil gare a la base n'est pas passe par le hangar
             log("military: flying " .. craft.name)
         end
     end
@@ -890,6 +927,7 @@ return function(M: any)
         run_keys(me)
         if not V.mil_on then return end
         if S.spot ~= nil then search_spot(me) end
+        if S.guns ~= nil then step_guns(dt) end
         autopilot(dt)
         fly_wing(dt)
         X.update(me, plane, dt)

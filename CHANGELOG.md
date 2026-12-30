@@ -7,6 +7,12 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.50
+
+### Corrections
+
+- Service militaire : le Buzzard et le Valkyrie ont leurs armes, au hangar comme sur les appareils garés à la base. Le Valkyrie reçoit aussi les missions de combat.
+
 ## FR 1.1.12-fr.3.49
 
 ### Garage
