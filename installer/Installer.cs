@@ -734,6 +734,14 @@ public sealed class LauncherRelease
             && a.browser_download_url == prefix + Uri.EscapeDataString(a.name));
     }
 
+    // The mod alone: this launcher installs it. A release without it, or in a form this launcher does not know, needs the new launcher.
+    public ReleaseAsset Mod()
+    {
+        string name = "LeonidaDispatch-Mod-" + (tag_name ?? "").TrimStart('v') + ".zip";
+        return (assets ?? new ReleaseAsset[0]).FirstOrDefault(a => a.name == name && a.size > 0 && !string.IsNullOrEmpty(a.digest)
+            && a.browser_download_url == Repo + "/releases/download/" + tag_name + "/" + name);
+    }
+
     public static void Download(ReleaseAsset asset, string destination, Action<int> progress)
     {
         string tmp = destination + ".part-" + Guid.NewGuid().ToString("N");
@@ -769,23 +777,110 @@ public sealed class LauncherRelease
     }
 }
 
+// The mod files: the ones inside this exe, or a newer LeonidaDispatch-Mod ZIP (scripts and plugins folders) downloaded or picked by the player.
+static class ModPackage
+{
+    public static string Cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LeonidaDispatchLauncher", "mod.zip");
+    static string file, version;
+
+    // The ZIP to install (null: the files of this exe) and its version.
+    public static string File { get { Find(); return file; } }
+    public static string Version { get { Find(); return version; } }
+    public static void Reset() { file = version = null; }
+    static void Find()
+    {
+        if (version != null) return;
+        version = MainForm.Version; file = null;
+        try { string cached = System.IO.File.Exists(Cache) ? Check(Cache) : null; if (cached != null && LauncherRelease.Compare(cached, version) > 0) { version = cached; file = Cache; } }
+        catch { } // damaged: the files of this exe are used
+    }
+
+    // For this installation only, even when it is older; a newer one is also kept for the next times.
+    public static void Pick(string zip)
+    {
+        string picked = Check(zip);
+        if (LauncherRelease.Compare(picked, Version) > 0) { Directory.CreateDirectory(Path.GetDirectoryName(Cache)); System.IO.File.Copy(zip, Cache, true); }
+        file = zip; version = picked;
+    }
+
+    // Version of a mod ZIP. Throws when it is something else, or not complete.
+    public static string Check(string zip)
+    {
+        using (var archive = ZipFile.OpenRead(zip))
+        {
+            string root = Root(archive);
+            var mark = root == null ? null : Entry(archive, root + "scripts/leonida_dispatch/fritix-version.txt");
+            if (mark == null || MainForm.Plugins.Any(p => Entry(archive, root + "plugins/" + p + ".asi") == null))
+                throw new IOException(LauncherLocale.T("Ce ZIP ne contient pas Leonida Dispatch."));
+            using (var reader = new StreamReader(mark.Open(), Encoding.UTF8))
+            {
+                string found = reader.ReadToEnd().Trim();
+                LauncherRelease.Compare(found, found);
+                return found;
+            }
+        }
+    }
+
+    static string Name(ZipArchiveEntry e) { return e.FullName.Replace('\\', '/'); }
+    static ZipArchiveEntry Entry(ZipArchive archive, string name) { return archive.Entries.FirstOrDefault(e => Name(e).Equals(name, StringComparison.OrdinalIgnoreCase)); }
+    static string Root(ZipArchive archive) // the ZIP may hold everything in one folder
+    {
+        const string main = "scripts/leonida_dispatch.luau";
+        string found = archive.Entries.Select(Name).FirstOrDefault(n => n.Equals(main, StringComparison.OrdinalIgnoreCase) || n.EndsWith("/" + main, StringComparison.OrdinalIgnoreCase));
+        return found == null ? null : found.Substring(0, found.Length - main.Length);
+    }
+
+    // Unpacks what belongs in the scripts folder, without the version file: it is written last.
+    public static int Extract(string folder, Action<float> progress)
+    {
+        using (var stream = File == null ? Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip") : System.IO.File.OpenRead(File))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+        {
+            string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar, start = File == null ? "" : Root(zip) + "scripts/";
+            int count = 0, total = Math.Max(1, zip.Entries.Count);
+            foreach (var e in zip.Entries)
+            {
+                string name = Name(e);
+                if (name.EndsWith("/") || !name.StartsWith(start, StringComparison.OrdinalIgnoreCase) || name.EndsWith("/fritix-version.txt")) continue;
+                string dest = Path.GetFullPath(Path.Combine(folder, name.Substring(start.Length).Replace('/', '\\')));
+                if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                e.ExtractToFile(dest, true);
+                if (++count % 6 == 0) progress((float)count / total);
+            }
+            return count;
+        }
+    }
+
+    public static byte[] Plugin(string name)
+    {
+        using (var copy = new MemoryStream())
+        {
+            if (File == null) using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".asi")) res.CopyTo(copy);
+            else using (var zip = ZipFile.OpenRead(File)) using (var s = Entry(zip, Root(zip) + "plugins/" + name + ".asi").Open()) s.CopyTo(copy);
+            return copy.ToArray();
+        }
+    }
+}
+
 static class Program
 {
     [STAThread]
     static void Main(string[] args)
     {
-        string target = null, icon = null; bool un = false;
+        string target = null, icon = null, package = null; bool un = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i].Equals("-Target", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) target = args[++i];
             else if (args[i].Equals("-Uninstall", StringComparison.OrdinalIgnoreCase)) un = true;
+            else if (args[i].Equals("-Package", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) package = args[++i];
             else if (args[i].Equals("--make-icon", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) icon = args[++i];
         }
         if (icon != null) { Theme.MakeIcon(icon); return; }
         if (target != null)
         {
             var f = new MainForm();
-            Environment.Exit(f.RunSilent(target, un));
+            Environment.Exit(f.RunSilent(target, un, package));
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -1017,7 +1112,7 @@ class MainForm : Form
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string list);
 
     DarkCombo folders = new DarkCombo(false);
-    PBtn btnSearch = new PBtn(), btnBrowse = new PBtn(), btnInstall = new PBtn(), btnRemove = new PBtn(),
+    PBtn btnSearch = new PBtn(), btnBrowse = new PBtn(), btnInstall = new PBtn(), btnZip = new PBtn(), btnRemove = new PBtn(),
         btnStart = new PBtn();
     Chip chip = new Chip();
     PBar bar = new PBar();
@@ -1262,8 +1357,9 @@ class MainForm : Form
         btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(774, 45, 190, 38);
         btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(972, 45, 190, 38);
         btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(22, 92, 742, 44);
-        btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(774, 92, 388, 44);
-        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, btnInstall, btnRemove });
+        btnZip.Text = LauncherLocale.T("Depuis un ZIP"); btnZip.Glyph = "\uE8B7"; btnZip.Font = fBtn; btnZip.SetBounds(774, 92, 190, 44);
+        btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(972, 92, 190, 44);
+        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, btnInstall, btnZip, btnRemove });
 
         var modeCard = Card(p, Pad, HeroH + 170, Half, 72);
         rowSeriesS.Title = LauncherLocale.T("Mode Series S"); rowSeriesS.Desc = LauncherLocale.T("Pour les runners utilisant launch.ps1. Désactivé = Series X.");
@@ -1281,6 +1377,7 @@ class MainForm : Form
         btnSearch.Click += (s, e) => StartSearch();
         btnBrowse.Click += (s, e) => Browse();
         btnInstall.Click += (s, e) => Install();
+        btnZip.Click += (s, e) => BrowseZip();
         btnRemove.Click += (s, e) => { if (MessageBox.Show(this, LauncherLocale.T("Désinstaller Leonida Dispatch de ce dossier ? Vos données de carrière seront conservées."), LauncherLocale.T("Désinstallation"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Remove(); };
         folders.TextChanged += (s, e) => UpdateState();
         folders.SelectionChangeCommitted += (s, e) => { if (IsRunner(Target) || IsVise(Target)) CfgSet("game_folder", Target); };
@@ -1414,14 +1511,19 @@ class MainForm : Form
             try
             {
                 var release = LauncherRelease.Fetch();
-                int comparison = LauncherRelease.Compare(release.tag_name, Version);
+                int comparison = LauncherRelease.Compare(release.tag_name, ModPackage.Version);
                 RunOnUi(() =>
                 {
                     latestRelease = release;
                     RenderNotes(release.body);
                     latestVersion.Text = release.tag_name;
                     homeLatest.Text = LauncherLocale.T("Publiée : ") + release.tag_name;
-                    if (comparison > 0)
+                    if (comparison > 0 && release.Mod() != null)
+                    {
+                        UpdateMessage(LauncherLocale.T("Mise à jour du mod disponible"), LauncherLocale.T("Version ") + release.tag_name + LauncherLocale.T(" disponible sur GitHub."), Theme.Amber);
+                        btnDownload.Text = LauncherLocale.T("Mettre à jour le mod"); btnDownload.Enabled = true;
+                    }
+                    else if (comparison > 0)
                     {
                         UpdateMessage(LauncherLocale.T("Votre lanceur n'est pas à jour"), LauncherLocale.T("Version ") + release.tag_name + LauncherLocale.T(" disponible sur GitHub."), Theme.Amber);
                         btnDownload.Text = LauncherLocale.T("Télécharger la mise à jour");
@@ -1452,6 +1554,42 @@ class MainForm : Form
         worker.IsBackground = true; worker.Start();
     }
 
+    void DownloadMod(ReleaseAsset asset, string tag)
+    {
+        downloading = true; btnCheck.Enabled = false; btnDownload.Enabled = false; downloadBar.Value = 0;
+        downloadDetail.ForeColor = Theme.Sky; downloadDetail.Text = LauncherLocale.T("Téléchargement en cours…");
+        var worker = new Thread(() =>
+        {
+            Exception failure = null;
+            string fresh = ModPackage.Cache + ".new";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ModPackage.Cache));
+                LauncherRelease.Download(asset, fresh, pct => RunOnUi(() =>
+                { downloadBar.Value = pct / 100f; downloadDetail.Text = LauncherLocale.T("Téléchargement : ") + pct + " %"; }));
+                if (LauncherRelease.Compare(ModPackage.Check(fresh), tag) != 0) throw new IOException(LauncherLocale.T("Ce ZIP ne contient pas Leonida Dispatch."));
+                if (File.Exists(ModPackage.Cache)) File.Delete(ModPackage.Cache);
+                File.Move(fresh, ModPackage.Cache);
+            }
+            catch (Exception ex) { failure = ex; }
+            RunOnUi(() =>
+            {
+                downloading = false; btnCheck.Enabled = true;
+                if (failure != null)
+                {
+                    downloadDetail.ForeColor = Theme.Red; downloadDetail.Text = LauncherLocale.T("Échec du téléchargement. Réessayez.");
+                    Say(failure.Message); downloadBar.Value = 0; btnDownload.Enabled = true;
+                    return;
+                }
+                ModPackage.Reset(); UpdateState(); CheckForUpdates();
+                if (btnInstall.Enabled) Install();
+                downloadDetail.ForeColor = operationFailed ? Theme.Red : Theme.Green;
+                downloadDetail.Text = btnInstall.Enabled ? activity.Text : LauncherLocale.T("Sélectionnez d’abord le dossier de votre build.");
+            });
+        });
+        worker.IsBackground = true; worker.Start();
+    }
+
     void DownloadUpdate()
     {
         if (downloadedPath != null)
@@ -1462,6 +1600,7 @@ class MainForm : Form
         }
         if (downloading || checkingUpdate || latestRelease == null) return;
         var asset = latestRelease.Installer();
+        if (latestRelease.Mod() != null) { DownloadMod(latestRelease.Mod(), latestRelease.tag_name); return; }
         if (asset == null) return;
         string destination;
         using (var dialog = new SaveFileDialog { Title = LauncherLocale.T("Enregistrer le nouveau lanceur"), FileName = asset.name,
@@ -1629,12 +1768,12 @@ class MainForm : Form
         Theme.LightBar(g, host.Width, host.Height, 22);
     }
 
-    public int RunSilent(string target, bool uninstall)
+    public int RunSilent(string target, bool uninstall, string package)
     {
         silent = true;
         folders.Text = target;
         if (!IsVise(Target) && !IsRunner(Target)) { operationFailed = true; Say(GameFolder.Problem(Target)); }
-        else if (uninstall) Remove(); else Install();
+        else if (uninstall) Remove(); else if (package != null) InstallZip(package); else Install();
         try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "leonida-installer.log"), log.Text); } catch { }
         return operationFailed ? 1 : 0;
     }
@@ -1901,6 +2040,7 @@ class MainForm : Form
         bool installed = vise && (File.Exists(Path.Combine(Target, "scripts", "leonida_dispatch.luau")) || File.Exists(Path.Combine(Target, "scripts", OldName + ".luau")));
         btnInstall.Enabled = ok && !installing;
         btnRemove.Enabled = installed && !installing;
+        btnZip.Enabled = btnInstall.Enabled;
         btnBrowse.Enabled = btnSearch.Enabled = folders.Enabled = !installing;
         btnHelpLog.Enabled = vise;
         btnHelpFolder.Enabled = ok;
@@ -1908,16 +2048,17 @@ class MainForm : Form
         rowSeriesS.Enabled = ok && GameFolder.LaunchScript(Target) != null; rowSeriesS.Invalidate();
         btnStart.Enabled = !installing && ok && (GameFolder.Starter(Target) != null || GameFolder.LaunchScript(Target) != null);
         string version = installed ? InstalledVersion(Target) : null;
+        bool current = version == ModPackage.Version;
         gameInfo.ForeColor = Target.Length == 0 ? Theme.Amber : !ok ? Theme.Red : Theme.Muted;
         if (Target.Length == 0) { SetChip(LauncherLocale.T("Dossier à sélectionner"), Theme.Muted); gameInfo.Text = GameFolder.Problem(Target); }
         else if (!ok) { SetChip(LauncherLocale.T("Dossier non reconnu"), Theme.Red); gameInfo.Text = GameFolder.Problem(Target); }
         else if (GameFolder.ViseProblem(Target) != null) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Amber); gameInfo.Text = GameFolder.ViseProblem(Target); }
         else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Sky); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
-        else if (installed) { SetChip(version == Version ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), version == Version ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
+        else if (installed) { SetChip(current ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), current ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
         else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Sky); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
         if (installed && GameFolder.NeedsSuspect(Target)) gameInfo.Text = LauncherLocale.T("Lancez le jeu depuis le launcher de Suspect.");
-        btnInstall.Text = installed ? (version == Version ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
-        bool ready = installed && version == Version && GameFolder.ViseReady(Target);
+        btnInstall.Text = installed ? (current ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
+        bool ready = installed && current && GameFolder.ViseReady(Target);
         btnInstall.Kind = ready ? PBtn.K.Secondary : PBtn.K.Primary;
         btnStart.Kind = ready ? PBtn.K.Primary : PBtn.K.Secondary;
         btnInstall.Invalidate(); btnStart.Invalidate();
@@ -1942,7 +2083,7 @@ class MainForm : Form
     {
         if (searching) return;
         searching = true;
-        btnSearch.Enabled = btnInstall.Enabled = btnRemove.Enabled = false;
+        btnSearch.Enabled = btnInstall.Enabled = btnZip.Enabled = btnRemove.Enabled = false;
         SetChip(LauncherLocale.T("Recherche en cours…"), Theme.Sky);
         Say(LauncherLocale.T("Recherche de votre build en cours…"));
         var t = new Thread(() =>
@@ -2063,13 +2204,14 @@ class MainForm : Form
         if (File.Exists(old + ".bak") && !File.Exists(now + ".bak")) File.Move(old + ".bak", now + ".bak");
     }
 
+    internal static readonly string[] Plugins = { "leonida_native", "leonida_rs", "leonida_fr_swat", "leonida_ui" };
+
     // Install or remove each plugin independently.
     static bool SetPlugins(string target, bool install)
     {
-        bool native = SetPlugin(target, install, "leonida_native"), rs = SetPlugin(target, install, "leonida_rs");
-        bool swat = SetPlugin(target, install, "leonida_fr_swat");
-        bool ui = SetPlugin(target, install, "leonida_ui");
-        return native || rs || swat || ui;
+        bool changed = false;
+        foreach (string name in Plugins) changed |= SetPlugin(target, install, name);
+        return changed;
     }
 
     // The game keeps a loaded plugin locked: it can be renamed but not overwritten, so the old one moves to
@@ -2077,10 +2219,7 @@ class MainForm : Form
     static bool SetPlugin(string target, bool install, string name)
     {
         string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name + ".asi");
-        byte[] fresh = null;
-        if (install)
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(name + ".asi"))
-            using (var ms = new MemoryStream()) { res.CopyTo(ms); fresh = ms.ToArray(); }
+        byte[] fresh = install ? ModPackage.Plugin(name) : null;
         if (File.Exists(file))
         {
             if (install && File.ReadAllBytes(file).SequenceEqual(fresh)) return false;
@@ -2098,6 +2237,21 @@ class MainForm : Form
         Directory.CreateDirectory(dir);
         File.WriteAllBytes(file, fresh);
         return true;
+    }
+
+    void InstallZip(string zip)
+    {
+        if (installing) return;
+        try { ModPackage.Pick(zip); }
+        catch (Exception ex) { ModPackage.Reset(); operationFailed = true; Say(LauncherLocale.T("Échec de l'installation : ") + ex.Message); return; }
+        try { Install(); }
+        finally { ModPackage.Reset(); UpdateState(); }
+    }
+
+    void BrowseZip()
+    {
+        using (var dialog = new OpenFileDialog { Title = LauncherLocale.T("Choisir le ZIP du mod"), Filter = "LeonidaDispatch-Mod (*.zip)|*.zip" })
+            if (dialog.ShowDialog(this) == DialogResult.OK) InstallZip(dialog.FileName);
     }
 
     void Install()
@@ -2131,30 +2285,14 @@ class MainForm : Form
             // Beside the installed mod first: a launcher closed during the copy leaves the previous version whole.
             string fresh = Path.Combine(scripts, ".leonida-dispatch");
             if (Directory.Exists(fresh)) Unfrozen(() => Directory.Delete(fresh, true));
-            int count = 0;
-            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
-            using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
-            {
-                string root = Path.GetFullPath(fresh) + Path.DirectorySeparatorChar;
-                int total = zip.Entries.Count;
-                foreach (var e in zip.Entries)
-                {
-                    if (e.FullName.EndsWith("/")) continue;
-                    string dest = Path.GetFullPath(Path.Combine(fresh, e.FullName.Replace('/', '\\')));
-                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                    e.ExtractToFile(dest, true);
-                    count++;
-                    if (count % 6 == 0) { bar.Value = 0.05f + 0.85f * count / Math.Max(1, total); Application.DoEvents(); } // a frozen window looks like a crash
-                }
-            }
+            int count = ModPackage.Extract(fresh, part => { bar.Value = 0.05f + 0.85f * part; Application.DoEvents(); }); // a frozen window looks like a crash
             Retry(() => SwapModFiles(fresh, scripts));
             Unfrozen(() => DeleteModFiles(scripts, true));
             Say(count + LauncherLocale.T(" fichiers installés dans ") + scripts);
             if (SetPlugins(target, true))
                 Say(LauncherLocale.T("Plugins installés. Redémarrez GTA VI si nécessaire."));
             SetIni(Path.Combine(target, "vise.ini"));
-            File.WriteAllText(VersionMarker(target), Version, new UTF8Encoding(false));
+            File.WriteAllText(VersionMarker(target), ModPackage.Version, new UTF8Encoding(false));
             try { Unfrozen(() => Directory.Delete(fresh, true)); } catch { } // the previous files; the next installation tries again
             if (!silent)
             {
@@ -2205,7 +2343,7 @@ class MainForm : Form
         finally { installing = false; UpdateState(); }
     }
 
-    // sets enable_overlay = true and raises max_source_bytes to at least 262144 in [vise]
+    // sets enable_overlay and enable_luau_watch (off: VISE loads no script at all) = true and raises max_source_bytes to at least 262144 in [vise]
     void SetIni(string ini)
     {
         var lines = new List<string>();
@@ -2232,6 +2370,7 @@ class MainForm : Form
             else { lines.Insert(head + 1, key + " = " + want); changed.Add(key + " = " + want); }
         };
         set("enable_overlay", "true", false);
+        set("enable_luau_watch", "true", false);
         set("max_source_bytes", "262144", true);
         // F4 opens ViceMenu and VISE's menu together, and since 1.1.0 VISE's holds the player still while it is open
         if (GameFolder.HasViceMenu(Path.GetDirectoryName(ini)) && !lines.Any(l => l.TrimStart().StartsWith("lock_game_input", StringComparison.OrdinalIgnoreCase)))
@@ -2354,6 +2493,16 @@ class MainForm : Form
             if (v != null && int.TryParse(v, out hz)) { tick = TickVals.Length - 1; for (int i = 0; i < TickVals.Length; i++) if (TickVals[i] >= hz) { tick = i; break; } }
         }
         rowTick.Idx = tick; rowTick.Enabled = ok; rowTick.Invalidate();
+        if (!defaults) LoadKeys(st, ok); // "Réinitialiser" des paramètres ne touche pas aux raccourcis
+        btnSetSave.Enabled = ok;
+        loadedFor = Target;
+        CheckConflicts();
+        if (!ok) { SetNote(setNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); SetNote(keyNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); }
+        else SetNote(setNote, "", Theme.Muted);
+    }
+
+    void LoadKeys(StoreFile st, bool ok)
+    {
         string kb = st != null ? st.Get("keybinds") : null;
         string rp = st != null ? st.Get("radio_pad") : null;
         keyRows[0].PadIdx = rp == null ? 0 : Math.Max(0, Array.IndexOf(RadioPads, rp.Trim('"')));
@@ -2367,11 +2516,6 @@ class MainForm : Form
             }
             keyRows[i].Binding = b; keyRows[i].Enabled = ok; keyRows[i].Invalidate();
         }
-        btnSetSave.Enabled = ok;
-        loadedFor = Target;
-        CheckConflicts();
-        if (!ok) { SetNote(setNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); SetNote(keyNote, LauncherLocale.T("Sélectionnez le dossier de votre build dans l’accueil."), Theme.Muted); }
-        else SetNote(setNote, "", Theme.Muted);
     }
 
     void CheckConflicts()

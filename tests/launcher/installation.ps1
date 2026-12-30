@@ -9,9 +9,9 @@ $base = Join-Path ([IO.Path]::GetTempPath()) ("ld-install-" + [Guid]::NewGuid().
 $version = (Get-Content (Join-Path $root "mods.json") -Raw | ConvertFrom-Json).version
 $script:bad = 0
 function Is($what, $got, $want) { if ("$got" -ne "$want") { $script:bad++; "ECHEC  $what : '$got' au lieu de '$want'" } else { "ok     $what" } }
-function Launch([string]$target) {
+function Launch([string]$target, [string]$package) {
     $tmp = Join-Path $base ([Guid]::NewGuid().ToString("N")); New-Item -ItemType Directory $tmp | Out-Null
-    $i = New-Object Diagnostics.ProcessStartInfo $exe, "-Target `"$target`""
+    $i = New-Object Diagnostics.ProcessStartInfo $exe, ("-Target `"$target`"" + $(if ($package) { " -Package `"$package`"" }))
     $i.UseShellExecute = $false
     $i.EnvironmentVariables["TEMP"] = $tmp; $i.EnvironmentVariables["TMP"] = $tmp
     $i.EnvironmentVariables["PSExecutionPolicyPreference"] = "Restricted" # Windows par defaut
@@ -45,7 +45,20 @@ try {
     $rule = New-Object Security.AccessControl.FileSystemAccessRule($me, "CreateDirectories", "None", "None", "Deny")
     $acl = Get-Acl "$coupe\scripts\lib"; $acl.AddAccessRule($rule); Set-Acl "$coupe\scripts\lib" $acl
 
-    $a = Launch $neuf; $b = Launch $deja; $c = Launch $coupe
+    # 4. mod pris dans un ZIP (tout dans un dossier, version ancienne : jamais gardee sur ce PC), puis un ZIP qui n'est pas le mod
+    $mod = Join-Path $root "build\LeonidaDispatch-Mod-$version.zip"
+    $zip = Join-Path $base "mod.zip"; $plus = Join-Path $base "plus.zip"
+    foreach ($made in @($zip, "1.1.12-fr.3.1"), @($plus, "1.1.12-fr.99.1")) {
+        Copy-Item $mod $made[0]
+        $z = [IO.Compression.ZipFile]::Open($made[0], "Update")
+        $z.GetEntry("scripts/leonida_dispatch/fritix-version.txt").Delete()
+        $w = New-Object IO.StreamWriter ($z.CreateEntry("scripts/leonida_dispatch/fritix-version.txt").Open()); $w.Write($made[1]); $w.Dispose()
+        $z.Dispose()
+    }
+    $depuis = Join-Path $base "depuis"; $refus = Join-Path $base "refus"
+    foreach ($d in $depuis, $refus) { Copy-Item $deja $d -Recurse; [IO.File]::WriteAllText("$d\vise.ini", "[vise]`r`nenable_luau_watch = false`r`n") }
+
+    $a = Launch $neuf; $b = Launch $deja; $c = Launch $coupe; $d = Launch $depuis $zip; $e = Launch $refus (Join-Path $root "installer\vise-bundle.zip")
     Is "sans VISE, Windows par defaut : installe" (Done $a) 0
     Is "sans VISE : chargeur en place" (Test-Path "$neuf\xinput1_4.dll") $true
     Is "sans VISE : version ecrite" (Get-Content "$neuf\scripts\leonida_dispatch\fritix-version.txt" -ErrorAction SilentlyContinue) $version
@@ -56,7 +69,22 @@ try {
     Is "carriere gardee" ([IO.File]::ReadAllText("$deja\scripts\.data\leonida_dispatch.json") -match '"xp":\s*1234') $true
     Is "installation coupee : echec annonce" (Done $c) 1
     Is "installation coupee : pas de version" (Test-Path "$coupe\scripts\leonida_dispatch\fritix-version.txt") $false
-    if ($script:bad) { foreach ($r in $a, $b, $c) { "--- $($r.Target)"; Get-Content $r.Log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 15 } }
+    Is "ZIP du mod : installe" (Done $d) 0
+    Is "ZIP du mod : sa version" (Get-Content "$depuis\scripts\leonida_dispatch\fritix-version.txt" -ErrorAction SilentlyContinue) "1.1.12-fr.3.1"
+    Is "ZIP du mod : modules" (Test-Path "$depuis\scripts\lib\leonida_dispatch\rue\board.luau") $true
+    Is "ZIP du mod : plugins" ((Get-FileHash "$depuis\plugins\leonida_native.asi").Hash) ((Get-FileHash "$root\plugins\leonida_native.asi").Hash)
+    Is "VISE : scripts actives" ([IO.File]::ReadAllText("$depuis\vise.ini") -match "enable_luau_watch = true") $true
+    Is "mauvais ZIP : refuse" (Done $e) 1
+    Is "mauvais ZIP : rien d'installe" (Test-Path "$refus\scripts\leonida_dispatch.luau") $false
+
+    # la plus recente des versions connues : celle du launcher ou celle deja telechargee
+    $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe)); $any = [Reflection.BindingFlags]"Public,NonPublic,Static,Instance"
+    $pkg = $asm.GetType("ModPackage")
+    foreach ($case in @($zip, $version, "ancien ZIP garde : ignore"), @($plus, "1.1.12-fr.99.1", "ZIP plus recent garde : utilise")) {
+        $pkg.GetField("Cache", $any).SetValue($null, [string]$case[0]); $pkg.GetMethod("Reset", $any).Invoke($null, @())
+        Is $case[2] $pkg.GetProperty("Version", $any).GetValue($null) $case[1]
+    }
+    if ($script:bad) { foreach ($r in $a, $b, $c, $d, $e) { "--- $($r.Target)"; Get-Content $r.Log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 15 } }
 }
 finally {
     if ($lock) { $lock.Dispose() }

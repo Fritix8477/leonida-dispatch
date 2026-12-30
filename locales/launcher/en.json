@@ -246,5 +246,9 @@
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Example: D:\\Games\\LARP or D:\\Games\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "Start the game from Suspect's launcher.",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq and Kelvaroq need VISE-Hook: install it with VISE Manager, then choose the folder of vise_kelvaroq_hook.dll here.",
-  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "VISE's installer is blocked on this PC: copying its files directly…"
+  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "VISE's installer is blocked on this PC: copying its files directly…",
+  "Depuis un ZIP": "From a ZIP",
+  "Choisir le ZIP du mod": "Choose the mod ZIP",
+  "Ce ZIP ne contient pas Leonida Dispatch.": "This ZIP does not contain Leonida Dispatch.",
+  "Mise à jour du mod disponible": "Mod update available"
 }

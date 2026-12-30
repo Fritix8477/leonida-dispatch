@@ -246,5 +246,9 @@
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "例如：D:\\Games\\LARP 或 D:\\Games\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "请从 Suspect 启动器启动游戏。",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq 和 Kelvaroq 需要 VISE-Hook：请用 VISE Manager 安装，然后在这里选择 vise_kelvaroq_hook.dll 所在的文件夹。",
-  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "此电脑阻止了 VISE 安装程序：正在直接复制其文件…"
+  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "此电脑阻止了 VISE 安装程序：正在直接复制其文件…",
+  "Depuis un ZIP": "从 ZIP 安装",
+  "Choisir le ZIP du mod": "选择模组 ZIP",
+  "Ce ZIP ne contient pas Leonida Dispatch.": "此 ZIP 中没有 Leonida Dispatch。",
+  "Mise à jour du mod disponible": "模组有更新"
 }

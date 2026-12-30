@@ -1,0 +1,19 @@
+﻿LEONIDA DISPATCH - LE MOD SEUL (ZIP)
+
+Le plus simple : ouvrez le launcher Leonida Dispatch, choisissez le dossier de
+votre build, puis cliquez sur "Depuis un ZIP" et prenez ce fichier.
+
+A la main :
+1. Fermez le jeu. VISE doit deja etre installe.
+2. Supprimez scripts\leonida_dispatch.luau, scripts\leonida_dispatch et
+   scripts\lib\leonida_dispatch. Gardez scripts\.data : c'est votre carriere.
+3. Copiez les dossiers "scripts" et "plugins" dans le dossier de votre build.
+4. Dans vise.ini, sous [vise], verifiez ces lignes :
+   enable_overlay = true
+   enable_luau_watch = true
+   max_source_bytes = 262144
+
+ENGLISH - Easiest: in the Leonida Dispatch launcher, choose your build folder,
+click "From a ZIP" and pick this file. By hand: close the game, delete the three
+items of step 2 (keep scripts\.data, your career), copy "scripts" and "plugins"
+into your build folder, then check the lines of step 4 in vise.ini.

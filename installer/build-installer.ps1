@@ -16,6 +16,21 @@ Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -notin "lengths.txt",
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, "Optimal") | Out-Null
 }
 $zip.Dispose()
+$version = (Get-Content (Join-Path $root "mods.json") -Raw | ConvertFrom-Json).version
+
+# the mod alone, for the launcher's update button, its "Depuis un ZIP" button and installation by hand
+$modZip = Join-Path $root "build\LeonidaDispatch-Mod-$version.zip"
+New-Item -ItemType Directory -Force (Split-Path $modZip) | Out-Null
+if (Test-Path $modZip) { Remove-Item -LiteralPath $modZip }
+$zip = [IO.Compression.ZipFile]::Open($modZip, "Create")
+Get-ChildItem $src -Recurse -File | Where-Object { $_.Name -ne "lengths.txt" -and $_.FullName -notmatch '__pycache__|\\\.data\\' } | ForEach-Object {
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, "scripts/" + $_.FullName.Substring($src.Length + 1).Replace('\', '/'), "Optimal") | Out-Null
+}
+foreach ($name in "leonida_native", "leonida_rs", "leonida_fr_swat", "leonida_ui") {
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root "plugins\$name.asi"), "plugins/$name.asi", "Optimal") | Out-Null
+}
+[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $PSScriptRoot "LISEZMOI-ZIP.txt"), "LISEZMOI.txt", "Optimal") | Out-Null
+$zip.Dispose()
 
 # logo: banner as JPEG, 2000 px wide at most
 $logoPath = Join-Path $tmp "logo.jpg"
@@ -31,7 +46,6 @@ $ep = New-Object Drawing.Imaging.EncoderParameters 1
 $ep.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 90L
 $bmp.Save($logoPath, $enc, $ep); $bmp.Dispose()
 
-$version = (Get-Content (Join-Path $root "mods.json") -Raw | ConvertFrom-Json).version
 $cs = (Get-Content (Join-Path $PSScriptRoot "Installer.cs") -Raw -Encoding UTF8).Replace("@VERSION@", $version)
 $csPath = Join-Path $tmp "Installer.cs"
 [IO.File]::WriteAllText($csPath, $cs, (New-Object Text.UTF8Encoding($true)))
