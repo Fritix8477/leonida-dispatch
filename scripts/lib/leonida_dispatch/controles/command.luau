@@ -97,7 +97,7 @@ return function(M: any)
         local list: { any } = {}
         local s = M.stop()
         if s ~= nil and valid(s.driver) and not is_dead(s.driver) and s.stage ~= "pursuit" and s.stage ~= "foot_chase"
-            and s.stage ~= "armed_fight" then
+            and s.stage ~= "armed_fight" and s.stage ~= "armed_exit" and s.stage ~= "armed_run" then
             table.insert(list, { ped = s.driver, rec = s.record, s = s })
         end
         local sc = V.scene
@@ -502,7 +502,7 @@ return function(M: any)
         if V.is_armed ~= nil and V.is_armed(th.rec) then
             chance -= 0.2
         end
-        if rand() < chance then
+        if not V.defies(th.s) and rand() < chance then
             V.hands_up(th, me)
             hint(string.upper(th.rec.name), "(leve les mains, les yeux ecarquilles)", 4)
             log("command: " .. th.rec.name .. " is scared (" .. persona .. ") and raises their hands")
@@ -513,6 +513,7 @@ return function(M: any)
     end
 
     local function obey(th: any, me: string)
+        if V.defies(th.s) then return false end
         local persona = if V.persona_of ~= nil then V.persona_of(th.rec) else "polite"
         local chance = (C.HANDS_CHANCE[persona] or 0.6) + 0.25 -- an order helps
         if th.hands or rand() < math.min(chance, 0.97) then

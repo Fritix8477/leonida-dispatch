@@ -5,9 +5,8 @@ return function(M: any)
     local C: any, V: any = M.C, M.V
     local log, hint, valid, rand = M.log, M.hint, M.valid, M.rand
 
-    -- after a chase; what is left of 1 gives up. A car that no longer runs cannot leave.
-    C.SURPRISE = { restart = 0.28, shoot = 0.2, run = 0.17 }
-    C.SURPRISE_RESTARTS = 2 -- times one suspect drives off again
+    -- after a chase: weights. Never the same twice in a row; a car that no longer runs cannot leave.
+    C.SURPRISE = { { "restart", 0.28 }, { "shoot", 0.22 }, { "run", 0.25 }, { "yield", 0.25 } }
     C.SURPRISE_NEAR_M = 30
 
     local GUN = { text = "une arme de poing chargee", arrest = true }
@@ -19,21 +18,39 @@ return function(M: any)
 
     -- the chase just ended; `runs`: the car can still drive
     function V.after_pursuit(s: any, runs: boolean)
-        s.surprise = nil
-        if s.compliant or s.stype == "coward" then return end
-        local roll, what = rand(), nil
-        for _, id in { "restart", "shoot", "run" } do
-            roll -= C.SURPRISE[id]
-            if roll < 0 then what = id; break end
+        s.surprise, s.compliant, s.mood_done = nil, false, true -- he has just fled: only this draw decides now
+        local what, total = "yield", 0
+        if s.stype ~= "coward" then
+            local function open(id: string): boolean return id ~= V.last_surprise and (id ~= "restart" or runs) end
+            for _, o in C.SURPRISE do total += if open(o[1]) then o[2] else 0 end
+            local roll = rand() * total
+            for _, o in C.SURPRISE do
+                if open(o[1]) then
+                    what = o[1]
+                    roll -= o[2]
+                    if roll < 0 then break end
+                end
+            end
         end
-        if what == "restart" and (not runs or (s.restarts or 0) >= C.SURPRISE_RESTARTS) then what = nil end
-        log("surprise: " .. (what or "gives up"))
+        V.last_surprise = what
+        log("surprise: " .. what)
         if what == "shoot" then
             arm(s.record)
-            s.armed, s.armed_done = nil, false
-        elseif what ~= nil then
-            s.surprise = { what = what, t = 3 + rand() * 5 }
+            s.armed, s.armed_done = nil, true -- until his turn comes
         end
+        if what ~= "yield" then s.surprise = { what = what, t = 2 + rand() * 3, runs = runs } end
+    end
+
+    -- A gun pointed at him or an order does not make this person give up: he is about to react, or already does.
+    -- Until FR.3.50 it did, and everybody surrendered.
+    local BUSY = { pursuit = true, foot_chase = true, armed_exit = true, armed_fight = true, armed_run = true }
+    function V.defies(s: any): boolean
+        if s == nil or s.cuffed then return false end
+        if s.surprise ~= nil then
+            s.surprise.t = math.min(s.surprise.t, 1) -- the gun hurries him
+            return true
+        end
+        return BUSY[s.stage] == true or (s.armed ~= nil and s.armed.sure == true and not s.driver_out)
     end
 
     -- first contact with a person on foot
@@ -48,7 +65,7 @@ return function(M: any)
         end
     end
 
-    -- every tick of a stopped suspect; true = he is gone again. Hands up, handcuffs or an open door end it.
+    -- every tick of a stopped suspect; true = he is gone again. Handcuffs or an open door end it.
     function V.update_surprise(s: any, me: string, dt: number, d: number): boolean
         local e = s.surprise
         if e == nil then return false end
@@ -58,12 +75,13 @@ return function(M: any)
         end
         if V.talk_open or d > C.SURPRISE_NEAR_M then return false end
         e.t -= dt
-        if e.t > 0 or (e.what == "run" and d < 6) then return false end -- next to him he would be caught at once
+        if e.t > 0 then return false end
+        if e.what == "run" and d < 4 and e.runs then e.what = "restart" end -- on foot he would be caught at once
+        log("surprise: now " .. e.what)
         s.surprise = nil
         M.remove_prompt(s.prompt)
         s.prompt = nil
         if e.what == "restart" then
-            s.restarts = (s.restarts or 0) + 1
             s.max_v, s.boxed_timer, s.lost_timer, s.held, s.armed = 0, 0, 0, false, nil
             hint("PURSUIT", "Le suspect redemarre ! La poursuite reprend.", 6)
             M.release_vehicle(s.vehicle)
@@ -71,6 +89,9 @@ return function(M: any)
             if s.kind.join_pursuit then V.air_support_want = true end
         elseif e.what == "run" then
             V.bail_out(s, me)
+        elseif e.what == "shoot" then
+            s.armed_done = false
+            s.armed = { fight = true, exited = false, warned = false, wait = 0, t = 0, sure = true } -- a sign first, then he fires
         else
             s.armed_done = false
             s.armed = { fight = true, fists = e.what == "fists", unarmed = e.what == "fists", exited = true, warned = true, wait = 0, t = 0 }

@@ -12,6 +12,7 @@ local function world()
     V.say = function() w.said += 1 end
     V.type_stays_in = function() return false end
     V.persona_of = function() return "polite" end
+    V.defies = function(s) return s ~= nil and s.surprise ~= nil end
     require("leonida_dispatch/controles/command")({ C = C, V = V, log = function() end, hint = function() end,
         call = function(name)
             if name == "ENTITY::GET_ENTITY_FORWARD_VECTOR" then return true, 0, 1, 0 end

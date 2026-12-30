@@ -15,6 +15,7 @@ local function world()
         rand = function() return table.remove(w.rolls, 1) or 0.99 end, pick = function(l) return l[1] end,
         add_xp = function() end, clear_stop = function() w.stop = nil end, stop = function() return w.stop end,
         start_pursuit = function(s) s.stage = "pursuit" end, release_vehicle = function() w.released = true end, remove_prompt = function() end }
+    w.M = M
     require("leonida_dispatch/suspects/armed")(M)
     require("leonida_dispatch/suspects/imprevus")(M)
     function w.suspect(extra)
@@ -33,50 +34,63 @@ local function world()
     return w, V
 end
 
-T.test("surprise: most suspects give up after a chase, the others drive off, shoot or run", function()
+local function what(s) return if s.surprise ~= nil then s.surprise.what else "yield" end
+
+T.test("surprise: after a chase he drives off, shoots, runs or gives up, never the same twice in a row", function()
     local w, V = world()
-    local seen = { none = 0, restart = 0, run = 0, shoot = 0 }
+    local seen = { yield = 0, restart = 0, run = 0, shoot = 0 }
     for i = 0, 99 do
         local s = w.suspect()
-        w.rolls = { i / 100 + 0.005 }
+        w.rolls, V.last_surprise = { i / 100 + 0.005 }, nil
         V.after_pursuit(s, true)
-        local what = if s.record.shoots then "shoot" elseif s.surprise ~= nil then s.surprise.what else "none"
-        seen[what] += 1
+        seen[what(s)] += 1
     end
-    T.equal(seen.restart, 28)
-    T.equal(seen.shoot, 20)
-    T.equal(seen.run, 17)
-    T.equal(seen.none, 35)
+    T.equal(seen, { restart = 28, shoot = 22, run = 25, yield = 25 })
+    local last
+    for i = 0, 399 do -- one night of chases
+        local s = w.suspect()
+        w.rolls = { (i * 0.377) % 1 }
+        V.after_pursuit(s, i % 5 ~= 0)
+        T.truthy(what(s) ~= last, "twice in a row: " .. what(s))
+        T.truthy(i % 5 ~= 0 or what(s) ~= "restart", "a dead engine")
+        last = what(s)
+    end
+    local coward = w.suspect({ stype = "coward" })
+    V.after_pursuit(coward, true)
+    T.equal(what(coward), "yield")
 end)
 
-T.test("surprise: he drives off again at most twice, never with a dead engine or with his hands up", function()
-    local w, V = world()
-    local s = w.suspect()
-    for n = 1, 2 do
-        s.stage, w.rolls = "stopped", { 0.1, 0 }
+-- Fritix, 30/12: "a chaque fois il s'arrete, et leve les mains". The gun he pointed cancelled every reaction.
+T.test("surprise: a gun pointed at him does not cancel what he is about to do", function()
+    for _, case in { { 0.1, "pursuit" }, { 0.4, "armed_fight" }, { 0.6, "armed_run" }, { 0.9, "stopped" } } do
+        local w, V = world()
+        w.seat.man = "car"
+        V.persona_of = function() return "panicked" end -- the first to raise his hands
+        V.say, V.type_stays_in = function() end, function() return false end
+        local aim = table.clone(w.M)
+        aim.call = function(name)
+            if name == "ENTITY::GET_ENTITY_FORWARD_VECTOR" then return true, 0, 1, 0 end
+            return true, true
+        end
+        aim.pos = function(h) return 0, if h == "man" then w.d else 0, 0 end
+        aim.rand = function() return 0 end -- he always would
+        require("leonida_dispatch/controles/command")(aim)
+        local s = w.suspect({ mood = "flee_late" })
+        w.rolls = { case[1] }
         V.after_pursuit(s, true)
-        w.run(s, 5)
-        T.equal(s.stage, "pursuit")
-        T.equal(s.restarts, n)
-        T.truthy(w.released)
-        T.equal(s.max_v, 0)
+        T.equal(s.mood_done, true)
+        for i = 1, 80 do
+            V.update_command("me", 0.1) -- the gun stays on him, and he is told to show his hands
+            if i == 8 then V.want_command = true end
+            w.run(s, 0.1)
+            if s.stage ~= "stopped" and s.stage ~= "armed_exit" then break end
+        end
+        T.equal(s.stage, case[2])
+        T.equal(s.compliant == true, case[2] == "stopped", case[2])
     end
-    s.stage, w.rolls = "stopped", { 0.1, 0 }
-    V.after_pursuit(s, true)
-    T.equal(s.surprise, nil)
-    local broken = w.suspect()
-    w.rolls = { 0.1, 0 }
-    V.after_pursuit(broken, false)
-    T.equal(broken.surprise, nil)
-    local calm = w.suspect()
-    w.rolls = { 0.1, 0 }
-    V.after_pursuit(calm, true)
-    calm.compliant = true -- you held him at gunpoint
-    w.run(calm, 10)
-    T.equal(calm.stage, "stopped")
 end)
 
-T.test("surprise: he waits for you, and an open conversation holds him", function()
+T.test("surprise: he waits for you, an open conversation holds him, handcuffs end it", function()
     local w, V = world()
     local s = w.suspect()
     w.rolls = { 0.1, 0 }
@@ -90,23 +104,33 @@ T.test("surprise: he waits for you, and an open conversation holds him", functio
     V.talk_open = false
     w.run(s, 4)
     T.equal(s.stage, "pursuit")
+    T.truthy(w.released)
+    T.equal(s.max_v, 0)
+    local held = w.suspect()
+    V.last_surprise, w.rolls = nil, { 0.1, 0 }
+    V.after_pursuit(held, true)
+    held.cuffed = true
+    w.run(held, 10)
+    T.equal(held.stage, "stopped")
 end)
 
-T.test("surprise: he shoots with a real pistol, or gets out and runs", function()
+T.test("surprise: he shoots with a real pistol, or gets out and runs; right next to you he drives off instead", function()
     local w, V = world()
     local s = w.suspect()
-    w.rolls = { 0.4, 0, 0 }
+    w.rolls = { 0.4, 0 }
     V.after_pursuit(s, true)
     w.run(s, 10)
     T.equal(s.stage, "armed_fight")
     T.equal(w.given.man, "pistol")
     T.truthy(V.is_armed(s.record))
-    local runner = w.suspect({ driver = "other" })
-    w.rolls = { 0.6, 0 }
-    V.after_pursuit(runner, true)
-    w.run(runner, 5)
-    T.equal(runner.stage, "armed_run")
-    T.equal(w.given.other, nil)
+    for _, case in { { 10, "armed_run" }, { 2, "pursuit" } } do
+        local runner = w.suspect({ driver = "other" })
+        w.d, V.last_surprise, w.rolls = case[1], nil, { 0.6, 0 }
+        V.after_pursuit(runner, true)
+        w.run(runner, 5)
+        T.equal(runner.stage, case[2])
+        T.equal(w.given.other, nil)
+    end
 end)
 
 T.test("surprise: on foot, a drunk hits with his fists and tires, an armed one draws", function()
