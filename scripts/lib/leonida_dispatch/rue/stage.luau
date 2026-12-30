@@ -1,7 +1,7 @@
 -- Leonida Dispatch: the kit for scenes with armed people (officer in distress, shoot-outs). A call plans who stands where
 -- (V.stage_new, V.stage_add); the kit builds it one car or ped per step so the game does not stutter, keeps everybody
 -- frozen until V.stage_engage, hands out the weapons and clears up (V.stage_clear). Who shoots at whom is decided in the
--- Rust plugin (plugin-rs/src/fight.rs). Texts, XP and the end of the call are up to the call.
+-- Rust plugin (plugins-source/leonida_rs/src/fight.rs). Texts, XP and the end of the call are up to the call.
 -- Sides: 0 = police (the player's side), 1, 2, .. = everybody else.
 
 return function(M: any)

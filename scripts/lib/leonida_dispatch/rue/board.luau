@@ -1,6 +1,6 @@
 -- Leonida Dispatch: the board of open calls. Up to four are open at once, each with a white marker. The accept key opens
 -- the list, a call is only taken by picking it there; another one can be picked on the way, the old one is open again then.
--- What becomes of them without the officer is decided in plugin-rs/src/board.rs; without the plugin dispatch offers one call
+-- What becomes of them without the officer is decided in plugins-source/leonida_rs/src/board.rs; without the plugin dispatch offers one call
 -- at a time as before (leonida_dispatch/rue/dispatch). In Luau: menu, messages, markers and the calls are only reachable here.
 -- A unit that got there first is really at the place: place.cops, built by leonida_dispatch/rue/incident.
 

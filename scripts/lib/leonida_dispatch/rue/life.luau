@@ -4,7 +4,7 @@
 --   V.wall_near(x, y, z)                the nearest building wall, felt with ground probes (a roof is high ground)
 --   V.keep_busy(h, who, role)           something to do: phone, coffee, broom, clipboard .. (Library: catalog "scenariodef")
 --   V.give_bag(h)                       a backpack (VISE body_prop), at most C.BAGS_MOST at a time
---   V.speak(h, mood)                    they say something in the game's own voice (plugin-rs/src/speech.rs)
+--   V.speak(h, mood)                    they say something in the game's own voice (plugins-source/leonida_rs/src/speech.rs)
 -- In Luau: body_prop is a Luau part of VISE, the rest only strings existing helpers together.
 
 return function(M: any)

@@ -1,5 +1,5 @@
 -- Leonida Dispatch: who the ambulance's medic looks at, and what they say. The medic's work itself (walk, examine, treat,
--- revive, back into the car) runs in the Rust plugin (plugin-rs/src/medic.rs); this part needs the mod's own people
+-- revive, back into the car) runs in the Rust plugin (plugins-source/leonida_rs/src/medic.rs); this part needs the mod's own people
 -- (suspect, prisoners, partner, backup) and the notices. Without the plugin the ambulance treats you as before.
 return function(M: any)
     local C: any, V: any = M.C, M.V

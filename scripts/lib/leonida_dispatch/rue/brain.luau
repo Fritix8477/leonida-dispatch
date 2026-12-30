@@ -1,4 +1,4 @@
--- Leonida Dispatch: hands and senses of the suspects' mind. The mind is in the Rust plugin (plugin-rs/src/suspect, "suspect"
+-- Leonida Dispatch: hands and senses of the suspects' mind. The mind is in the Rust plugin (plugins-source/leonida_rs/src/suspect, "suspect"
 -- in lp.rs.pong): it hears here what the person notices and answers, at any moment, with one behaviour. ACTIONS carries it
 -- out and says whether it worked. A new behaviour = its file in Rust and one entry in ACTIONS. Without the plugin
 -- stopped people simply cooperate.

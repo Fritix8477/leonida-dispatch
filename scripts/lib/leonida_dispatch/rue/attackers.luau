@@ -1,6 +1,6 @@
 -- Leonida Dispatch: somebody of the game's own world attacks the officer (shots out of a passing car, a fight on the
 -- street): they become a suspect like any other, so the chase, the fight, the cuffs and the arrest count.
--- Who attacks, and whether the officer started it, is up to the Rust plugin (plugin-rs/src/attack.rs); without it this is
+-- Who attacks, and whether the officer started it, is up to the Rust plugin (plugins-source/leonida_rs/src/attack.rs); without it this is
 -- off. In Luau: it only names the people around and strings existing parts together (stops, mates, V.attack).
 -- Left alone: people a script of the game has made (story, random events), officers, animals, everybody the mod uses.
 -- shortcut: only one attacker at a time becomes THE suspect, the rest of a group follows when that one is dealt with.

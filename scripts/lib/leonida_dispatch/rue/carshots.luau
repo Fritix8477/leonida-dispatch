@@ -1,4 +1,4 @@
--- Leonida Dispatch: shots out of a moving car in a pursuit. The mind decides (plugin-rs/src/suspect/behaviours/shoot_drive.rs),
+-- Leonida Dispatch: shots out of a moving car in a pursuit. The mind decides (plugins-source/leonida_rs/src/suspect/behaviours/shoot_drive.rs),
 -- V.shoot_drive carries it out: a passenger shoots if there is one, else the driver does and then gets the flee order again.
 -- TASK_DRIVE_BY (user-approved 2026-12-27), read from the game's code (0x4BFC960): who, target person, target car (one of the
 -- two must be empty), a point (with a person: from their middle), reach in metres, a number up to 100 (accuracy or how often: as in

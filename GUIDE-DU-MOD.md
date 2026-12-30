@@ -72,6 +72,23 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | `scene` | Accidents, dépanneuse et ambulance |
 | `radar` | Radar de patrouille et événements au hasard sur la route |
 
+### `rue/` : les appels ouverts et la vie de la rue
+
+| Fichier | Rôle |
+| --- | --- |
+| `incidents` | Les 25 interventions avec du monde sur place : le fichier à ouvrir pour en ajouter ou en régler une |
+| `incident`, `stage`, `life` | Installent une scène, choisissent son déroulement et font vivre les gens |
+| `board` | Le tableau : jusqu'à quatre appels ouverts, priorité, autres patrouilles, aggravation |
+| `dispatch` | Un appel, de la proposition à l'arrivée sur place |
+| `world` | Ce qui arrive en patrouille sans appel, et à quel rythme |
+| `happenings`, `trafficevents`, `copscenes`, `attackers` | Les événements eux-mêmes : passants, conducteurs, collègues, agresseurs |
+| `brain` | Relie les suspects à leur « cerveau » (plugin Rust) : mensonge, fuite, reddition |
+| `runner`, `carshots`, `mates`, `evidence` | Fuite à pied, tirs depuis une voiture, passagers, armes et preuves |
+| `people`, `ask`, `dialog`, `parked` | Parler aux gens, questions selon la situation, voitures garées |
+| `medic` | Soins de l'ambulance |
+| `create`, `spot`, `zones`, `guard`, `core` | Création des voitures et des gens, places libres, police de chaque secteur, protection contre les erreurs |
+| `liens` | Le lien entre ce dossier et le reste du mod |
+
 ### `controles/` : parler, contrôler, arrêter
 
 | Fichier | Rôle |
@@ -127,7 +144,8 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 | Fichier | Rôle |
 | --- | --- |
 | `showroom` | Le garage : liste, prix, aperçu, achat |
-| `shop` | Pièces et peintures d'un véhicule acheté |
+| `shop` | L'écran de personnalisation d'un véhicule |
+| `perso` | Ce qui se change sur chaque voiture : rampes, projecteurs, pare-chocs, livrées |
 | `shopdata` | Couleurs et pièces proposées |
 | `kits` | Équipement police de deux voitures |
 | `vehicle_names` | Noms des véhicules |
@@ -161,7 +179,7 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 
 | Fichier | Rôle |
 | --- | --- |
-| `native` | Lien avec les plugins : armes et tenues |
+| `native` | Lien avec les plugins : armes, tenues et livrées |
 | `resume` | Reprend l'intervention en cours si le script est rechargé |
 | `store` | Enregistre la carrière et les réglages petit à petit, sans figer le jeu |
 | `spawn` | Empêche les animaux d'apparaître pendant le service |
@@ -172,7 +190,7 @@ Un service à part, avec sa propre boucle : une erreur ici n'arrête pas la poli
 
 | Quoi | Où |
 | --- | --- |
-| La fréquence ou le texte d'un appel | `missions/calls.luau` : `weight` règle la fréquence |
+| La fréquence ou le texte d'un appel | `missions/calls.luau` et `rue/incidents.luau` : `weight` règle la fréquence |
 | Les voitures et uniformes des renforts | `renforts/backup_crew.luau` : `C.BACKUP_FLEET` |
 | Le prix ou l'expérience demandée pour une voiture | `garage/showroom.luau` |
 | Le prix du gilet, des soins ou des munitions | `carriere/locker.luau` |
@@ -189,7 +207,7 @@ Après un changement, lancez `.\tools\verifier.ps1` : il contrôle tout le mod e
 
 ## Le nom `leonida_dispatch`
 
-Le script, son dossier, ses modules et la sauvegarde (`scripts/.data/leonida_dispatch.json`) portent le même nom, et deux plugins lisent cette sauvegarde. Si vous changez ce nom, changez-le partout : dans `scripts/`, dans `plugins-source/leonida_fr_swat/src/main.cpp`, dans `tools/adapter-plugin-natif.py` et dans `installer/`.
+Le script, son dossier, ses modules et la sauvegarde (`scripts/.data/leonida_dispatch.json`) portent le même nom, et deux plugins lisent cette sauvegarde. Si vous changez ce nom, changez-le partout : dans `scripts/`, dans `plugins-source/leonida_fr_swat/src/main.cpp`, dans `plugins-source/leonida_native/src/` et dans `installer/`.
 
 Jusqu'à la FR.3.36, tout s'appelait `leonida_patrol`. Le launcher renomme la sauvegarde d'un joueur pendant la mise à jour et garde une copie de l'originale à côté.
 
