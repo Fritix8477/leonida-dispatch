@@ -29,6 +29,11 @@ T.test("garage: Montagne exposes the original 22 liveries even when the slot is 
     local s = { look_key="D879B1C4" }
     T.equal(V.shop_start(s,"car","0xAB8A9425D879B1C4"),true)
     T.equal(#s.shop.liveries,22)
+    V.own_liveries.D879B1C4 = {0x12345678} -- put in by the plugin
+    local more = { look_key="D879B1C4" }
+    V.shop_start(more,"car","0xAB8A9425D879B1C4")
+    T.equal(more.shop.liveries[23],0x12345678)
+    V.own_liveries.D879B1C4 = nil
     T.equal(#V.shop_paints,16)
     T.truthy(s.shop.liv > 0)
     local found = false

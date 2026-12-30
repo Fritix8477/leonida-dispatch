@@ -95,6 +95,7 @@ return function(M: any)
 
     -- The Coquette has no police livery anywhere (Library Livery-options.csv): its own sticker designs, in another slot
     C.SHOP_LIVERIES["3405B7E9"] = "152CC695 691671E7 F5EACF7E EEF40988 9BDAAC8F 5F3DB25C D70B8554 9CDEBAB9 65C1B399"
+    V.own_liveries = {} :: { [string]: { number } } -- short model -> the ones the plugin made (technique/native)
     C.SHOP_LIVERY_SLOTS = { ["3405B7E9"] = 0xDDB76582 } -- entry 1 is the factory "Enforcer Coquette" one
     local function liv_slot(model: string): number
         return C.SHOP_LIVERY_SLOTS[string.upper(string.sub(model, -8))] or C.SHOP_LIVERY_SLOT
@@ -253,6 +254,7 @@ return function(M: any)
         if listed ~= nil or extra ~= nil then include(factory) end
         for text in string.gmatch(listed or "", "%x+") do include(tonumber(text, 16)) end
         for _, item in extra or {} do include(item) end
+        for _, item in V.own_liveries[short(model)] or {} do include(item) end
         if #list > 0 then include(current) end
         return list
     end

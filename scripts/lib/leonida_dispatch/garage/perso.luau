@@ -178,7 +178,9 @@ M.departments = {
     { "Belville Police", "E94E2194 5EBD43E5 16451492" },
     { "Ambrosia Police", "162FF782 2CC247ED" },
     { "Mariana County Sheriff", "4AE8BDA5 548E323B 9D14D05B 7407A8A2" },
-    { "Key Lento Police", "4E51BE6B 3D690294 8E65DEB6 AB9C92FD FEC0D8CA" },
+    -- the last five and the troopers: our own, put in by the plugin (scripts/leonida_dispatch/liveries)
+    { "Key Lento Police", "4E51BE6B 3D690294 8E65DEB6 AB9C92FD FEC0D8CA 63BF0C33 7F80805F 8055B331 9FB02FE3 B6666539" },
+    { "Leonida State Trooper", "0A8F01C4 125CCAB0 28529AC0 3C372216 5EC8950A" },
     { "Leonard County Sheriff", "7F8BC244 C20D23F7 0A172919 1748E4B5 6314F401 65528BFD" },
     { "Kelly County Sheriff", "4384A639 A890087B 6F1A2174 E0B8B562" },
     { "Lummox County Sheriff", "8D9FE77C 86CFFC62 EEACCECD 3B6B781F 68D83958" },

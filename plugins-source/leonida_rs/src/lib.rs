@@ -42,7 +42,6 @@ modules! {
     medic,
     shop,
     speech,
-    spikes,
     suspect,
     teleport,
     voice,

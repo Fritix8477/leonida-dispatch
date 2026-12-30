@@ -1,15 +1,12 @@
 # Compile les plugins dont la source est dans ce depot.
 #
 #   .\tools\build-plugins.ps1                       compile dans build\plugins, ne remplace rien
-#   .\tools\build-plugins.ps1 -Plugin swat          un seul plugin : swat, rs ou ui
+#   .\tools\build-plugins.ps1 -Plugin swat          un seul plugin : swat, native, rs ou ui
 #   .\tools\build-plugins.ps1 -Plugin swat -Installer   copie aussi le resultat dans plugins\
-#
-# leonida_native.asi n'est pas compile ici : la source de la version distribuee (0.4.23) n'est pas
-# dans le depot. plugins-source\leonida_fr_swat ne contient que la 0.4.6, utilisee pour leonida_fr_swat.asi.
 #
 # CMake n'est pas necessaire. Il faut Visual Studio Build Tools (C++), le SDK VISE et Rust.
 param(
-    [ValidateSet("swat", "rs", "ui", "tous")][string]$Plugin = "tous",
+    [ValidateSet("swat", "native", "rs", "ui", "tous")][string]$Plugin = "tous",
     [switch]$Installer,
     [string]$Sdk = $env:LEONIDA_VISE_SDK
 )
@@ -62,6 +59,26 @@ if ($Plugin -in "swat", "tous") {
         if ($LASTEXITCODE -ne 0) { throw "Les essais de leonida_fr_swat ont echoue" }
     } finally { Pop-Location }
     Save-Result "$obj\leonida_fr_swat.asi" "leonida_fr_swat.asi"
+}
+
+if ($Plugin -in "native", "tous") {
+    if (-not (Test-Path (Join-Path $Sdk "include\vise.hpp"))) { throw "SDK VISE introuvable : $Sdk" }
+    Import-VcVars
+    $obj = Join-Path $root "build\obj-native"
+    New-Item -ItemType Directory -Path $obj -Force | Out-Null
+    $dir = Join-Path $root "plugins-source\leonida_native"
+    Push-Location $obj
+    try {
+        & cl.exe /nologo /std:c++20 /EHsc /LD /O2 /MD /W4 /permissive- /utf-8 /I "$Sdk\include" `
+            "$dir\src\main.cpp" "$dir\src\scarlett.cpp" /link /OUT:leonida_native.asi | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "La compilation de leonida_native a echoue" }
+        & cl.exe /nologo /std:c++20 /EHsc /O2 /MD /W4 /permissive- /utf-8 /I "$Sdk\include" `
+            "$dir\tests\readable_test.cpp" /Fe:readable_test.exe | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "La compilation des essais a echoue" }
+        & .\readable_test.exe | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "Les essais de leonida_native ont echoue" }
+    } finally { Pop-Location }
+    Save-Result "$obj\leonida_native.asi" "leonida_native.asi"
 }
 
 foreach ($p in @("rs", "ui") | Where-Object { $Plugin -in $_, "tous" }) {

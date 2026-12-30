@@ -1,4 +1,4 @@
--- Leonida Dispatch: bridge to our own native plugin (plugins/leonida_native.asi 0.4.23; outfits and SWAT weapons: leonida_fr_swat.asi, plugins-source/leonida_fr_swat).
+-- Leonida Dispatch: bridge to our own native plugin (plugins/leonida_native.asi, plugins-source/leonida_native; outfits and SWAT weapons: leonida_fr_swat.asi, plugins-source/leonida_fr_swat).
 -- Luau cannot give weapons itself (the async give native needs a script task token). The plugin does it:
 -- we write a command into our own storage (key "native_cmd", file scripts/.data/leonida_dispatch.json) and the
 -- plugin picks it up within ~100 ms. The result is read from game state (HAS_PED_GOT_WEAPON), so the mod
@@ -62,6 +62,18 @@ return function(M: any)
             log(string.format("native: disk busy, the command took %.0f ms", ms))
         end
     end
+
+    -- Liveries the plugin put into the game's data (scripts/leonida_dispatch/liveries), only then the garage shows them:
+    -- "CAR:PART " for each one (V.own_liveries, garage/shop). An older plugin never answers.
+    local asked_liveries = false
+    vise.events.on("lp.zones.ready", function(text: any)
+        local own: { [string]: { number } } = {}
+        for car, part in string.gmatch(tostring(text), "(%x+):(%x+)") do
+            own[car] = own[car] or {}
+            table.insert(own[car], tonumber(part, 16) :: number)
+        end
+        V.own_liveries = own
+    end)
 
     -- VISE::_CREATE_PED; when it says 0 (VISE 0.8.0 does not find its task token) the plugin spawns instead.
     -- Same answer as VISE: 1 = asked for. The ped is found by its model, as before.
@@ -467,6 +479,10 @@ return function(M: any)
     end
 
     function V.update_native(me: string, dt: number)
+        if not asked_liveries then
+            asked_liveries = true
+            vise.events.emit("lp.zones")
+        end
         local pending = V.swat_weapon_pending
         if pending ~= nil then
             pending.t -= dt

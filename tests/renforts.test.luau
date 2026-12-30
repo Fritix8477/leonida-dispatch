@@ -290,17 +290,24 @@ scenario("renforts: a fallen SWAT driver is replaced on scene, his body goes wit
     T.equal(#w.list("car"), 0)
 end)
 
-scenario("renforts: a shot patrol officer stays where he fell while you look, then the unit is cleared", nil, function(w)
+scenario("renforts: a shot patrol officer waits for the ambulance where he fell, drives home when saved", nil, function(w)
     w.V.request_backup("me", "assist")
     w.run(3)
     local b = w.arrive("assist")
     w.seen = true
     w.dead[b.ped] = true
-    w.run(20)
+    w.run(9)
     T.equal(w.V.backups.assist, nil)
     T.truthy(w.at[b.car] ~= nil and w.at[b.ped] ~= nil)
     w.seen = false
-    w.run(2)
+    b.return_t = 100
+    w.run(1)
+    T.truthy(w.at[b.car] ~= nil and w.at[b.ped] ~= nil) -- nobody looks, still there
+    w.dead[b.ped] = nil -- the medic got him back
+    w.run(12)
+    T.truthy(b.return_driving)
+    b.return_t = 100
+    w.run(3)
     T.truthy(w.deleted[b.car] and w.deleted[b.ped])
 end)
 

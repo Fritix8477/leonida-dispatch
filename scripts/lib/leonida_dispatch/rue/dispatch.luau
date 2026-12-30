@@ -106,6 +106,8 @@ return function(M: any)
                 if kind.require_place and place == nil then
                     return nil, nil
                 end
+                V.dispatch_rotation.record(kind, place) -- also the ones on the board that are never offered
+                log("dispatch rotation: " .. kind.id .. " at " .. (if place ~= nil then place.name else "local"))
                 return kind, place
             end
         end
@@ -333,8 +335,6 @@ return function(M: any)
 
     function V.make_offer(me: string, kind: any, place: any?, call_n: number?)
         V.offer, V.offer_timer, V.offer_place, V.offer_call = kind, C.CALLOUT_ACCEPT_S, place, call_n
-        V.dispatch_rotation.record(kind, place)
-        log("dispatch rotation: " .. kind.id .. " at " .. (if place ~= nil then place.name else "local"))
         local kind_clip = V.voice_pick("kind_" .. kind.id, 1 + #(kind.more or {}))
         local variant = tonumber(string.match(kind_clip, "%d+$")) or 1
         local brief = if variant == 1 then kind.brief else kind.more[variant - 1]

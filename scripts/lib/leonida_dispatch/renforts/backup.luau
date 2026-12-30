@@ -663,6 +663,7 @@ return function(M: any)
         if yours or driving then return_to_traffic(b) else delete_unit(b) end
     end
 
+    C.FELL_S, C.FELL_M, C.FELL_UP_S = 420, 250, 6
     -- the unit leaves: everyone gets back in, it drives off on its own (DRIVE_WANDER) and is removed out of sight
     function V.release_backup(why: string?, gone: boolean?, b: any?)
         if b == nil then
@@ -788,6 +789,18 @@ return function(M: any)
             local yours = car_ok and vehicle_of(me) == b.car
             local alive = V.backup_members(b, true)
             local driver = if alive[1] ~= nil then alive[1].ped else nil
+            if b.fell then -- shot: the body and the car wait for an ambulance, whoever it saves drives home
+                if driver ~= nil then
+                    b.up_t = (b.up_t or 0) + 0.5
+                    if b.up_t < C.FELL_UP_S then continue end
+                    b.fell, b.return_t = nil, 0
+                    hint("RADIO", b.unit .. " : je suis debout. Je passe a l'hopital, merci.", 5)
+                elseif car_ok and not yours and b.return_t < C.FELL_S and b.ped ~= nil and valid(b.ped) and dist_between(me, b.ped) < C.FELL_M then
+                    continue
+                else
+                    b.fell = nil
+                end
+            end
             local near, seen = false, false
             local function look(h: string)
                 near = near or dist_between(me, h) <= 65
@@ -1533,6 +1546,10 @@ return function(M: any)
         if b.ped == nil or b.car == nil or not valid(b.ped) or not valid(b.car) or is_dead(b.ped) then
             -- an officer who was shot stays where he fell, the unit is cleared away once you have left
             if not V.backup_crew_promote(b) then
+                if (b.visible or b.recruited) and b.ped ~= nil and valid(b.ped) and is_dead(b.ped) then
+                    b.fell = true
+                    hint("RADIO", b.unit .. " : agent a terre ! Appelez une ambulance.", 7)
+                end
                 V.release_backup(nil, not b.visible and not b.recruited, b)
                 return
             end
