@@ -1070,8 +1070,8 @@ function V.flee(veh: string, drv: string, me: string, try: number?, quiet: boole
     return done
 end
 
-V.pending_drive = nil -- { veh, drv, wait }: a reseated driver, driven on shortly
-V.drive_watch = nil -- { veh, drv, wait, tries }: a released car that must really get going
+V.pending_drives = {} -- { veh, drv, wait }: a reseated driver, driven on shortly
+V.drive_watches = {} -- { veh, drv, wait, tries }: a released car that must really get going
 
 local function free_vehicle_and_driver(veh: string, drv: string)
     if valid(veh) then
@@ -1084,40 +1084,39 @@ end
 
 -- every tick
 function V.update_drive_on(dt: number)
-    local pd = V.pending_drive
-    if pd ~= nil then
+    for i = #V.pending_drives, 1, -1 do
+        local pd = V.pending_drives[i]
         pd.wait -= dt
         if pd.wait <= 0 then
-            V.pending_drive = nil
+            table.remove(V.pending_drives, i)
             if valid(pd.drv) and valid(pd.veh) and not is_dead(pd.drv) then
                 log("order out: driver back in the car: " .. tostring(vehicle_of(pd.drv) == pd.veh))
                 V.drive_on(pd.veh, pd.drv)
             end
         end
     end
-    local w = V.drive_watch
-    if w == nil then
-        return
+    for i = #V.drive_watches, 1, -1 do
+        local w = V.drive_watches[i]
+        w.wait -= dt
+        if w.wait > 0 then
+            continue
+        elseif stop ~= nil and (stop :: Stop).vehicle == w.veh then
+            table.remove(V.drive_watches, i) -- stopped again: ours
+            continue
+        end
+        local alive = valid(w.veh) and valid(w.drv) and not is_dead(w.drv)
+        local v = if alive then speed(w.veh) else 0
+        if not alive or v >= 2 or w.tries >= 4 then
+            log(string.format("drive on: done after %d retries, %.1f m/s", w.tries, v))
+            table.remove(V.drive_watches, i)
+            free_vehicle_and_driver(w.veh, w.drv)
+            continue
+        end
+        w.tries += 1
+        w.wait = 2.5
+        log(string.format("drive on: car still at %.1f m/s, retry %d", v, w.tries))
+        V.drive_on(w.veh, w.drv, w)
     end
-    w.wait -= dt
-    if w.wait > 0 then
-        return
-    end
-    if not valid(w.veh) or not valid(w.drv) or is_dead(w.drv) then
-        V.drive_watch = nil
-        return
-    end
-    local v = speed(w.veh)
-    if v >= 2 or w.tries >= 4 then
-        log(string.format("drive on: done after %d retries, %.1f m/s", w.tries, v))
-        V.drive_watch = nil
-        free_vehicle_and_driver(w.veh, w.drv)
-        return
-    end
-    w.tries += 1
-    w.wait = 2.5
-    log(string.format("drive on: car still at %.1f m/s, retry %d", v, w.tries))
-    V.drive_on(w.veh, w.drv, w)
 end
 
 -- hand a released driver back to normal traffic. The engine and brake are
@@ -1132,7 +1131,7 @@ function V.drive_on(veh: string, drv: string, watch: any?)
         V.ai("keep", "PED::SET_PED_KEEP_TASK", "h,b->", drv, true)
     end
     if watch == nil then
-        V.drive_watch = { veh = veh, drv = drv, wait = 2.5, tries = 0 }
+        table.insert(V.drive_watches, { veh = veh, drv = drv, wait = 2.5, tries = 0 })
     end
 end
 
@@ -1187,7 +1186,7 @@ local function clear_stop(release: boolean)
             call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", s.vehicle, 1)
             call("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", s.driver, s.vehicle, -1)
             -- the seat change shows a frame or so later: drive on in a second
-            V.pending_drive = { veh = s.vehicle, drv = s.driver, wait = 1.0 }
+            table.insert(V.pending_drives, { veh = s.vehicle, drv = s.driver, wait = 1.0 })
         elseif valid(s.driver) and valid(s.vehicle) and not is_dead(s.driver) then
             V.drive_on(s.vehicle, s.driver)
         end
@@ -1196,6 +1195,9 @@ local function clear_stop(release: boolean)
     if not s.foot and s.vehicle ~= s.driver and valid(s.vehicle)
         and not (release and valid(s.driver) and not is_dead(s.driver)) then
         call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(s.vehicle))
+    end
+    if valid(s.driver) and is_dead(s.driver) then -- the body was kept for the ambulance
+        call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(s.driver))
     end
     stop = nil
     V.next_call_in()

@@ -273,11 +273,13 @@ return function(M: any)
         end
     end
 
-    -- the call is ended by the officer: everybody may go
+    -- the call is ended by the officer: all of them may go. THE stop itself is not touched
     function V.mates_clear()
+        local cur = M.stop()
         while #V.mates > 0 do
             M.set_stop(table.remove(V.mates))
             M.clear_stop(true)
         end
+        M.set_stop(cur)
     end
 end

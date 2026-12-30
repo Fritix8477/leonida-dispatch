@@ -400,8 +400,17 @@ return function(M: any)
         end
     end
 
+    -- asked for and not found yet: deleted when it turns up (rue/create.luau)
+    local function drop_late(j: any)
+        local kind = if j.phase == "find_car" then "car" elseif j.phase == "find_ped" then "ped" else nil
+        if kind ~= nil and V.make_late ~= nil then
+            V.make_late(kind, if kind == "car" then j.model else j.ped_model, j.x, j.y, j.z, j.known)
+        end
+    end
+
     local function fail(me: string, j: any, why: string)
         V.drop_mates(j)
+        drop_late(j)
         release_models(j)
         for _, h in { j.ped, j.car } do -- nothing of a failed try stays in the world
             if h ~= nil and valid(h) then
@@ -471,6 +480,11 @@ return function(M: any)
                 for _, p in V.nearby_peds(me) do
                     j.known[p] = true
                 end
+                if V.known_at ~= nil then
+                    for h in V.known_at(me, j.x, j.y, j.z) do
+                        j.known[h] = true
+                    end
+                end
                 local ok, taken
                 if j.foot then
                     if V.create_ped then ok, taken = pcall(V.create_ped, j.ped_model, j.x, j.y, j.z, j.h)
@@ -496,7 +510,8 @@ return function(M: any)
         end
         if j.phase == "find_car" then
             local cars = nearby_vehicles(me)
-            local car = V.find_near(cars, j.model, j.x, j.y, C.SPAWN_FIND_R_M, true, j.known)
+            local car = if V.find_new ~= nil then V.find_new("car", me, j.model, j.x, j.y, j.z, C.SPAWN_FIND_R_M, j.known) -- any distance
+                else V.find_near(cars, j.model, j.x, j.y, C.SPAWN_FIND_R_M, true, j.known)
             j.cars_seen = #cars
             if car ~= nil then
                 j.car = car
@@ -527,7 +542,8 @@ return function(M: any)
         end
         if j.phase == "find_ped" then
             local peds = V.nearby_peds(me)
-            local ped = V.find_near(peds, j.ped_model, j.x, j.y, if j.foot then 12 else 40, false, j.known)
+            local ped = if V.find_new ~= nil then V.find_new("ped", me, j.ped_model, j.x, j.y, j.z, if j.foot then 12 else 40, j.known)
+                else V.find_near(peds, j.ped_model, j.x, j.y, if j.foot then 12 else 40, false, j.known)
             j.peds_seen = #peds
             if ped ~= nil and (j.foot or j.car ~= nil) then
                 if j.foot then
@@ -715,6 +731,7 @@ return function(M: any)
         local j = V.sp
         if j ~= nil then
             V.drop_mates(j)
+            drop_late(j)
             for _, entity in { j.ped, j.car } do
                 if entity ~= nil and valid(entity) then
                     V.keep_driver(entity, false)
