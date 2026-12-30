@@ -70,14 +70,14 @@ Choisissez **Patrouille SWAT** à la prise de service pour recevoir exclusivemen
 
 À la base **Mile Zero Air Station**, devenez pilote : un service séparé de la police, avec son HUD, ses grades et ses missions.
 
-- Avion de chasse et quatre hélicoptères, avec leurs propres armes et des leurres. Le mod reconnaît les cibles que vous détruisez.
+- Avion de chasse et trois hélicoptères (Buzzard, Valkyrie et Cargobob), avec armes et leurres selon l'appareil. Le mod reconnaît les cibles que vous détruisez.
 - Deux points à la base : prise de service et garage militaire, indiqués sur la carte.
 - 18 missions variées : avion de ligne détourné, frappe aérienne, blindés volés, duel aérien, escorte, sauvetage en mer…
 - Négociation par radio avec les pirates de l'air. Bien menée, elle sauve l'avion. Sinon, l'ordre de tir tombe.
 
 ### Garage, armurerie et vestiaire
 
-- Catalogue de 17 modèles de police, répartis en catégories, avec sélection des livrées.
+- Catalogue de 18 modèles de police, dont une moto, répartis en catégories, avec sélection des livrées.
 - Aperçu du véhicule sur validation, avant de l'acheter, de l'équiper ou de le récupérer.
 - Armurerie interactive pour acheter des armes, modifier les accessoires et choisir son équipement de service.
 - Vestiaire pour choisir son uniforme, sa protection, ses soins et ses munitions.

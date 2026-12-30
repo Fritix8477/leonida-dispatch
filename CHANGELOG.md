@@ -29,7 +29,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ### Imprévus
 
-- Fin de poursuite : le suspect arrêté peut se rendre, redémarrer (deux fois au plus), sortir en tirant ou fuir à pied. Braquez-le et faites-lui lever les mains pour l'en empêcher.
+- Fin de poursuite : le suspect arrêté peut se rendre, redémarrer, sortir en tirant ou fuir à pied.
 - Conducteurs armés : ils peuvent de nouveau sortir leur arme lors d'un contrôle.
 - Suspects à pied : un homme armé peut dégainer, une personne ivre ou agressive peut frapper.
 - Appels en voiture : le central peut annoncer du nouveau en route (refus de s'arrêter, arme vue dans la voiture, conducteur recherché).
