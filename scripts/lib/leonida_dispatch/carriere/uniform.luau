@@ -585,6 +585,15 @@ return function(M: any)
         if V.cop_coll == nil or not M.on_duty() or V.dress ~= nil then
             return
         end
+        if V.vest_fill and not V.uniform_sure then
+            -- maybe still a plain copy of the player: with the vest it would undress him, so he stays as he is
+            log("uniform: no plugin confirmed the uniform, the vest is not shown")
+            V.vest_fill = false
+            V.outfit_release(V.cop_coll)
+            V.cop_coll = nil
+            V.store_outfit_state()
+            return
+        end
         if V.outfit_put_on(V.cop_coll, "uniform") then
             return
         end
@@ -990,7 +999,59 @@ return function(M: any)
         return ok and yes == true
     end
 
+    -- The game's Criminal Profile (-100 Psycho .. +10 Professional, kept in the story save, per character) takes the
+    -- suspects shot on duty for civilians. On duty it cannot go down; off duty the game counts as always.
+    -- Signatures read from the game's code (1.0.2.1). _SET_STORY_CHARACTER_TEMPERAMENT_SUPPRESSED does not stop it.
+    -- shortcut: civilians shot on duty do not count either, the game does not say whom it counted
+    C.PROFILE_S = 1
+    V.profile = {} :: { [number]: number }
+    local profile_t, profile_on = 0, false
+    function V.keep_profile(on: boolean, dt: number)
+        profile_t -= dt
+        if on == profile_on and (not on or profile_t > 0) then return end -- once more at the end of the shift
+        profile_t = C.PROFILE_S
+        if on and not profile_on then V.profile = {} end
+        profile_on = on
+        local ok_who, who = call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
+        if not ok_who or C.VOICE_CHARS == nil or C.VOICE_CHARS[who] == nil then return end
+        local ok, now = call("PLAYER::_GET_STORY_CHARACTER_TEMPERAMENT_VALUE", "u32->f32", who)
+        if not ok or type(now) ~= "number" then return end
+        local kept = V.profile[who]
+        if kept == nil or now >= kept then
+            V.profile[who] = now
+        elseif call("PLAYER::_SET_STORY_CHARACTER_TEMPERAMENT_VALUE", "u32,f32->", who, kept) then
+            log(string.format("profile: %.1f put back to %.1f", now, kept))
+        end
+    end
+
+    -- The gate of the Hamlet station yard is shut: on duty it opens as the officer comes near and shuts behind them.
+    -- Door and place found in game by Zockernext (1.1.7, remote on Alt+O). Signatures read from the game's code.
+    C.GATE = { door = "0xE9ED5E30D6A454D7", x = -2684.6, y = -3561.5, open_m = 25, shut_m = 35, loaded_m = 80 } -- vise-validate: model-hash (a door id)
+    local gate_t, gate_open = 0, false
+    function V.keep_gate(me: string, on: boolean, dt: number)
+        gate_t -= dt
+        if gate_t > 0 or not (on or gate_open) then return end
+        gate_t = 0.5
+        local g = C.GATE
+        local ok, x, y = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", me, true)
+        if not ok or type(x) ~= "number" then return end
+        local d = math.sqrt((x - g.x) ^ 2 + (y - g.y) ^ 2)
+        if on and d <= g.open_m then
+            local ok_r, ratio = call("OBJECT::_GET_DOOR_OPEN_RATIO", "u64->f32", g.door)
+            if ok_r and type(ratio) == "number" and math.abs(ratio) < 0.5
+                and call("OBJECT::_SET_DOOR_OPEN_RATIO", "u64,f32,b,b->", g.door, 1.0, false, false) and not gate_open then
+                gate_open = true
+                log("hamlet gate: open")
+            end
+        elseif gate_open and (not on or d > g.shut_m) then
+            gate_open = false
+            if d < g.loaded_m then call("OBJECT::_SET_DOOR_OPEN_RATIO", "u64,f32,b,b->", g.door, 0.0, false, false) end
+        end
+    end
+
     function V.keep_station_area(me: string, near: boolean, on: boolean, dt: number)
+        V.keep_profile(on, dt)
+        V.keep_gate(me, on, dt)
         if on or not near then
             V.station_attack = false
         elseif not V.station_attack and attacks(me) then

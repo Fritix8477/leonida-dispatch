@@ -1,5 +1,6 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous etes trop pres d'une base. partez a la rame."] = "Sie sind zu nah an einem Stützpunkt. Rudern Sie weg.",
         ["vous l'avez vu vous-meme. +"] = "Du hast es selbst gesehen. +",
         ["vous n'avez aucun prisonnier en attente de transport."] = "Kein Gefangener wartet auf den Transport.",
         ["vous n'avez pas de collegue pour le moment."] = "Du hast gerade keinen Partner.",

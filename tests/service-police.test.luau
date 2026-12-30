@@ -39,6 +39,53 @@ T.test("police: un personnage quitte en service est de nouveau vu par la police"
     T.equal(blind.ancien, true, "aucun appel sur un personnage disparu")
 end)
 
+T.test("police: en service, le profil criminel de l'histoire ne baisse pas ; apres, le jeu compte", function()
+    local C: any, V: any, score, who = { VOICE_CHARS = { [7] = "jason", [8] = "lucia" } }, {}, { [7] = -10, [8] = -50 }, 7
+    require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = function() end, hint = function() end,
+        vehicle_of = function() end, is_dead = function() return false end, on_duty = function() return true end,
+        valid = function() return true end,
+        call = function(name, _, a, b)
+            if name == "PLAYER::_GET_PLAYER_CHARACTER_HASH" then return true, who end
+            if name == "PLAYER::_GET_STORY_CHARACTER_TEMPERAMENT_VALUE" then return true, score[a] end
+            if name == "PLAYER::_SET_STORY_CHARACTER_TEMPERAMENT_VALUE" then score[a] = b end
+            return true
+        end })
+    local function step(on: boolean, value: number): number
+        score[who] = value
+        V.keep_profile(on, 1)
+        return score[who]
+    end
+    T.equal(step(false, -20), -20, "hors service, rien n'est touche")
+    T.equal({ step(true, -20), step(true, -26), step(true, -15), step(true, -30) }, { -20, -20, -15, -15 })
+    who = 8
+    T.equal({ step(true, -50), step(true, -55) }, { -50, -50 }, "chacun garde sa note")
+    T.equal({ step(false, -58), step(false, -60) }, { -50, -60 }, "derniere verification a la fin du service")
+    T.equal({ step(true, -60), step(true, -61) }, { -60, -60 }, "un nouveau service part de la note du moment")
+end)
+
+T.test("police: en service, la grille de Hamlet s'ouvre a l'approche et se referme derriere", function()
+    local C: any, V: any, x, ratio, sets = {}, {}, -2600, 0, 0
+    require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = function() end, hint = function() end,
+        vehicle_of = function() end, is_dead = function() return false end, on_duty = function() return true end,
+        valid = function() return true end,
+        call = function(name, _, _, value)
+            if name == "ENTITY::GET_ENTITY_COORDS" then return true, x, C.GATE.y, 10 end
+            if name == "OBJECT::_GET_DOOR_OPEN_RATIO" then return true, ratio end
+            if name == "OBJECT::_SET_DOOR_OPEN_RATIO" then ratio, sets = value, sets + 1 end
+            return true
+        end })
+    local function step(at: number, on: boolean): number
+        x = C.GATE.x + at
+        V.keep_gate("me", on, 1)
+        return ratio
+    end
+    T.equal({ step(60, true), step(10, false) }, { 0, 0 }, "ni de loin, ni hors service")
+    T.equal({ step(20, true), step(5, true), step(30, true) }, { 1, 1, 1 })
+    T.equal(sets, 1, "une seule fois")
+    T.equal(step(40, true), 0)
+    T.equal({ step(5, true), step(5, false) }, { 1, 0 }, "la fin du service la referme")
+end)
+
 T.test("police: au poste hors service, une attaque rend les etoiles jusqu'au depart de la zone", function()
     local V: any, cap, shoots, punches = {}, 5, false, false
     require("leonida_dispatch/carriere/uniform")({ C = {}, V = V, log = function() end, hint = function() end,

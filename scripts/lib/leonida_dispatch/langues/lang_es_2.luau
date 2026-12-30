@@ -1,5 +1,6 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous ne possedez pas encore de vehicule de patrouille. achetez-en un au magasin de vehicules de patrouille d'abord."] = "Aún no tiene ningún coche patrulla. Compre uno en el garaje de policía.",
         ["vous ne pouvez pas changer d'uniforme pour le moment."] = "No puedes cambiarte de uniforme en este momento.",
         ["vous ne pouvez pas changer de tenue pour le moment."] = "No puedes cambiarte de ropa en este momento.",
         ["vous ne repondez plus ? tres bien."] = "¿Ya no responde? Muy bien.",

@@ -36,7 +36,7 @@ public:
         auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(image_ + 0x100);
         nt->Signature = IMAGE_NT_SIGNATURE;
         nt->OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR64_MAGIC;
-        nt->OptionalHeader.SizeOfImage = 0x0B06D000u;
+        nt->OptionalHeader.SizeOfImage = 0x0B073000u; // Tequila 0.8.2: one section more than the original
         nt->FileHeader.TimeDateStamp = 0x6AF783D4u;
 
         cats_ = take(0x30u);

@@ -129,7 +129,8 @@ bool pe_matches(std::uintptr_t base) noexcept
     IMAGE_NT_HEADERS64 nt{};
     if (!read_val(base + static_cast<std::uintptr_t>(dos.e_lfanew), nt)) return false;
     return nt.Signature == IMAGE_NT_SIGNATURE && nt.OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC &&
-           nt.OptionalHeader.SizeOfImage == kImageSize && nt.FileHeader.TimeDateStamp == kTimestamp;
+           // Tequila adds a section at the end of the image: larger is still the same game
+           nt.OptionalHeader.SizeOfImage >= kImageSize && nt.FileHeader.TimeDateStamp == kTimestamp;
 }
 
 std::uintptr_t image_base() noexcept

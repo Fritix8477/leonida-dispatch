@@ -102,4 +102,22 @@ T.test("tenue: le gilet refait l'uniforme depuis un policier, jamais depuis une 
     V.uniform_worn, V.vest_want = true, true
     V.update_uniform("me", 0.1)
     T.equal({ #on, V.fetch == nil }, { 1, true })
+
+    -- uniforme pas confirme par un plugin : la copie du joueur n'est pas remise, il garde ce qu'il porte
+    V.uniform_ready = function() return true end
+    for _, sure in { false, true } do
+        table.clear(on)
+        V.dress, V.fetch, V.cop_coll, V.vest_fill, V.uniform_sure, V.head_job = nil, nil, 40, true, sure, { t = 0 }
+        V.update_uniform("me", 0.1)
+        T.equal(on, if sure then { 40 } else {})
+    end
+end)
+
+T.test("tenue: seule la reponse positive du plugin confirme l'uniforme", function()
+    local V = fixture()
+    for _, ok in { false, true } do
+        V.native_uniform(11, 12, 13)
+        vise.events.emit(FINISHED, { seq = V.native_seq, ok = ok })
+        T.equal(V.uniform_sure, ok)
+    end
 end)

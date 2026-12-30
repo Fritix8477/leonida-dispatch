@@ -793,6 +793,7 @@ local want_end = false
 local want_transport = false
 V.want_lights = false
 V.want_siren = false
+V.siren_with_lights = V.store.get("siren_with_lights") == true
 V.want_pattern = false
 local want_add_station: string? = nil -- "police" | "sheriff"
 local want_remove_station = false
@@ -3211,6 +3212,9 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             elseif value == "hud" then
                 show_hud = not show_hud
                 V.store.set("show_hud", show_hud)
+            elseif value == "siren_lights" then
+                V.siren_with_lights = not V.siren_with_lights
+                V.store.set("siren_with_lights", V.siren_with_lights)
             elseif value == "yield" then
                 C.YIELD_ON = not C.YIELD_ON
                 V.store.set("yield_traffic", C.YIELD_ON)
@@ -3304,7 +3308,7 @@ local function update_hud(me: string)
             h.alert_text = if h.alert then "PURSUIT" else nil
             if s.stage == "stopped" then
                 -- the game's TALK prompt is out of reach on tall cars (trucks): the stop key talks too
-                h.prompt = { key = if V.pad and vehicle_of(me) == nil then "talk" else "stop", label = if s.foot then "Parler a la personne" else "Parler au conducteur" }
+                h.prompt = { key = if V.pad and V.talk_ready then "talk" else "stop", label = if s.foot then "Parler a la personne" else "Parler au conducteur" }
                 h.prompt2 = V.command_prompt() or { key = "finish", label = "Terminer le controle" }
             else
                 h.prompt = { key = "finish", label = "Terminer le controle" }
@@ -3359,7 +3363,7 @@ local function update_hud(me: string)
             h.head = if V.duty_mode == "swat" then "PATROUILLE SWAT" else "EN PATROUILLE"
             if V.cop_near ~= nil then
                 h.status = "Un agent se trouve a proximite"
-                h.prompt = { key = if V.pad then "talk" else "stop", label = "Parler a l'agent" }
+                h.prompt = { key = if V.pad and V.talk_ready then "talk" else "stop", label = "Parler a l'agent" }
             else
                 h.status = "Faites ranger le vehicule devant vous"
                 h.prompt = if V.bolo ~= nil then { key = "finish", label = "Abandonner la recherche" } else { key = "radio", label = "Ouvrir la radio" }
@@ -3625,6 +3629,7 @@ V.tick_body = function(dt: number)
     local me = player_ped()
     V.tick_me = me -- the key block above reads it one tick late (fine for a key press)
     if me == nil then
+        V.profile = {} -- a save may be loading: its own profile counts
         return
     end
     -- before anything else: the pause menu may stop the game right after this tick (affichage/reperes.luau)
@@ -3863,11 +3868,14 @@ V.tick_body = function(dt: number)
     MT.lap("siren_stations")
     V.update_backup_retiring(me, step)
     if on_duty then
+        -- For the game Y gets into a car: it is taken away before the press, or it pulled the driver out instead of talking.
+        V.talk_ready = V.talk_in_reach(me, stop, V.scene_near, V.cop_near)
+        if V.talk_ready and (V.pad == true or V.want_talk_y) then
+            call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, 0xCEFD9220, false)
+        end
         if V.want_talk_y then
             V.want_talk_y = false
-            if V.radio_quick_talk(me, stop, V.scene_near, V.cop_near) then
-                call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, 0xCEFD9220, false)
-            end
+            V.radio_quick_talk(me, stop, V.scene_near, V.cop_near)
         end
         if V.test ~= nil then
             V.run_test(me)

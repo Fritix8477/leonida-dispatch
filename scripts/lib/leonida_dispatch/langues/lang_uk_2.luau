@@ -1,5 +1,6 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["scene d'accident degagee"] = "місце ДТП розчищено",
         ["scene degagee. la depeche vous remercie, officier."] = "Місце розчищено. Диспетчер дякує вам, офіцере.",
         ["se declarer disponible"] = "Я вільний",
         ["se declarer occupe"] = "Я зайнятий",
@@ -42,6 +43,7 @@ return {
         ["silencieux ii"] = "Глушник II",
         ["silver"] = "СРІБЛО",
         ["sirene"] = "Сирена",
+        ["sirene avec les feux"] = "Сирена разом із вогнями",
         ["sirene eteinte."] = "Сирену вимкнено.",
         ["site radar isole"] = "Віддалений радар",
         ["situation des unites"] = "Статус екіпажів",

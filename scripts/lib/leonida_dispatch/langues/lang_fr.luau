@@ -1372,6 +1372,7 @@ return {
         ["les feux sur les flancs de la voiture."] = "Les feux sur les flancs de la voiture.",
         ["les flashs derriere le pare-brise et la vitre arriere."] = "Les flashs derrière le pare-brise et la vitre arrière.",
         ["les garde-cotes prennent le relais. beau pilotage."] = "Les garde-côtes prennent le relais. Beau pilotage.",
+        ["les gyrophares allument aussi la sirene."] = "Les gyrophares allument aussi la sirène.",
         ["les lumieres bleues derriere les fenetres."] = "Les feux bleus derrière les vitres.",
         ["les lumieres bleues sur le toit."] = "Les feux bleus sur le toit.",
         ["les messages recents apparaitront ici."] = "Les messages récents apparaîtront ici.",
@@ -2068,6 +2069,7 @@ return {
         ["silencieux ii"] = "Silencieux II",
         ["silver"] = "ARGENT",
         ["sirene"] = "Sirène",
+        ["sirene avec les feux"] = "Sirène avec les feux",
         ["sirene eteinte."] = "Sirène éteinte.",
         ["site radar isole"] = "Site radar isolé",
         ["situation des unites"] = "Situation des unités",
@@ -2501,8 +2503,6 @@ return {
         ["vous comptez pour quelqu'un. posons cet avion ensemble."] = "Vous comptez pour quelqu'un. Posons cet avion ensemble.",
         ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Vous connaissez les bases. Retrouvez les touches dans Commandes, au vestiaire.",
         ["vous donne une armure corporelle."] = "Vous donne un gilet pare-balles.",
-        ["vous etes dans un commissariat. commencez votre service ici."] = "Vous êtes dans un commissariat. Commencez votre service ici.",
-        ["vous etes deja a la base."] = "Vous êtes déjà à la base.",
     },
     prefixes = {
         [" "] = {

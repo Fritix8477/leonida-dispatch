@@ -2892,5 +2892,7 @@
   "PAINT": "ФАРБУВАННЯ",
   "RED": "ЧЕРВОНИЙ",
   "ORIGINAL": "ЗАВОДСЬКИЙ",
-  "CURRENT": "ПОТОЧНИЙ"
+  "CURRENT": "ПОТОЧНИЙ",
+  "Sirene avec les feux": "Сирена разом із вогнями",
+  "Les gyrophares allument aussi la sirene.": "Разом із вогнями вмикається й сирена."
 }

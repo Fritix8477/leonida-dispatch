@@ -1,11 +1,13 @@
-"""Fait lire a leonida_native.asi la sauvegarde scripts/.data/leonida_dispatch.json.
+"""Fait lire a leonida_native.asi la sauvegarde scripts/.data/leonida_dispatch.json et accepter Tequila.
 
     python tools/adapter-plugin-natif.py <leonida_native.asi d'origine> <resultat>
 
 leonida_native.asi 0.4.23 vient du projet d'origine Leonida Patrol (GPL-3.0). Sa source exacte n'est pas
 dans ce depot, et le nom de la sauvegarde y est ecrit en dur. Cet outil ne change que ce chemin : le
 nouveau texte est ajoute a la fin de la section .rdata, dans un espace vide, et la seule instruction qui
-lisait l'ancien texte pointe vers lui. Le reste du fichier est identique.
+lisait l'ancien texte pointe vers lui.
+Tequila ajoute une section a la fin de l'exe du jeu : la taille exigee devient une taille minimale (jne -> jb,
+un octet). La date de compilation du jeu reste verifiee. Le reste du fichier est identique.
 L'original est dans l'historique : git show v1.1.12-fr.3.36:plugins/leonida_native.asi
 """
 import hashlib
@@ -16,6 +18,8 @@ from pathlib import Path
 ORIGINAL = "81352589779994827fbad9dd22b5e4f7221b412b4256ce67e09afe0771ed3d37"
 OLD = "\\scripts\\.data\\leonida_patrol.json"
 NEW = "\\scripts\\.data\\leonida_dispatch.json"
+# cmp [taille], 0x0B06D000 ; jne refus ; cmp [date], 0x6AF783D4
+SIZE_CHECK = bytes.fromhex("81bc24b000000000d0060b" "7515" "817c2468d483f76a")
 
 
 def main():
@@ -51,6 +55,9 @@ def main():
     data[raw + place:raw + place + len(new)] = new
     struct.pack_into("<i", data, uses[0] + 3, rva + place - (uses[0] - text_raw + text_rva + 7))
     struct.pack_into("<I", data, header + 8, place + len(new))
+    if data.count(SIZE_CHECK) != 1:
+        raise SystemExit("Controle de taille introuvable")
+    data[data.index(SIZE_CHECK) + 11] = 0x72
     target.write_bytes(data)
     print(f"{target.name} : sha256 {hashlib.sha256(data).hexdigest()}")
 

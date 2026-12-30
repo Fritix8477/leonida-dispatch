@@ -1372,6 +1372,7 @@ return {
         ["les feux sur les flancs de la voiture."] = "Die Lichter an den Seiten des Wagens.",
         ["les flashs derriere le pare-brise et la vitre arriere."] = "Die Blitzer hinter Windschutz- und Heckscheibe.",
         ["les garde-cotes prennent le relais. beau pilotage."] = "Die Küstenwache übernimmt. Gut geflogen.",
+        ["les gyrophares allument aussi la sirene."] = "Das Blaulicht schaltet auch die Sirene ein.",
         ["les lumieres bleues derriere les fenetres."] = "Die blauen Lichter hinter den Scheiben.",
         ["les lumieres bleues sur le toit."] = "Die blauen Lichter auf dem Dach.",
         ["les messages recents apparaitront ici."] = "Neue Nachrichten erscheinen hier.",
@@ -2068,6 +2069,7 @@ return {
         ["silencieux ii"] = "Schalldämpfer II",
         ["silver"] = "SILBER",
         ["sirene"] = "Sirene",
+        ["sirene avec les feux"] = "Sirene mit Blaulicht",
         ["sirene eteinte."] = "Sirene aus.",
         ["site radar isole"] = "Abgelegene Radarstation",
         ["situation des unites"] = "Lage der Einheiten",
@@ -2507,7 +2509,6 @@ return {
         ["vous etes en zone militaire. faites demi-tour."] = "Militärisches Sperrgebiet. Drehen Sie um.",
         ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "Sind Sie verrückt? Alles geht aus! ... Es startet wieder.",
         ["vous etes maintenant l'officier. ne sauvegardez pas la partie avant d'avoir quitte votre service."] = "Du bist jetzt der Officer. Speichere nicht, bevor du den Dienst beendet hast.",
-        ["vous etes trop pres d'une base. partez a la rame."] = "Sie sind zu nah an einem Stützpunkt. Rudern Sie weg.",
     },
     prefixes = {
         [" "] = {

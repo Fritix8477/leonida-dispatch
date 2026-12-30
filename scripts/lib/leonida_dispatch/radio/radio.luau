@@ -159,6 +159,7 @@ return function(M: any)
                 row("Voix du central", "toggle", "Activer les voix de la radio.", true, "voice", if V.voice_enabled then "ON" else "OFF"),
                 row("Trafic radio", "toggle", "Ecouter les autres unites.", true, "chatter", if V.radio_chatter then "ON" else "OFF"),
                 row("Interface de patrouille", "toggle", "Afficher le HUD.", true, "hud", if s.hud then "ON" else "OFF"),
+                row("Sirene avec les feux", "toggle", "Les gyrophares allument aussi la sirene.", true, "siren_lights", if V.siren_with_lights then "ON" else "OFF"),
                 row("Priorite de passage", "toggle", "Les vehicules font place aux gyrophares.", true, "yield", if C.YIELD_ON then "ON" else "OFF"),
                 row("Uniforme de service", "toggle", "Equiper automatiquement l'uniforme au debut du service.", true, "uniform", if V.uniform_enabled then "ON" else "OFF"),
                 row("Generer les suspects", "toggle", "Creer des suspects pour les interventions.", true, "suspects", if C.SUSPECT_OWN then "ON" else "OFF"),
@@ -572,19 +573,24 @@ return function(M: any)
     end
 
     -- Y is a contextual shortcut to the same action as the Citizen page.
-    -- Outside a nearby interaction it leaves the game's Y input untouched.
-    function V.radio_quick_talk(me: string, stopped: any, scene_near: any, cop_near: any): boolean
-        if M.vehicle_of(me) ~= nil or V.talk_open or V.cop_menu_open then return false end
-        local near = false
+    -- Outside a nearby interaction it leaves the game's Y input untouched, and so it does next to the player's own car.
+    function V.talk_in_reach(me: string, stopped: any, scene_near: any, cop_near: any): boolean
+        if M.vehicle_of(me) ~= nil then return false end
+        local function car_first(d: number): boolean -- Y opens the car door then
+            return V.car_first ~= nil and V.car_first(me, d)
+        end
         if stopped ~= nil and stopped.stage == "stopped" then
             local driver_distance = if M.valid(stopped.driver) then M.distance(me, stopped.driver) else 999
             local car_distance = if M.valid(stopped.vehicle) then M.distance(me, stopped.vehicle) else 999
-            near = math.min(driver_distance, car_distance) <= C.TALK_KEY_M
-        else
-            near = scene_near ~= nil or (cop_near ~= nil and M.valid(cop_near)
-                and not (V.car_first ~= nil and V.car_first(me, M.distance(me, cop_near)))) -- Y opens the car door then
+            local d = math.min(driver_distance, car_distance)
+            return d <= C.TALK_KEY_M and not car_first(d)
         end
-        if near then
+        return scene_near ~= nil or (cop_near ~= nil and M.valid(cop_near) and not car_first(M.distance(me, cop_near)))
+    end
+
+    function V.radio_quick_talk(me: string, stopped: any, scene_near: any, cop_near: any): boolean
+        if V.talk_open or V.cop_menu_open then return false end
+        if V.talk_in_reach(me, stopped, scene_near, cop_near) then
             M.action("stop", nil, me)
             return true
         end

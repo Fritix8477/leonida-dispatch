@@ -1372,6 +1372,7 @@ return {
         ["les feux sur les flancs de la voiture."] = "Огни по бокам машины.",
         ["les flashs derriere le pare-brise et la vitre arriere."] = "Стробоскопы за лобовым и задним стеклом.",
         ["les garde-cotes prennent le relais. beau pilotage."] = "Дальше работает береговая охрана. Отличный полёт.",
+        ["les gyrophares allument aussi la sirene."] = "При включении огней включается и сирена.",
         ["les lumieres bleues derriere les fenetres."] = "Синие огни за стёклами.",
         ["les lumieres bleues sur le toit."] = "Синие огни на крыше.",
         ["les messages recents apparaitront ici."] = "Здесь появятся последние сообщения.",
@@ -2008,7 +2009,6 @@ return {
         ["rouge fonce"] = "ТЁМНО-КРАСНЫЙ",
         ["roule avec moi a la place"] = "Поехали лучше со мной",
         ["running: a part comes off every few seconds. click again the moment the roof bar is gone."] = "Идёт: каждые несколько секунд снимается деталь. Нажмите снова, как только балка на крыше исчезнет.",
-        ["runs at once; gives up when you fire."] = "Сразу убегает; сдаётся, когда вы стреляете.",
     },
     prefixes = {
         [" "] = {

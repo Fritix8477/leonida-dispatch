@@ -316,6 +316,10 @@ T.test("radio: raccourci direct Y reserve aux personnes proches a pied", functio
     T.truthy(V.radio_quick_talk("player", nil, "scene driver", nil))
     T.truthy(V.radio_quick_talk("player", nil, nil, "officer"))
     T.equal(#actions, 3)
+    V.car_first = function(_, d) return d > 2 end -- a cote de sa propre voiture
+    T.equal(V.talk_in_reach("player", stopped, nil, nil), false, "Y ouvre sa portiere")
+    state.distance = 1.5
+    T.truthy(V.talk_in_reach("player", stopped, nil, nil), "a la vitre du conducteur, Y parle")
     V.talk_open = true
     T.equal(V.radio_quick_talk("player", stopped, nil, nil), false)
 end)

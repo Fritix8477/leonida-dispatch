@@ -1372,6 +1372,7 @@ return {
         ["les feux sur les flancs de la voiture."] = "Вогні з боків авто.",
         ["les flashs derriere le pare-brise et la vitre arriere."] = "Стробоскопи за лобовим і заднім склом.",
         ["les garde-cotes prennent le relais. beau pilotage."] = "Далі працює берегова охорона. Чудовий політ.",
+        ["les gyrophares allument aussi la sirene."] = "Разом із вогнями вмикається й сирена.",
         ["les lumieres bleues derriere les fenetres."] = "Сині вогні за склом.",
         ["les lumieres bleues sur le toit."] = "Сині вогні на даху.",
         ["les messages recents apparaitront ici."] = "Тут з'являться останні повідомлення.",
@@ -2025,7 +2026,6 @@ return {
         ["sauvetage en mer"] = "Порятунок на морі",
         ["sawgrass court"] = "Sawgrass Court",
         ["scan"] = "СКАН",
-        ["scene d'accident degagee"] = "місце ДТП розчищено",
     },
     prefixes = {
         [" "] = {

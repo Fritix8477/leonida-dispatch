@@ -2892,5 +2892,7 @@
   "PAINT": "车漆",
   "RED": "红色",
   "ORIGINAL": "原厂",
-  "CURRENT": "当前"
+  "CURRENT": "当前",
+  "Sirene avec les feux": "警笛随警灯开启",
+  "Les gyrophares allument aussi la sirene.": "开启警灯时，警笛也会响起。"
 }

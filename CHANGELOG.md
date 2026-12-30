@@ -7,6 +7,20 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.47
+
+### Corrections
+
+- Tequila : les armes de service, les tenues et les suspects des fusillades apparaissent aussi quand le jeu est lancé avec Tequila.
+- Manette : près d'un conducteur arrêté, d'un agent ou d'un accidenté, Y parle toujours. Le jeu ne sort plus la personne de sa voiture. À côté de votre propre voiture, Y ouvre toujours votre portière.
+- Fusillades : les suspects abattus en service ne font plus baisser le profil criminel de Jason et Lucia (« Psycho »). Hors service, le jeu compte comme d'habitude.
+- Hamlet : la grille de la cour du poste s'ouvre à votre approche, en service, et se referme derrière vous.
+- Gilet pare-balles : si la tenue ne peut pas être confirmée, vos vêtements restent en place.
+
+### Nouveau
+
+- Radio, Réglages : « Sirène avec les feux ». Les gyrophares allument aussi la sirène. Désactivé par défaut.
+
 ## FR 1.1.12-fr.3.46
 
 ### Garage

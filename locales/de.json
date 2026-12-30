@@ -2892,5 +2892,7 @@
   "PAINT": "LACKIERUNG",
   "RED": "ROT",
   "ORIGINAL": "ORIGINAL",
-  "CURRENT": "AKTUELL"
+  "CURRENT": "AKTUELL",
+  "Sirene avec les feux": "Sirene mit Blaulicht",
+  "Les gyrophares allument aussi la sirene.": "Das Blaulicht schaltet auch die Sirene ein."
 }

@@ -2892,5 +2892,7 @@
   "PAINT": "PINTURA",
   "RED": "ROJO",
   "ORIGINAL": "ORIGINAL",
-  "CURRENT": "ACTUAL"
+  "CURRENT": "ACTUAL",
+  "Sirene avec les feux": "Sirena con las luces",
+  "Les gyrophares allument aussi la sirene.": "Al encender las luces también suena la sirena."
 }

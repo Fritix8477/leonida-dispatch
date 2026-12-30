@@ -1,5 +1,7 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous etes dans un commissariat. commencez votre service ici."] = "Vous êtes dans un commissariat. Commencez votre service ici.",
+        ["vous etes deja a la base."] = "Vous êtes déjà à la base.",
         ["vous etes deja en vol."] = "Vous êtes déjà en vol.",
         ["vous etes en zone militaire. faites demi-tour."] = "Vous êtes en zone militaire. Faites demi-tour.",
         ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "Vous êtes fou ? Tout s'éteint ! ... Ça redémarre.",

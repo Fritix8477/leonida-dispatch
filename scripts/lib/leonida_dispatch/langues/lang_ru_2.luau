@@ -1,5 +1,6 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["runs at once; gives up when you fire."] = "Сразу убегает; сдаётся, когда вы стреляете.",
         ["runs, rolls slowly beside your car, then floors it."] = "Убегает, медленно едет рядом с вами, потом жмёт на газ.",
         ["réduire"] = "Свернуть",
         ["s'il vous plait, "] = "Пожалуйста, ",
@@ -59,6 +60,7 @@ return {
         ["silencieux ii"] = "Глушитель II",
         ["silver"] = "СЕРЕБРО",
         ["sirene"] = "Сирена",
+        ["sirene avec les feux"] = "Сирена вместе с огнями",
         ["sirene eteinte."] = "Сирена выключена.",
         ["site radar isole"] = "Удалённый радар",
         ["situation des unites"] = "Статус экипажей",

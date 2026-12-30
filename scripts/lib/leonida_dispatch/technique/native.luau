@@ -72,7 +72,14 @@ return function(M: any)
             V.spawn_seq = math.max(V.spawn_seq, tonumber(old.seq) or 0)
         end
     end
-    function V.create_ped(model: string, x: number, y: number, z: number, heading: number): number
+    -- tracked (optional): also gives a request number for V.created_ped, nil on a VISE without it.
+    function V.create_ped(model: string, x: number, y: number, z: number, heading: number, tracked: boolean?): (number, number?)
+        if tracked then
+            local ok, req = pcall(vise.native.call, "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32", model, x, y, z, heading)
+            if ok and type(req) == "number" and req > 0 then
+                return 1, req
+            end
+        end
         local taken = vise.native.call("VISE::_CREATE_PED", "u64,v3,f32->i32", model, x, y, z, heading)
         if taken ~= 0 or type(model) ~= "string" then
             return taken
@@ -83,6 +90,17 @@ return function(M: any)
             { seq = V.spawn_seq, model = model, x = x, y = y, z = z, h = heading })
         log("native: VISE gave 0, ped asked from the plugin (spawn " .. V.spawn_seq .. ")")
         return 1
+    end
+
+    -- The ped of a tracked request (nil until it is there), and true once the request is over.
+    -- drop = true gives the request up. VISE holds a place for each one until it is released.
+    function V.created_ped(req: number, drop: boolean?): (string?, boolean)
+        local ok, state, ped = pcall(vise.native.call, "VISE::_CREATE_RESULT", "u32->i32,h", req)
+        if ok and state == 1 and not drop then
+            return nil, false
+        end
+        pcall(vise.native.call, "VISE::_CREATE_RELEASE", "u32->", req)
+        return if ok and state == 2 and valid(ped) then ped else nil, true
     end
 
     -- Ask the plugin to put a weapon into a ped's inventory. Returns false if there is nothing to do.
@@ -133,6 +151,7 @@ return function(M: any)
         local job = { op = "uniform", own = own, dst = dst, src = src, pieces = pieces or "" }
         send(table.clone(job), "uniform_cmd")
         V.uniform_pending = { seq = V.native_seq, t = 0.0, job = job, old = false }
+        V.uniform_sure = false -- true once a plugin says the uniform is in the copy
         log(string.format("native: uniform own %d, officer %d -> %d (seq %d)", own, src, dst, V.native_seq))
     end
 
@@ -195,6 +214,7 @@ return function(M: any)
             if p == nil or p.old or type(payload) ~= "table" or payload.seq ~= p.seq then return end
             if payload.ok == true then
                 V.uniform_pending = nil
+                V.uniform_sure = true
             else
                 p.t = C.UNIFORM_ANSWER_S -- could not read the outfits: the old plugin gets its try
             end

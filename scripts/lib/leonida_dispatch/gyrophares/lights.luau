@@ -322,7 +322,7 @@ return function(M: any)
             if lights_on then
                 lights_on, V.siren_sound = false, false
             else
-                lights_on, V.siren_sound = true, false
+                lights_on, V.siren_sound = true, V.siren_with_lights == true
             end
         elseif taps ~= nil and taps >= 2 then
             if lights_on and V.siren_sound then
@@ -450,6 +450,10 @@ return function(M: any)
         -- Q = lights (on/off), Shift+Q = next light pattern, Alt tap = siren sound.
         -- Light bar: _SET_EMERGENCY_VEHICLE_SIREN_STATE(veh, 0..5, 0, 0) (0 = off, 1..5 = patterns; confirmed in game
         -- 2026-12-14; SET_VEHICLE_SIREN only flipped a flag with no visible light). Sound: SET_VEHICLE_HAS_MUTED_SIRENS.
+        -- a setting; with the lights on already, the lights key puts both out
+        if V.want_lights and V.siren_with_lights and vehicle_of(me) ~= nil and V.lights_veh ~= vehicle_of(me) then
+            V.want_lights, V.want_siren = false, true
+        end
         if V.want_siren then
             V.want_siren = false
             local car = vehicle_of(me)

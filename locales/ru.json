@@ -2892,5 +2892,7 @@
   "PAINT": "ОКРАСКА",
   "RED": "КРАСНЫЙ",
   "ORIGINAL": "ЗАВОДСКОЙ",
-  "CURRENT": "ТЕКУЩИЙ"
+  "CURRENT": "ТЕКУЩИЙ",
+  "Sirene avec les feux": "Сирена вместе с огнями",
+  "Les gyrophares allument aussi la sirene.": "При включении огней включается и сирена."
 }

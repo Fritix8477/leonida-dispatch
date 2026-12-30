@@ -2892,5 +2892,7 @@
   "PAINT": "PAINT",
   "RED": "RED",
   "ORIGINAL": "ORIGINAL",
-  "CURRENT": "CURRENT"
+  "CURRENT": "CURRENT",
+  "Sirene avec les feux": "Siren with the lights",
+  "Les gyrophares allument aussi la sirene.": "Turning on the lights also starts the siren."
 }

@@ -2892,5 +2892,7 @@
   "PAINT": "BOYA",
   "RED": "KIRMIZI",
   "ORIGINAL": "ORİJİNAL",
-  "CURRENT": "MEVCUT"
+  "CURRENT": "MEVCUT",
+  "Sirene avec les feux": "Lambalarla birlikte siren",
+  "Les gyrophares allument aussi la sirene.": "Lambalar açılınca siren de çalar."
 }

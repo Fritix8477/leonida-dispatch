@@ -49,6 +49,17 @@ return function(M: any)
         return best
     end
 
+    -- VISE names the ped itself; the search by place and model is for older versions and the plugin's spawns
+    local function created(me: string, pending: any): string?
+        if pending.req ~= nil then
+            local ped, over = V.created_ped(pending.req)
+            if not over then return nil end
+            pending.req = nil
+            if ped ~= nil then return ped end
+        end
+        return spawned_near(me, pending)
+    end
+
     local function erase(ped: string)
         if valid(ped) then
             V.keep_driver(ped, false)
@@ -94,12 +105,14 @@ return function(M: any)
         if pending.ped ~= nil then
             erase(pending.ped)
         elseif pending.phase == "find" and me ~= nil then
-            local ped = spawned_near(me, pending)
+            local ped = created(me, pending)
             if ped ~= nil then
                 erase(ped)
-            elseif not unloading then
+            elseif not unloading and #cleanup_pending < 4 then
                 pending.timer, pending.poll = 8, 0
-                if #cleanup_pending < 4 then table.insert(cleanup_pending, pending) end
+                table.insert(cleanup_pending, pending)
+            elseif pending.req ~= nil then
+                V.created_ped(pending.req, true)
             end
         end
     end
@@ -385,20 +398,20 @@ return function(M: any)
             local existing = ped_at(pending)
             if existing ~= nil then pending.known[existing] = true end
             for _, actor in s.actors do pending.known[actor.ped] = true end
-            local accepted, taken
+            local accepted, taken, req
             if V.create_ped ~= nil then
-                accepted, taken = pcall(V.create_ped, pending.model, pending.x, pending.y, pending.z, pending.h)
+                accepted, taken, req = pcall(V.create_ped, pending.model, pending.x, pending.y, pending.z, pending.h, true)
             else
                 accepted, taken = call("VISE::_CREATE_PED", "u64,v3,f32->i32", pending.model, pending.x, pending.y, pending.z, pending.h)
             end
             if not accepted or (taken ~= 0 and taken ~= 1) then
                 retry_actor(me, s, "create queue rejected the ped")
             elseif taken == 1 then
-                pending.phase, pending.timer, pending.poll = "find", 0, 0
+                pending.phase, pending.timer, pending.poll, pending.req = "find", 0, 0, req
             end
             return
         end
-        local ped = spawned_near(me, pending)
+        local ped = created(me, pending)
         if ped == nil then
             if pending.timer > 5 then
                 retry_actor(me, s, "spawned ped was not found in the nearby list")
@@ -592,13 +605,13 @@ return function(M: any)
             late.poll -= dt
             if late.poll <= 0 then
                 late.poll = 0.35
-                local ped = spawned_near(me, late)
+                local ped = created(me, late)
                 if ped ~= nil then
                     local claimed = false
                     local active = V.shootout
                     if active ~= nil then
                         local pending = active.pending
-                        if pending ~= nil and (pending.ped == ped or (pending.phase == "find" and pending.model == late.model and (pending.x-late.x)^2 + (pending.y-late.y)^2 < 20^2)) then
+                        if pending ~= nil and (pending.ped == ped or (pending.phase == "find" and pending.req == nil and pending.model == late.model and (pending.x-late.x)^2 + (pending.y-late.y)^2 < 20^2)) then
                             claimed = true
                         end
                         for _, actor in active.actors do if actor.ped == ped then claimed = true; break end end
@@ -606,6 +619,7 @@ return function(M: any)
                     if not claimed then erase(ped) end
                     table.remove(cleanup_pending, i)
                 elseif late.timer <= 0 then
+                    if late.req ~= nil then V.created_ped(late.req, true) end
                     table.remove(cleanup_pending, i)
                 end
             end

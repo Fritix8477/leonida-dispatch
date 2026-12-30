@@ -988,7 +988,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         if V.scene_near ~= nil then
             local near: any = V.scene_near
             h.status = "Parlez a " .. near.rec.name
-            h.prompt = { key = if V.pad then "talk" else "stop", label = "Parler au conducteur" }
+            h.prompt = { key = if V.pad and V.talk_ready then "talk" else "stop", label = "Parler au conducteur" }
         else
             h.status = "Approchez-vous des conducteurs a cote des voitures"
         end

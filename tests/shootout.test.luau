@@ -79,6 +79,24 @@ T.test("shootout: a confirmed hostile is marked and its blip disappears when neu
     T.equal(removed[1],17)
 end)
 
+T.test("shootout: VISE donne lui-meme le suspect cree, meme s'il n'est pas retrouve autour du point", function()
+    local V, _, _, positions = fixture()
+    positions.player = { 55, 0, 0 }
+    V.nearby_peds = function() return {} end
+    V.place_spawned_ped = function() return true end
+    local answer: any = { nil, false }
+    V.created_ped = function(req) T.equal(req, 5); return answer[1], answer[2] end
+    V.shootout = { phase = "prepare", elapsed = 0, prep_time = 0, prep_done = false, goal = 1, left = 0, attempt = 1, hostiles_spawned = 0,
+        allies_spawned = 0, team_two = 0, allies = 0, kind = { id = "test" }, place = { x = 0, y = 0, z = 0 }, actors = {}, spots = {}, reserve = 0,
+        pending = { phase = "find", req = 5, known = {}, model = "0x1", x = 0, y = 0, z = 0, timer = 0, poll = 0 } }
+    local pending = V.shootout.pending
+    V.update_shootout("player", 0.2)
+    T.equal(pending.phase, "find")
+    answer = { "suspect", true }
+    V.update_shootout("player", 0.2)
+    T.equal({ pending.phase, pending.ped, pending.req == nil }, { "arm", "suspect", true })
+end)
+
 T.test("shootout: an invisible unrecoverable actor is removed instead of blocking the objective", function()
     local V, _, _, positions, result, hidden, removed = fixture()
     hidden.suspect = true

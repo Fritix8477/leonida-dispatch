@@ -1372,6 +1372,7 @@ return {
         ["les feux sur les flancs de la voiture."] = "Las luces de los costados del coche.",
         ["les flashs derriere le pare-brise et la vitre arriere."] = "Los flashes tras el parabrisas y la luneta trasera.",
         ["les garde-cotes prennent le relais. beau pilotage."] = "Los guardacostas toman el relevo. Buen vuelo.",
+        ["les gyrophares allument aussi la sirene."] = "Al encender las luces también suena la sirena.",
         ["les lumieres bleues derriere les fenetres."] = "Las luces azules detrás de las ventanas.",
         ["les lumieres bleues sur le toit."] = "Las luces azules en el techo.",
         ["les messages recents apparaitront ici."] = "Los mensajes recientes aparecerán aquí.",
@@ -2068,6 +2069,7 @@ return {
         ["silencieux ii"] = "Supresor II",
         ["silver"] = "PLATA",
         ["sirene"] = "Sirena",
+        ["sirene avec les feux"] = "Sirena con las luces",
         ["sirene eteinte."] = "Sirena apagada.",
         ["site radar isole"] = "Radar aislado",
         ["situation des unites"] = "Estado de las unidades",
@@ -2512,7 +2514,6 @@ return {
         ["vous n'avez aucun prisonnier en attente de transport."] = "No tiene ningún detenido a la espera de transporte.",
         ["vous n'avez pas de collegue pour le moment."] = "No tiene compañero en este momento.",
         ["vous n'etes pas en service. prenez d'abord votre service ("] = "Estás fuera de servicio. Vaya de servicio primero (",
-        ["vous ne possedez pas encore de vehicule de patrouille. achetez-en un au magasin de vehicules de patrouille d'abord."] = "Aún no tiene ningún coche patrulla. Compre uno en el garaje de policía.",
     },
     prefixes = {
         [" "] = {
