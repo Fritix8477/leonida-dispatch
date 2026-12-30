@@ -244,5 +244,7 @@
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "You can change this later with “Language and keyboard”.",
   "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Click the radio's controller buttons to change them. Siren: G or RB + D-pad down.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Example: D:\\Games\\LARP or D:\\Games\\VODKA",
-  "Lancez le jeu depuis le launcher de Suspect.": "Start the game from Suspect's launcher."
+  "Lancez le jeu depuis le launcher de Suspect.": "Start the game from Suspect's launcher.",
+  "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq and Kelvaroq need VISE-Hook: install it with VISE Manager, then choose the folder of vise_kelvaroq_hook.dll here.",
+  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "VISE's installer is blocked on this PC: copying its files directly…"
 }

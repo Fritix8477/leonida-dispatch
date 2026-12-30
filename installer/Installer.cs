@@ -1664,7 +1664,7 @@ class MainForm : Form
         using (var input = File.OpenRead(file)) return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
     }
 
-    // A single refused connection used to end the whole download: three tries.
+    // Three tries: a refused connection, or a file the antivirus is still reading, used to end the whole installation.
     void Download(string url, string file, Action<float> progress) { Retry(() => DownloadOnce(url, file, progress)); }
 
     static void Retry(Action action)
@@ -1676,7 +1676,7 @@ class MainForm : Form
             {
                 // an answer (404) or 15 s of silence will not change: the copy inside the launcher is quicker
                 var web = ex as WebException;
-                if (left == 0 || !(web != null || ex is IOException) || (web != null && (web.Response != null || web.Status == WebExceptionStatus.Timeout))) throw;
+                if (left == 0 || !(web != null || ex is IOException || ex is UnauthorizedAccessException) || (web != null && (web.Response != null || web.Status == WebExceptionStatus.Timeout))) throw;
                 for (int i = 0; i < 15; i++) { Thread.Sleep(100); Application.DoEvents(); }
             }
         }
@@ -1766,6 +1766,7 @@ class MainForm : Form
     // Makes sure the newest VISE is there: installs it with its own Install-VISE.cmd (non-interactive mode) when it is missing or older.
     // A new release that does not install must not block the mod: the bundle inside this exe comes next, then the VISE already there.
     // VISE has the last word on the folder: when it chose another one, target follows it.
+    // Its installer is a PowerShell script, which some computers block: its files are then copied without it.
     bool EnsureVise(ref string target)
     {
         bool has = GameFolder.ViseReady(target);
@@ -1791,16 +1792,47 @@ class MainForm : Form
             if (!usable || (ver != null && CompareVersion(ver, BundledVise) < 0))
                 try { if (InstallVise(Assembly.GetExecutingAssembly().GetManifestResourceStream("vise_bundle.zip"), Path.Combine(tmp, "b"), BundledVise, ref target)) return true; }
                 catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); }
-            if (!usable || !GameFolder.ViseReady(target)) return false;
-            Say(LauncherLocale.T("Conservation de VISE ") + ver + ".");
-            return true;
+            if (usable && GameFolder.ViseReady(target)) { Say(LauncherLocale.T("Conservation de VISE ") + ver + "."); return true; }
+            if (viseRefused || !Directory.Exists(Path.Combine(tmp, "b"))) return false;
+            Say(LauncherLocale.T("L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…"));
+            CopyVise(Path.Combine(tmp, "b"), target);
+            string still = GameFolder.ViseProblem(target);
+            Say(still ?? "VISE " + BundledVise + LauncherLocale.T(" installé."));
+            return still == null;
         }
         catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); return false; }
         finally { try { Directory.Delete(tmp, true); } catch { } }
     }
 
+    // What VISE's installer puts in place: the player's settings stay, a different file is kept as .pre-vise.bak.
+    static void CopyVise(string bundle, string target)
+    {
+        var keep = new[] { "vise.ini", @"plugins\vise-menu-settings.json", @"plugins\vise-mnk.ini" };
+        var files = new[] { "profiles", "plugins", "scripts" }.SelectMany(d => Directory.GetFiles(Path.Combine(bundle, d), "*", SearchOption.AllDirectories))
+            .Select(f => f.Substring(bundle.Length + 1)) // the loader last: VISE is complete or does not start
+            .Concat(new[] { "vise.ini", "ViceHook.dll", "vise_core.dll", "vise-bundle.json", "xinput1_4.dll" });
+        foreach (string rel in files)
+        {
+            string from = Path.Combine(bundle, rel), to = Path.Combine(target, rel);
+            if (File.Exists(to))
+            {
+                if (keep.Contains(rel, StringComparer.OrdinalIgnoreCase) || Sha(from) == Sha(to)) continue;
+                if (!File.Exists(to + ".pre-vise.bak")) File.Copy(to, to + ".pre-vise.bak");
+                // another mod's loader: VISE calls it under this name
+                string next = Path.Combine(target, "xinput1_4_orig.dll");
+                if (rel == "xinput1_4.dll" && !GameFolder.IsViseLoader(to) && !File.Exists(next)) File.Copy(to, next);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            Retry(() => File.Copy(from, to, true));
+        }
+        string hook = Path.Combine(target, "ViceHook.ini"); // leaves Insert to VISE's menu
+        if (!File.Exists(hook)) File.WriteAllText(hook, "[keys]\r\nreload_key=145\r\n");
+    }
+
+    bool viseRefused; // its installer ran and said no, with a reason
     bool InstallVise(Stream bundle, string tmp, string version, ref string target)
     {
+        viseRefused = false;
         Say(LauncherLocale.T("Installation de VISE ") + version + " ...");
         string root = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
         using (bundle)
@@ -1820,13 +1852,14 @@ class MainForm : Form
         if (!File.Exists(cmd)) { Say(LauncherLocale.T("L’archive VISE est incomplète (Install-VISE.cmd absent).")); return false; }
         var oem = Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); // a console writes accents in it
         var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cmd + "\" /install \"" + target + "\"\"")
-            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp,
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = tmp,
               StandardOutputEncoding = oem, StandardErrorEncoding = oem };
         // Since 1.2.1 VISE's installer is a .ps1 file, and Windows refuses those by default. For this process only.
         psi.EnvironmentVariables["PSExecutionPolicyPreference"] = "RemoteSigned";
         var output = new StringBuilder();
         using (var pr = Process.Start(psi))
         {
+            pr.StandardInput.Close(); // its "pause" would wait forever
             pr.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
             pr.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
             pr.BeginOutputReadLine(); pr.BeginErrorReadLine();
@@ -1841,6 +1874,7 @@ class MainForm : Form
             pr.WaitForExit();
             string[] lines; lock (output) lines = output.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var l in lines.Skip(Math.Max(0, lines.Length - 6))) Say("  " + l.Trim());
+            viseRefused = lines.Any(l => l.Contains("[ERROR]")) && File.Exists(Path.Combine(tmp, "Install-VISE.ps1")); // gone: the antivirus
             var chosen = Regex.Match(string.Join("\n", lines), @"(?:Runner|Native runtime) verified\b.*? in (\S.*)");
             if (pr.ExitCode == 0 && !File.Exists(Path.Combine(target, "vise_core.dll")) && chosen.Success
                 && File.Exists(Path.Combine(chosen.Groups[1].Value.Trim(), "vise_core.dll"))) target = chosen.Groups[1].Value.Trim();
@@ -1977,9 +2011,19 @@ class MainForm : Form
     }
 
     // ---- install / remove ---------------------------------------------------------
-    static void DeleteModFiles(string scripts)
+    // Thousands of small files take seconds: the window keeps answering meanwhile.
+    static void Unfrozen(Action action)
     {
-        foreach (string name in new[] { "leonida_dispatch", OldName }) // both would run side by side
+        Exception failure = null;
+        var work = new Thread(() => { try { action(); } catch (Exception ex) { failure = ex; } });
+        work.Start();
+        while (!work.Join(30)) Application.DoEvents();
+        if (failure != null) throw failure;
+    }
+
+    static void DeleteModFiles(string scripts, bool formerOnly = false)
+    {
+        foreach (string name in formerOnly ? new[] { OldName } : new[] { "leonida_dispatch", OldName }) // both would run side by side
         {
             string f = Path.Combine(scripts, name + ".luau"), d = Path.Combine(scripts, name);
             if (File.Exists(f)) File.Delete(f);
@@ -1989,7 +2033,20 @@ class MainForm : Form
         if (Directory.Exists(lib))
             foreach (var l in Directory.GetFiles(lib, OldName + "_*.luau")) File.Delete(l); // up to FR.3.36, one flat folder
         string modules = Path.Combine(lib, "leonida_dispatch");
-        if (Directory.Exists(modules)) Directory.Delete(modules, true);
+        if (!formerOnly && Directory.Exists(modules)) Directory.Delete(modules, true);
+    }
+
+    // The new files, already complete in "fresh", take the place of the old ones by renaming. Can be run again after a failure.
+    static void SwapModFiles(string fresh, string scripts)
+    {
+        foreach (string name in new[] { "leonida_dispatch", @"lib\leonida_dispatch", "leonida_dispatch.luau" }) // the version file leaves first
+        {
+            string from = Path.Combine(fresh, name), to = Path.Combine(scripts, name);
+            if (!Directory.Exists(from) && !File.Exists(from)) continue;
+            if (Directory.Exists(to) || File.Exists(to)) Directory.Move(to, Path.Combine(fresh, Guid.NewGuid().ToString("N")));
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            Directory.Move(from, to); // moves a file too
+        }
     }
 
     // Career and settings: VISE names the file after the script. An existing new file always wins.
@@ -2071,29 +2128,34 @@ class MainForm : Form
                 else { Directory.CreateDirectory(data); File.Copy(Path.Combine(before, career), Path.Combine(data, career)); }
             }
             MoveStore(target);
-            DeleteModFiles(scripts); // also clears modules of older versions
+            // Beside the installed mod first: a launcher closed during the copy leaves the previous version whole.
+            string fresh = Path.Combine(scripts, ".leonida-dispatch");
+            if (Directory.Exists(fresh)) Unfrozen(() => Directory.Delete(fresh, true));
             int count = 0;
             using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
             using (var zip = new ZipArchive(res, ZipArchiveMode.Read))
             {
-                string root = Path.GetFullPath(scripts) + Path.DirectorySeparatorChar;
+                string root = Path.GetFullPath(fresh) + Path.DirectorySeparatorChar;
                 int total = zip.Entries.Count;
                 foreach (var e in zip.Entries)
                 {
                     if (e.FullName.EndsWith("/")) continue;
-                    string dest = Path.GetFullPath(Path.Combine(scripts, e.FullName.Replace('/', '\\')));
+                    string dest = Path.GetFullPath(Path.Combine(fresh, e.FullName.Replace('/', '\\')));
                     if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
                     e.ExtractToFile(dest, true);
                     count++;
-                    if (count % 6 == 0) { bar.Value = 0.05f + 0.85f * count / Math.Max(1, total); bar.Update(); }
+                    if (count % 6 == 0) { bar.Value = 0.05f + 0.85f * count / Math.Max(1, total); Application.DoEvents(); } // a frozen window looks like a crash
                 }
             }
+            Retry(() => SwapModFiles(fresh, scripts));
+            Unfrozen(() => DeleteModFiles(scripts, true));
             Say(count + LauncherLocale.T(" fichiers installés dans ") + scripts);
             if (SetPlugins(target, true))
                 Say(LauncherLocale.T("Plugins installés. Redémarrez GTA VI si nécessaire."));
             SetIni(Path.Combine(target, "vise.ini"));
             File.WriteAllText(VersionMarker(target), Version, new UTF8Encoding(false));
+            try { Unfrozen(() => Directory.Delete(fresh, true)); } catch { } // the previous files; the next installation tries again
             if (!silent)
             {
                 CfgSet("game_folder", target);
@@ -2134,7 +2196,7 @@ class MainForm : Form
         try
         {
             string scripts = Path.Combine(Path.GetFullPath(Target), "scripts");
-            DeleteModFiles(scripts);
+            Unfrozen(() => DeleteModFiles(scripts));
             SetPlugins(Path.GetFullPath(Target), false);
             bar.Value = 0;
             Say(LauncherLocale.T("Leonida Dispatch désinstallé. Vos données de carrière sont conservées."));

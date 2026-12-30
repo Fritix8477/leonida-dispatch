@@ -244,5 +244,7 @@
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "Später änderbar über „Sprache und Tastatur“.",
   "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Klicke auf die Controller-Tasten des Funkgeräts, um sie zu ändern. Sirene: G oder RB + Steuerkreuz unten.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Beispiel: D:\\Spiele\\LARP oder D:\\Spiele\\VODKA",
-  "Lancez le jeu depuis le launcher de Suspect.": "Starte das Spiel über den Launcher von Suspect."
+  "Lancez le jeu depuis le launcher de Suspect.": "Starte das Spiel über den Launcher von Suspect.",
+  "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq und Kelvaroq brauchen VISE-Hook: Installiere es mit dem VISE Manager und wähle hier den Ordner mit vise_kelvaroq_hook.dll.",
+  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "Das Installationsprogramm von VISE ist auf diesem PC blockiert: Seine Dateien werden direkt kopiert…"
 }

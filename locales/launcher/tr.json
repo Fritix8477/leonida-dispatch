@@ -244,5 +244,7 @@
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "Sonra “Dil ve klavye” düğmesinden değiştirebilirsin.",
   "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Telsizin oyun kolu düğmelerini değiştirmek için üzerine tıklayın. Siren: G veya RB + yön tuşu aşağı.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Örnek: D:\\Oyunlar\\LARP veya D:\\Oyunlar\\VODKA",
-  "Lancez le jeu depuis le launcher de Suspect.": "Oyunu Suspect'in başlatıcısından aç."
+  "Lancez le jeu depuis le launcher de Suspect.": "Oyunu Suspect'in başlatıcısından aç.",
+  "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq ve Kelvaroq için VISE-Hook gerekir: VISE Manager ile kurun, sonra burada vise_kelvaroq_hook.dll klasörünü seçin.",
+  "L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…": "VISE yükleyicisi bu bilgisayarda engellenmiş: dosyaları doğrudan kopyalanıyor…"
 }

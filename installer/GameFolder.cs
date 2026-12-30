@@ -44,9 +44,10 @@ static class GameFolder
     // both VISE and ViceHook load through xinput1_4.dll: the one installed last wins, and the mod needs VISE's
     public static bool ViseReplaced(string dir)
     {
-        try { return Has(dir, "vise_core.dll") && Has(dir, "xinput1_4.dll") && System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir, "xinput1_4.dll"))).IndexOf("vise_xinput_", StringComparison.Ordinal) < 0; }
+        try { return Has(dir, "vise_core.dll") && Has(dir, "xinput1_4.dll") && !IsViseLoader(Path.Combine(dir, "xinput1_4.dll")); }
         catch { return false; }
     }
+    public static bool IsViseLoader(string file) { return System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(file)).IndexOf("vise_xinput_", StringComparison.Ordinal) >= 0; }
     // Coroq and Kelvaroq ignore xinput1_4.dll: VISE has a hook of its own there
     public static bool ViseReady(string dir) { return Has(dir, "vise_core.dll") && (Has(dir, "vise_kelvaroq_hook.dll") || (Has(dir, "xinput1_4.dll") && !ViseReplaced(dir))); }
     // VISE is there but does not start, so the mod does not either: why, or null
@@ -99,6 +100,8 @@ static class GameFolder
     {
         if (dir.Length == 0) return LauncherLocale.T("Celui de LARP, Vodka… et non celui du jeu GTA VI.");
         if (!Directory.Exists(dir)) return LauncherLocale.T("Ce dossier n'existe pas.");
+        if (Files(dir, "*.exe").Concat(Files(Path.Combine(dir, "bin"), "*.exe")).Select(f => Path.GetFileName(f).ToLowerInvariant()).Any(n => n.StartsWith("coroq") || n.StartsWith("kelvaroq")))
+            return LauncherLocale.T("Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.");
         if (IsLarp(dir)) return LauncherLocale.T("LARP MORE BETTER n'est pas prêt : ouvrez larp-launcher.exe, terminez « Prepare to Play », puis revenez.");
         if (IsGame(dir) || Folders(dir).Any(IsGame))
             return LauncherLocale.T("C'est le dossier du jeu GTA VI. Choisissez celui de votre build (LARP, Vodka…).");

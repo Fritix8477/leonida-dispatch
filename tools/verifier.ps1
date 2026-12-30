@@ -82,6 +82,7 @@ try {
         $built = Test-Path (Join-Path $root "LeonidaDispatchLauncher.exe")
         foreach ($t in Get-ChildItem (Join-Path $root "tests\launcher") -Filter "*.ps1") {
             if (-not $built -and $t.Name -ne "dossiers.ps1") { Write-Host "saute $($t.Name) : launcher non compile" -ForegroundColor Yellow; continue }
+            if ($t.Name -eq "runners.ps1") { $launcher | ForEach-Object { $_.Process.WaitForExit() } } # jamais deux series d'installations a la fois
             $log = Join-Path $tmp "launcher-$($t.BaseName).txt"
             $p = Start-Process powershell -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$($t.FullName)`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
             $null = $p.Handle

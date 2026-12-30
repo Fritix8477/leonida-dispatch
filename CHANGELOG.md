@@ -23,6 +23,13 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Le vestiaire et le magasin d'uniformes reprennent le style de la radio et du HUD : lames inclinées, icônes, bleu et rouge. L'armurerie et la personnalisation des armes suivent les mêmes couleurs.
 - Un menu trop long pour le moteur d'affichage est maintenant dessiné par le jeu, au lieu de provoquer une erreur.
 
+### Launcher
+
+- « VISE est indisponible » : si le PC ou l'antivirus bloque l'installateur de VISE, le launcher copie lui-même les fichiers de VISE.
+- Une installation interrompue ne casse plus rien : l'ancienne version reste en place tant que la nouvelle n'est pas entièrement copiée.
+- La fenêtre ne se fige plus pendant l'installation.
+- Coroq et Kelvaroq : le launcher explique qu'il faut d'abord installer VISE-Hook avec VISE Manager.
+
 ## FR 1.1.12-fr.3.44
 
 ### Launcher
