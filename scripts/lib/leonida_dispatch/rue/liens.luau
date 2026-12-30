@@ -439,7 +439,7 @@ return function(M: any)
         V.job(j)
     end
 
-    V.system({ name = "make", order = 250, tick = "update_makes" })
+    V.system({ name = "make", order = 250, tick = "update_makes", always = true }) -- what was asked for may arrive after the shift
     V.system({ name = "mates", order = 280, tick = "update_mates" })
     V.system({ name = "medic", order = 282, tick = "update_medic" })
 end

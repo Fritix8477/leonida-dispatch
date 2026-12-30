@@ -1,4 +1,4 @@
-// Ops and their order, per-tick pacing, fit, replace, cancel, reset, a deleted car, bad input.
+// Ops and their order, pacing per tick and per second, fit, replace, cancel, reset, a deleted car, bad input.
 mod common;
 use common::*;
 use leonida_rs::shop;
@@ -49,6 +49,16 @@ fn shop_round() {
     host.run(0.02);
     assert!(take_calls().is_empty());
     assert!(!seen().iter().any(|l| l.starts_with("lp.rs.shop.done")));
+
+    // 144 ticks/s must not fit parts faster than 60 ticks/s did
+    let many: String = (1..=300).map(|i| format!(" a:{i:X}")).collect();
+    dress(&format!("6 {CAR} 3{many}"));
+    for _ in 0..144 {
+        host.run(1.0 / 144.0);
+    }
+    let fitted = take_calls().iter().filter(|c| c.0 == add).count();
+    assert!((100..=180).contains(&fitted), "{fitted} parts in one second");
+    host.send("lp.rs.shop.reset", "");
 
     // a car that is gone gets no part, and Lua still hears the end
     *REPLY.lock().unwrap() = Some(|_, c| c.returns[0] = 0);

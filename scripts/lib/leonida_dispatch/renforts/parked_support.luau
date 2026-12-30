@@ -162,6 +162,7 @@ return function(M: any)
         if job==nil then return end
         owner.parked_unit=nil
         job.cancelled=true
+        if job.dress~=nil then V.shop_dress_cancel(job.dress);job.dress=nil end
         if pending~=nil and pending.job==job then
             local h=if me~=nil then find(me,pending) else nil
             if h~=nil then remove(me,h,pending.model,pending.kind)
@@ -184,7 +185,7 @@ return function(M: any)
     function V.request_park_support(owner: any,anchor: any,model: string,officer: boolean,look: any?)
         if owner.parked_unit~=nil or model==nil or (officer and V.create_ped==nil) then return end
         local job={owner=owner,anchor=anchor,model=model,officer=officer,phase="plan",age=0,tries=0,
-            preset=if look~=nil then look.preset else nil,officer_model=if look~=nil then look.ped else officer_model}
+            preset=if look~=nil then look.preset else nil,livery=if look~=nil then look.livery else nil,officer_model=if look~=nil then look.ped else officer_model}
         owner.parked_unit=job
         table.insert(jobs,job)
         call("STREAMING::REQUEST_MODEL","u64->",model)
@@ -212,7 +213,10 @@ return function(M: any)
             call("ENTITY::SET_ENTITY_COLLISION","h,b,b,b->",h,true,true,false)
             local shop=C.SHOP_PRESETS and C.SHOP_PRESETS[job.model]
             local preset=job.preset or (shop~=nil and shop.preset or nil)
-            if preset~=nil then call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH","h,u32->",h,preset) end
+            if job.livery~=nil then
+                local okd,dress=pcall(V.shop_dress_fast,h,job.model,nil,job.livery)
+                job.dress=if okd then dress else nil
+            elseif preset~=nil then call("VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH","h,u32->",h,preset) end
             call("VEHICLE::SET_VEHICLE_DOORS_LOCKED","h,i32->",h,2)
             call("ENTITY::SET_ENTITY_VISIBLE","h,b->",h,true)
             call("ENTITY::SET_ENTITY_ALPHA","h,i32,b->",h,255,false)
@@ -282,6 +286,11 @@ return function(M: any)
                     job.car,job.ped,job.destination,job.phase,job.tries=nil,nil,nil,"plan",0
                     M.log("parked support: reacquiring unit within streaming range")
                 end
+            end
+            if job.dress~=nil then -- the parts and the livery of the local police, one per tick
+                local okd,done=pcall(V.shop_dress_fast_step,job.dress,1)
+                if okd and done~=true and job.age<30 and model_is(job.car,job.model) then job.ready_at=job.age+0.75
+                else V.shop_dress_cancel(job.dress);job.dress=nil end
             end
             if job.phase=="lights" and job.age>=job.ready_at then
                 if model_is(job.car,job.model) then

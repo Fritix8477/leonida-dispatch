@@ -26,17 +26,24 @@ macro_rules! modules {
     ($($name:ident,)*) => {
         $(pub mod $name;)*
         fn all_modules() -> Vec<Slot> {
-            vec![$(Slot { module: Box::new($name::State::default()), ready: false, failed: false },)*]
+            vec![$(Slot { module: Box::new($name::State::default()), ready: false, failed: false, dead: false },)*]
         }
     };
 }
 // one line per module
 modules! {
+    attack,
     backup,
+    board,
+    fight,
     gate,
     group,
     locker,
+    medic,
     shop,
+    speech,
+    spikes,
+    suspect,
     teleport,
     voice,
     r#yield,
@@ -47,6 +54,19 @@ struct Slot {
     ready: bool,
     /// The missing native was logged.
     failed: bool,
+    /// It panicked: off for this session.
+    dead: bool,
+}
+
+impl Slot {
+    /// A panic must not leave the plugin (it would end the game): only this module goes off.
+    fn guarded(&mut self, host: &Host, work: impl FnOnce(&mut dyn Module)) {
+        let module = &mut *self.module;
+        let Err(cause) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(module))) else { return };
+        (self.ready, self.dead) = (false, true);
+        let why = cause.downcast_ref::<String>().map(String::as_str).or_else(|| cause.downcast_ref::<&str>().copied()).unwrap_or("?");
+        log(host, &format!("leonida_rs: {} stopped after an error: {why}", self.module.name()));
+    }
 }
 
 struct Session {
@@ -103,7 +123,7 @@ unsafe extern "C" fn on_tick(_user: *mut c_void, dt: f64) {
     let mut guard = session();
     let Some(s) = guard.as_mut() else { return };
     for slot in s.modules.iter_mut().filter(|slot| slot.ready) {
-        slot.module.tick(s.host, dt);
+        slot.guarded(s.host, |m| m.tick(s.host, dt));
     }
 }
 
@@ -112,7 +132,7 @@ unsafe extern "C" fn on_event(_user: *mut c_void, name: Str, payload: Str) {
     let mut guard = session();
     let Some(s) = guard.as_mut() else { return };
     if name == "lp.rs.ping" {
-        for slot in s.modules.iter_mut().filter(|slot| !slot.ready) {
+        for slot in s.modules.iter_mut().filter(|slot| !slot.ready && !slot.dead) {
             match slot.module.resolve(s.host) {
                 Ok(()) => slot.ready = true,
                 Err(native) if !slot.failed => {
@@ -132,7 +152,7 @@ unsafe extern "C" fn on_event(_user: *mut c_void, name: Str, payload: Str) {
     }
     for slot in s.modules.iter_mut().filter(|slot| slot.ready && slot.module.events().contains(&name)) {
         // commands are JSON strings without escapes: strip the quotes
-        slot.module.event(s.host, name, payload.trim_matches('"'));
+        slot.guarded(s.host, |m| m.event(s.host, name, payload.trim_matches('"')));
     }
 }
 

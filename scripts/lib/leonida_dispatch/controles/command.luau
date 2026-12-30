@@ -108,6 +108,11 @@ return function(M: any)
                 end
             end
         end
+        if V.incident_targets ~= nil then
+            for _, h in V.incident_targets() do -- the people of a call (rue/incident.luau)
+                table.insert(list, { ped = h, rec = V.person(h).r, order = true })
+            end
+        end
         return list
     end
 
@@ -660,7 +665,7 @@ return function(M: any)
         local aimed: any = nil
         if not radio_target and officer_armed(me) and aim_active() then
             for _, cnd in candidates() do
-                if dist_between(me, cnd.ped) <= C.AIM_RANGE_M then
+                if valid(cnd.ped) and dist_between(me, cnd.ped) <= C.AIM_RANGE_M then
                     local f, dot = facing(me, cnd.ped)
                     if f then
                         aimed = cnd
@@ -687,7 +692,12 @@ return function(M: any)
             if not th.said and th.t >= C.AIM_HOLD_S then
                 th.said = true
                 log("command: gun pointed at " .. th.rec.name)
-                scared(th, me)
+                if aimed.order then
+                    V.threat, th = nil, nil -- a stop of their own from here
+                    V.incident_order(aimed.ped, me)
+                else
+                    scared(th, me)
+                end
             end
         elseif th ~= nil then
             if not radio_target then th.lost += dt end

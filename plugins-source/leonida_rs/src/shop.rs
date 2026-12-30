@@ -8,6 +8,10 @@ use crate::common::*;
 use crate::ffi::Host;
 use std::collections::VecDeque;
 
+/// Shortest time between two batches. The game fits parts through a queue: too many per second and the car's blue lights
+/// stay dark for good. The batch size was tried out at 60 ticks/s, VISE now runs up to 144.
+const BATCH_S: f64 = 1.0 / 60.0;
+
 #[derive(Clone, Copy)]
 struct Natives {
     exists: u64,
@@ -31,6 +35,7 @@ pub struct Job {
     total: usize,
     ticks: u32,
     secs: f64,
+    wait: f64,
 }
 
 fn op(text: &str) -> Option<Op> {
@@ -54,7 +59,7 @@ pub fn parse(text: &str) -> Option<Job> {
     let car = handle(it.next()?)?;
     let per_tick = it.next()?.parse::<usize>().ok().filter(|n| (1..=10).contains(n))?;
     let ops = it.map(op).collect::<Option<VecDeque<_>>>()?;
-    Some(Job { id, car, per_tick, total: ops.len(), ops, ticks: 0, secs: 0.0 })
+    Some(Job { id, car, per_tick, total: ops.len(), ops, ticks: 0, secs: 0.0, wait: 0.0 })
 }
 
 fn apply(host: &Host, n: &Natives, car: Entity, op: &Op) {
@@ -132,6 +137,11 @@ impl crate::Module for State {
         self.jobs.retain_mut(|job| {
             job.ticks += 1;
             job.secs += dt;
+            job.wait += dt;
+            if job.wait < BATCH_S {
+                return true;
+            }
+            job.wait = 0.0;
             let alive = invoke(host, n.exists, &job.car).is_some_and(|r| r[0] & 0xFF != 0);
             if alive {
                 for _ in 0..job.per_tick {

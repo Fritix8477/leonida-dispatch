@@ -499,7 +499,8 @@ return function(M: any)
     V.central_parents = { plates = "central", units = "support", shift_orders = "duty", routes = "vehicle", figures = "duty" }
 
     local UNIT_NAMES: { [string]: string } = { assist = "Renfort de police", assist2 = "Renfort de police", assist3 = "Renfort de police",
-        swat = "Renfort SWAT", chase = "Unite de poursuite", chase2 = "Unite de poursuite", lane = "Securiser la voie" }
+        swat = "Renfort SWAT", chase = "Unite de poursuite", chase2 = "Unite de poursuite", chase3 = "Unite de poursuite",
+        chase4 = "Unite de poursuite", chase5 = "Unite de poursuite", chase6 = "Unite de poursuite", lane = "Securiser la voie" }
 
     local function away(h: string?): string?
         local me = V.tick_me

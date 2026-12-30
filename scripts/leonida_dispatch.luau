@@ -3858,6 +3858,7 @@ V.tick_body = function(dt: number)
         V.update_partner(me, step) -- also keeps nearby officers calm (V.calm_cops)
         V.sys_me, V.sys_dt = me, step -- the street systems run in their own handler below
     else
+        V.sys_me, V.sys_dt = me, step
         V.calm_off_duty(me, step)
         if V.mil_on then V.test = nil
         elseif want_accept or want_stop or want_end or want_transport or want_callout_now or V.test ~= nil then
@@ -3958,8 +3959,8 @@ end
 vise.on_tick(MT.watch("rue", function(_dt: number)
     local me = V.sys_me
     V.sys_me = nil
-    if me ~= nil and on_duty then
-        V.run_systems(me, V.sys_dt, true)
+    if me ~= nil then
+        V.run_systems(me, V.sys_dt, on_duty)
     end
 end))
 -- the military service, with its own step budget

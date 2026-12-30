@@ -150,6 +150,22 @@ scenario("renforts: Stanier and Lowline come most, the car and the uniform chang
     local n = 0
     for _ in uniforms do n += 1 end
     T.truthy(n >= 8)
+    -- where the police of the place is known, the unit wears its livery and its uniform
+    local V, C = w.V, w.C
+    V.tick_me, C.UNIT_CARS = "me", { STANIER, "0xAB8A9425D879B1C4" }
+    V.cop_livery = function(_, _, model) return if model == STANIER then 77 else nil end
+    V.cop_model = function() return "0x905A787467808668", "Vice City Police" end
+    local unit = V.pick_patrol_unit()
+    T.equal(unit.model, STANIER)
+    T.equal(unit.livery, 77)
+    T.equal(unit.preset, nil)
+    T.equal(unit.agency, "Vice City Police")
+    local dressed
+    V.shop_dress_fast = function(_, model, _, livery) dressed = { model, livery } end
+    V.request_backup("me", "assist")
+    w.run(3)
+    T.equal(dressed[1], STANIER)
+    T.equal(dressed[2], 77)
 end)
 
 scenario("renforts: a patrol unit gets its own livery and its officer can be hurt once it is on the road", nil, function(w)
@@ -162,6 +178,31 @@ scenario("renforts: a patrol unit gets its own livery and its officer can be hur
     b.phase = "drive"
     w.run(9)
     T.equal(w.tough[b.ped], false)
+    -- a long pursuit gets more units, a wrecked one is replaced, six at most
+    local V = w.V
+    local s = { stage = "pursuit", vehicle = w.add("car", STANIER, 0, 90, 0), driver = w.add("ped", STANIER, 0, 90, 0), kind = {} }
+    w.stop = s
+    local n = 0
+    V.release_backup(nil, true)
+    V.request_backup = function(_, task, auto)
+        n += 1
+        T.equal(auto, true)
+        V.backups[task] = { task = task, phase = "drive", unit = "x", t = 0, car = w.add("car", STANIER, 0, 50, 0), ped = w.add("ped", STANIER, 0, 50, 0), rs = true, incident = s }
+    end
+    V.backups.chase = { task = "chase", phase = "drive", unit = "x", t = 0, car = w.add("car", STANIER, 0, 50, 0), ped = w.add("ped", STANIER, 0, 50, 0), rs = true, incident = s }
+    w.run(2)
+    T.equal(n, 0)
+    V.release_backup("damaged", true, V.backups.chase)
+    w.run(1)
+    T.equal(n, 1)
+    T.truthy(V.backups.chase ~= nil)
+    for _ = 1, 12 do
+        s.more_t = 0
+        w.run(0.25)
+    end
+    local chasing = 0
+    for _, b in V.backups do chasing += if string.sub(b.task, 1, 5) == "chase" then 1 else 0 end
+    T.equal(chasing, 6)
 end)
 
 scenario("renforts: a uniform that does not load is replaced, the unit still comes", { never = "0x905A787467808668" }, function(w)

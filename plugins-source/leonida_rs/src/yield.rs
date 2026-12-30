@@ -22,6 +22,8 @@ const STOPPED_M: f32 = 5.0;
 const MAX_S: f64 = 20.0;
 const AGAIN_S: f64 = 15.0;
 const STOP_RADIUS_M: f32 = 70.0;
+/// Paths closer than this to the stopped car hit it; everything beside it drives on.
+const STOP_LANE_M: f32 = 2.2;
 const HALT_S: i32 = 4;
 const STYLE_NORMAL: u32 = 786603;
 
@@ -253,7 +255,8 @@ impl State {
             let held = |mode, target| Held { drv, t: 0.0, mode, target, parked: false };
             if mode == Mode::Stop {
                 // drives toward the stopped cars: halt it (the game lets it go on after the duration)
-                if d <= STOP_RADIUS_M && (-dx * vf[0] - dy * vf[1]) / d >= AHEAD_DOT && self.halt(host, n, c.veh, HALT_S) {
+                let blocked = (dx * vf[1] - dy * vf[0]).abs() < STOP_LANE_M;
+                if blocked && d <= STOP_RADIUS_M && (-dx * vf[0] - dy * vf[1]) / d >= AHEAD_DOT && self.halt(host, n, c.veh, HALT_S) {
                     self.held.insert(c.veh, held(mode, None));
                 }
                 continue;

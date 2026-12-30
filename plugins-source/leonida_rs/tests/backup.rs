@@ -16,6 +16,7 @@ const MINE: u64 = 6;
 static CAR_X: AtomicU32 = AtomicU32::new(0);
 /// The car stands until the pursuit part.
 static CAR_V: AtomicU32 = AtomicU32::new(0);
+static IN_AIR: AtomicU32 = AtomicU32::new(0);
 /// The officer's own speed (his car or on foot).
 static ME_V: AtomicU32 = AtomicU32::new(0x4120_0000); // 10 m/s
 fn reply(hash: u64, c: &mut NativeCtx) {
@@ -27,6 +28,8 @@ fn reply(hash: u64, c: &mut NativeCtx) {
         };
     } else if hash == self::hash("ENTITY::GET_ENTITY_FORWARD_VECTOR") {
         c.returns[0] = u64::from(1.0f32.to_bits()); // +x
+    } else if hash == self::hash("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS") {
+        c.returns[0] = u64::from(IN_AIR.load(SeqCst) == 0);
     } else if hash == self::hash("ENTITY::GET_ENTITY_SPEED") {
         c.returns[0] = match c.args[0] {
             CAR => u64::from(CAR_V.load(SeqCst)),
@@ -61,7 +64,8 @@ fn backup() {
     assert!(parse(&line("assist", "drive", 0, 0, 0.0, f64::NAN)).is_none());
     assert!(parse(&line("assist", "drive", 0, 0, 0.0, 0.1).replace(&hex(CAR), &hex(0))).is_none());
     assert!(parse(&line("assist", "drive", 0, 0, 0.0, 0.1)).is_some());
-    for task in ["assist2", "assist3", "swat"] {
+    assert!(parse(&line("chase7", "drive", 0, 0, 0.0, 0.1)).is_none());
+    for task in ["assist2", "assist3", "swat", "chase3", "chase6"] {
         assert!(parse(&line(task, "drive", 0, 0, 0.0, 0.1)).is_some());
     }
 
@@ -173,19 +177,47 @@ fn backup() {
     let got = step(line("chase", "drive", VEH, 1, 1.0, 0.1));
     let ram = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_MISSION_PED_TARGET")).expect("ram");
     let f = |v: f32| u64::from(v.to_bits());
-    assert_eq!(ram.1, [PED, 0, CAR, 0, DRV, 0, 2, f(40.0), 0xC023C, f(-1.0), f(-1.0), 1]);
+    assert_eq!(ram.1, [PED, 0, CAR, 0, DRV, 0, 2, f(18.0), 0xC023C, f(-1.0), f(-1.0), 1]);
     assert_eq!(names(&got, "TASK::TASK_VEHICLE_CHASE"), 0);
     CAR_V.store(0, SeqCst);
 
     // hunting: chase task and boost; the missing skill native switches that group off once, the unit still hunts
     p.send("lp.rs.backup.drop", "chase");
-    set_x(150.0);
+    set_x(-150.0);
     CAR_V.store(10.0f32.to_bits(), SeqCst);
     let got = step(line("chase", "drive", VEH, 1, 1.0, 0.6));
     let chase = got.iter().find(|c| c.0 == hash("TASK::TASK_VEHICLE_CHASE")).expect("chase");
     assert_eq!(chase.1, [PED, 0, DRV, 0, 0]);
     assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 1);
+    // far from the player: ground asked for, pushed although the wheels say no; near the player the wheels decide
+    assert_eq!(names(&got, "STREAMING::REQUEST_COLLISION_AT_COORD"), 1);
+    IN_AIR.store(1, SeqCst);
+    let got = step(line("chase", "drive", VEH, 1, 2.0, 0.6));
+    assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 1);
+    set_x(-80.0);
+    let got = step(line("chase", "drive", VEH, 1, 3.0, 0.6));
+    assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 0);
+    IN_AIR.store(0, SeqCst);
+    let got = step(line("chase", "drive", VEH, 1, 4.0, 0.6));
+    assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 1);
+    set_x(-150.0);
     assert!(!seen().iter().any(|s| s == "lp.rs.backup.off \"skill\"")); // said once, on the first run
+
+    // its own driver brakes (20 -> 15 m/s within 0.6 s): no push against that
+    set_x(-80.0);
+    CAR_V.store(15.0f32.to_bits(), SeqCst);
+    step(line("chase", "drive", VEH, 1, 5.0, 0.6));
+    CAR_V.store(10.0f32.to_bits(), SeqCst);
+    let got = step(line("chase", "drive", VEH, 1, 6.0, 0.6));
+    assert_eq!(names(&got, "VEHICLE::SET_VEHICLE_FORWARD_SPEED"), 0);
+    // stands far behind for more than 10 s: it has to go
+    CAR_V.store(0, SeqCst);
+    for k in 0..20 {
+        step(line("chase", "drive", VEH, 1, 10.0 + f64::from(k), 0.6));
+    }
+    assert!(seen().contains(&report("broken")));
+    CAR_V.store(10.0f32.to_bits(), SeqCst);
+    set_x(150.0);
 
     // Luau says chase is off: the unit follows with the drive task instead
     p.send("lp.rs.backup.reset", "");

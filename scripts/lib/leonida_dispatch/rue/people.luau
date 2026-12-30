@@ -395,10 +395,13 @@ return function(M: any)
         if V.incident_talks ~= nil then
             V.incident_talks(h)
         end
-        V.dialog("passerby", { p = p, r = p.r, me = me, alive = function(): boolean
+        if not V.dialog("passerby", { p = p, r = p.r, me = me, alive = function(): boolean
             -- gone, turned into a stop, or left standing
             return people[h] == p and talk ~= nil and talk.h == h and valid(h) and not is_dead(h)
-        end })
+        end }) then
+            talk = nil
+            V.incident_order(h, me) -- nothing to say to them: an order
+        end
         return true
     end
 

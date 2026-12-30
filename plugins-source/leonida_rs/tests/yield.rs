@@ -106,6 +106,11 @@ fn yield_round() {
     host.run(0.01);
     assert!(take_calls().is_empty());
 
+    // the lane beside the stopped car is free: it drives on
+    *CAR.lock().unwrap() = [4.0, 30.0];
+    assert!(orders(&step(70.0, 0.3, "stop", &pairs)).is_empty());
+    *CAR.lock().unwrap() = [1.0, 30.0];
+
     // a held car that is no longer in the message is forgotten without a native
     assert_eq!(orders(&step(80.0, 0.3, "stop", &pairs)), halted);
     assert!(step(80.3, 0.3, "-", "").is_empty());

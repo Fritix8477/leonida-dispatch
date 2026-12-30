@@ -45,6 +45,15 @@ end
 -- Convert a traffic stop to an on-foot stop before a tow removes its car.
 function V.detach_car(car: string): boolean
     local s = M.stop()
+    for _, m in V.mates or {} do -- a passenger may be the one you deal with, the driver waits (rue/mates.luau)
+        if m.vehicle == car and not m.foot then
+            s = m
+        elseif valid(m.driver) and vehicle_of(m.driver) == car then
+            if m.stage ~= "stopped" then return false end
+            call("PED::_WARP_PED_OUT_OF_VEHICLE", "h->", m.driver)
+            if vehicle_of(m.driver) == car then return false end
+        end
+    end
     if s == nil or s.foot or s.vehicle ~= car or not valid(s.driver) or is_dead(s.driver) then return true end
     if s.stage ~= "stopped" then return false end
     if vehicle_of(s.driver) == car then
@@ -55,8 +64,10 @@ function V.detach_car(car: string): boolean
     V.keep_driver(s.driver, true)
     remove_prompt(s.prompt)
     s.prompt = nil
-    if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
-    V.talk_open = false
+    if s == M.stop() then
+        if V.close_radio_dialog ~= nil then V.close_radio_dialog() end
+        V.talk_open = false
+    end
     local data: any = s.record
     data.towed = true
     s.foot, s.vehicle, s.stage, s.timer = true, s.driver, "stopped", 0

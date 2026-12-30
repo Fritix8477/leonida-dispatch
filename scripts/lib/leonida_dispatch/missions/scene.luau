@@ -80,6 +80,10 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         if gone or u.car == nil or u.ped == nil or not valid(u.car) or not valid(u.ped) then
             delete(u.ped)
             delete(u.car)
+            local late = if u.phase == "find_car" then "car" elseif u.phase == "find_ped" then "ped" else nil
+            if late ~= nil and V.make_late ~= nil then -- asked for, not here yet: deleted when it turns up (rue/create.luau)
+                V.make_late(late, if late == "car" then u.model else u.ped_model, u.x, u.y, u.z, u.known)
+            end
         else
             call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, false)
             V.retire_service(u.car, u.ped, passenger)

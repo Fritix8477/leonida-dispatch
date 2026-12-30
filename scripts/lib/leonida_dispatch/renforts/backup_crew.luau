@@ -33,14 +33,49 @@ return function(M: any)
     }
     local last_offer: any, last_ped: string? = nil, nil
 
-    -- { model, preset, ped }: never the same car and livery, nor the same officer, as the last unit or one still with you
+    -- the cars and officers of the police that is responsible where you are (rue/zones.luau), Stanier and Lowline first
+    local function local_unit(busy: { [any]: boolean }): any?
+        local me = V.tick_me
+        local x, y = nil, nil
+        if V.cop_livery ~= nil and me ~= nil then x, y = pos(me) end
+        if x == nil or y == nil then return nil end
+        local list, total = {}, 0
+        for _, model in C.UNIT_CARS do
+            local livery = V.cop_livery(x, y, model)
+            if livery ~= nil then
+                local weight = (if model == STANIER or model == LOWLINE then 4 else 1) * (if busy[livery] then 0.25 else 1)
+                table.insert(list, { model = model, livery = livery, weight = weight })
+                total += weight
+            end
+        end
+        if #list == 0 then return nil end
+        local at, car = rand() * total, list[#list]
+        for _, o in list do
+            at -= o.weight
+            if at < 0 then
+                car = o
+                break
+            end
+        end
+        local ped, agency = V.cop_model(x, y)
+        if busy[ped] then ped = V.cop_model(x, y) end -- rather the other officer
+        return { model = car.model, livery = car.livery, ped = ped, agency = agency }
+    end
+
+    -- { model, preset or livery, ped, agency }: never the same car and livery, nor the same officer, as the last unit or one still with you
     function V.pick_patrol_unit(): any
         local busy: { [any]: boolean } = {}
-        if last_offer ~= nil then busy[last_offer.preset] = true end
+        if last_offer ~= nil then busy[last_offer.preset or last_offer.livery] = true end
         if last_ped ~= nil then busy[last_ped] = true end
         for _, b in V.backups or {} do
             if b.preset ~= nil then busy[b.preset] = true end
+            if b.livery ~= nil then busy[b.livery] = true end
             if b.ped_model ~= nil then busy[b.ped_model] = true end
+        end
+        local near = local_unit(busy)
+        if near ~= nil then
+            last_offer, last_ped = near, near.ped
+            return near
         end
         local free, total = {}, 0
         for _, offer in C.BACKUP_FLEET do
@@ -105,7 +140,7 @@ return function(M: any)
                 end
             end
         end
-        return nil
+        return if V.find_new ~= nil then V.find_new("ped", me, ask.model, ask.x, ask.y, ask.z, 12, ask.known) else nil
     end
 
     -- the unit goes before its next officer has appeared: he is removed when he does
@@ -123,6 +158,9 @@ return function(M: any)
             ask.t += dt
             local ped = find_officer(me, ask)
             if ped ~= nil then V.delete_entity(ped) end
+            if ped == nil and ask.t > 6 and V.make_late ~= nil then
+                V.make_late("ped", ask.model, ask.x, ask.y, ask.z, ask.known) -- still deleted when it turns up
+            end
             if ped ~= nil or ask.t > 6 then table.remove(strays, i) end
         end
     end
@@ -167,7 +205,7 @@ return function(M: any)
                 local nx, ny, nz = V.unit_spot(me) -- you drove on: the nearby list only reaches 50 m
                 if nx ~= nil then x, y, z = nx, ny, nz end
             end
-            ask = { model = b.ped_model, x = x + 2.5, y = y, t = 0, known = {} }
+            ask = { model = b.ped_model, x = x + 2.5, y = y, z = z, t = 0, known = if V.known_at ~= nil then V.known_at(me, x, y, z) else {} }
             for _, h in V.nearby_peds(me) do
                 ask.known[h] = true
             end

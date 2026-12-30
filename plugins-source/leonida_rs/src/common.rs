@@ -52,6 +52,11 @@ pub fn handle(hex: &str) -> Option<Entity> {
     (ent != [0, 0]).then_some(ent)
 }
 
+/// The other way round.
+pub fn hex(e: Entity) -> String {
+    format!("{:016x}{:016x}", e[0].swap_bytes(), e[1].swap_bytes())
+}
+
 pub fn vec3(p: [f32; 3]) -> [u64; 2] {
     [u64::from(p[0].to_bits()) | u64::from(p[1].to_bits()) << 32, u64::from(p[2].to_bits())]
 }

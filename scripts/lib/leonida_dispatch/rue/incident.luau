@@ -618,6 +618,40 @@ return function(M: any)
             INC.talked, INC.mine = true, true
         end
     end
+    -- somebody of the call who is up to no good and is not here to negotiate: takes orders at gunpoint
+    local function takes_orders(a: any): boolean
+        return a.state == "there" and a.awake == true and a.bad and a.def.side ~= 0 and a.def.yield_at == nil and not a.fled
+            and valid(a.h) and not is_dead(a.h)
+    end
+    function V.incident_targets(): { string }
+        local list = {}
+        for _, a in if INC ~= nil and INC.there and not INC.stage.engaged then INC.actors else {} do
+            if takes_orders(a) then
+                table.insert(list, a.h)
+            end
+        end
+        return list
+    end
+    -- "Police! Show me your hands!": gives up, runs or fights back. Nobody can know
+    C.ORDER_YIELD, C.ORDER_RUN = 0.6, 0.2
+    function V.incident_order(h: string, me: string)
+        local a = V.incident_actor(h)
+        if a == nil or INC.stage.engaged or not takes_orders(a) then
+            return
+        end
+        INC.mine = true
+        V.say({ C.COMMANDS[1].clip })
+        hint("OFFICIER", C.COMMANDS[1].text, 4)
+        local r = rand()
+        local how = if r < C.ORDER_YIELD then "hold" elseif r < C.ORDER_YIELD + C.ORDER_RUN then "run"
+            elseif a.def.arms ~= nil or a.def.shows ~= nil then "gun" else "fists"
+        log("incident: ordered, " .. how)
+        if how == "hold" then
+            V.hold_person(h, me, kind_of(a))
+        else
+            V.turn_on(h, me, how, kind_of(a))
+        end
+    end
     -- released from a stop although there was a reason to arrest them
     function V.incident_let_go(h: string)
         local a = if INC ~= nil then INC.actor_of[h] else nil

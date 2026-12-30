@@ -38,14 +38,30 @@ const LANE_MAX_DRIVE_S: f64 = 35.0;
 const RAM_M: f32 = 35.0;
 const RAM_SPEED: f32 = 40.0;
 const BOOST_M_S: f32 = 40.0;
+/// A pursuit unit this far behind the suspect is helped to catch up.
+const CHASE_PUSH_M: f32 = 60.0;
+/// Up to this far behind, the units that do not ram stay behind the suspect in a line.
+const LINE_M: f32 = 60.0;
+/// Faster than this per second it loses speed by itself: its driver brakes, no push against that.
+const BRAKES_M_S2: f32 = 4.0;
+/// Lost at once: it hit something.
+const CRASH_M_S: f32 = 7.0;
+/// After a crash and this far behind it will not catch up any more.
+const CRASHED_LOST_M: f32 = 300.0;
+const STUCK_S: f64 = 10.0;
+const LIMPS_S: f64 = 20.0;
+/// Farther from the player than this the game simulates cars in a simpler way (guessed).
+const REMOTE_M: f32 = 120.0;
 
-const TASKS: [&str; 7] = ["assist", "chase", "chase2", "lane", "assist2", "assist3", "swat"];
+const TASKS: [&str; 11] =
+    ["assist", "chase", "chase2", "lane", "assist2", "assist3", "swat", "chase3", "chase4", "chase5", "chase6"];
 /// The AI groups we use, in the bit order of the step's last field (V.ai_off).
-const GROUPS: [&str; 4] = ["pull", "chase", "ram", "skill"];
+const GROUPS: [&str; 5] = ["pull", "chase", "ram", "skill", "follow"];
 const PULL: usize = 0;
 const CHASE: usize = 1;
 const RAM: usize = 2;
 const SKILL: usize = 3;
+const FOLLOW: usize = 4;
 
 const PURSUIT: u32 = 1;
 const FOOT: u32 = 2;
@@ -148,12 +164,60 @@ struct Natives {
     on_ground: Option<u64>,
     /// Lua calls it through a bare pcall: missing only costs the pattern.
     siren_state: Option<u64>,
+    /// Missing = a wreck is only noticed by standing still.
+    drivable: Option<u64>,
     // the AI group natives: missing = that group is off
     drive_to: Option<u64>,
     chase: Option<u64>,
     ram: Option<u64>,
     ability: Option<u64>,
     aggressive: Option<u64>,
+}
+
+/// A car as it was at its last step.
+#[derive(Clone, Copy)]
+struct Seen {
+    at: [f32; 3],
+    dir: [f32; 3],
+    v: f32,
+}
+
+impl Seen {
+    /// How much faster than `allowed` it runs into `o`; 0 = `o` is not in its way.
+    fn closing(&self, o: &Seen, allowed: f32) -> f32 {
+        let (dx, dy) = (o.at[0] - self.at[0], o.at[1] - self.at[1]);
+        let ahead = dx * self.dir[0] + dy * self.dir[1];
+        let side = (dx * self.dir[1] - dy * self.dir[0]).abs();
+        let along = o.v * (o.dir[0] * self.dir[0] + o.dir[1] * self.dir[1]);
+        let over = self.v - along - allowed;
+        let near = ahead > 0.0 && ahead < 8.0 + over && side < 2.3 && (o.at[2] - self.at[2]).abs() < 3.0;
+        if near { over.max(0.0) } else { 0.0 }
+    }
+    /// 1 = it points straight at `to`.
+    fn towards(&self, to: [f32; 3]) -> f32 {
+        let (dx, dy) = (to[0] - self.at[0], to[1] - self.at[1]);
+        (dx * self.dir[0] + dy * self.dir[1]) / dx.hypot(dy).max(0.1)
+    }
+}
+
+/// What a pursuit unit is after: one rams, the others stay behind the suspect or catch up.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Role {
+    CatchUp,
+    Ram,
+    Line,
+}
+
+/// `first` = no other unit is closer to the suspect. The limits are wider for the role it has: no switching to and fro.
+fn role(had: Option<Role>, td: f32, first: bool) -> Role {
+    let more = |r: Role, m: f32| if had == Some(r) { m } else { 0.0 };
+    if first && td < RAM_M + more(Role::Ram, 10.0) {
+        Role::Ram
+    } else if !first && td < LINE_M + more(Role::Line, 15.0) {
+        Role::Line
+    } else {
+        Role::CatchUp
+    }
 }
 
 #[derive(Default)]
@@ -170,8 +234,18 @@ struct Unit {
     second: bool,
     quiet: Option<bool>,
     hunting: Option<bool>,
-    near: Option<bool>,
+    role: Option<Role>,
+    seen: Option<Seen>,
+    /// Distance to the suspect, only while it hunts.
+    td: Option<f32>,
+    /// No push for this long.
+    hold_s: f64,
+    crashed: bool,
+    dead_s: f64,
+    stuck_s: f64,
+    limp_s: f64,
     push_t: f64,
+    push_n: u32,
     skilled: bool,
     /// The run to the scene: seconds at a crawl, closest so far, speed at the last look, pace step, last target.
     slow_t: f64,
@@ -210,9 +284,14 @@ struct Ctx<'a> {
     host: &'a Host,
     n: &'a Natives,
     off: &'a mut u32,
+    /// The other pursuit units: where they were a moment ago and how far behind the suspect.
+    others: Vec<(Seen, Option<f32>)>,
 }
 
 impl Ctx<'_> {
+    fn seen(&self, e: Entity) -> Option<Seen> {
+        Some(Seen { at: self.pos(e)?, dir: self.forward(e)?, v: self.speed(e) })
+    }
     fn xyz(&self, hash: u64, args: &[u64]) -> Option<[f32; 3]> {
         invoke(self.host, hash, args).map(|r| [float(r[0]), float(r[0] >> 32), float(r[1])])
     }
@@ -493,47 +572,139 @@ fn respond(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
     None
 }
 
+/// Every step of a moving unit: brakes behind other units, the player and the suspect, and tells when a push would do harm.
+fn careful(c: &Ctx, u: &mut Unit, s: &Step, suspect: Option<Entity>) {
+    u.hold_s = (u.hold_s - s.dt).max(0.0);
+    let Some(now) = c.seen(s.car) else { return };
+    let dt = s.dt.max(0.05) as f32;
+    if let Some(last) = u.seen {
+        let lost = last.v - now.v;
+        let turn = (last.dir[0] * now.dir[0] + last.dir[1] * now.dir[1]).clamp(-1.0, 1.0).acos();
+        if lost > CRASH_M_S && dt < 0.35 {
+            u.hold_s = 4.0;
+            u.crashed = true;
+            c.log(&format!("{} unit hit something at {:.0} m/s", TASKS[s.task], last.v));
+        } else if lost / dt > BRAKES_M_S2 || turn / dt > 0.25 {
+            u.hold_s = u.hold_s.max(1.0);
+        }
+    }
+    u.seen = Some(now);
+    let mut over = c.others.iter().map(|(o, _)| now.closing(o, 1.0)).fold(0.0, f32::max);
+    if let Some(o) = s.mine.filter(|&m| m != s.car).and_then(|m| c.seen(m)) {
+        over = over.max(now.closing(&o, 2.0));
+    }
+    if let Some(o) = suspect.and_then(|e| c.seen(e)) {
+        over = over.max(now.closing(&o, 6.0)); // a push, not a crash
+    }
+    if over > 0.0 {
+        u.hold_s = u.hold_s.max(1.0);
+        if now.v > 3.0 && yes(c.host, c.n.wheels, &s.car) {
+            run(c.host, c.n.set_speed, &[s.car[0], s.car[1], f(now.v - over.min(12.0 * dt)), 0]);
+        }
+    }
+}
+
+/// Crashed, stuck or too damaged to keep up: it has to go.
+fn broken(c: &Ctx, u: &mut Unit, s: &Step, td: f32, sv: f32) -> bool {
+    let v = u.seen.map_or(0.0, |n| n.v);
+    let count = |t: f64, bad: bool, back: f64| if bad { t + s.dt } else { (t - s.dt * back).max(0.0) };
+    let drives = c.n.drivable.is_none_or(|h| yes(c.host, h, &[s.car[0], s.car[1], 0, 0]));
+    u.dead_s = count(u.dead_s, !drives, 9.0);
+    u.stuck_s = count(u.stuck_s, v < 1.5 && td > 40.0, 9.0);
+    u.limp_s = count(u.limp_s, td > 80.0 && v < 14.0 && sv > v + 6.0, 1.0);
+    u.crashed &= td > 100.0 || v < 5.0; // it caught up again
+    let why = if u.dead_s > 3.0 {
+        "does not drive any more"
+    } else if u.stuck_s > STUCK_S {
+        "is stuck"
+    } else if u.limp_s > LIMPS_S {
+        "is too slow"
+    } else if u.crashed && td > CRASHED_LOST_M {
+        "crashed and lost them"
+    } else {
+        return false;
+    };
+    c.log(&format!("{} unit {why}, {td:.0} m behind the suspect", TASKS[s.task]));
+    true
+}
+
 fn drive(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
     let suspect = s.suspect();
     let chase = s.has(PURSUIT) && !s.has(FOOT);
     if !chase {
+        (u.td, u.seen) = (None, None);
         return respond(c, u, s);
     }
     let target = suspect.unwrap_or(s.me);
     let td = c.distance(target, s.car);
     let hunt = s.driver.filter(|_| s.chase_unit() && *c.off & (1 << CHASE) == 0);
-    let near = hunt.is_some() && td < RAM_M;
-    if u.hunting != Some(hunt.is_some()) || u.near != Some(near) {
-        u.near = Some(near);
+    u.td = hunt.map(|_| td);
+    let rank = c.others.iter().filter(|(_, o)| o.is_some_and(|o| o < td - if u.role == Some(Role::Ram) { 8.0 } else { 0.0 })).count();
+    let now = hunt.map(|_| role(u.role, td, rank == 0));
+    if u.hunting != Some(hunt.is_some()) || u.role != now {
+        u.role = now;
         u.task_t = 99.0; // switch at once (the chase task would go on into a stopped car)
     }
     u.hunting = Some(hunt.is_some());
-    // the game's drivers are too slow: a small push twice a second while far behind, on all four wheels only
+    if hunt.is_some() {
+        careful(c, u, s, suspect);
+        if s.t > 8.0 && broken(c, u, s, td, suspect.map_or(0.0, |e| c.speed(e))) {
+            return Some("broken");
+        }
+    } else {
+        u.seen = None;
+    }
+    // the game's drivers are too slow: a small push twice a second while behind, on all four wheels only
     u.push_t += s.dt;
-    if let (Some(_), Some(veh)) = (hunt, suspect)
+    if let Some(veh) = hunt.and(suspect)
         && u.push_t >= 0.5
-        && td > 100.0
+        && td > CHASE_PUSH_M
     {
         u.push_t = 0.0;
-        let v = c.speed(s.car);
-        if yes(c.host, c.n.wheels, &s.car) && v > 5.0 && v < (c.speed(veh) + 8.0).min(BOOST_M_S) {
+        let (v, sv, away) = (c.speed(s.car), c.speed(veh), c.distance(s.me, s.car));
+        // far from the player the ground is not loaded by itself and the wheels may not count as touching it
+        let remote = away > REMOTE_M;
+        if remote && let Some(p) = c.pos(s.car) {
+            run(c.host, c.n.collision, &vec3(p));
+        }
+        let wheels = yes(c.host, c.n.wheels, &s.car);
+        let level = || c.forward(s.car).is_some_and(|d| d[2].abs() < 0.2);
+        // never against its own driver, who brakes for bends and traffic, and only while it points roughly the right way
+        let free = u.hold_s <= 0.0 && c.pos(veh).zip(u.seen).is_some_and(|(to, n)| n.towards(to) > 0.7);
+        let push = free && (wheels || remote && level()) && v > 5.0 && v < (sv + 8.0).min(BOOST_M_S);
+        if push {
             run(c.host, c.n.set_speed, &[s.car[0], s.car[1], f(v + 3.0), 0]);
+        }
+        u.push_n += 1;
+        if u.push_n % 10 == 1 {
+            c.log(&format!(
+                "{} {td:.0} m behind the suspect, {away:.0} m from you, {v:.0} m/s (suspect {sv:.0}), wheels {wheels}, push {push}",
+                TASKS[s.task]
+            ));
         }
     }
     u.task_t += s.dt;
-    if u.task_t < 4.0 {
+    if u.task_t < if u.role == Some(Role::Ram) { 2.0 } else { 4.0 } {
         return None;
     }
     u.task_t = 0.0;
     if let Some(driver) = hunt {
         let (ped, car) = (s.ped, s.car);
-        // the flee task's native with mission 2 (ram): the unit's goal is to stop the suspect, not to follow
-        let rams = suspect.is_some_and(|veh| c.distance(veh, car) < RAM_M)
-            && c.ai(RAM, c.n.ram, &[
-                ped[0], ped[1], car[0], car[1], driver[0], driver[1], 2, f(RAM_SPEED), STYLE_URGENT, f(-1.0), f(-1.0), 1,
-            ]);
-        if rams || c.ai(CHASE, c.n.chase, &[ped[0], ped[1], driver[0], driver[1], 0]) {
-            c.log("chase task given");
+        let sv = suspect.map_or(0.0, |veh| c.speed(veh));
+        let mission = |c: &mut Ctx, group: usize, kind: u64, speed: f32, gap: f32, last: u64| {
+            c.ai(group, c.n.ram, &[
+                ped[0], ped[1], car[0], car[1], driver[0], driver[1], kind, f(speed), STYLE_URGENT, f(gap), f(-1.0), last,
+            ])
+        };
+        // the flee task's native with mission 2 (ram): the unit's goal is to stop the suspect, not to follow. Only one at
+        // a time, the others keep their place behind (mission 12, escort): together they rammed each other
+        let given = match u.role {
+            Some(Role::Ram) => mission(c, RAM, 2, (sv + 8.0).clamp(12.0, RAM_SPEED), -1.0, 1),
+            Some(Role::Line) => mission(c, FOLLOW, 12, (sv + 6.0).clamp(12.0, BOOST_M_S), 10.0 * (rank as f32 + 1.0), 0),
+            _ => false,
+        };
+        if given || c.ai(CHASE, c.n.chase, &[ped[0], ped[1], driver[0], driver[1], 0]) {
+            c.log(&format!("{} task given: {:?}", TASKS[s.task], u.role.unwrap_or(Role::CatchUp)));
             if !u.skilled
                 && c.ai(SKILL, c.n.ability, &[ped[0], ped[1], f(1.0)])
                 && c.ai(SKILL, c.n.aggressive, &[ped[0], ped[1], f(0.0)])
@@ -557,6 +728,7 @@ fn step(c: &mut Ctx, u: &mut Unit, s: &Step) -> Option<&'static str> {
         u.phase = Some(s.phase);
         u.task_t = 99.0;
         (u.best, u.slow_t, u.bold, u.last_v) = (None, 0.0, false, 0.0);
+        u.seen = None; // it may have been set down somewhere else
     }
     match s.phase {
         Phase::Lights => {
@@ -632,6 +804,7 @@ impl crate::Module for State {
             collision: need("STREAMING::REQUEST_COLLISION_AT_COORD")?,
             siren_state: want("VEHICLE::_SET_EMERGENCY_VEHICLE_SIREN_STATE"),
             on_ground: want("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY"),
+            drivable: want("VEHICLE::IS_VEHICLE_DRIVEABLE"),
             drive_to: want("TASK::TASK_VEHICLE_DRIVE_TO_COORD"),
             chase: want("TASK::TASK_VEHICLE_CHASE"),
             ram: want("TASK::TASK_VEHICLE_MISSION_PED_TARGET"),
@@ -673,6 +846,7 @@ impl crate::Module for State {
         let Some(natives) = self.natives else { return };
         for i in 0..TASKS.len() {
             let Some(s) = self.wanted[i].take() else { continue };
+            let others = (0..TASKS.len()).filter(|&k| k != i).filter_map(|k| Some((self.units[k].seen?, self.units[k].td))).collect();
             let u = &mut self.units[i];
             if u.car != s.car {
                 *u = Unit { car: s.car, ..Unit::default() };
@@ -686,13 +860,41 @@ impl crate::Module for State {
                 log(host, "leonida_rs: backup: the plugin is driving the unit");
             }
             self.off |= s.off;
-            let mut c = Ctx { host, n: &natives, off: &mut self.off };
+            let mut c = Ctx { host, n: &natives, off: &mut self.off, others };
             if let Some(next) = step(&mut c, u, &s) {
                 u.done = Some(s.phase);
                 // Luau matches the unit by the same hex it sent
-                let hex = format!("{:016x}{:016x}", s.car[0].swap_bytes(), s.car[1].swap_bytes());
-                send(host, "lp.rs.backup.report", &format!("\"{hex} {next}\""));
+                send(host, "lp.rs.backup.report", &format!("\"{} {next}\"", hex(s.car)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn car(x: f32, y: f32, v: f32) -> Seen {
+        Seen { at: [x, y, 0.0], dir: [0.0, 1.0, 0.0], v }
+    }
+
+    #[test]
+    fn brakes_only_for_what_is_in_the_way() {
+        let me = car(0.0, 0.0, 30.0);
+        assert_eq!(me.closing(&car(0.0, 15.0, 20.0), 1.0), 9.0);
+        assert_eq!(me.closing(&car(4.0, 15.0, 20.0), 1.0), 0.0, "next lane");
+        assert_eq!(me.closing(&car(0.0, -15.0, 20.0), 1.0), 0.0, "behind");
+        assert_eq!(me.closing(&car(0.0, 15.0, 35.0), 1.0), 0.0, "faster");
+        assert_eq!(me.closing(&car(0.0, 60.0, 20.0), 1.0), 0.0, "far away");
+        assert!(me.towards([0.0, 50.0, 0.0]) > 0.99 && me.towards([50.0, 0.0, 0.0]) < 0.01);
+    }
+
+    #[test]
+    fn one_rams() {
+        assert_eq!(role(None, 20.0, true), Role::Ram);
+        assert_eq!(role(None, 20.0, false), Role::Line);
+        assert_eq!(role(None, 40.0, true), Role::CatchUp);
+        assert_eq!(role(Some(Role::Ram), 40.0, true), Role::Ram, "keeps it a little longer");
+        assert_eq!(role(None, 90.0, false), Role::CatchUp);
     }
 }
