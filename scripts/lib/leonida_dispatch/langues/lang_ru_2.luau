@@ -1,6 +1,5 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
-        ["rien trouve sur place. appel ferme."] = "На месте ничего не найдено. Вызов закрыт.",
         ["rien, monsieur l'agent."] = "Ничего, офицер.",
         ["rien, officier."] = "Ничего, офицер.",
         ["right"] = "ВПРАВО",

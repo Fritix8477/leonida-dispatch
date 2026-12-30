@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Hola oficial... ",
         ["he. "] = "Je. ",
         ["heeey... officier..."] = "Oye... oficial...",
-        ["helicoptere arme avec places pour les soldats."] = "Helicóptero armado con plazas para soldados.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Helicóptero de ataque ligero, rápido y ágil.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Helicóptero pesado para transporte y rescate.",
         ["helicoptere vole"] = "Helicóptero robado",
@@ -2513,6 +2512,7 @@ return {
         ["vous etes deja a la base."] = "Ya está en la base.",
         ["vous etes deja en vol."] = "Ya está en vuelo.",
         ["vous etes en zone militaire. faites demi-tour."] = "Está en zona militar. Dé la vuelta.",
+        ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "¿Está loco? ¡Se apaga todo! ... Arranca otra vez.",
     },
     prefixes = {
         [" "] = {

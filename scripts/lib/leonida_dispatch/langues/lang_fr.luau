@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Hé, officier... ",
         ["he. "] = "Hé. ",
         ["heeey... officier..."] = "Héé... officier...",
-        ["helicoptere arme avec places pour les soldats."] = "Hélicoptère armé avec places pour les soldats.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Hélicoptère d'attaque léger, rapide et maniable.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Hélicoptère lourd pour le transport et le sauvetage.",
         ["helicoptere vole"] = "Hélicoptère volé",
@@ -2502,6 +2501,7 @@ return {
         ["vous avez quitte l'intervention."] = "Vous avez quitté l'intervention.",
         ["vous avez tire sans sommation."] = "Vous avez tiré sans sommation.",
         ["vous avez tire sur un avion civil sans autorisation."] = "Vous avez tiré sur un avion civil sans autorisation.",
+        ["vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."] = "Vous avez tiré sur un suspect en fuite qui ne présentait pas de menace mortelle.",
     },
     prefixes = {
         [" "] = {

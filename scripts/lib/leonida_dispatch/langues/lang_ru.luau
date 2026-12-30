@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Э-эй, офицер... ",
         ["he. "] = "Хе. ",
         ["heeey... officier..."] = "Э-э-эй... офицер...",
-        ["helicoptere arme avec places pour les soldats."] = "Вооружённый вертолёт с местами для солдат.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Лёгкий ударный вертолёт, быстрый и манёвренный.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Тяжёлый вертолёт для перевозки и спасения.",
         ["helicoptere vole"] = "Угнанный вертолёт",
@@ -2005,6 +2004,7 @@ return {
         ["rien d'illegal dans la voiture."] = "В машине ничего незаконного.",
         ["rien dans cette partie. continuez la fouille."] = "Здесь ничего. Ищите дальше.",
         ["rien sur eux."] = "При человеке ничего нет.",
+        ["rien trouve sur place. appel ferme."] = "На месте ничего не найдено. Вызов закрыт.",
     },
     prefixes = {
         [" "] = {

@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Heey officer... ",
         ["he. "] = "Heh. ",
         ["heeey... officier..."] = "Heeey... officer...",
-        ["helicoptere arme avec places pour les soldats."] = "Armed helicopter with seats for soldiers.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Light attack helicopter, fast and nimble.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Heavy helicopter for transport and rescue.",
         ["helicoptere vole"] = "Stolen Helicopter",

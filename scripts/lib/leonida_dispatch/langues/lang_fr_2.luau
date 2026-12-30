@@ -1,6 +1,5 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
-        ["vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."] = "Vous avez tiré sur un suspect en fuite qui ne présentait pas de menace mortelle.",
         ["vous avez tire sur un suspect qui ne presentait pas de menace."] = "Vous avez tiré sur un suspect qui ne présentait pas de menace.",
         ["vous avez tire sur un touriste."] = "Vous avez tiré sur un touriste.",
         ["vous avez trouve "] = "Vous avez trouvé ",

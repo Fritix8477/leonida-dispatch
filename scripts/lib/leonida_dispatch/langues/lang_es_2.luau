@@ -1,6 +1,5 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
-        ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "¿Está loco? ¡Se apaga todo! ... Arranca otra vez.",
         ["vous etes maintenant l'officier. ne sauvegardez pas la partie avant d'avoir quitte votre service."] = "Ahora es el agente. No guarde la partida hasta terminar su servicio.",
         ["vous etes trop pres d'une base. partez a la rame."] = "Está demasiado cerca de una base. Váyase remando.",
         ["vous l'avez vu vous-meme. +"] = "Tú mismo lo viste. +",

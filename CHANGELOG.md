@@ -12,6 +12,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 ### Corrections
 
 - Service militaire : le Buzzard et le Valkyrie ont leurs armes, au hangar comme sur les appareils garés à la base. Le Valkyrie reçoit aussi les missions de combat.
+- Hangar : l'Annihilator est retiré, le jeu ne contient pas cet hélicoptère.
 
 ## FR 1.1.12-fr.3.49
 

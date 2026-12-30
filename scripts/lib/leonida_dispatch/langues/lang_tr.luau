@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Heyy memur bey... ",
         ["he. "] = "Heh. ",
         ["heeey... officier..."] = "Heeey... memur bey...",
-        ["helicoptere arme avec places pour les soldats."] = "Asker koltuklu silahlı helikopter.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Hafif taarruz helikopteri, hızlı ve çevik.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Nakliye ve kurtarma için ağır helikopter.",
         ["helicoptere vole"] = "Çalıntı helikopter",

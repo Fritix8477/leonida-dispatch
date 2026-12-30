@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "嘿,警官...... ",
         ["he. "] = "呵呵。 ",
         ["heeey... officier..."] = "嘿嘿...警官...",
-        ["helicoptere arme avec places pour les soldats."] = "可搭载士兵的武装直升机。",
         ["helicoptere d'attaque leger, rapide et maniable."] = "轻型攻击直升机，快速灵活。",
         ["helicoptere lourd pour le transport et le sauvetage."] = "用于运输和救援的重型直升机。",
         ["helicoptere vole"] = "被盗直升机",

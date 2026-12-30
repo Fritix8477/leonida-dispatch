@@ -1,6 +1,5 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
-        ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Du kennst die Grundlagen. Die Tasten findest du im Umkleideraum unter Steuerung.",
         ["vous donne une armure corporelle."] = "Gibt dir eine Schutzweste.",
         ["vous etes dans un commissariat. commencez votre service ici."] = "Du bist in einer Polizeiwache. Tritt hier deinen Dienst an.",
         ["vous etes deja a la base."] = "Du bist schon am Stützpunkt.",

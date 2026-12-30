@@ -1,8 +1,5 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
-        ["runs, rolls slowly beside your car, then floors it."] = "Тікає, повільно їде поруч із вами, потім тисне на газ.",
-        ["réduire"] = "Згорнути",
-        ["s'il vous plait, "] = "Будь ласка, ",
         ["sais-tu pourquoi je t'ai arrete ?"] = "Знаєте, чому я вас зупинив?",
         ["saisie des armes"] = "ВИЛУЧЕННЯ ЗБРОЇ",
         ["saisir les armes"] = "Вилучити зброю",

@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Heey, Officer... ",
         ["he. "] = "He. ",
         ["heeey... officier..."] = "Heeey... Officer...",
-        ["helicoptere arme avec places pour les soldats."] = "Bewaffneter Hubschrauber mit Plätzen für Soldaten.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Leichter Kampfhubschrauber, schnell und wendig.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Schwerer Hubschrauber für Transport und Rettung.",
         ["helicoptere vole"] = "Gestohlener Hubschrauber",
@@ -2507,6 +2506,7 @@ return {
         ["vous avez tire sur un touriste."] = "Du hast auf einen Touristen geschossen.",
         ["vous avez trouve "] = "Du hast gefunden: ",
         ["vous comptez pour quelqu'un. posons cet avion ensemble."] = "Sie sind jemandem wichtig. Bringen wir das Flugzeug gemeinsam runter.",
+        ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Du kennst die Grundlagen. Die Tasten findest du im Umkleideraum unter Steuerung.",
     },
     prefixes = {
         [" "] = {

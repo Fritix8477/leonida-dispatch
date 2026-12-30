@@ -995,7 +995,6 @@ return {
         ["he, officier... "] = "Е-ей, офіцере... ",
         ["he. "] = "Хе. ",
         ["heeey... officier..."] = "Е-е-ей... офіцере...",
-        ["helicoptere arme avec places pour les soldats."] = "Озброєний гелікоптер із місцями для солдатів.",
         ["helicoptere d'attaque leger, rapide et maniable."] = "Легкий ударний гелікоптер, швидкий і маневрений.",
         ["helicoptere lourd pour le transport et le sauvetage."] = "Важкий гелікоптер для перевезення й порятунку.",
         ["helicoptere vole"] = "Викрадений гелікоптер",
@@ -2016,6 +2015,9 @@ return {
         ["roule avec moi a la place"] = "Поїхали краще зі мною",
         ["running: a part comes off every few seconds. click again the moment the roof bar is gone."] = "Триває: кожні кілька секунд знімається деталь. Натисніть знову, щойно балка на даху зникне.",
         ["runs at once; gives up when you fire."] = "Одразу тікає; здається, коли ви стріляєте.",
+        ["runs, rolls slowly beside your car, then floors it."] = "Тікає, повільно їде поруч із вами, потім тисне на газ.",
+        ["réduire"] = "Згорнути",
+        ["s'il vous plait, "] = "Будь ласка, ",
     },
     prefixes = {
         [" "] = {
