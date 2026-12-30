@@ -1908,6 +1908,7 @@ class MainForm : Form
     // Its installer is a PowerShell script, which some computers block: its files are then copied without it.
     bool EnsureVise(ref string target)
     {
+        WakeVise(target);
         bool has = GameFolder.ViseReady(target);
         string ver = has ? ViseVersion(target) : null; // no version file: put there by hand or by another tool, and still working
         bool usable = has && (ver == null || CompareVersion(ver, MinVise) >= 0);
@@ -1935,12 +1936,19 @@ class MainForm : Form
             if (viseRefused || !Directory.Exists(Path.Combine(tmp, "b"))) return false;
             Say(LauncherLocale.T("L'installateur de VISE est bloqué sur ce PC : copie directe de ses fichiers…"));
             CopyVise(Path.Combine(tmp, "b"), target);
+            WakeVise(target);
             string still = GameFolder.ViseProblem(target);
             Say(still ?? "VISE " + BundledVise + LauncherLocale.T(" installé."));
             return still == null;
         }
         catch (Exception ex) { Say(LauncherLocale.T("Échec de l’installation de VISE : ") + ex.Message); return false; }
         finally { try { Directory.Delete(tmp, true); } catch { } }
+    }
+
+    void WakeVise(string target)
+    {
+        var on = GameFolder.Wake(target);
+        if (on.Count > 0) Say(LauncherLocale.T("Rallumé pour le mod : ") + string.Join(", ", on));
     }
 
     // What VISE's installer puts in place: the player's settings stay, a different file is kept as .pre-vise.bak.
@@ -1953,6 +1961,9 @@ class MainForm : Form
         foreach (string rel in files)
         {
             string from = Path.Combine(bundle, rel), to = Path.Combine(target, rel);
+            // a plugin the player turned on or off stays that way, like with VISE's installer
+            string moved = rel.StartsWith(@"plugins\.disabled\") ? Path.Combine(target, "plugins", Path.GetFileName(rel)) : GameFolder.Parked(to).FirstOrDefault();
+            if (moved != null && !File.Exists(to) && File.Exists(moved)) to = moved;
             if (File.Exists(to))
             {
                 if (keep.Contains(rel, StringComparer.OrdinalIgnoreCase) || Sha(from) == Sha(to)) continue;
@@ -2023,6 +2034,7 @@ class MainForm : Form
                 return false;
             }
         }
+        WakeVise(target);
         string still = GameFolder.ViseProblem(target); // the antivirus may take the file back at once
         if (still != null) { Say(still); return false; }
         Say("VISE " + version + LauncherLocale.T(" installé."));
@@ -2170,6 +2182,8 @@ class MainForm : Form
             if (File.Exists(f)) File.Delete(f);
             if (Directory.Exists(d)) Directory.Delete(d, true);
         }
+        foreach (string name in new[] { "leonida_dispatch", OldName }) // turned off by a mod manager: a second copy next to the new one
+            foreach (string off in GameFolder.Parked(Path.Combine(scripts, name + ".luau")).ToArray()) File.Delete(off);
         string lib = Path.Combine(scripts, "lib");
         if (Directory.Exists(lib))
             foreach (var l in Directory.GetFiles(lib, OldName + "_*.luau")) File.Delete(l); // up to FR.3.36, one flat folder
@@ -2220,6 +2234,7 @@ class MainForm : Form
     {
         string dir = Path.Combine(target, "plugins"), file = Path.Combine(dir, name + ".asi");
         byte[] fresh = install ? ModPackage.Plugin(name) : null;
+        foreach (string off in GameFolder.Parked(file).ToArray()) File.Delete(off);
         if (File.Exists(file))
         {
             if (install && File.ReadAllBytes(file).SequenceEqual(fresh)) return false;
@@ -2343,7 +2358,7 @@ class MainForm : Form
         finally { installing = false; UpdateState(); }
     }
 
-    // sets enable_overlay and enable_luau_watch (off: VISE loads no script at all) = true and raises max_source_bytes to at least 262144 in [vise]
+    // sets enable_overlay and enable_luau_watch (off: VISE loads no script at all) = true and raises the size and memory limits of a script in [vise]
     void SetIni(string ini)
     {
         var lines = new List<string>();
@@ -2372,6 +2387,7 @@ class MainForm : Form
         set("enable_overlay", "true", false);
         set("enable_luau_watch", "true", false);
         set("max_source_bytes", "262144", true);
+        set("max_memory_bytes", "33554432", true); // VISE stops a script at 16 MB by default: long patrols came close, and the screens then failed first
         // F4 opens ViceMenu and VISE's menu together, and since 1.1.0 VISE's holds the player still while it is open
         if (GameFolder.HasViceMenu(Path.GetDirectoryName(ini)) && !lines.Any(l => l.TrimStart().StartsWith("lock_game_input", StringComparison.OrdinalIgnoreCase)))
             set("lock_game_input", "false", false);

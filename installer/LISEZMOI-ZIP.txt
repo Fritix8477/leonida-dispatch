@@ -12,6 +12,7 @@ A la main :
    enable_overlay = true
    enable_luau_watch = true
    max_source_bytes = 262144
+   max_memory_bytes = 33554432
 
 ENGLISH - Easiest: in the Leonida Dispatch launcher, choose your build folder,
 click "From a ZIP" and pick this file. By hand: close the game, delete the three

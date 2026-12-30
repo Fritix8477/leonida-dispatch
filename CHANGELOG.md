@@ -52,6 +52,9 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Le mod se met à jour sans changer de launcher.
 - « Depuis un ZIP » installe le mod à partir d'une archive.
 - Le chargement des scripts de VISE est activé s'il était coupé.
+- Vodka Continued : si VISE, `vise-luau.asi` ou `vise-menu.asi` est éteint, le launcher vous le dit et l'installation les rallume. Sans eux, le mod était installé mais ne démarrait pas.
+- Réinstaller le mod ne crée plus de « conflit de fichiers » avec des plugins éteints.
+- Le mod dispose de 32 Mo de mémoire au lieu de 16, pour les longues patrouilles.
 - Réinitialiser les réglages ne touche plus à vos raccourcis.
 
 ### Corrections

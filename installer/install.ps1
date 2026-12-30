@@ -25,7 +25,7 @@ $ModDirs = @("leonida_dispatch")
 $OldName = "leonida_patrol" # name of the script, its folder and its saved data up to FR.3.36
 $LibDir = "leonida_dispatch" # the mod's require() modules in scripts\lib
 $OldLibPattern = "leonida_patrol_*.luau" # the same modules up to FR.3.36, flat in scripts\lib
-$IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144"; "tick_hz" = "144" }
+$IniValues = [ordered]@{ "enable_overlay" = "true"; "max_source_bytes" = "262144"; "max_memory_bytes" = "33554432"; "tick_hz" = "144" }
 
 function Say([string]$text, [string]$color = "Gray") { Write-Host $text -ForegroundColor $color }
 
@@ -89,7 +89,7 @@ function Set-ViseIni([string]$ini, $values) {
         if ($i -ge 0) {
             $have = ($lines[$i] -split "=", 2)[1].Trim()
             $keep = $false
-            if ($key -eq "max_source_bytes" -or $key -eq "tick_hz") { $num = 0; if ([int]::TryParse($have, [ref]$num) -and $num -ge [int]$want) { $keep = $true } }
+            if ($key -like "max_*_bytes" -or $key -eq "tick_hz") { $num = 0; if ([int]::TryParse($have, [ref]$num) -and $num -ge [int]$want) { $keep = $true } }
             elseif ($have -eq $want) { $keep = $true }
             if (-not $keep) { $lines[$i] = "$key = $want"; $changed += "$key = $want" }
         } else {

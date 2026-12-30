@@ -55,14 +55,22 @@ try {
     Is "Coroq : VISE sans xinput1_4.dll est complet" ([GameFolder]::ViseReady((At "coroq"))) $true
     Is "Coroq : aucun probleme signale" ([GameFolder]::ViseProblem((At "coroq"))) ""
     Tree "coupe" "vise_core.dll", "xinput1_4.dll.off"
-    Is "VISE desactive par le joueur : message" ([GameFolder]::ViseProblem((At "coupe")) -like "VISE est d*Renommez*") $true
+    Is "VISE desactive par le joueur : message" ([GameFolder]::ViseProblem((At "coupe")) -like "VISE est *vise-luau.asi*ici.") $true
     Is "sans ViceMenu" ([GameFolder]::HasViceMenu((At "vise"))) $false
     Tree "menu" "larp-launcher.exe", "bin\larp.exe", "mods\ViceMenu.asi"
     Is "ViceMenu a cote de LARP" ([GameFolder]::HasViceMenu((At "menu\bin"))) $true
     [IO.File]::WriteAllText((At "vise\xinput1_4.dll"), "chargeur de ViceHook")
     Is "VISE remplace par ViceHook" ([GameFolder]::ViseReplaced((At "vise"))) $true
     [IO.File]::WriteAllText((At "vise\xinput1_4.dll"), "MZ vise_xinput_get_raw_state")
+    Tree "vise" "plugins\.disabled\vise-luau.asi", "plugins\vise-menu.asi", "plugins\vise-vfs.asi", "plugins\.disabled\vise-vfs.asi", "plugins\.disabled\vise-mnk.asi"
+    Is "moteur de scripts eteint : pas pret" ([GameFolder]::ViseReady((At "vise"))) $false
+    Is "moteur de scripts eteint : message" ([GameFolder]::ViseProblem((At "vise")) -like "VISE est *vise-luau.asi*ici.") $true
+    Is "rallume seulement ce qu'il faut" ([GameFolder]::Wake((At "vise")) -join ",") "vise-luau.asi"
     Is "VISE en place" ([GameFolder]::ViseReady((At "vise"))) $true
+    Is "copie en double mise de cote" ((Test-Path (At "vise\plugins\.disabled\vise-vfs.asi")), (Test-Path (At "vise\plugins\.disabled\vise-vfs.asi.bak"))) "False True"
+    Is "plugin eteint par le joueur : laisse" (Test-Path (At "vise\plugins\.disabled\vise-mnk.asi")) $true
+    [GameFolder]::Wake((At "coupe")) | Out-Null
+    Is "chargeur d'un autre mod : jamais rallume" (Test-Path (At "coupe\xinput1_4.dll.off")) $true
     Tree "Suspect" "versions\v3.1.0\suspect-classic.exe", "versions\v2.4.0\victory-suspect.exe", "native\suspect-native.exe", "native\native\suspect-native-maker.exe", "native\native\suspect-native.exe"
     foreach ($m in @("versions\v3.1.0", "suspect-classic"), @("versions\v2.4.0", "victory-suspect"), @("native", "suspect-native"), @("native\native", "suspect-native")) {
         $d = "Suspect\" + $m[0]

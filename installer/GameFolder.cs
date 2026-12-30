@@ -49,13 +49,39 @@ static class GameFolder
     }
     public static bool IsViseLoader(string file) { return System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(file)).IndexOf("vise_xinput_", StringComparison.Ordinal) >= 0; }
     // Coroq and Kelvaroq ignore xinput1_4.dll: VISE has a hook of its own there
-    public static bool ViseReady(string dir) { return Has(dir, "vise_core.dll") && (Has(dir, "vise_kelvaroq_hook.dll") || (Has(dir, "xinput1_4.dll") && !ViseReplaced(dir))); }
+    public static bool ViseReady(string dir) { return Has(dir, "vise_core.dll") && (Has(dir, "vise_kelvaroq_hook.dll") || (Has(dir, "xinput1_4.dll") && !ViseReplaced(dir) && Engine.All(f => Has(dir, f)))); }
+    // The mod is a script: vise-luau runs it, and vise-menu draws its screens once a frame generation module is loaded (VODKA).
+    // shortcut: the default plugins folder only; read plugins_dir in vise.ini if a player ever changes it
+    static readonly string[] Engine = { @"plugins\vise-luau.asi", @"plugins\vise-menu.asi" };
+    // the ways a mod manager (Vodka Continued's Mods page, VISE Manager) or a player turns a file off
+    public static IEnumerable<string> Parked(string file)
+    {
+        return new[] { file + ".off", file + ".disabled", Path.Combine(Path.GetDirectoryName(file), ".disabled", Path.GetFileName(file)) }.Where(File.Exists);
+    }
+    // Turns on what the mod needs and returns those names. Beside a file already on, the copy that is off becomes a .bak:
+    // Vodka Continued sees a conflict there and refuses to switch either of them.
+    public static List<string> Wake(string dir)
+    {
+        var on = new List<string>();
+        var twice = Files(Path.Combine(dir, @"plugins\.disabled"), "vise-*.asi").Select(f => @"plugins\" + Path.GetFileName(f)).Where(f => Has(dir, f));
+        foreach (string name in new[] { "xinput1_4.dll" }.Concat(Engine).Union(twice, StringComparer.OrdinalIgnoreCase))
+        {
+            string file = Path.Combine(dir, name);
+            foreach (string off in Parked(file).ToArray())
+            {
+                if (File.Exists(file)) { File.Delete(off + ".bak"); File.Move(off, off + ".bak"); }
+                else if (name != "xinput1_4.dll" || IsViseLoader(off)) { File.Move(off, file); on.Add(Path.GetFileName(file)); }
+            }
+        }
+        return on;
+    }
     // VISE is there but does not start, so the mod does not either: why, or null
     public static string ViseProblem(string dir)
     {
         if (!Has(dir, "vise_core.dll") || ViseReady(dir)) return null;
         if (ViseReplaced(dir)) return LauncherLocale.T("VISE a été remplacé par un autre gestionnaire (ViceHook). Le mod ne se charge plus : réinstallez-le ici.");
-        if (Has(dir, "xinput1_4.dll.off")) return LauncherLocale.T("VISE est désactivé. Renommez xinput1_4.dll.off en xinput1_4.dll dans le dossier du build.");
+        if (Has(dir, "xinput1_4.dll") || Parked(Path.Combine(dir, "xinput1_4.dll")).Any())
+            return LauncherLocale.T("VISE est éteint, ou son plugin vise-luau.asi ou vise-menu.asi : le mod ne peut pas démarrer. Réinstallez-le ici.");
         return LauncherLocale.T("Il manque xinput1_4.dll, que l'antivirus a pu retirer. Sans lui VISE et le mod ne démarrent pas : réinstallez-le ici.");
     }
     // ViceHook puts its menu beside the runner, or under the runner's name in the user's local data

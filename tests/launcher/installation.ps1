@@ -74,6 +74,7 @@ try {
     Is "ZIP du mod : modules" (Test-Path "$depuis\scripts\lib\leonida_dispatch\rue\board.luau") $true
     Is "ZIP du mod : plugins" ((Get-FileHash "$depuis\plugins\leonida_native.asi").Hash) ((Get-FileHash "$root\plugins\leonida_native.asi").Hash)
     Is "VISE : scripts actives" ([IO.File]::ReadAllText("$depuis\vise.ini") -match "enable_luau_watch = true") $true
+    Is "VISE : memoire du mod" ([IO.File]::ReadAllText("$depuis\vise.ini") -match "max_memory_bytes = 33554432") $true
     Is "mauvais ZIP : refuse" (Done $e) 1
     Is "mauvais ZIP : rien d'installe" (Test-Path "$refus\scripts\leonida_dispatch.luau") $false
 
