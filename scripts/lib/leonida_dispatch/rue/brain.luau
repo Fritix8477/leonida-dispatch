@@ -155,6 +155,7 @@ return function(M: any)
                 hint("YOUR INSTINCT", sign.clear, 4)
             end
             log("brain: " .. what)
+            s.sign_until = M.clock() + 4 -- the act follows within 3.5 s (V.defies)
             return
         elseif ANSWERS[what] ~= nil then
             hint(string.upper(s.record.name), ANSWERS[what], 5)

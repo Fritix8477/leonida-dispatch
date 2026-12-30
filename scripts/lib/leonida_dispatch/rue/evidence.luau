@@ -134,6 +134,9 @@ return function(M: any)
                     log("evidence: a gun on the ground, model " .. e.model .. (if r ~= nil then ", " .. r.name else ""))
                     if r ~= nil then
                         r.gun_dropped, r.gun_secured = true, false
+                        if V.text_has_gun(r.carry) then
+                            r.carry = nil -- it is not on them any more: one charge, not two
+                        end
                     end
                     log("evidence: locked for the player: " .. tostring(no_loot(gun, true)))
                     table.insert(guns, { h = gun, r = r, t = 0 })

@@ -50,6 +50,7 @@ return function(M: any)
             s.surprise.t = math.min(s.surprise.t, 1) -- the gun hurries him
             return true
         end
+        if s.sign_until ~= nil and M.clock() < s.sign_until then return true end -- rue/brain.luau showed what is coming
         return BUSY[s.stage] == true or (s.armed ~= nil and s.armed.sure == true and not s.driver_out)
     end
 

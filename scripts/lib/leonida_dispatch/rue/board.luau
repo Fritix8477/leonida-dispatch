@@ -132,7 +132,7 @@ return function(M: any)
         if c == nil then
             return
         end
-        if c.place.cops ~= nil and (c.kind.incident == nil) and c.kind.id ~= "accident" then
+        if c.place.cops ~= nil and c.kind.incident == nil and c.kind.shootout == nil and c.kind.scene == nil then
             joined = { unit = c.unit, t = 0.0 }
             hint("RADIO", c.unit .. ": The suspect just left. You lead, I follow.", 6)
         end
@@ -294,7 +294,7 @@ return function(M: any)
     end
 
     function V.update_board(me: string, dt: number)
-        local want = ready and M.callouts_enabled()
+        local want = ready and M.callouts_on() -- busy or a wanted car: no new call, the open ones stay
         if want ~= running then
             stop_all()
             if want then
@@ -309,7 +309,9 @@ return function(M: any)
         end
         if wants > 0 then
             wants = 0
-            new_call(me)
+            if M.callouts_enabled() then
+                new_call(me)
+            end
         end
         local list = news
         news = {}

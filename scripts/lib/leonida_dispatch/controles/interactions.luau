@@ -44,8 +44,10 @@ end
 
 -- Convert a traffic stop to an on-foot stop before a tow removes its car.
 function V.detach_car(car: string): boolean
-    local s = M.stop()
-    for _, m in V.mates or {} do -- a passenger may be the one you deal with, the driver waits (rue/mates.luau)
+    local s = nil
+    local all = table.clone(V.mates or {})
+    table.insert(all, M.stop())
+    for _, m in all do -- a passenger may be the one you deal with, the driver waits or is arrested (rue/mates.luau)
         if m.vehicle == car and not m.foot then
             s = m
         elseif valid(m.driver) and vehicle_of(m.driver) == car then

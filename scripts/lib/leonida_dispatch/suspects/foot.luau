@@ -500,6 +500,9 @@ return function(M: any)
     function V.foot_to_car(s: Stop, me: string, car: string)
         V.reset_rate(s)
         s.foot, s.foot_flee, s.mind = false, false, nil
+        if s.vehicle ~= s.driver and s.vehicle ~= car and valid(s.vehicle) then -- the car they left: back to the game
+            call("ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED", "buf->", M.handle_buf(s.vehicle))
+        end
         s.vehicle = car
         s.max_v, s.boxed_timer, s.lost_timer = 0, 0, 0
         s.record.stolen = true -- not their car

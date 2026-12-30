@@ -1,4 +1,4 @@
-//! Leonida Patrol's Rust plugin. The Luau mod sends commands over the VISE event bus. It has no
+//! Leonida Dispatch's Rust plugin. The Luau mod sends commands over the VISE event bus. It has no
 //! Luau copy of these features any more: without this plugin they are off.
 //!
 //! lp.rs.ping -> lp.rs.pong "<names of the ready modules>". Every other event belongs to a module.
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn vise_plugin_init(host: *const Host, info: *mut PluginIn
             abi_minor: ABI_MINOR_NEEDED,
             name: Str::new("leonida_rs"),
             version: Str::new(env!("CARGO_PKG_VERSION")),
-            author: Str::new("Leonida Patrol"),
+            author: Str::new("Leonida Dispatch"),
         });
     }
     *session() = Some(Session { host, tick, events, modules });

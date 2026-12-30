@@ -111,11 +111,17 @@ return function(M: any)
         return true
     end
 
+    -- somebody a script of the game needs (ours are found by V.is_free)
+    function V.scripted(h: string): boolean
+        local ok, yes = call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", h)
+        return ok and yes == true
+    end
+
     -- people on foot between two distances, the nearest first
     function V.passers(me: string, from: number, to: number): { string }
         local found: { { any } } = {}
         for _, h in V.nearby_peds(me) do
-            if not is_dead(h) and vehicle_of(h) == nil and V.is_free(h) and not M.is_cop_quiet(h) and V.is_person(me, h) then
+            if not is_dead(h) and vehicle_of(h) == nil and V.is_free(h) and not M.is_cop_quiet(h) and V.is_person(me, h) and not V.scripted(h) then
                 local d = dist_between(me, h)
                 if d >= from and d <= to then
                     table.insert(found, { h, d })
@@ -137,7 +143,8 @@ return function(M: any)
         for _, h in M.nearby_vehicles(me) do
             if h ~= mine and valid(h) and not V.is_cycle(h) and V.is_free(h) then
                 local drv = driver_of(h)
-                if drv ~= nil and drv ~= me and not M.is_cop_quiet(drv) and not is_dead(drv) and V.is_free(drv) then
+                if drv ~= nil and drv ~= me and not M.is_cop_quiet(drv) and not is_dead(drv) and V.is_free(drv)
+                    and not V.scripted(drv) and not V.scripted(h) then
                     local d = dist_between(me, h)
                     if d >= from and d <= to then
                         table.insert(out, { h = h, drv = drv, d = d })
@@ -283,7 +290,7 @@ return function(M: any)
         end
 
         local free, during = moment()
-        if not V.world_on or not free then
+        if not V.world_on or V.light_mode or not free then
             return
         end
         V.world_t -= dt

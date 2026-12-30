@@ -90,6 +90,16 @@ return function(M: any)
         return task
     end
 
+    -- a unit never got made: you hear it, or the chase sends another one (reinforce)
+    local function no_unit(b: any)
+        local s = M.stop()
+        if not b.auto then
+            hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+        elseif s ~= nil and s.more_n ~= nil then
+            s.more_n += 1
+        end
+    end
+
     local function spawning(): boolean
         if V.parked_spawn_busy then return true end
         for _, b in V.backups do
@@ -790,7 +800,7 @@ return function(M: any)
             local alive = V.backup_members(b, true)
             local driver = if alive[1] ~= nil then alive[1].ped else nil
             if b.fell then -- shot: the body and the car wait for an ambulance, whoever it saves drives home
-                if driver ~= nil then
+                if b.ped ~= nil and valid(b.ped) and not is_dead(b.ped) then -- not "somebody of the crew is alive"
                     b.up_t = (b.up_t or 0) + 0.5
                     if b.up_t < C.FELL_UP_S then continue end
                     b.fell, b.return_t = nil, 0
@@ -900,6 +910,7 @@ return function(M: any)
             return
         end
         if assistance(task) and spawning() then
+            if auto then return end -- it asks again (reinforce)
             local n = #queued
             for _ in V.backups do n += 1 end
             if n < most() and #queued < 3 then
@@ -912,7 +923,7 @@ return function(M: any)
         local no = V.unit_refusal(task)
         if no ~= nil then
             log("backup: " .. task .. " refused: " .. no)
-            hint("RADIO", no, 4)
+            if not auto then hint("RADIO", no, 4) end
             return
         end
         local now = M.clock()
@@ -939,7 +950,7 @@ return function(M: any)
         local model: string = offer.model
         local x, y, z = pos(me)
         if x == nil then
-            hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 5)
+            if not auto then hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 5) end
             return
         end
         -- 2026-12-14: 70 m behind the player was out of reach of the game's nearby list ("backup: car not found"); the car
@@ -957,7 +968,7 @@ return function(M: any)
         if bx == nil then
             if #V.road_pts < 3 then
                 log("backup: " .. task .. " refused: no road points yet")
-                hint("RADIO", "Expedition : aucune unite disponible. Conduisez un peu d'abord pour que je connaisse les routes.", 6)
+                if not auto then hint("RADIO", "Expedition : aucune unite disponible. Conduisez un peu d'abord pour que je connaisse les routes.", 6) end
                 return
             end
             local src = vehicle_of(me) or me
@@ -981,7 +992,7 @@ return function(M: any)
                 bh = math.atan2(-((x :: number) - sp[1]), (y :: number) - sp[2])
             elseif string.sub(tostring(how), 1, 8) == "fallback" then
                 log("backup: " .. task .. " refused: no road close behind you")
-                hint("RADIO", "Repartition : aucune unite derriere vous pour l'instant, continuez a conduire et rappelez.", 5)
+                if not auto then hint("RADIO", "Repartition : aucune unite derriere vous pour l'instant, continuez a conduire et rappelez.", 5) end
                 return
             end
         end
@@ -1026,6 +1037,7 @@ return function(M: any)
             spot = if far ~= nil then { far[1], far[2] } else nil }
         if task == "swat" then nb.unit = "NOOSE" end
         call("STREAMING::REQUEST_MODEL", "u64->", nb.ped_model)
+        nb.auto = auto
         V.backups[task] = nb
         if nb.far ~= nil then
             how = how .. ", then moved to a road point ~" .. string.format("%.0f", math.sqrt((nb.far[1] - (x :: number)) ^ 2 + (nb.far[2] - (y :: number)) ^ 2)) .. " m away"
@@ -1483,7 +1495,7 @@ return function(M: any)
                 log("backup: model not loaded after 6 s")
             end
             V.release_backup(nil, true, b)
-            hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+            no_unit(b)
             return
         end
         if b.phase == "find_car" then
@@ -1517,12 +1529,12 @@ return function(M: any)
                 else
                     log("backup: officer refused: " .. tostring(taken))
                     V.release_backup(nil, true, b)
-                    hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                    no_unit(b)
                 end
             elseif b.t > 6 then
                 log(string.format("backup: car not found within 30 m of (%.0f, %.0f) after %.0f s", b.x, b.y, b.t))
                 V.release_backup(nil, true, b)
-                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                no_unit(b)
             end
             return
         end
@@ -1539,7 +1551,7 @@ return function(M: any)
             elseif b.t > 6 then
                 log("backup: officer not found")
                 V.release_backup(nil, true, b)
-                hint("RADIO", "Expedition : aucune unite disponible pour le moment.", 4)
+                no_unit(b)
             end
             return
         end

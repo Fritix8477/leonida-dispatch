@@ -754,10 +754,15 @@ return function(M: any)
     -- over? result, why
     local function verdict(me: string, e: any): (string?, string?)
         local any_bad, bad, shooters, people = false, 0, false, 0
+        local open, taken = nil :: boolean?, false -- anybody left who can still settle it? somebody arrested for what they did?
         for _, a in e.actors do
             people += if a.def == UNIT then 0 else 1
             local there = a.state == "there"
             any_bad = any_bad or a.bad
+            if a.def.topics ~= nil then
+                open = open == true or there or a.state == "stop"
+                taken = taken or a.state == "arrested" and a.def.kind ~= nil and (a.guilty or not a.def.suspect)
+            end
             bad += if there and a.bad then 1 else 0
             shooters = shooters or there and a.def.arms ~= nil and a.def.side ~= 0
         end
@@ -781,10 +786,14 @@ return function(M: any)
         elseif e.t > C.INC_LIFE_S then
             return "ok", "time"
         elseif bad == 0 and (any_bad and e.idle > 2 or e.runs > 0 and e.idle > 5) then
-            return if e.let_go then "ok" else "good", "everybody is dealt with"
+            return if e.let_go or e.runs > 0 and not e.caught then "ok" else "good", "everybody is dealt with"
+        elseif open == false and not any_bad and e.runs == 0 and e.idle > 2 then
+            return if taken and not e.let_go then "good" else "ok", "nobody left to settle it with"
         end
         return nil, nil
     end
+
+    V.incident_verdict = verdict -- tests/appels-rue
 
     -- won, but there is something to secure first
     local function evidence_left(me: string, e: any): boolean
@@ -1058,7 +1067,13 @@ return function(M: any)
                 return
             end
         end
-        if M.stop() ~= nil or #V.mates > 0 or V.job_on("search") then
+        local s = M.stop()
+        if e.runs > 0 and s ~= e.chased then -- how the chase ended
+            local c = e.chased
+            e.caught = e.caught or c ~= nil and (c.taken or valid(c.driver) and is_dead(c.driver)) == true
+            e.chased = s
+        end
+        if s ~= nil or #V.mates > 0 or V.job_on("search") then
             e.idle = 0.0 -- somebody is being dealt with
             return
         end
@@ -1091,7 +1106,7 @@ return function(M: any)
 
     -- a scene that is there without a call, a bit away: joined by dealing with somebody there, forgotten by driving on
     function V.come_across(me: string, kind: any): boolean
-        if INC ~= nil then
+        if INC ~= nil or not V.call_allowed_on_duty(kind) then
             return false
         end
         local place = V.near_place(me, kind.places, C.LIVE_MIN_M, C.LIVE_MAX_M)
@@ -1147,7 +1162,7 @@ return function(M: any)
             if e.blip ~= nil then
                 M.remove_blip(e.blip)
             end
-            V.stage_clear(nil, e.stage)
+            V.stage_clear(M.player_ped(), e.stage)
         end
     end })
 
@@ -1163,6 +1178,9 @@ return function(M: any)
             V.add_kind(kind)
         else
             table.insert(C.CALLOUTS, kind)
+            if kind.high_risk then
+                table.insert(C.SWAT_CALLOUTS, kind)
+            end
         end
     end
 end

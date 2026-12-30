@@ -23,7 +23,7 @@ return function(M: any)
 
     local function busy(): boolean
         return M.stop() ~= nil or V.search ~= nil or V.sp ~= nil or V.respond ~= nil or V.scene ~= nil or V.shootout ~= nil
-            or V.incident ~= nil
+            or V.job_on("incident")
     end
 
     local function model_name(veh: string): string?

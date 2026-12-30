@@ -720,7 +720,7 @@ constexpr int kZoneTries = 6;
 vise_handle_t g_zone_sub{};
 bool g_zones_ok = false;
 std::atomic<bool> g_zone_changed{false};
-std::thread g_zone_thread;
+std::thread& g_zone_thread = *new std::thread; // never destroyed: a game that ends without shutdown would abort on it
 std::atomic<bool> g_zone_stop{false};
 std::atomic<bool> g_zone_done{false};
 std::string g_zone_report; // the tick reads it after g_zone_done

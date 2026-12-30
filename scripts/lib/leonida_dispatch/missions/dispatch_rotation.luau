@@ -43,7 +43,7 @@ return function(M: any)
         if kind.high_risk then return "armed" end
         if kind.scene ~= nil then return "scene" end
         if pursuits[kind.id] or kind.start_pursuit then return "pursuit" end
-        if kind.on_foot then return "citizen" end
+        if kind.on_foot or kind.incident ~= nil then return "citizen" end
         return "traffic"
     end
     local preference = { tactical = 1.9, armed = 2.2, pursuit = 1.85, scene = 1.0, citizen = 0.7, traffic = 0.5 }

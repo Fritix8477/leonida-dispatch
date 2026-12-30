@@ -1156,6 +1156,7 @@ local function clear_stop(release: boolean)
         return
     end
     if s.fallen ~= nil then V.settle_fallen(s) end
+    if release and not s.released and not is_dead(s.driver) then V.incident_let_go(s.driver) end -- got away, or given up
     if back or (V.mates ~= nil and V.mates[1] ~= nil) then -- others are left: the units stay for them
         V.hand_incident_backups(s, if back then nil else V.mates[1])
     else
@@ -1318,6 +1319,7 @@ local function finish_with_arrest(s: Stop)
     local r = s.record
     local case = nil
     if arrest_justified(r) then
+        s.taken = true
         local bonus = if r.evaded then 40 else 0
         add_xp(100 + bonus, "arrestation legale de " .. r.name)
         V.note("arrest", true)
@@ -1396,6 +1398,7 @@ local function finish_with_release(s: Stop)
         V.note("release", "clean")
     end
     V.radio_clear()
+    s.released = true
     clear_stop(true)
 end
 
@@ -1983,7 +1986,9 @@ require("leonida_dispatch/missions/shootout")({ V = V, log = log, call = call, h
     is_dead = is_dead, rand = rand, pick = pick, dist_between = dist_between, place_dist = V.place_dist, vehicle_of = vehicle_of,
     mark_enemy=function(ped)return follow_blip(ped,C.COLOR_RED,"suspect_foot")end,remove_enemy=remove_blip,
     mark_search = function(p: any)
-        V.cancel_respond(nil)
+        local r = V.respond -- won from far away: the officer never "arrived"
+        V.cancel_respond(nil, true)
+        if r ~= nil then V.board_arrive(r.call) end
         V.set_route(p.x, p.y, p.z)
         return GameUI.blip({ coords = { x = p.x, y = p.y, z = p.z }, style = C.BLIP_STYLE_WAYPOINT, color = C.BLIP_YELLOW })
     end,
@@ -2677,7 +2682,7 @@ local function update_prisoners(me: string, dt: number)
             V.use_of_force(me, "custody", nil)
         end
         if not alive then
-            remove_blip(p.blip)
+            free_prisoner(p)
             done = true
         else
             p.timer += dt
@@ -2688,6 +2693,7 @@ local function update_prisoners(me: string, dt: number)
                 local d = dist_between(me, p.ped)
                 p.task_timer = (p.task_timer or 0) + dt
                 if my_car ~= nil and d < 30 then
+                    if p.seat_try > #C.SEATS then p.seat_try = 1 end -- it was full: maybe not any more
                     while p.seat_try <= #C.SEATS and not seat_free(my_car, C.SEATS[p.seat_try]) do
                         p.seat_try += 1
                     end
@@ -2720,6 +2726,7 @@ local function update_prisoners(me: string, dt: number)
             elseif p.stage == "cuffed" then
                 if my_car ~= nil and dist_between(me, p.ped) < C.LOAD_IN_CAR_M then
                     -- find a free seat and put the prisoner in it
+                    if p.seat_try > #C.SEATS then p.seat_try = 1 end
                     while p.seat_try <= #C.SEATS and not seat_free(my_car, C.SEATS[p.seat_try]) do
                         p.seat_try += 1
                     end
@@ -2886,7 +2893,7 @@ require("leonida_dispatch/suspects/armed")({ C = C, V = V, log = log, hint = hin
 
 require("leonida_dispatch/suspects/imprevus")({ C = C, V = V, log = log, hint = hint, valid = valid, is_dead = is_dead, rand = rand,
     dist_between = dist_between, vehicle_of = vehicle_of, stop = function() return stop end, start_pursuit = start_pursuit,
-    release_vehicle = release_vehicle, remove_prompt = remove_prompt })
+    release_vehicle = release_vehicle, remove_prompt = remove_prompt, clock = function() return clock_s end })
 
 -- Driver types (how they flee and give up): lib/leonida_dispatch/suspects/types.luau
 require("leonida_dispatch/suspects/types")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, vehicle_of = vehicle_of,
@@ -3079,10 +3086,12 @@ do
         release_vehicle = release_vehicle, seat_free = seat_free, clock = function() return clock_s end,
         stop = function() return stop end, set_stop = function(s: any) stop = s end, prisoners = function() return prisoners end,
         callouts_enabled = function() return callouts_enabled and not V.radio_hold_dispatch and V.bolo == nil end,
+        callouts_on = function() return callouts_enabled end, player_ped = player_ped,
         in_use = function(h: string): boolean
-            if V.is_suspect(h) or V.is_backup_car(h) or V.backup_of(h) ~= nil or (V.pre ~= nil and (V.pre.ped == h or V.pre.car == h))
+            if V.is_suspect(h) or V.on_stage(h) or V.is_backup_car(h) or V.backup_of(h) ~= nil or (V.pre ~= nil and (V.pre.ped == h or V.pre.car == h))
                 or (V.partner ~= nil and (V.partner :: any).ped == h) then return true end
             for _, p in prisoners do if p.ped == h then return true end end
+            for _, b in V.backups do for _, m in b.crew or {} do if m.ped == h then return true end end end
             return false
         end }
     require("leonida_dispatch/rue/liens")(D)

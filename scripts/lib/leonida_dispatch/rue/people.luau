@@ -228,9 +228,13 @@ return function(M: any)
         end
         local kinds: { any } = {}
         for _, k in C.CALLOUTS do
-            if k.on_foot and not k.scene then
+            if k.on_foot and not k.scene and V.call_allowed_on_duty(k) and V.rep_weight(k) > 0 then
                 table.insert(kinds, k)
             end
+        end
+        if #kinds == 0 then
+            says(p, pick(NOTHING))
+            return
         end
         local kind = pick(kinds)
         says(p, "Actually, yes. Right around here: " .. string.lower(kind.title) .. ". Go look!")
@@ -390,6 +394,9 @@ return function(M: any)
         local p = V.person(h)
         p.seen = M.clock()
         log("people: talk, " .. p.temper)
+        if talk ~= nil and talk.h ~= h then
+            walk_off(talk.h) -- the one before goes back to the game
+        end
         stand(h, me)
         talk = { h = h, t = 0.0 }
         if V.incident_talks ~= nil then
@@ -418,7 +425,7 @@ return function(M: any)
             local d = dist_between(me, h)
             if d <= math.max(reach(h), if in_scene(h) then 0 else C.PERSON_PROMPT_M) and not is_dead(h) and vehicle_of(h) == nil
                 and (V.scene_cop ~= nil and V.scene_cop(h) or not M.is_cop_quiet(h))
-                and (in_scene(h) or V.is_free(h) and (people[h] ~= nil or V.is_person(me, h))) then
+                and (in_scene(h) or V.is_free(h) and (people[h] ~= nil or V.is_person(me, h) and not V.scripted(h))) then
                 table.insert(list, { h, d })
             end
         end

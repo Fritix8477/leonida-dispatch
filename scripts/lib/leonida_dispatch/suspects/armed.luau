@@ -46,8 +46,13 @@ return function(M: any)
 
     local function text_has_gun(item: any): boolean
         local text = if type(item) == "table" and type(item.text) == "string" then item.text else ""
-        return string.find(text, "arme de poing", 1, true) ~= nil or string.find(text, "fusil", 1, true) ~= nil
+        text = string.lower(text) -- the texts of rue/ are in English
+        for _, word in { "arme de poing", "fusil", "gun", "rifle" } do
+            if string.find(text, word, 1, true) ~= nil then return true end
+        end
+        return false
     end
+    V.text_has_gun = text_has_gun
 
     function V.is_armed(r: any): boolean
         return r.armed == true or text_has_gun(r.carry) or text_has_gun(r.contraband)

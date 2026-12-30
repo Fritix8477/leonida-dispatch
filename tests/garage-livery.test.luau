@@ -239,6 +239,12 @@ T.test("garage: one build per model with a part list, the look driven last is ke
     T.equal(V.shop_looks["5D528CAE"].livery, "2345C806")
     T.equal(V.shop_looks.D879B1C4.livery, "66413F71")
     T.equal(V.issued_look_key("0x006FB8715D528CAE"), "5D528CAE")
+    -- driven last: "Police 1", never changed. The parts paid on the made-to-measure car stay in use
+    store.remove("garage_one_build")
+    store.set("garage_issued_variants", { ["0x006FB8715D528CAE"] = "P38332F67" })
+    store.set("shop_looks", { ["5D528CAE:CUSTOM"] = { livery = "2345C806" } })
+    require("leonida_dispatch/garage/shop")(M)
+    T.equal(V.shop_looks["5D528CAE"].livery, "2345C806")
 end)
 
 T.test("garage: bar style, lamps and liveries change, B puts everything back, a paid choice comes back", function()

@@ -28,6 +28,7 @@ local function fixture()
     function V.clear_route() V.route = nil end
     function V.fmt_dist(m) return tostring(math.floor(m)) .. " M" end
     function V.place_dist(_, p) return math.sqrt(p.x * p.x + p.y * p.y) end
+    function V.job_on() return false end -- aucune scene rejointe
     function V.unit_refusal() return nil end
     function V.request_backup(_, task) table.insert(w.units, task) end
     function V.release_backup(_, _, b) V.backups[b.task] = nil end

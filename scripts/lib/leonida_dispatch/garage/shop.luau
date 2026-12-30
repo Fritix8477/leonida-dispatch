@@ -142,7 +142,7 @@ return function(M: any)
         local looks = table.clone(V.shop_looks)
         for model, key in saved_table("garage_issued_variants") do
             local id = string.upper(string.sub(tostring(model), -8))
-            local worn = V.shop_looks[id .. ":" .. tostring(key)]
+            local worn = V.shop_looks[id .. ":" .. tostring(key)] or V.shop_looks[id .. ":CUSTOM"] -- paid parts are never lost
             if perso.kits[id] ~= nil and type(worn) == "table" then looks[id] = worn end
         end
         V.shop_looks = looks
@@ -564,6 +564,10 @@ return function(M: any)
         local child = if row.id == "bar" then "barsides" elseif row.id == "push" then "pushlights" else nil
         if child ~= nil and at == 0 and (shop.pick[child] or 0) > 0 then -- these lamps hang on that bar
             shop.pick[child], shop.due[child] = 0, C.SHOP_PUT_S
+        end
+        local parent = if row.id == "barsides" then "bar" elseif row.id == "pushlights" then "push" else nil
+        if parent ~= nil and at > 0 and shop.pick[parent] == 0 then -- no lamps in the air: the bar first
+            shop.pick[parent], shop.due[parent], shop.due[row.id] = 1, C.SHOP_PUT_S, C.SHOP_PUT_S * 2
         end
     end
 

@@ -250,6 +250,7 @@ return function(M: any)
         M.remove_prompt(s.prompt)
         s.prompt = nil
         M.release_vehicle(s.vehicle)
+        s.max_v, s.boxed_timer, s.lost_timer, s.held = 0, 0, 0, false -- of the chase before
         hint("PURSUIT", "Le conducteur redemarre en trombe !", 5)
         M.start_pursuit(s, me)
     end

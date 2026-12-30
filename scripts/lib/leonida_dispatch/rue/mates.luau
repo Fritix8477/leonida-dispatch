@@ -203,7 +203,7 @@ return function(M: any)
                 return m -- trouble
             end
         end
-        if vehicle_of(me) ~= nil or cur.stage ~= "stopped" then
+        if vehicle_of(me) ~= nil then
             return nil
         end
         local best, best_d = nil, dist_between(me, cur.driver) - 0.3

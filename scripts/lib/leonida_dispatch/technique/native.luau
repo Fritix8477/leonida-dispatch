@@ -63,6 +63,15 @@ return function(M: any)
         end
     end
 
+    -- Weapons have a channel of their own: the command file only holds the newest one, so several gives at once got lost.
+    -- An older plugin does not answer the question and keeps the file.
+    V.give_channel = false
+    local give_n = 0
+    vise.events.on("lp.give.ready", function()
+        V.give_channel = true
+        log("native: give channel ready")
+    end)
+
     -- Liveries the plugin put into the game's data (scripts/leonida_dispatch/liveries), only then the garage shows them:
     -- "CAR:PART " for each one (V.own_liveries, garage/shop). An older plugin never answers.
     local asked_liveries = false
@@ -133,8 +142,14 @@ return function(M: any)
             return true
         end
         local via = if V.story_ped == nil then w.via else nil -- an officer body takes the normal give
-        send({ op = "give", ped = M.hex(ped), item = string.format("%08X", w.key), fit = opts.fit or "swap", via = via,
-            qty = if via ~= nil then w.ammo else nil })
+        if V.give_channel then
+            give_n += 1
+            vise.events.emit("lp.give", string.format("%d %s %08X %s %d %s", give_n, M.hex(ped), w.key, opts.fit or "swap",
+                if via ~= nil then w.ammo else 0, via or "-"))
+        else
+            send({ op = "give", ped = M.hex(ped), item = string.format("%08X", w.key), fit = opts.fit or "swap", via = via,
+                qty = if via ~= nil then w.ammo else nil })
+        end
         table.insert(V.native_jobs, { ped = ped, id = id, t = 0.0, fight = opts.fight == true, target = opts.target, on_done = opts.on_done, seconds = opts.seconds, timeout = opts.timeout, hold = opts.hold })
         log("native: give " .. w.name .. " requested (seq " .. tostring(V.native_seq) .. ")")
         return true
@@ -482,6 +497,7 @@ return function(M: any)
         if not asked_liveries then
             asked_liveries = true
             vise.events.emit("lp.zones")
+            vise.events.emit("lp.give")
         end
         local pending = V.swat_weapon_pending
         if pending ~= nil then

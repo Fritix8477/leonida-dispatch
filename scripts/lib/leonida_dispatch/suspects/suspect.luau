@@ -606,7 +606,8 @@ return function(M: any)
             end
             if j.mates == nil then V.board_mates(me, j) end -- who comes along (rue/liens.luau)
             if j.boarding and j.t < C.SPAWN_FIND_S * (1 + #j.mates) then return end
-            j.boarding = nil
+            if j.boarding and j.sub ~= nil then V.make_cancel(j.sub) end -- too slow: nobody may board after this
+            j.boarding, j.sub = nil, nil
             if j.wait then
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", j.car, true)
                 release_models(j)
@@ -696,13 +697,11 @@ return function(M: any)
                 return false
             end
         end
+        if p.ped == nil or not valid(p.ped) or is_dead(p.ped) or p.car == nil or not valid(p.car) or vehicle_of(p.ped) ~= p.car then
+            V.drop_pre_suspect()
+            return false
+        end
         V.pre = nil
-        if p.ped == nil or not valid(p.ped) or is_dead(p.ped) then
-            return false
-        end
-        if p.car == nil or not valid(p.car) or vehicle_of(p.ped) ~= p.car then
-            return false
-        end
         call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", p.car, false)
         local sporty = C.SPAWN_SPORTY[kind.id] == true
         V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", p.ped, p.car, if sporty then 30.0 else 17.0, C.STYLE_NORMAL, false)
