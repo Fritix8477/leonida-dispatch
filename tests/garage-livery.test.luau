@@ -181,14 +181,59 @@ T.test("garage: a colour stays on the made-to-measure car, is paid once and come
     T.equal(w.parts[PAINT], colour)
 end)
 
-T.test("garage: the paint row of a preset car leads to the made-to-measure version", function()
+T.test("garage: a car built by the game's preset offers no paint, and always keeps a livery", function()
     local w = shop_world(true)
-    local asked = 0
-    w.V.shop_to_custom = function() asked += 1 end
-    T.truthy(w.row("paint"))
-    w.press("A")
-    T.equal(asked, 1)
-    T.equal(#w.queue, 0)
+    T.equal(w.row("paint"), nil)
+    w.row("livery")
+    for _ = 1, 25 do w.press("DPAD_RIGHT") T.truthy(w.s.shop.liv > 0) end
+end)
+
+T.test("garage: the siren is never off, the push bar takes its lamps along", function()
+    local w = shop_world(false)
+    w.row("siren")
+    local seen = {}
+    for _ = 1, 5 do
+        w.press("DPAD_RIGHT")
+        w.run(1)
+        T.truthy(w.parts[0x6BB95519] ~= nil)
+        seen[w.parts[0x6BB95519]] = true
+    end
+    local n = 0
+    for _ in seen do n += 1 end
+    T.equal(n, 4)
+    w.row("pushlights") w.press("DPAD_RIGHT") w.run(1)
+    T.truthy(w.parts[0x635872AA] ~= nil)
+    w.row("push")
+    while w.s.shop.pick.push > 0 do w.press("DPAD_RIGHT") end
+    w.run(1)
+    T.equal({ w.parts[0x7057084C] == nil, w.parts[0x635872AA] == nil }, { true, true })
+end)
+
+T.test("garage: one build per model with a part list, the look driven last is kept", function()
+    local C, V = { RANKS = { { name = "Recrue", xp = 0 } } }, { police_models = {}, hex = function(s) return s end, unhex = function(s) return s end }
+    local M = { C = C, V = V, log = function() end, hint = function() end, valid = function() return true end, call = function() return true, 0 end }
+    require("leonida_dispatch/garage/showroom")(M)
+    local kits, one, others = require("leonida_dispatch/garage/perso").kits, 0, 0
+    for model, offer in C.SHOP_PRESETS do
+        if kits[string.sub(model, -8)] ~= nil then
+            one += 1
+            T.equal({ #offer.variants, offer.variants[1].key }, { 1, "CUSTOM" })
+        else
+            others += 1
+            T.truthy(#offer.variants > 0 and offer.variants[1].custom == nil)
+        end
+        T.truthy(#offer.presets == 0 or offer.preset == offer.presets[1]) -- the backup units still use the preset
+    end
+    T.equal({ one, others }, { 8, 10 })
+    local store = require("leonida_dispatch/technique/store")
+    store.set("garage_livery_schema", 2)
+    store.remove("garage_one_build")
+    store.set("garage_issued_variants", { ["0x006FB8715D528CAE"] = "CUSTOM", ["0xAB8A9425D879B1C4"] = "P38332F67" })
+    store.set("shop_looks", { ["5D528CAE"] = { livery = "888559CA" }, ["5D528CAE:CUSTOM"] = { livery = "2345C806" }, D879B1C4 = { livery = "66413F71" } })
+    require("leonida_dispatch/garage/shop")(M)
+    T.equal(V.shop_looks["5D528CAE"].livery, "2345C806")
+    T.equal(V.shop_looks.D879B1C4.livery, "66413F71")
+    T.equal(V.issued_look_key("0x006FB8715D528CAE"), "5D528CAE")
 end)
 
 T.test("garage: bar style, lamps and liveries change, B puts everything back, a paid choice comes back", function()

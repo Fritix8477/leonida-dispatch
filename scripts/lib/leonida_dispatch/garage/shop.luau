@@ -22,26 +22,35 @@ return function(M: any)
         { id = "full", name = "FULL POLICE LOOK", slots = {}, view = { 5.5, 5.0, 2.2 }, info = "Met toutes les pieces de police, dans la peinture d'origine." },
         { id = "bar", name = "ROOF LIGHT BAR", slots = { 0x3B15E7E2 }, view = { 5.5, 4.5, 2.8 }, info = "Les lumieres bleues sur le toit." },
         { id = "barsides", name = "FEUX DE COTE DU TOIT", slots = { 0x3DAFD9EE }, view = { 1.5, 6.5, 2.8 }, info = "Deux feux de plus, sous la rampe du toit." },
-        { id = "lights", name = "COULEUR DES FEUX", slots = { 0x2964C66A }, view = { 5.5, 4.5, 2.8 }, keep = true, info = "Rouge et bleu ou tout bleu, et le rythme des feux. Allumez-les pour voir la difference." },
         { id = "inside", name = "INSIDE LIGHTS", slots = { 0x216993EA }, view = { -6.5, 3.5, 1.7 }, info = "Les lumieres bleues derriere les fenetres." },
         { id = "strobes", name = "FLASHS DES VITRES", slots = { 0x89FF4ACF }, view = { 6.5, 2.0, 1.7 }, info = "Les flashs derriere le pare-brise et la vitre arriere." },
         { id = "grille", name = "FEUX DE CALANDRE", slots = { 0xC8027E7E }, view = { 6.5, 2.5, 1.1 }, info = "Les feux dans la calandre." },
         { id = "front", name = "FEUX AVANT", slots = { 0x1B69FD33 }, view = { 6.5, 3.0, 0.9 }, info = "Les feux dans le pare-chocs avant." },
-        { id = "rear", name = "FEUX ARRIERE", slots = { 0x42A54BA9 }, view = { -6.5, 3.0, 1.1 }, info = "Les feux dans le pare-chocs arriere." },
         { id = "sides", name = "FEUX DE BAS DE CAISSE", slots = { 0xAACA74E4 }, view = { 1.0, 7.0, 0.9 }, info = "Les feux le long des bas de caisse." },
+        { id = "rear", name = "FEUX ARRIERE", slots = { 0x42A54BA9 }, view = { -6.5, 3.0, 1.1 }, info = "Les feux dans le pare-chocs arriere." },
         { id = "body", name = "FEUX DE CARROSSERIE", slots = { 0x290F4879 }, view = { 2.5, 7.0, 1.6 }, info = "Les feux sur les flancs de la voiture." },
+        { id = "strips", name = "BANDES LUMINEUSES", slots = { 0xF1EA1F74 }, view = { 1.0, 7.0, 1.5 }, info = "Les bandes de feux le long de la carrosserie." },
+        { id = "lights", name = "COULEUR DES FEUX", slots = { 0x2964C66A }, view = { 5.5, 4.5, 2.8 }, keep = true, info = "Rouge et bleu ou tout bleu, et le rythme des feux. Allumez-les pour voir la difference." },
         { id = "spot", name = "PROJECTEUR", slots = { 0xA3F3538A }, view = { 4.0, 4.5, 1.7 }, info = "La lampe de recherche, pres du retroviseur." },
-        { id = "readers", name = "LECTEURS DE PLAQUES", slots = { 0x3932473B }, view = { -5.0, 4.5, 2.2 }, extra = true, info = "Les petites cameras qui lisent les plaques." },
-        { id = "aerials", name = "ANTENNES", slots = { 0xEE6777A4 }, view = { -5.5, 4.5, 2.6 }, extra = true, info = "Les antennes radio sur le coffre et le toit." },
-        { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "La barre d'acier a l'avant." },
-        { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "La grille derriere les sieges." },
-        { id = "rims", name = "JANTES", slots = { 0x5FBD8E4D }, view = { 2.5, 5.5, 0.9 }, extra = true, keep = true, info = "Gauche / droite : choisir les jantes." },
         { id = "livery", name = "POLICE LIVERY", slots = { 0x805D8F10, 0x8AC08784 }, view = { 1.5, 7.5, 1.5 }, info = "Gauche / droite : choisir la livree." },
+        { id = "push", name = "PUSH BAR", slots = { 0x7057084C }, view = { 6.5, 3.0, 1.3 }, info = "La barre d'acier a l'avant." },
+        { id = "pushlights", name = "FEUX DU PARE-BUFFLE", slots = { 0x635872AA }, view = { 6.5, 3.0, 1.3 }, info = "Les feux sur la barre avant. Il faut une barre avant." },
+        { id = "readers", name = "LECTEURS DE PLAQUES", slots = { 0x3932473B }, view = { -5.0, 4.5, 2.2 }, info = "Les petites cameras qui lisent les plaques." },
+        { id = "aerials", name = "ANTENNES", slots = { 0xEE6777A4 }, view = { -5.5, 4.5, 2.6 }, info = "Les antennes radio sur le coffre et le toit." },
+        { id = "cage", name = "PRISONER CAGE", slots = { 0xD628C6AD }, view = { -4.5, 5.5, 1.9 }, info = "La grille derriere les sieges." },
+        { id = "gunrack", name = "EQUIPEMENT DU COFFRE", slots = { 0xDE13880B }, view = { -6.0, 2.5, 2.0 }, info = "Le materiel de police. Ouvrez le coffre pour le voir." },
+        { id = "laptop", name = "ORDINATEUR DE BORD", slots = { 0x41842DC9 }, view = { 3.5, 4.0, 1.8 }, info = "L'ordinateur de police, a cote du conducteur." },
+        { id = "dashcam", name = "CAMERA DE BORD", slots = { 0x08C08BC7 }, view = { 5.0, 2.5, 1.9 }, info = "La camera derriere le pare-brise." },
+        { id = "scanner", name = "RADIO DE POLICE", slots = { 0x8A28644C }, view = { 3.5, 4.0, 1.8 }, info = "Le poste radio sur le tableau de bord." },
+        { id = "siren", name = "SON DE LA SIRENE", slots = { 0x6BB95519 }, view = { 5.5, 5.0, 2.2 }, keep = true, info = "Gauche / droite : choisir le son. Mettez la sirene en route pour l'entendre." },
+        { id = "rims", name = "JANTES", slots = { 0x5FBD8E4D }, view = { 2.5, 5.5, 0.9 }, extra = true, keep = true, info = "Gauche / droite : choisir les jantes." },
         { id = "paint", name = "PAINT", slots = {}, view = { 3.5, 7.0, 1.7 }, info = "Choisissez parmi 16 couleurs." },
     }
-    -- The six light sets a roof bar works with, for every model with a list in perso.luau (same parts on all of them)
-    C.SHOP_LIGHT_SETS = "7E6C0562 5603AC09 17D1D9DD 82972784 62B94DC3 870403EA"
+    -- The light sets a roof bar works with, for every model with a list in perso.luau (same parts on all of them). The last
+    -- two exist in the game, their look has not been checked.
+    C.SHOP_LIGHT_SETS = "7E6C0562 5603AC09 17D1D9DD 82972784 62B94DC3 870403EA ECEABCD5 031BE502"
     C.SHOP_BLUE_SET = 0x870403EA -- blue only, Leonida Highway Patrol
+    C.SHOP_SETS_SEEN = 6
     local departments: { [number]: string } = {}
     for _, entry in perso.departments do
         for text in string.gmatch(entry[2], "%x+") do departments[tonumber(text, 16) :: number] = entry[1] end
@@ -124,6 +133,20 @@ return function(M: any)
         store.set("shop_state", {})
         store.set("garage_livery_schema", 2)
         log("shop: migrated old paint and livery overrides to factory presets")
+    end
+    -- FR.3.51: one car per model with all its parts, no more "Police 1, 2, 3, Sur mesure" next to each other: the look
+    -- of the version the player drove last becomes the look of the car.
+    if store.get("garage_one_build") ~= 1 then
+        store.set("shop_looks_before_one_build", V.shop_looks)
+        local looks = table.clone(V.shop_looks)
+        for model, key in saved_table("garage_issued_variants") do
+            local id = string.upper(string.sub(tostring(model), -8))
+            local worn = V.shop_looks[id .. ":" .. tostring(key)]
+            if perso.kits[id] ~= nil and type(worn) == "table" then looks[id] = worn end
+        end
+        V.shop_looks = looks
+        store.set("shop_looks", looks)
+        store.set("garage_one_build", 1)
     end
     V.shop_default_kits = require("leonida_dispatch/garage/kits")
     V.shop_kits = V.shop_default_kits
@@ -529,8 +552,9 @@ return function(M: any)
     local function set_pick(shop: any, row: any, at: number, wait: number?)
         shop.pick[row.id] = at
         later(shop, row, wait)
-        if row.id == "bar" and at == 0 and (shop.pick.barsides or 0) > 0 then -- they hang under the bar
-            shop.pick.barsides, shop.due.barsides = 0, C.SHOP_PUT_S
+        local child = if row.id == "bar" then "barsides" elseif row.id == "push" then "pushlights" else nil
+        if child ~= nil and at == 0 and (shop.pick[child] or 0) > 0 then -- these lamps hang on that bar
+            shop.pick[child], shop.due[child] = 0, C.SHOP_PUT_S
         end
     end
 
@@ -654,15 +678,14 @@ return function(M: any)
             name = V.shop_offer(model).name, look_key = s.look_key or short(model), rows = {}, choices = {}, pick = {}, put = {}, base = {}, due = {}, paints = {}, paint = 0, base_paint = 0,
             liveries = {}, liv = 0, base_liv = 0, failed = {} }
         shop.liveries = liveries_of(model, known[ls], has[ls])
-        -- the game's own police preset shuts the paint slot; the made-to-measure version of the car has it open
+        -- a car the game's own police preset builds (no part list of ours) keeps its paint: that preset shuts the slot
         shop.locked = s.variant ~= nil and s.variant.preset ~= nil
-        shop.custom = perso.kits[short(model)] ~= nil
         for _, base_row in C.SHOP_ROWS do
             local row = row_of(model, base_row)
             local choices = choices_of(model, row, known)
             local can, on = #row.slots == 0 or #choices > (if row.keep then 1 else 0), 0
             if #choices > 0 then on = pick_of(car, row, choices, has, known) end
-            if row.id == "paint" then can = not shop.locked or shop.custom end
+            if row.id == "paint" then can = not shop.locked end
             if row.id == "livery" then
                 -- not listed by the game: the one you paid for is what the car carries
                 local look = V.shop_looks[shop.look_key or short(model)]
@@ -677,7 +700,6 @@ return function(M: any)
             end
             if can then
                 table.insert(shop.rows, row)
-                if s.reopen == row.id then shop.at = #shop.rows end
                 if #choices > 0 then
                     shop.choices[row.id], shop.pick[row.id], shop.put[row.id], shop.base[row.id] = choices, on, on, on
                 end
@@ -715,7 +737,7 @@ return function(M: any)
             shop.paint = #shop.paints
         end
         shop.base_paint = shop.paint
-        s.shop, s.reopen = shop, nil
+        s.shop = shop
         V.show_aim(s, car, shop.rows[shop.at].view)
         log(string.format("shop: open, model %s, %d rows, %d paints", model, #shop.rows, #shop.paints))
         return true
@@ -747,7 +769,7 @@ return function(M: any)
     end
     local function value_of(shop: any, row: any): string
         if row.id == "paint" then
-            return if shop.locked then "SUR MESURE" else shop.paints[shop.paint].name
+            return shop.paints[shop.paint].name
         elseif row.id == "full" then
             return if is_full(shop) then "ON" else "OFF"
         end
@@ -756,16 +778,14 @@ return function(M: any)
         if at == 0 then
             return "OFF"
         elseif row.id == "lights" then
-            local blue = shop.choices.lights[at][1] == C.SHOP_BLUE_SET
-            return if blue then "TOUT BLEU" else string.format("ROUGE ET BLEU %d", at)
+            if shop.choices.lights[at][1] == C.SHOP_BLUE_SET then return "TOUT BLEU" end
+            return string.format(if at > C.SHOP_SETS_SEEN then "VARIANTE %d" else "ROUGE ET BLEU %d", at)
         end
         return if n == 1 then "ON" else string.format("%d / %d", at, n)
     end
     local function info_of(shop: any): string
         local row = shop.rows[shop.at]
-        if row.id == "paint" and shop.locked then
-            return "Cette version garde sa peinture. Appuyez pour passer a la version sur mesure, qui accepte les couleurs."
-        elseif row.id == "livery" and shop.liv > 0 then
+        if row.id == "livery" and shop.liv > 0 then
             return departments[shop.liveries[shop.liv]] or row.info
         end
         return row.info
@@ -997,14 +1017,10 @@ return function(M: any)
                 end
             elseif row.id == "livery" then
                 -- a car without a livery shows its paint: only where the paint can be changed
-                local first = if shop.locked or not shop.custom then 1 else 0
+                local first = if shop.locked then 1 else 0
                 shop.liv = (shop.liv - first + dir) % (#shop.liveries - first + 1) + first
                 later(shop, row)
             elseif row.id == "paint" then
-                if shop.locked then
-                    V.shop_to_custom(s)
-                    return
-                end
                 shop.paint = (shop.paint - 1 + dir) % #shop.paints + 1
                 later(shop, row)
             else

@@ -80,15 +80,14 @@ return function(M: any)
         for i, livery in offer.liveries or {} do
             table.insert(offer.variants, { key = string.format("L%08X", livery), name = "Livree " .. i, preset = offer.preset, livery = livery })
         end
-        if offer.liveries == nil or #offer.presets > 1 then
+        -- One car per model, put together part by part: every part, livery and colour is then a row of the equipment page.
+        -- The game's own police presets refuse every other paint, they stay for the models without a part list.
+        if perso.kits[string.sub(model, -8)] ~= nil then
+            table.insert(offer.variants, { key = "CUSTOM", name = "Police", custom = true })
+        elseif offer.liveries == nil or #offer.presets > 1 then
             for i, preset in offer.presets do
                 table.insert(offer.variants, { key = string.format("P%08X", preset), name = "Police " .. i, preset = preset })
             end
-        end
-        -- put together part by part instead of by the game's preset, which refuses every other paint. Last: the first
-        -- variant is the one looks and cars from before belong to.
-        if perso.kits[string.sub(model, -8)] ~= nil then
-            table.insert(offer.variants, { key = "CUSTOM", name = "Sur mesure", custom = true })
         end
     end
 
@@ -537,7 +536,7 @@ return function(M: any)
         local offer = s.offers[model]
         s.variant = variants_of(offer)[s.variants[model]]
         s.look_key = look_key(model, offer, s.variant)
-        s.preset_attempts, s.completed = 0, nil
+        s.preset_attempts = 0
         s.blocked_since = nil
         s.livery_attempts, s.livery_removed = 0, false
         s.phase, s.wait, s.note, s.total_s, s.poll = "load", 0.0, nil, 0, 0.4
@@ -706,11 +705,6 @@ return function(M: any)
                 s.phase, s.wait = "swat_livery", 0
             elseif preset ~= nil and preset.swat_only then
                 s.phase = "look_start"
-            elseif preset ~= nil and preset.complete and s.variant.preset == preset.preset and not s.completed then
-                -- the police recipe, then every service part of a real patrol car: the roof bar only lights with all of them
-                s.completed = true
-                s.dress = V.shop_dress_service(s.car, model)
-                s.phase, s.wait = if s.dress ~= nil then "dress" else "settle", 0
             elseif preset ~= nil and not s.variant.custom then
                 local verified = false
                 -- A police variant may use roof, grille or other emergency hardware, or a factory livery.
@@ -765,7 +759,7 @@ return function(M: any)
         elseif s.phase == "dress" then
             if V.shop_dress_fast_step(s.dress, C.SHOP_DRESS_PER_TICK) then
                 s.dress = nil
-                s.phase, s.wait = if s.completed then "settle" else "look_start", 0
+                s.phase, s.wait = "look_start", 0
             elseif s.wait > 30 then
                 fail(s, "Equipement trop long a charger. Reessayez.", "part job timed out")
             end
@@ -1050,22 +1044,9 @@ return function(M: any)
         store.set("garage_variants", selected_variants)
     end
 
-    -- the paint row of a car the game's preset built: the same model again, made to measure, back in the shop on that row
-    function V.shop_to_custom(s: any)
-        local undo = V.shop_revert(s)
-        if undo ~= nil and s.own ~= nil and s.own.car == undo.car then V.shop_undo = undo end
-        local model = s.models[s.idx]
-        for i, variant in variants_of(s.offers[model]) do
-            if variant.custom then s.variants[model] = i end
-        end
-        s.orbit, s.reopen = nil, "paint"
-        preview(s)
-    end
-
     local function back_to_catalogue(s: any)
         drop_car(s)
         own_home(s)
-        s.reopen = nil
         s.phase, s.t, s.note = "catalogue", 0, nil
     end
 
@@ -1137,10 +1118,6 @@ return function(M: any)
             return
         end
         if loading then
-            return
-        end
-        if s.phase == "ready" and s.reopen ~= nil then
-            s.phase = "read"
             return
         end
         if s.phase == "ready" then
@@ -1220,7 +1197,7 @@ return function(M: any)
         local back = if V.pad then "B" else "Retour"
         local extra = if V.pad then "X" else "Espace"
         local catalogue = "      " .. back .. "  catalogue"
-        if s.phase == "ready" then catalogue ..= "   G/D : livree   Stick D : camera" end
+        if s.phase == "ready" then catalogue ..= (if #variants_of(offer) > 1 then "   G/D : livree" else "") .. "   Stick D : camera" end
         if s.phase == "failed" then return accept .. "  reessayer" .. catalogue end
         if s.phase == "read" then return "Preparation de l'equipement..." .. catalogue end
         if s.phase ~= "ready" then return "Le vehicule arrive..." .. catalogue end
@@ -1262,10 +1239,11 @@ return function(M: any)
         local fy = y + 530
         Draw.rect(left, fy, w - 68, 2, C.UI_LINE)
         V.put(offer.name, left, fy + 22, 24, "condensed")
-        V.put(string.format("%s  (%d / %d)", variants[at].name, at, #variants), left, fy + 56, 17, "plain", C.UI_SOFT)
+        V.put(if #variants > 1 then string.format("%s  (%d / %d)", variants[at].name, at, #variants)
+            else "Pieces, livree et couleur au choix", left, fy + 56, 17, "plain", C.UI_SOFT)
         if s.note ~= nil then V.put(s.note, left, fy + 90, 15, "plain", C.UI_HOT, nil, w - 68) end
         V.draw_prompt({ key = "ui_ok", label = "Afficher le vehicule" }, left, y + h - 64, 30)
-        V.draw_prompt({ key = "shop_pay", label = "Livree" }, left + 270, y + h - 64, 30)
+        if #variants > 1 then V.draw_prompt({ key = "shop_pay", label = "Livree" }, left + 270, y + h - 64, 30) end
         V.draw_prompt({ key = "ui_back", label = "Quitter" }, right - 120, y + h - 64, 30)
         V.put(if V.pad then "Croix haut / bas pour naviguer" else "Fleches haut / bas pour naviguer", left, y + h - 28, 12, "plain", C.UI_DIM)
     end
