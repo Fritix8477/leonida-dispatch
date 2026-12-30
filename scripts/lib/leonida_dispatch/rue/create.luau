@@ -82,14 +82,26 @@ return function(M: any)
     -- the new car or person of this model near the spot; r counts for the officer's own lists
     function V.find_new(kind: string, me: string, model: string, x: number, y: number, z: number, r: number, known: Set?): string?
         local car = kind == "car"
-        local h = V.find_near(if car then M.nearby_vehicles(me) else V.nearby_peds(me), model, x, y, r, car, known)
+        local function among(list: { any }, within: number): string?
+            if not car then -- a new person stands on their feet: an officer at the wheel belongs to another unit
+                local afoot = {}
+                for _, p in list do
+                    if vehicle_of(p) == nil then
+                        table.insert(afoot, p)
+                    end
+                end
+                list = afoot
+            end
+            return V.find_near(list, model, x, y, within, car, known)
+        end
+        local h = among(if car then M.nearby_vehicles(me) else V.nearby_peds(me), r)
         if h ~= nil or clock() < (next_look[model] or 0) then
             return h
         end
         next_look[model] = clock() + 0.25
         local first = nearest(car, x, y, z)
         local second = if first ~= nil then nearest(car, x, y, z, first) else nil -- a passer-by may stand nearer
-        h = V.find_near({ first, second } :: { any }, model, x, y, r, car, known)
+        h = among({ first, second } :: { any }, r)
         if h ~= nil then
             log("make: " .. kind .. " found at the spot")
             return h
@@ -97,13 +109,13 @@ return function(M: any)
         if car then
             local eyes = closest(x, y, z, 40)
             if eyes ~= nil and eyes ~= me then
-                h = V.find_near(M.nearby_vehicles(eyes), model, x, y, math.min(r, 15), true, known)
+                h = among(M.nearby_vehicles(eyes), math.min(r, 15))
             end
         else
             for i = 0, 8 do -- the spot, then around it: only one answer per question, a passer-by may stand nearer
                 local a, d = i * 0.7854, if i == 0 then 0 else 3
                 local p = closest(x + math.cos(a) * d, y + math.sin(a) * d, z, if i == 0 then math.min(r, 6) else 2)
-                h = if p ~= nil then V.find_near({ p }, model, x, y, r, false, known) else nil
+                h = if p ~= nil then among({ p }, r) else nil
                 if h ~= nil or (i == 0 and p == nil) then
                     break
                 end

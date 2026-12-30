@@ -180,7 +180,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
             end
             u.x, u.y, u.z, u.h = sx :: number, sy :: number, sz :: number, sh :: number
             u.far = if u.role == "van" then V.far_road_spot(me, C.VAN_WANT_M, C.VAN_MIN_M, C.VAN_MAX_M) elseif u.role == "tow" then V.far_road_spot(me, 60, 40, 90) else V.far_road_spot(me) -- the unit starts there and drives up (needs some road driven first)
-            u.known = {}
+            u.known = if V.known_at ~= nil then V.known_at(me, u.x, u.y, u.z) else {}
             for _, v in M.nearby_vehicles(me) do
                 u.known[v] = true
             end
@@ -216,11 +216,15 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         end
         if u.phase == "find_car" then
             local cars = M.nearby_vehicles(me)
-            local car = V.find_near(cars, u.model, u.x, u.y, 30, true, u.known)
+            local car = if V.find_new ~= nil then V.find_new("car", me, u.model, u.x, u.y, u.z, 30, u.known)
+                else V.find_near(cars, u.model, u.x, u.y, 30, true, u.known)
             if car ~= nil then
                 u.car = car
                 V.stage_unit_vehicle(car, true)
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
+                for ped in if V.known_at ~= nil then V.known_at(me, u.x, u.y, u.z) else {} do
+                    u.known[ped] = true
+                end
                 for _, ped in V.nearby_peds(me) do
                     u.known[ped] = true
                 end
@@ -249,7 +253,8 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         end
         if u.phase == "find_ped" then
             local peds = V.nearby_peds(me)
-            local ped = V.find_near(peds, u.ped_model, u.x, u.y, 40, false, u.known)
+            local ped = if V.find_new ~= nil then V.find_new("ped", me, u.ped_model, u.x, u.y, u.z, 40, u.known)
+                else V.find_near(peds, u.ped_model, u.x, u.y, 40, false, u.known)
             if ped ~= nil and vehicle_of(ped) == nil then
                 u.ped = ped
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", ped, true, true)
