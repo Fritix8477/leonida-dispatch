@@ -2,7 +2,7 @@ local T = require("vise_test")
 
 -- Test the same radio handler used by the game with deterministic panel and input mocks.
 local function fixture()
-    local V, C = {}, { TALK_KEY_M = 6, CALLOUTS = {
+    local V, C = { rep_weight = function() return 1 end, stop_extras = function() return {} end, stop_asks = function() return {} end }, { TALK_KEY_M = 6, CALLOUTS = {
         { id = "routine", title = "Controle classique", brief = "Routine" },
         { id = "armed", title = "Fusillade", brief = "Haut risque" },
     }, COMMANDS = { { label = "Montrez vos mains" }, { label = "Sortez du vehicule", car = true } } }

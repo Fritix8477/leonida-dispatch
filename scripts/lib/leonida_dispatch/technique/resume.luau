@@ -88,15 +88,6 @@ return function(M: any)
         return if ok then h else nil
     end
 
-    function V.kind_by_id(id: any): any
-        for _, k in C.CALLOUTS do
-            if k.id == id then
-                return k
-            end
-        end
-        return C.SELF_STOP
-    end
-
     function V.save_work()
         local data: { [string]: any } = {}
         local s = M.stop()

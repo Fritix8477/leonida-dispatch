@@ -25,6 +25,10 @@ return function(M: any)
     C.ARMED_SHOOT = true -- fighters get a real pistol from the native plugin (set false for fists only)
     C.ARMED_GUN_WAIT_S = 4 -- how long the fight waits for the plugin's give
     C.ARMED_GIVE_UP = 0.55 -- gives up at this share of the starting health
+    C.ARMED_MIND_MAX_S = 300 -- the same with the plugin's mind, which ends most fights itself
+    C.TASER_GIVE_UP = 0.5 -- chance per taser hit; else they get up and attack again
+    C.TASER_HURT = 10 -- a shot that costs more health than this was a bullet
+    C.QUIT_GRACE_S = 3
 
     C.STAGE_NEXT.armed_exit = "The driver is getting out"
     C.STAGE_TEXT.armed_exit = "The driver is getting out"
@@ -65,23 +69,33 @@ return function(M: any)
         return V.ai("combat", "TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", s.driver, me, 0, 16, 6000, 0)
     end
 
+    -- how somebody with a gun fights: from behind cover, careful (1) or pushing forward (2)
+    function V.use_cover(ped: string, careful: boolean)
+        V.ai("cover", "PED::_SET_PED_CAN_USE_COVER", "h,b->", ped, true)
+        V.ai("cover", "PED::SET_PED_COMBAT_MOVEMENT", "h,i32->", ped, if careful then 1 else 2)
+    end
+
     local function health(h: string): number
         local ok, hp = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", h)
         return if ok and type(hp) == "number" then hp else 0
     end
 
     local function give_up(s: Stop, why: string)
-        if s.flee_rate then -- the run was sped up by V.foot_flee_tick
-            s.flee_rate = false
-            call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", s.driver, 1.0)
-        end
+        V.reset_rate(s) -- the run was sped up by V.foot_flee_tick
         call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", s.driver, false, false)
         V.keep_driver(s.driver, true)
-        s.stage, s.timer = "stopped", 99
-        s.armed = nil
+        if s.stage == "armed_fight" then s.quit_at = M.clock() end
+        V.enter(s, "stopped", 99)
+        s.armed, s.move = nil, nil
         s.armed_done = true
         log("armed: " .. why)
         hint("ARRET DE CIRCULATION", s.record.name .. " abandonne. Menottez-les ou fouillez la voiture.", 6)
+    end
+    V.give_up = give_up
+
+    -- gave up a moment ago: a shot that was already on its way still belongs to the fight
+    function V.just_quit(s: Stop): boolean
+        return s.quit_at ~= nil and not s.cuffed and M.clock() - s.quit_at <= C.QUIT_GRACE_S
     end
 
     local function act(s: Stop, me: string)
@@ -89,7 +103,7 @@ return function(M: any)
         if not a.exited then
             a.exited = true
             V.order_out(s) -- out through the door (see V.order_out)
-            s.stage, s.timer = "armed_exit", 0
+            V.enter(s, "armed_exit")
             return
         end
         if a.fight and C.ARMED_SHOOT and not a.fists and V.native_give ~= nil and not a.gave then
@@ -104,11 +118,16 @@ return function(M: any)
             return
         end
         if a.fight then
+            if not a.fists and a.go == nil then
+                V.use_cover(s.driver, s.stype ~= "maniac" and s.stype ~= "hothead" and rand() < 0.65)
+            end
             if combat(s, me) then
-                s.stage, s.timer, s.ai_timer = "armed_fight", 0, 0
+                V.enter(s, "armed_fight")
+                s.ai_timer, s.record.attacked = 0, true
                 a.hp0 = math.max(health(s.driver), 1)
                 log(string.format("armed: %s attacks, health %d", s.record.name, a.hp0))
-                hint(if a.fists then "SUSPECT" else "SUSPECT ARME", s.record.name .. (if s.foot then " vous attaque !" else " sort et vous attaque !"), 6)
+                hint(if a.fists then "SUSPECT" else "SUSPECT ARME", s.record.name .. (if a.go ~= nil then " vous tire dessus depuis la voiture !"
+                    elseif s.foot then " vous attaque !" else " sort et vous attaque !"), 6)
                 -- the patrol partner (an armed officer) engages the attacker too
                 -- (his own pistol may have no ammo: the plugin gives one and arm() fills it, then the fight starts)
                 local pt = V.partner
@@ -121,20 +140,81 @@ return function(M: any)
             a.fight = false -- the combat task is not available: run instead
         end
         if V.foot_flee_start(s, me) then -- lib/leonida_dispatch/suspects/foot.luau: flee order, a walk is sped up
-            s.stage, s.timer, s.ai_timer = "armed_run", 0, 0
-            s.record.evaded = true
+            V.enter(s, "armed_run")
+            s.ai_timer, s.record.evaded = 0, true
             log("armed: " .. s.record.name .. " runs on foot")
             hint(if a.unarmed then "POURSUITE A PIED" else "SUSPECT ARME", s.record.name .. " renfloue et court ! Poursuivez-les a pied.", 6)
         else
-            s.armed_done = true
+            s.armed, s.armed_done = nil, true
+            V.enter(s, "stopped", 99)
             log("armed: no combat and no flee task, the driver just stands there")
+            V.brain_failed(s, "run")
         end
     end
 
-    -- an unarmed driver leaves the car and runs (types "pro" and "runaway")
+    -- the driver leaves the car (or stands next to it) and runs
     function V.bail_out(s: Stop, me: string)
-        s.armed = { fight = false, unarmed = true, exited = false }
+        s.armed = { fight = false, unarmed = not V.is_armed(s.record), exited = vehicle_of(s.driver) == nil }
         act(s, me)
+    end
+
+    -- attacks now. go: shoots from the seat this long, then drives off; own: has the gun already. false = it did not start
+    function V.attack(s: Stop, me: string, gun: boolean, go: number?, own: boolean?): boolean
+        if V.ai_off.combat then
+            return false
+        end
+        V.reset_rate(s)
+        s.fought, s.surprise, s.move = true, nil, nil
+        if gun and not V.is_armed(s.record) then
+            s.record.carry = { text = "une arme de poing chargee", arrest = true }
+        end
+        s.armed = { fight = true, fists = not gun, unarmed = not gun, go = go,
+            exited = go ~= nil or vehicle_of(s.driver) == nil, gave = own, gun_ready = own, gave_at = 0, t = 0, wait = 0, warned = true }
+        V.enter(s, "armed_exit")
+        act(s, me)
+        return true
+    end
+
+    -- the fight: down from the taser? Your shot put them on the ground and cost hardly any health. true = handled
+    local function tased(s: Stop, me: string, hp: number, dt: number): boolean
+        local a = s.armed
+        if a.tased ~= nil then
+            a.tased += dt
+            if a.tased < C.RUN_DOWN_S then
+                return true
+            elseif rand() < C.TASER_GIVE_UP then
+                give_up(s, "tased")
+            else
+                a.tased, s.ai_timer = nil, 0
+                combat(s, me)
+                log("armed: " .. s.record.name .. " gets up and goes on")
+                hint("SUSPECT", s.record.name .. " se releve et attaque encore !", 5)
+            end
+            return true
+        end
+        local lost = (a.hp or hp) - hp
+        a.hp = hp
+        if lost > 0 then
+            a.lost, a.lost_at = lost, M.clock()
+        end
+        if V.last_shot ~= nil and M.clock() - V.last_shot < C.RUN_SHOT_S and hp > 0
+            and not (a.lost_at ~= nil and M.clock() - a.lost_at < C.RUN_SHOT_S and a.lost > C.TASER_HURT) then
+            local ok, down = call("PED::IS_PED_RAGDOLL", "h->b", s.driver)
+            if ok and down == true then
+                a.tased = 0
+                call("TASK::CLEAR_PED_TASKS", "h,b->", s.driver, true)
+                log("armed: " .. s.record.name .. " is down from the taser")
+                return true
+            end
+        end
+        return false
+    end
+
+    local function got_away(s: Stop)
+        hint("DISPATCH", s.record.name .. " s'est enfui. Appel ferme.", 5)
+        M.add_xp(-15, "le suspect s'est enfui")
+        V.escaped(s.record)
+        M.clear_stop(true)
     end
 
     -- every tick of a stop; true = this stage is handled here (the caller stops)
@@ -144,7 +224,7 @@ return function(M: any)
         end
         if s.stage == "armed_exit" then
             if s.armed == nil then
-                s.stage = "stopped" -- restored after a reload: just a stop again
+                V.enter(s, "stopped") -- restored after a reload: just a stop again
                 return false
             end
             s.timer += dt
@@ -155,37 +235,57 @@ return function(M: any)
         end
         if s.stage == "armed_fight" or s.stage == "armed_run" then
             if s.armed == nil then
-                s.stage = "stopped" -- restored after a reload: just a stop again
+                V.enter(s, "stopped") -- restored after a reload: just a stop again
                 return false
             end
             s.timer += dt
             s.ai_timer += dt
-            if s.stage == "armed_fight" then
+            if s.stage == "armed_fight" and s.armed.go ~= nil and vehicle_of(s.driver) ~= s.vehicle then
+                s.armed.go, s.driver_out = nil, true -- got out to fight
+                log("armed: " .. s.record.name .. " left the car, the fight goes on outside")
+            end
+            if s.stage == "armed_fight" and s.armed.go ~= nil then
+                if s.timer >= s.armed.go then
+                    call("TASK::CLEAR_PED_TASKS", "h,b->", s.driver, true)
+                    s.armed = nil
+                    V.floor_it(s, me)
+                end
+            elseif s.stage == "armed_fight" then
+                local hp = health(s.driver)
+                if tased(s, me, hp, dt) then
+                    return true
+                end
                 if s.ai_timer >= 4 then
                     s.ai_timer = 0
                     combat(s, me)
                 end
-                local hp = health(s.driver)
                 -- a suspect with a real pistol never "gives up" from damage alone (he can still shoot; shooting him is
                 -- justified): only the fight timeout ends it. Fist fights still end at C.ARMED_GIVE_UP.
                 if hp <= s.armed.hp0 * C.ARMED_GIVE_UP and hp > 0 and not s.armed.gave then
                     give_up(s, string.format("subdued at health %d of %d", hp, s.armed.hp0))
-                elseif s.timer > (if s.armed.fists then C.ARMED_FISTS_MAX_S else C.ARMED_FIGHT_MAX_S) then
+                elseif d > C.ARMED_ESCAPE_M and dist_between(me, s.driver) > C.ARMED_ESCAPE_M then
+                    got_away(s)
+                elseif s.timer > (if s.armed.fists then C.ARMED_FISTS_MAX_S elseif s.mind_id ~= nil then C.ARMED_MIND_MAX_S else C.ARMED_FIGHT_MAX_S) then
                     give_up(s, "fight timed out")
                 end
             else
-                V.foot_flee_tick(s, me, dt)
-                if dist_between(me, s.driver) <= C.ARMED_CATCH_M and vehicle_of(me) == nil then
+                if V.run_moves(s, me, dt) then
+                    return true
+                end
+                if V.run_tick(s, me, dt) then
+                    V.end_run(s, me, "stopped by a hit")
+                elseif dist_between(me, s.driver) <= C.ARMED_CATCH_M and vehicle_of(me) == nil then
                     hint("POURSUITE A PIED", "Tu as attrape " .. s.record.name .. ".", 4)
                     give_up(s, "caught after the run")
                 elseif dist_between(me, s.driver) > C.ARMED_ESCAPE_M
                     or V.foot_got_away(s, dist_between(me, s.driver), dt) then
-                    hint("DISPATCH", s.record.name .. " s'est enfui. Appel ferme.", 5)
-                    M.add_xp(-15, "le suspect s'est enfui")
-                    M.clear_stop(true)
+                    got_away(s)
                 end
             end
             return true
+        end
+        if s.mind_id ~= nil and not (s.armed ~= nil and s.armed.sure) then
+            return false -- the plugin's mind decides (leonida_dispatch/rue/brain); without it the old draw below does
         end
         if s.stage ~= "stopped" or s.driver_out or s.armed_done or s.compliant or V.talk_open then
             return false

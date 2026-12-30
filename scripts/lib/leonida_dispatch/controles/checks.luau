@@ -290,6 +290,22 @@ return function(M: any)
         end
     end
 
+    -- somebody with a false name has no papers. The first question gets the name, dispatch finds nobody under it, the
+    -- second one gets the truth. true = nothing more to show yet
+    function V.false_name(r: any): boolean
+        if r.true_name == nil then
+            return false
+        elseif not r.name_told then
+            r.name_told = true
+            hint("ID CHECK", "No papers. Says the name is " .. r.name .. ".", 8)
+            V.id_reply = { wait = 5, text = "No match for that name and date of birth. Ask again." }
+            return true
+        end
+        hint(string.upper(r.name), "\"Fine. My name is " .. r.true_name .. ".\"", 7)
+        r.name, r.true_name, r.lied = r.true_name, nil, true
+        return false
+    end
+
     function V.id_text(r: Record): string
         local lic = if r.license == "None" then "AUCUN PERMIS" else V.document_status(r.license)
         -- short on purpose: the card shows age and address, and the kit draws only ~360 pieces a

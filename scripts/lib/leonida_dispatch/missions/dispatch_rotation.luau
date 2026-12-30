@@ -136,7 +136,7 @@ return function(M: any)
         local selected = weighted(if #fresh > 0 then fresh else options, function(item) return item.weight end)
         if selected == nil then return nil end
         local pl = selected.place
-        return { name = pl[1], x = pl[2], y = pl[3], z = pl[4] }
+        return { name = pl[1], x = pl[2], y = pl[3], z = pl[4], kind = pl[5] }
     end
 
     local function eligible(kind: any, pool: any): boolean

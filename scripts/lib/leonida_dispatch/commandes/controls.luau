@@ -67,6 +67,7 @@ return function(M: any)
         texts[name], V.binds[name] = format(b), b
         if C.CONTROLS[name] ~= nil then C.CONTROLS[name][1] = texts[name] end
         if name == "stop" and C.CONTROLS.talk ~= nil then C.CONTROLS.talk[1] = texts[name] end
+        if name == "accept" and C.CONTROLS.calls ~= nil then C.CONTROLS.calls[1] = texts[name] end
     end
     local saved = vise.storage.get("keybinds")
     for name, def in C.KEYBIND_DEFAULTS do

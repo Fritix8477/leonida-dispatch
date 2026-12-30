@@ -74,6 +74,8 @@ return function(M: any)
                 row("Accepter l'appel", "accept", s.offer_title or "Aucun appel en attente.", s.duty and s.offer),
                 row("Refuser l'appel", "decline", "Confier l'appel a une autre unite.", s.duty and s.offer),
                 row("Demander une intervention", "callout", "Demander un nouvel appel au central.", s.duty and not s.busy and not s.offer),
+                row("Appels en cours", "calls", if s.calls ~= nil then "Choisir ou changer d'intervention, meme en route." else "Aucun appel ouvert pour le moment.",
+                    s.duty and s.can_choose and (s.calls or 0) > 0, nil, if (s.calls or 0) > 0 then tostring(s.calls) else nil),
                 row("Choisir une mission", "page", "Catalogue des interventions de votre service.", s.duty and not s.busy and not s.offer, "missions"),
                 row("Terminer l'intervention", "end", "Cloturer ou abandonner l'intervention en cours.", s.duty and s.busy),
                 row("Codes radio", "page", "Statut, code 4, disponible, bien recu.", s.duty, "codes"),
@@ -89,7 +91,9 @@ return function(M: any)
             local list = {}
             for _, k in C.CALLOUTS do
                 if V.call_allowed_on_duty(k) then
-                    table.insert(list, row(k.title, "mission", k.brief, s.duty and not s.busy and not s.offer, k.id))
+                    local open = V.rep_weight(k) > 0
+                    table.insert(list, row(k.title, "mission", if open then k.brief else "Il faut 50 de reputation pour cette mission.",
+                        s.duty and not s.busy and not s.offer and open, k.id))
                 end
             end
             return list
@@ -163,6 +167,7 @@ return function(M: any)
                 row("Priorite de passage", "toggle", "Les vehicules font place aux gyrophares.", true, "yield", if C.YIELD_ON then "ON" else "OFF"),
                 row("Uniforme de service", "toggle", "Equiper automatiquement l'uniforme au debut du service.", true, "uniform", if V.uniform_enabled then "ON" else "OFF"),
                 row("Generer les suspects", "toggle", "Creer des suspects pour les interventions.", true, "suspects", if C.SUSPECT_OWN then "ON" else "OFF"),
+                row("Evenements de patrouille", "toggle", "Rencontres et incidents au hasard dans la rue, sans repere.", true, "world", if V.world_on then "ON" else "OFF"),
                 row("Icones des commissariats", "toggle", "Afficher les reperes des postes.", true, "icons", if s.icons then "ON" else "OFF"),
                 row("Filtrer les animaux", "toggle", "Empecher leur nouvelle apparition en service.", true, "animals", if V.animal_filter then "ON" else "OFF"),
                 row("Mode petit PC", "toggle", "Moins de suspects et de renforts, jeu plus fluide.", true, "light", if V.light_mode then "ON" else "OFF"),
@@ -551,7 +556,10 @@ return function(M: any)
         for i, entry in entries do
             local label = if type(entry) == "table" then entry.text else entry
             local enabled = type(entry) ~= "table" or entry.enabled ~= false
-            table.insert(list, row(tostring(label), "dialog", if enabled then "Selectionnez pour executer cette action." else "Action momentanement indisponible.", enabled, i))
+            local info = if type(entry) == "table" then entry.description else nil
+            if info == nil and #tostring(label) > 30 then info = label end -- too long for its line: whole text below
+            table.insert(list, row(tostring(label), "dialog", info or (if enabled then "Selectionnez pour executer cette action." else "Action momentanement indisponible."),
+                enabled, i, if type(entry) == "table" then entry.badge else nil))
         end
         if reuse then
             local p = active

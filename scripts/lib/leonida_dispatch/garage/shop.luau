@@ -362,7 +362,8 @@ return function(M: any)
     -- Backup, transport and showroom cars: no scan of the car (2026-12-14: reading its ~150 parts took
     -- ~770 ms per 20 parts in game), only the looks: bar, inside lights, livery, push bar, cage and the paint layers, in the
     -- order of the learned kit. Paint layers replace what is there; the others go into slots that are empty on an ordinary car.
-    function V.shop_dress_fast(car: string, model: string, full: any?): any?
+    -- livery: this one instead of the livery of the kit
+    function V.shop_dress_fast(car: string, model: string, full: any?, livery: number?): any?
         local key = short(model)
         -- service cars are built from the shipped list: a list learned in game can come from an odd car (17 parts
         -- differed for the Lowline, its light bar stayed dark)
@@ -385,6 +386,12 @@ return function(M: any)
         end
         for slot, item in fix do
             table.insert(ops, { slot = slot, item = item, replace = true })
+        end
+        if livery ~= nil then
+            for i = #ops, 1, -1 do
+                if ops[i].slot == C.SHOP_LIVERY_SLOT then table.remove(ops, i) end
+            end
+            table.insert(ops, { slot = C.SHOP_LIVERY_SLOT, item = livery, replace = true })
         end
         return { car = car, ops = ops, at = 1, fast = true }
     end

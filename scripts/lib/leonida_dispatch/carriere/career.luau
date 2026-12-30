@@ -6,7 +6,8 @@
 --  * Reputation 0-100 (storage "reputation", start 50): clean work raises it,
 --    mistakes lower it. High reputation brings more serious calls, low brings
 --    fewer; under C.REP_WARN Internal Affairs warns, under C.REP_SUSPEND the
---    player is suspended and starts again at C.REP_WARN.
+--    player is suspended and starts again at C.REP_WARN. Citizens and street (storage "career") are two more, also 0-100:
+--    how people talk to the officer. The same good deed counts less each time in a shift.
 --  * Evidence in court: an arrest becomes a case; at booking every charge needs
 --    the check that proves it (breath test for DUI, ID for a warrant, ...).
 --    Nothing proven = case dismissed.
@@ -33,14 +34,32 @@ return function(M: any)
         force_review = -5, force_bad = -25,
     }
 
+    -- citizens, street
+    local PEOPLE = {
+        arrest_ok = { 0, 1 }, arrest_bad = { -6, 0 }, ticket_weak = { -1, 0 }, ticket_bad = { -3, 0 },
+        release_clean = { 1, 0 }, release_warn = { 2, 0 }, release_bad = { 0, -2 }, pursuit = { 0, 3 },
+        case_dismissed = { -1, -1 }, force_review = { -5, 1 }, force_bad = { -20, 2 },
+    }
+    C.REP_SPECIAL = 50 -- raids and hostage calls only from here on
+    C.ESCAPED_MAX = 8
+
     local saved = store.get("reputation")
     V.rep = if type(saved) == "number" then math.clamp(saved, 0, 100) else C.REP_START
+
+    local career: any = store.get("career")
+    career = if type(career) == "table" then career else {}
+    for _, key in { "citizens", "street" } do
+        career[key] = if type(career[key]) == "number" then math.clamp(career[key], 0, 100) else C.REP_START
+    end
+    career.escaped = if type(career.escaped) == "table" then career.escaped else {}
+    V.career = career
 
     local function new_shift(): any
         return {
             secs = 0, xp = 0, pay = 0, rep0 = V.rep,
             arrests = 0, citations = 0, warnings = 0, releases = 0, pursuits = 0,
             cases_ok = 0, cases_lost = 0, mistakes = 0, force = 0,
+            seen = {}, -- good deeds so far, by who + why
         }
     end
     local s0 = store.get("shift")
@@ -61,10 +80,29 @@ return function(M: any)
         end
     end
 
-    function V.change_rep(delta: number, why: string, keep_duty: boolean?)
+    -- the same good deed again: three times in full, then every second time, from the tenth on every fourth
+    local function counts(key: string): boolean
+        local seen = V.shift.seen or {}
+        V.shift.seen = seen
+        local n = (seen[key] or 0) + 1
+        seen[key] = n
+        return n <= 3 or n % (if n < 10 then 2 else 4) == 0
+    end
+
+    -- opt: true = no suspension from this, "citizens" / "street" = that reputation instead of the department's
+    function V.change_rep(delta: number, why: string, opt: any?)
         if delta == 0 then
             return
         end
+        if opt == "citizens" or opt == "street" then
+            if delta < 0 or counts(opt .. " " .. why) then
+                career[opt] = math.clamp(career[opt] + delta, 0, 100)
+                store.set("career", career)
+                log(string.format("%s reputation %d (%s)", opt, career[opt], why))
+            end
+            return
+        end
+        local keep_duty = opt == true
         local before = V.rep
         V.rep = math.clamp(V.rep + delta, 0, 100)
         store.set("reputation", V.rep)
@@ -78,6 +116,16 @@ return function(M: any)
             hint("AFFAIRES INTERNES", "Les plaintes s'accumulent. le central vous gardera sur des appels mineurs jusqu'a ce que votre dossier s'ameliore.", 9)
         elseif V.rep >= C.REP_GOOD and before < C.REP_GOOD then
             hint("FELICITATION", "Votre travail propre a ete remarque. le central vous confie desormais des appels serieux.", 8)
+        end
+    end
+
+    -- one line of C.REP: all three at once
+    local function move_rep(id: string, why: string, keep_duty: boolean?)
+        V.change_rep(C.REP[id], why, keep_duty)
+        local p = PEOPLE[id]
+        if p ~= nil then
+            V.change_rep(p[1], why, "citizens")
+            V.change_rep(p[2], why, "street")
         end
     end
 
@@ -98,6 +146,11 @@ return function(M: any)
 
     -- weight factor for V.pick_kind
     function V.rep_weight(k: any): number
+        if (k.id == "raid" or k.id == "hostage") and V.rep < C.REP_SPECIAL and V.duty_mode ~= "swat" then
+            return 0
+        elseif k.id == "fugitive" and #career.escaped > 0 then
+            return 2 -- somebody who got away is seen again
+        end
         if not serious(k) then
             return 1
         end
@@ -133,11 +186,23 @@ return function(M: any)
         if r.evaded then
             add("Fleeing a police officer", nil, nil) -- the officer saw it
         end
+        if r.lied then
+            add("Giving a false name", nil, nil)
+        end
+        if r.attacked then
+            add("Attacking a police officer", nil, nil)
+        end
         if r.contraband ~= nil and r.contraband.arrest then
             add("Possession: " .. string.lower(r.contraband.text), "searched", "vehicle search")
         end
         if r.carry ~= nil and r.carry.arrest then
             add("Possession: " .. string.lower(r.carry.text), "frisked", "frisk")
+        end
+        if r.thrown ~= nil and r.thrown.arrest then
+            add("Possession: " .. string.lower(r.thrown.text), "thrown_found", "search where they ran")
+        end
+        if r.gun_dropped then
+            add("Armed with a firearm", "gun_secured", "secured weapon")
         end
         if r.crime_arrest == true and r.crime ~= nil then
             add(if r.crime == "theft" then "Theft" else "Crime reported by a witness: " .. r.crime, nil, nil)
@@ -151,6 +216,43 @@ return function(M: any)
     -- the case goes with the prisoner; decided at booking
     function V.make_case(r: any): any
         return { name = r.name, charges = charges_of(r) }
+    end
+
+    -- something thrown away on the run was picked up: also after the arrest, until the booking
+    function V.evidence_found(r: any, how: string?)
+        for _, p in M.prisoners() do
+            for _, c in if p.case ~= nil and p.case.name == r.name then p.case.charges else {} do
+                if c.how == (how or "search where they ran") then
+                    c.proven = true
+                end
+            end
+        end
+    end
+
+    -- somebody got away: one day they are seen again (a "fugitive" call), with the old name and a warrant
+    function V.escaped(r: any)
+        if r == nil then
+            return
+        end
+        table.insert(career.escaped, { name = r.true_name or r.name, age = r.age, address = r.address })
+        if #career.escaped > C.ESCAPED_MAX then
+            table.remove(career.escaped, 1)
+        end
+        store.set("career", career)
+        V.change_rep(-3, "a suspect got away", "street")
+        log("career: " .. (r.true_name or r.name) .. " got away")
+    end
+    function V.comeback(kind: any, rec: any)
+        if kind.id ~= "fugitive" or #career.escaped == 0 then
+            return
+        end
+        local e = table.remove(career.escaped, 1) :: any
+        store.set("career", career)
+        rec.name, rec.age, rec.address, rec.true_name = e.name, e.age, e.address, nil
+        rec.warrant, rec.warrant_for = true, "Fleeing the police"
+        rec.honest, rec.nervous = false, true
+        log("career: " .. e.name .. " is back")
+        hint("DISPATCH", "You know this one: " .. e.name .. " got away from you before.", 8)
     end
 
     local function court(case: any)
@@ -181,7 +283,7 @@ return function(M: any)
             add_xp(-40, "plainte contre " .. case.name .. " dismissed")
             hint("COUR", string.format("Affaire contre %s rejetee : aucune preuve. Vous n'avez jamais fait de %s.",
                 case.name, table.concat(missing, tr(" ou "))), 9)
-            V.change_rep(C.REP.case_dismissed, "affaire rejetee")
+            move_rep("case_dismissed", "affaire rejetee")
         elseif #dropped > 0 then
             sh.cases_ok += 1
             hint("COUR", string.format("%s charge de %s. Abandonne faute de preuves : %s (pas de %s).",
@@ -231,10 +333,10 @@ return function(M: any)
             end
         elseif event == "arrest" then
             if a then
-                V.change_rep(C.REP.arrest_ok, "arrestation legale")
+                move_rep("arrest_ok", "arrestation legale")
             else
                 sh.mistakes += 1
-                V.change_rep(C.REP.arrest_bad, "arrestation injustifiee")
+                move_rep("arrest_bad", "arrestation injustifiee")
             end
         elseif event == "booked" then
             sh.arrests += 1
@@ -245,29 +347,29 @@ return function(M: any)
         elseif event == "ticket" then
             if a then
                 sh.citations += 1
-                V.change_rep(if b then C.REP.ticket_ok else C.REP.ticket_weak, "ticket")
+                move_rep(if b then "ticket_ok" else "ticket_weak", "ticket")
             else
                 sh.mistakes += 1
-                V.change_rep(C.REP.ticket_bad, "billet conteste")
+                move_rep("ticket_bad", "billet conteste")
             end
         elseif event == "release" then
             sh.releases += 1
             if a == "bad" then
                 sh.mistakes += 1
-                V.change_rep(C.REP.release_bad, "laisser partir un suspect pouvant etre arrete")
+                move_rep("release_bad", "laisser partir un suspect pouvant etre arrete")
             elseif a == "warn" then
                 sh.warnings += 1
-                V.change_rep(C.REP.release_warn, "avertissement verbal")
+                move_rep("release_warn", "avertissement verbal")
             else
-                V.change_rep(C.REP.release_clean, "arret poli")
+                move_rep("release_clean", "arret poli")
             end
         elseif event == "pursuit" then
             sh.pursuits += 1
-            V.change_rep(C.REP.pursuit, "poursuite terminee")
+            move_rep("pursuit", "poursuite terminee")
         elseif event == "force" then
             sh.force += 1
             sh.mistakes += 1
-            V.change_rep(if a == "review" then C.REP.force_review else C.REP.force_bad, "recours a la force", true)
+            move_rep(if a == "review" then "force_review" else "force_bad", "recours a la force", true)
         end
         save_shift()
     end

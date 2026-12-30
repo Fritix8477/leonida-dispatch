@@ -142,7 +142,7 @@ return function(M: any)
     V.end_event = end_event
 
     local function busy(): boolean
-        return M.stop() ~= nil or M.search() ~= nil or M.offer() ~= nil or V.respond ~= nil or V.scene ~= nil or V.bolo ~= nil
+        return M.stop() ~= nil or M.search() ~= nil or M.offer() ~= nil or V.respond ~= nil or V.scene ~= nil or V.bolo ~= nil or V.incident ~= nil
     end
 
     local function start_event(me: string)
@@ -194,7 +194,7 @@ return function(M: any)
             return
         end
         if e == nil then
-            if V.light_mode or busy() then
+            if V.world_on or V.light_mode or busy() then -- V.world_on: rue/world.luau does it, without a marker
                 return
             end
             V.ev_timer -= dt

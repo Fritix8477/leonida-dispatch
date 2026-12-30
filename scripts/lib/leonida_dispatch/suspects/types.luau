@@ -156,6 +156,13 @@ return function(M: any)
         return ok and type(hp) == "number" and (if hp > 1.5 then hp / 1000 else hp) < C.TYPE_DAMAGED
     end
 
+    -- broken enough to see it from outside (small dents do not count in this game)
+    C.UNSAFE_ENGINE = 0.8
+    function V.car_damaged(veh: string): boolean
+        local ok, eng = call("VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", veh)
+        return damaged(veh) or ok and type(eng) == "number" and (if eng > 1.5 then eng / 1000 else eng) < C.UNSAFE_ENGINE
+    end
+
     -- does a boxed-in car give up?
     function V.type_boxed_ok(s: Stop): boolean
         local ok = s.stype ~= "gambler" and (s.stype ~= "stubborn" or damaged(s.vehicle))

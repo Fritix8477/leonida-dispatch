@@ -182,6 +182,7 @@ return function(M: any)
         end
         return hash(pick(list))
     end
+    V.pick_suspect_ped = pick_ped
 
     -- Use the value-only road query documented for 1.0.2.1. The node query
     -- takes aligned out-pointers and is not needed here.
@@ -400,6 +401,7 @@ return function(M: any)
     end
 
     local function fail(me: string, j: any, why: string)
+        V.drop_mates(j)
         release_models(j)
         for _, h in { j.ped, j.car } do -- nothing of a failed try stays in the world
             if h ~= nil and valid(h) then
@@ -586,11 +588,14 @@ return function(M: any)
                 fail(me, j, "driver did not get in")
                 return
             end
+            if j.mates == nil then V.board_mates(me, j) end -- who comes along (rue/liens.luau)
+            if j.boarding and j.t < C.SPAWN_FIND_S * (1 + #j.mates) then return end
+            j.boarding = nil
             if j.wait then
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", j.car, true)
                 release_models(j)
                 V.sp = nil
-                V.pre = { kind = j.kind, car = j.car, ped = j.ped, zref = j.z }
+                V.pre = { kind = j.kind, car = j.car, ped = j.ped, zref = j.z, mates = j.mates }
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.car, true)
                 log(string.format("suspect: car waits at the place, model %s", tostring(j.model)))
                 return
@@ -601,6 +606,7 @@ return function(M: any)
             V.sp = nil
             log(string.format("suspect: car ready, model %s", tostring(j.model)))
             M.found(me, j.kind, j.car, j.ped)
+            V.mates_found(j.mates)
         end
     end
 
@@ -685,6 +691,7 @@ return function(M: any)
         local sporty = C.SPAWN_SPORTY[kind.id] == true
         V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", p.ped, p.car, if sporty then 30.0 else 17.0, C.STYLE_NORMAL, false)
         M.found(me, kind, p.car, p.ped)
+        V.mates_found(p.mates)
         return true
     end
 
@@ -693,6 +700,7 @@ return function(M: any)
         local p = V.pre
         V.pre, V.pre_failed = nil, false
         if p ~= nil then
+            V.drop_mates(p)
             for _, h in { p.ped, p.car } do
                 if h ~= nil and valid(h) then
                     V.keep_driver(h, false)
@@ -706,6 +714,7 @@ return function(M: any)
     function V.cancel_spawn_suspect()
         local j = V.sp
         if j ~= nil then
+            V.drop_mates(j)
             for _, entity in { j.ped, j.car } do
                 if entity ~= nil and valid(entity) then
                     V.keep_driver(entity, false)

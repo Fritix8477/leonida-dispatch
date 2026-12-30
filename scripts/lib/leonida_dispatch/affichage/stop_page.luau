@@ -24,6 +24,8 @@ return function(M: any)
             return
         end
         local rows: { any } = table.clone(C.QUESTIONS)
+        local asks = V.stop_asks(s) -- what fits this moment
+        for _, e in asks do table.insert(rows, e[1]) end
         table.insert(rows, "Retour")
         local ok, err = V.radio_dialog("QUESTIONS", rows, {
             valid = function() return M.stop() == s and s.stage == "stopped" end,
@@ -32,8 +34,12 @@ return function(M: any)
                 if M.stop() ~= s then
                     return
                 end
-                if index <= #C.QUESTIONS then
-                    hint(string.upper(s.record.name), V.answer(s.record, s.kind, index), 7)
+                if index <= #C.QUESTIONS + #asks then
+                    if index > #C.QUESTIONS then
+                        asks[index - #C.QUESTIONS][2]({ s = s, r = s.record })
+                    else
+                        hint(string.upper(s.record.name), V.answer(s.record, s.kind, index), 7)
+                    end
                     V.menu_next = function()
                         V.questions_menu(s)
                     end

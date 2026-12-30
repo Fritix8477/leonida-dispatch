@@ -43,7 +43,7 @@ local calls = {
         warrant = 0.1, contraband = 0.25, violation = true,
     },
     {
-        id = "stolen", title = "Vehicule vole", weight = 2,
+        id = "stolen", mates = { 0.35, 2 }, title = "Vehicule vole", weight = 2,
         brief = "Une voiture declaree volee a ete apercue.",
         flee = 0.5, warrant = 0.15, contraband = 0.3, stolen = true, night = 1.5,
         twists = { { chance = 0.3, text = "Mise a jour : la voiture volee a ete utilisee dans un vol. Attendez-vous a ce que le suspect s'enfuie.",
@@ -75,12 +75,12 @@ local calls = {
         warrant = 0.05, contraband = 0.1, record = { registration = "Expired" },
     },
     {
-        id = "fugitive", title = "Fugitif recherche", weight = 1.2,
+        id = "fugitive", mates = { 0.35, 1 }, title = "Fugitif recherche", weight = 1.2,
         brief = "Un conducteur muni d'un mandat d'arret actif a ete repere.",
         flee = 0.4, warrant = 1.0, contraband = 0.4,
     },
     {
-        id = "pursuit", title = "Poursuite en cours", weight = 1.8,
+        id = "pursuit", mates = { 0.35, 2 }, title = "Poursuite en cours", weight = 1.8,
         brief = "Les unites ont besoin d'aide : un suspect s'enfuit a grande vitesse.",
         flee = 1.0, warrant = 0.5, contraband = 0.5, start_pursuit = true,
     },
@@ -91,7 +91,7 @@ local calls = {
         stolen = true,
     },
     {
-        id = "robbery", title = "Suspect de vol a main armee", weight = 1, night = 1.5, high_risk = true,
+        id = "robbery", mates = { 0.7, 3 }, title = "Suspect de vol a main armee", weight = 1, night = 1.5, high_risk = true,
         brief = "Un magasin vient d'etre cambriole. Le suspect est parti a bord d'une voiture et pourrait etre arme.",
         moods = { flee_early = 0.55, flee_late = 0.25, stall = 0.05 },
         warrant = 0.7, contraband = 0.6, stolen = true,
@@ -101,7 +101,7 @@ local calls = {
     {
         -- Always ends in a shoot-out: the driver pulls over, gets a pistol from the native plugin and shoots at you
         -- (record.shoots, see lib/leonida_dispatch/suspects/armed.luau). Without the plugin it is a fist fight.
-        id = "shooter", title = "Tireur : coups de feu", weight = 0.7, night = 1.3, high_risk = true,
+        id = "shooter", mates = { 0.3, 1 }, title = "Tireur : coups de feu", weight = 0.7, night = 1.3, high_risk = true,
         brief = "Des coups de feu ont ete tires depuis une voiture. Le conducteur est arme et dangereux. Abordez avec prudence.",
         flee = 0.0, warrant = 1.0, contraband = 0.0,
         record = { warrant = true, warrant_for = "Agression avec une arme mortelle", armed = true, shoots = true,
@@ -116,7 +116,7 @@ local calls = {
             record = { contraband = { text = "une arme de poing non enregistree", arrest = true } } } },
     },
     {
-        id = "racing", title = "Course sauvage", weight = 1.25, night = 3, day = 0.55,
+        id = "racing", mates = { 0.4, 1 }, title = "Course sauvage", weight = 1.25, night = 3, day = 0.55,
         brief = "Des appelants signalent deux voitures en course dans la rue.",
         moods = { flee_early = 0.55, flee_late = 0.15, stall = 0.1 },
         warrant = 0.1, contraband = 0.2, violation = true,
@@ -205,7 +205,7 @@ local calls = {
     {
         id = "street_clash", title = "Fusillade dans le quartier", weight = 1.55,
         brief = "Le central recoit plusieurs appels pour des coups de feu. Deux groupes sont encore sur place.",
-        places = { "shop", "bar", "auto", "gas" }, require_place = true, shootout = { 4, 3 },
+        places = { "shop", "bar", "food", "auto", "gas" }, require_place = true, shootout = { 4, 3 },
         weapons = { "shotgun", "pistol", "smg", "pistol", "smg", "shotgun", "pistol" },
     },
 
@@ -226,13 +226,13 @@ local calls = {
         id = "patrol_ambush", title = "Embuscade contre une patrouille", weight = 1.7, high_risk = true,
         brief = "Une patrouille est prise sous le feu de plusieurs suspects. Portez assistance aux policiers pieges.",
         require_place = true, shootout = { 5, 0 }, weapons = { "rifle", "smg", "shotgun", "pistol" }, scene_support = "police",
-        places = { "auto", "gas", "shop", "bar" },
+        places = { "auto", "gas", "shop", "bar", "food" },
     },
     {
         id = "swat_assist", title = "Renfort tactique NOOSE", weight = 1.5, high_risk = true,
         brief = "Des agents du NOOSE sont engages contre un groupe lourdement arme. Renforcez leur dispositif.",
         require_place = true, shootout = { 6, 0 }, weapons = { "rifle", "smg", "shotgun", "rifle", "pistol" }, scene_support = "swat",
-        places = { "bank", "auto", "shop", "bar" },
+        places = { "bank", "auto", "shop", "bar", "food" },
     },
     {
         id = "shoplift", title = "Vol a l'etalage", weight = 2, on_foot = true, day = 1.5, night = 0.6,
@@ -251,7 +251,7 @@ local calls = {
     {
         id = "disturbance", title = "Trouble a l'ordre public", weight = 1.5, on_foot = true, night = 1.5,
         brief = "Quelqu'un crie et menace les gens.",
-        places = { "bar", "shop", "gas" }, crime = "disturbance", arrest_chance = 0.4,
+        places = { "bar", "food", "shop", "gas" }, crime = "disturbance", arrest_chance = 0.4,
         moods = { stall = 0.5 }, warrant = 0.1, contraband = 0.15,
     },
     {
@@ -264,7 +264,7 @@ local calls = {
     {
         id = "weapon", title = "Individu arme", weight = 0.9, on_foot = true, night = 1.5, high_risk = true,
         brief = "Les appelants signalent un homme montrant une arme de poing.",
-        places = { "bar", "shop", "gas" }, crime = "disturbance", arrest_chance = 0.6,
+        places = { "bar", "food", "shop", "gas" }, crime = "disturbance", arrest_chance = 0.6,
         moods = { stall = 0.5 }, warrant = 0.2, contraband = 0.2,
         carry_item = { text = "une arme de poing chargee sans permis", arrest = true, chance = 0.85 },
         twists = { { chance = 0.4, text = "Mise a jour : l'homme est agite et toujours arme. Abordez avec precaution.", record = { crime_arrest = true } } },
@@ -272,7 +272,7 @@ local calls = {
     {
         id = "dealing", title = "Trafic de stupefiants presume", weight = 1, on_foot = true, night = 2, day = 0.5,
         brief = "Les appelants signalent des personnes echangeant des colis.",
-        places = { "bank", "shop", "gas", "bar" }, crime = "suspicious",
+        places = { "bank", "shop", "gas", "bar", "food" }, crime = "suspicious",
         moods = { stall = 0.4 }, warrant = 0.25, contraband = 0.3,
         carry_item = { text = "un sachet de pilules sans ordonnance", arrest = true, chance = 0.6 },
     },

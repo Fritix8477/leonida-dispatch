@@ -703,8 +703,18 @@ return function(M: any)
         if V.backups.chase == nil then V.want_second = false end
     end
 
+    -- one of several people of a stop is dealt with, the units stay for the others (nil: for whoever is next)
+    function V.hand_incident_backups(from: any, to: any)
+        for _, b in V.backups do
+            if b.incident == from then b.incident = to end
+        end
+        for _, q in queued do
+            if q.incident == from then q.incident = to end
+        end
+    end
+
     local function incident(): any
-        return V.shootout or V.scene or M.stop() or V.respond
+        return V.shootout or V.scene or M.stop() or V.incident or V.respond
     end
 
     function V.update_backup_retiring(me: string, dt: number)
@@ -1038,7 +1048,10 @@ return function(M: any)
                 local b = V.backups[task]
                 local active = incident()
                 if active ~= nil and (b.incident == nil or (b.incident.kind ~= nil and b.incident.kind == active.kind and b.incident.place ~= nil and b.incident.timer ~= nil)) then b.incident = active end
-                if b.incident ~= nil and b.incident ~= active then V.release_backup(nil, false, b)
+                if V.mates ~= nil and table.find(V.mates, b.incident) ~= nil or (b.incident ~= nil and b.incident == V.incident) then
+                    b.incident = active or b.incident -- another person of the same stop or call
+                end
+                if b.incident ~= nil and b.incident ~= active and (V.mates == nil or table.find(V.mates, b.incident) == nil) then V.release_backup(nil, false, b)
                 else step(me, dt, b) end
             end
         end

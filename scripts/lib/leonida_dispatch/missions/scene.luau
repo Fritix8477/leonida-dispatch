@@ -70,6 +70,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
 
     local function end_unit(u: any, gone: boolean, passenger: string?)
         if u.dress ~= nil then V.shop_dress_cancel(u.dress) end
+        if V.medic_stop ~= nil then V.medic_stop(u) end
         remove_blip(u.blip)
         for _, m in { u.model, u.ped_model } do
             if m ~= nil then
@@ -132,6 +133,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
             end
         end
         sc.towed = true
+        if sc.done ~= nil then sc.done() end
         hint("DISPATCH", if sc.service then "La voiture a ete remorquee." else "Les deux voitures ont ete remorquees.", 4)
     end
 
@@ -422,7 +424,16 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
             end
             return
         end
-        if u.phase == "work" then
+        local medic = if u.phase == "work" and u.role == "ems" and V.medic_step ~= nil then V.medic_step(me, sc, u) else "off"
+        if medic == "done" then
+            if not sc.service then
+                treat(sc) -- the medic has told the officer how everybody is
+            end
+            log("scene: ems unit: job done, leaving")
+            end_unit(u, false)
+            u.phase = "done"
+            u.car, u.ped = nil, nil
+        elseif medic == "off" and u.phase == "work" then
             local work = if u.role == "tow" then C.SCENE_TOW_WORK_S else C.SCENE_EMS_WORK_S
             if u.t >= work then
                 if u.role == "tow" then
@@ -719,6 +730,8 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
                 if index == 1 then
                     a.told = true
                     hint(string.upper(a.rec.name), story(sc, i), 9)
+                elseif index == 2 and V.false_name(a.rec) then
+                    -- no papers, or the real name after all
                 elseif index == 2 then
                     a.rec.checked = true
                     hint("VERIFICATION D'IDENTITE", V.id_text(a.rec), 12)
@@ -793,23 +806,34 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         return false
     end
 
-    function V.request_service(me: string, role: string)
+    V.service_active = service_active
+
+    -- car, done: tow this one, and tell when it is gone. true = on its way
+    function V.service_unit(role: string): any
+        for _, sv in V.services do
+            if sv.units[role] ~= nil then return sv.units[role] end
+        end
+        return nil
+    end
+    function V.request_service(me: string, role: string, car: string?, done: (() -> ())?): boolean
         if V.scene ~= nil then
             hint("DISPATCH", "Utilisez le menu scene lors de l'accident : parlez a un conducteur.", 5)
-            return
+            return false
         end
         if service_active(role) then
             hint("DISPATCH", if role == "ems" then "Une ambulance est deja en route." else "Une depanneuse est deja en route.", 4)
-            return
+            return false
         end
         local x, y, z = pos(me)
         if x == nil then
-            return
+            return false
         end
-        local target = nil :: string?
+        local target = car
         if role == "tow" then
             local st = M.stop()
-            if st ~= nil and not st.foot and st.vehicle ~= nil and valid(st.vehicle) then
+            if target ~= nil then
+                log("service: tow for a parked car")
+            elseif st ~= nil and not st.foot and st.vehicle ~= nil and valid(st.vehicle) then
                 target = st.vehicle
             elseif V.last_arrest_car ~= nil and valid(V.last_arrest_car) and driver_of(V.last_arrest_car) == nil
                 and dist_between(me, V.last_arrest_car) < 150 then
@@ -818,11 +842,11 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
             if target == nil then
                 log("service: tow refused, no pulled-over or arrested driver's car")
                 hint("DISPATCH", "Pas de voiture a remorquer : arretez un conducteur ou arretez-le d'abord.", 5)
-                return
+                return false
             end
             x, y, z = pos(target)
             if x == nil then
-                return
+                return false
             end
         end
         local src = if target ~= nil then target else (vehicle_of(me) or me)
@@ -834,7 +858,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
             service = true, t = 0, units = {}, towed = false, ems_done = false,
             x = x :: number, y = y :: number, z = z :: number, fx = fx :: number, fy = fy :: number,
             heading = math.atan2(-(fx :: number), fy :: number),
-            actors = if target ~= nil then { { car = target } } else {},
+            actors = if target ~= nil then { { car = target } } else {}, done = done,
             heal = function()
                 local ok_max, max_hp = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
                 if ok_max and type(max_hp) == "number" and max_hp > 0 then
@@ -846,7 +870,9 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         }
         table.insert(V.services, sv)
         new_unit(sv, role)
+        V.want_dead_scan = role == "ems" -- starts the clock of the dead around you
         log("service: " .. role .. " requested")
+        return true
     end
 
     -- prisoner transport: the van comes to the prisoner, takes them and drives off

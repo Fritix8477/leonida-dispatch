@@ -464,6 +464,10 @@ return function(M: any): any
         if rec.contraband == nil and rec.bac >= C.LEGAL_BAC and not kind.on_foot and rand() < 0.5 then
             rec.contraband = pick(C.OPEN_ALCOHOL)
         end
+        -- wanted and not honest: some give a false name. The owner of the car stays the real one
+        if rec.warrant and not rec.honest and rand() < 0.3 then
+            rec.true_name, rec.name = rec.name, pick(C.FIRST_NAMES) .. " " .. pick(C.LAST_NAMES)
+        end
         return rec
     end
 
@@ -483,10 +487,14 @@ return function(M: any): any
                 known, known_n = {}, 0
             end
             known_n += 1
+            if V.comeback ~= nil then
+                V.comeback(kind, rec)
+            end
         else
             for _, f in IDENTITY do
                 rec[f] = old[f]
             end
+            rec.name, rec.true_name = old.true_name or old.name, nil -- never a false name twice
             -- a dispatch call may find out something new, a second look at the same car does not
             local call = kind.id ~= nil and kind.id ~= "self"
             for k, v in (if call and type(kind.record) == "table" then kind.record else {}) do
@@ -514,9 +522,10 @@ return function(M: any): any
     end
 
     local function arrest_justified(r: any): boolean
-        return r.warrant or r.stolen or r.dui or r.evaded or r.drugs == true
+        return r.warrant or r.stolen or r.dui or r.evaded or r.drugs == true or r.lied == true or r.attacked == true
             or (r.contraband ~= nil and r.contraband.arrest)
             or (r.carry ~= nil and r.carry.arrest)
+            or (r.thrown ~= nil and r.thrown.arrest)
             or (V.foot_arrest_ok ~= nil and V.foot_arrest_ok(r))
     end
 
@@ -533,6 +542,8 @@ return function(M: any): any
             end },
         { text = "Conduite imprudente", fine = 350, proof = nil,
             applies = function(r: any, kind: any): boolean return kind.id == "dui" or r.evaded or r.event_kind == "reckless" end },
+        { text = "Vehicule dangereux", fine = 160, proof = nil, -- as it was when the stop began, not after a chase
+            applies = function(r: any, kind: any): boolean return r.damaged == true end },
         { text = "Conduire avec un permis suspendu", fine = 500, proof = "checked",
             applies = function(r: any, kind: any): boolean return r.license == "Suspended" end },
         { text = "Permis de conduire expire", fine = 120, proof = "checked",

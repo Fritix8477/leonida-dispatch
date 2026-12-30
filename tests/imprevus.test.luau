@@ -7,12 +7,14 @@ local function world()
     local V = { ai = function(_, name) w.task = name; return true end, keep_driver = function() end, order_out = function() w.out = true end,
         foot_flee_start = function() return true end, foot_flee_tick = function() end, foot_got_away = function() return false end,
         native_give = function(ped, id, o) w.given[ped] = id; if o.on_done then o.on_done(true) end; return true end,
-        kind_by_id = function(id) return { id = id, title = "Delit de fuite" } end }
+        kind_by_id = function(id) return { id = id, title = "Delit de fuite" } end,
+        reset_rate = function() end, close_talk = function() end, run_moves = function() return false end, run_tick = function() return false end, end_run = function() end,
+        enter = function(s, stage, timer) s.stage, s.timer = stage, timer or 0 end }
     local M = { C = C, V = V, log = function(t) table.insert(w.log, t) end, hint = function(_, t) w.said = t end,
         call = function(name) return true, if name == "ENTITY::GET_ENTITY_HEALTH" then 200 else true end,
         valid = function(h) return not w.gone[h] end, is_dead = function() return false end,
         dist_between = function() return w.d end, vehicle_of = function(h) return w.seat[h] end,
-        rand = function() return table.remove(w.rolls, 1) or 0.99 end, pick = function(l) return l[1] end,
+        clock = function() return 0 end, rand = function() return table.remove(w.rolls, 1) or 0.99 end, pick = function(l) return l[1] end,
         add_xp = function() end, clear_stop = function() w.stop = nil end, stop = function() return w.stop end,
         start_pursuit = function(s) s.stage = "pursuit" end, release_vehicle = function() w.released = true end, remove_prompt = function() end }
     w.M = M
