@@ -1,5 +1,12 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."] = "Vous avez tiré sur un suspect en fuite qui ne présentait pas de menace mortelle.",
+        ["vous avez tire sur un suspect qui ne presentait pas de menace."] = "Vous avez tiré sur un suspect qui ne présentait pas de menace.",
+        ["vous avez tire sur un touriste."] = "Vous avez tiré sur un touriste.",
+        ["vous avez trouve "] = "Vous avez trouvé ",
+        ["vous comptez pour quelqu'un. posons cet avion ensemble."] = "Vous comptez pour quelqu'un. Posons cet avion ensemble.",
+        ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Vous connaissez les bases. Retrouvez les touches dans Commandes, au vestiaire.",
+        ["vous donne une armure corporelle."] = "Vous donne un gilet pare-balles.",
         ["vous etes dans un commissariat. commencez votre service ici."] = "Vous êtes dans un commissariat. Commencez votre service ici.",
         ["vous etes deja a la base."] = "Vous êtes déjà à la base.",
         ["vous etes deja en vol."] = "Vous êtes déjà en vol.",

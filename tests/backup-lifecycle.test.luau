@@ -12,7 +12,7 @@ local function fixture()
         call=function(name) table.insert(tasks, name); return true,true end,
         valid=function(h)return h ~= nil and not deleted[h] end,
         pos=function()return 0,0,0 end,clock=function()return 0 end,stop=function()return nil end,
-        dist_between=function()return 10 end,vehicle_of=function(h)return seats[h] end,
+        speed=function()return V.test_speed or 10 end,dist_between=function()return V.test_far or 10 end,vehicle_of=function(h)return seats[h] end,
         driver_of=function()return nil end,is_dead=function()return false end,handle_buf=function()return buffer.create(16) end,
         follow_blip=function()return 1 end,remove_blip=function()end,rand=function()return 0 end,pick=function(list)return list[1]end})
     return V, deleted, tasks, seats, function()return group_released end
@@ -44,4 +44,30 @@ T.test("backup: closing the incident releases the group and removes a stalled sp
     for _=1,121 do V.update_backup_retiring("player",0.5) end
     T.truthy(deleted.ped)
     T.truthy(deleted.car)
+end)
+
+-- the prisoner van used to stay in the road without a driver, the prisoner still inside
+local function van()
+    local V, deleted, tasks, seats = fixture()
+    seats.cop, seats.man = "van", "van"
+    V.spawn_in_view = function() return true end
+    V.retire_service("van", "cop", "man")
+    return V, deleted, tasks, function(seconds) for _ = 1, seconds * 2 do V.update_backup_retiring("player", 0.5) end end
+end
+
+T.test("backup: the prisoner van drives off, then van, driver and prisoner are all gone", function()
+    local V, deleted, tasks, run = van()
+    run(12)
+    T.truthy(table.find(tasks, "TASK::TASK_VEHICLE_DRIVE_WANDER") ~= nil)
+    T.equal(deleted.van, nil) -- not under your eyes
+    V.test_far = 90
+    run(1)
+    T.truthy(deleted.van and deleted.cop and deleted.man)
+end)
+
+T.test("backup: a prisoner van that is blocked never stays planted in the road", function()
+    local V, deleted, _, run = van()
+    V.test_speed = 0
+    run(30)
+    T.truthy(deleted.van and deleted.cop and deleted.man)
 end)

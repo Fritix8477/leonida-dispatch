@@ -1,5 +1,15 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["rien trouve sur place. appel ferme."] = "На месте ничего не найдено. Вызов закрыт.",
+        ["rien, monsieur l'agent."] = "Ничего, офицер.",
+        ["rien, officier."] = "Ничего, офицер.",
+        ["right"] = "ВПРАВО",
+        ["right driver cited"] = "оштрафован виновный водитель",
+        ["roof light bar"] = "СВЕТОВАЯ БАЛКА",
+        ["rouge et bleu ou tout bleu, et le rythme des feux. allumez-les pour voir la difference."] = "Красно-синие или только синие, и ритм мигания. Включите их, чтобы увидеть разницу.",
+        ["rouge fonce"] = "ТЁМНО-КРАСНЫЙ",
+        ["roule avec moi a la place"] = "Поехали лучше со мной",
+        ["running: a part comes off every few seconds. click again the moment the roof bar is gone."] = "Идёт: каждые несколько секунд снимается деталь. Нажмите снова, как только балка на крыше исчезнет.",
         ["runs at once; gives up when you fire."] = "Сразу убегает; сдаётся, когда вы стреляете.",
         ["runs, rolls slowly beside your car, then floors it."] = "Убегает, медленно едет рядом с вами, потом жмёт на газ.",
         ["réduire"] = "Свернуть",

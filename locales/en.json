@@ -2894,5 +2894,12 @@
   "ORIGINAL": "ORIGINAL",
   "CURRENT": "CURRENT",
   "Sirene avec les feux": "Siren with the lights",
-  "Les gyrophares allument aussi la sirene.": "Turning on the lights also starts the siren."
+  "Les gyrophares allument aussi la sirene.": "Turning on the lights also starts the siren.",
+  "Le suspect redemarre ! La poursuite reprend.": "The suspect drives off again! The chase is back on.",
+  " vous attaque !": " attacks you!",
+  "{1} vous attaque !": "{1} attacks you!",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Update: the driver refuses to stop. Expect them to run.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Update: a witness saw a gun in the car.",
+  "Mise a jour : le conducteur est recherche.": "Update: the driver is wanted.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "The driver at fault runs off on foot! Another unit handles the accident."
 }

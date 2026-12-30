@@ -682,6 +682,17 @@ return function(M: any)
         end
     end
 
+    -- Prisoner van, tow truck, ambulance: same way out as the units. They were deleted where they stood, driver first,
+    -- and the van stayed behind on the road with the prisoner in it.
+    function V.retire_service(car: string, ped: string, passenger: string?)
+        local b: any = { service = true, car = car, ped = ped, return_t = 0, return_poll = 0, return_driving = false,
+            crew = if passenger ~= nil then { { ped = passenger, seat = C.VAN_SEAT } } else nil }
+        for _, m in V.backup_members(b) do
+            call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", m.ped, true, true)
+        end
+        table.insert(retiring, b)
+    end
+
     function V.finish_incident_backups(incident: any)
         if incident == nil then return end
         for _, task in C.BACKUP_TASKS do
@@ -767,6 +778,13 @@ return function(M: any)
                     end
                 end
             end
+            if b.return_driving and car_ok and driver ~= nil and M.speed(b.car) < 1 then
+                b.still = (b.still or 0) + 0.5
+                if b.still % 5 == 0 then -- something in the way: round it, as with the lights on
+                    call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", b.car, true, true, false)
+                    V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", driver, b.car, 12.0, C.STYLE_URGENT, false)
+                end
+            end
             if yours and b.return_t >= 8 then
                 return_to_traffic(b) -- you took the car: it is yours
                 table.remove(retiring, i)
@@ -776,8 +794,10 @@ return function(M: any)
             elseif b.return_t >= 8 then
                 -- Nobody left to drive it home: gone as soon as you look away. Otherwise once it is far.
                 local stuck = not car_ok or driver == nil or (b.return_t >= 20 and not b.return_driving)
-                if not near or (stuck and not seen) or (b.return_t >= 40 and not seen)
-                    or b.return_t >= (if b.return_driving then 90 else 60) then
+                if not near or (stuck and not seen) or (b.return_t >= (if b.service then 15 else 40) and not seen)
+                    or (b.service and (b.still or 0) >= 25) or b.return_t >= (if b.return_driving then 90 else 60) then
+                    log(string.format("backup: a unit is gone after %.0f s (driving %s, stood %.0f s, in view %s)",
+                        b.return_t, tostring(b.return_driving), b.still or 0, tostring(seen)))
                     b.removing = 0
                     b.return_poll = 0
                 end

@@ -168,3 +168,33 @@ T.test("dispatch: real SWAT catalogue chooses only high-risk calls with valid de
     for _ in distinct do count += 1 end
     T.truthy(count >= 5)
 end)
+
+T.test("dispatch: colleagues in need come up often, traffic offences stay a small part", function()
+    local calls = require("leonida_dispatch/missions/calls")
+    local rotation = fixture({ { "Shop", 400, 0, 3, "shop" }, { "Bank", 0, 600, 4, "bank" }, { "Garage", -800, 0, 5, "auto" },
+        { "Bar", 0, -500, 5, "bar" }, { "Gas", 700, 700, 5, "gas" } })()
+    local help, offences, quiet, n = 0, 0, 0, 300
+    for i = 1, n do
+        if i % 3 == 0 then T.wait(0) end
+        local kind, place = rotation.choose("player", calls, false)
+        rotation.record(kind, place)
+        if kind.start_pursuit or kind.officerdown or kind.scene_support then help += 1 end
+        if table.find({ "traffic", "reckless", "dui", "suspended", "expired", "roadrage", "driveoff", "wrongway" }, kind.id) then offences += 1 end
+        if kind.on_foot or kind.scene then quiet += 1 end
+    end
+    T.truthy(help > n * 0.28)
+    T.truthy(offences < n * 0.14)
+    T.truthy(offences > n * 0.03 and quiet > n * 0.05) -- still some variety
+end)
+
+T.test("dispatch: a mission you start yourself from the radio can still be offered", function()
+    local kinds = { { id = "pursuit_join", start_pursuit = true }, { id = "a" }, { id = "b" }, { id = "c" }, { id = "d" }, { id = "e" } }
+    local function next_is_join(chosen)
+        local rotation, n = fixture({})(), 0
+        rotation.record(kinds[1], { x = 5, y = 5 }, chosen)
+        for _ = 1, 50 do if rotation.choose("player", kinds, false).id == "pursuit_join" then n += 1 end end
+        return n
+    end
+    T.equal(next_is_join(false), 0)
+    T.truthy(next_is_join(true) > 15)
+end)

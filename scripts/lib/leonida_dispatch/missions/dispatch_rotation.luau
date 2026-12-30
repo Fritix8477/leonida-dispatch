@@ -36,7 +36,7 @@ return function(M: any)
     -- Advance the stored seed at every new script session, even before an offer.
     save()
 
-    local pursuits = { reckless = true, hitrun = true, pursuit = true, racing = true, getaway = true, stolen = true, fugitive = true, roadrage = true }
+    local pursuits = { hitrun = true, pursuit = true, racing = true, getaway = true, stolen = true, fugitive = true }
     local function family(kind: any): string
         if kind.shootout ~= nil then return "tactical" end
         if kind.start_pursuit then return "pursuit" end
@@ -46,7 +46,8 @@ return function(M: any)
         if kind.on_foot then return "citizen" end
         return "traffic"
     end
-    local preference = { tactical = 1.45, armed = 1.45, pursuit = 1.85, scene = 1.2, citizen = 1.0, traffic = 0.7 }
+    local preference = { tactical = 1.9, armed = 2.2, pursuit = 1.85, scene = 1.0, citizen = 0.7, traffic = 0.5 }
+    local exciting = { tactical = true, armed = true, pursuit = true }
 
     local function weighted(items: { any }, weight: (any) -> number): any
         if #items == 0 then return nil end
@@ -150,7 +151,7 @@ return function(M: any)
     local function mission_weight(kind: any, night: boolean): number
         local group = family(kind)
         local weight = M.weight(kind, night) * preference[group]
-        if kind.start_pursuit then weight *= 1.45 end
+        if kind.start_pursuit or kind.officerdown or kind.scene_support ~= nil then weight *= 3 end -- colleagues need help
         local recent = recent_index(kind.id)
         if recent <= 4 then weight *= 0.12
         elseif recent <= 8 then weight *= 0.45
@@ -159,6 +160,10 @@ return function(M: any)
         -- to back. Soften the last two mission families as well as exact ids.
         if history[1] ~= nil and history[1].family == group then weight *= 0.42 end
         if history[2] ~= nil and history[2].family == group then weight *= 0.72 end
+        -- after a quiet call a serious one is likely, after two it is nearly certain
+        if not exciting[group] and history[1] ~= nil and not exciting[history[1].family] then
+            weight *= if history[2] ~= nil and not exciting[history[2].family] then 0.1 else 0.5
+        end
         return weight
     end
 
@@ -182,10 +187,12 @@ return function(M: any)
         return choose_place(locations(me), kinds, nearby)
     end
 
-    function R.record(kind: any, place: any?)
+    -- `chosen`: picked by the player in the radio. Only its place counts, the dispatcher can still offer that mission.
+    function R.record(kind: any, place: any?, chosen: boolean?)
         if kind == nil or type(kind.id) ~= "string" then return end
+        if chosen and place == nil then return end
         table.insert(history, 1, {
-            id = kind.id, family = family(kind),
+            id = if chosen then "" else kind.id, family = if chosen then "" else family(kind),
             x = if place ~= nil then place.x else nil,
             y = if place ~= nil then place.y else nil,
         })

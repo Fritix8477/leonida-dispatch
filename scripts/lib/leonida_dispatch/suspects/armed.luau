@@ -21,6 +21,7 @@ return function(M: any)
     C.ARMED_CATCH_M = 3.0
     C.ARMED_ESCAPE_M = 150
     C.ARMED_FIGHT_MAX_S = 60
+    C.ARMED_FISTS_MAX_S = 25
     C.ARMED_SHOOT = true -- fighters get a real pistol from the native plugin (set false for fists only)
     C.ARMED_GUN_WAIT_S = 4 -- how long the fight waits for the plugin's give
     C.ARMED_GIVE_UP = 0.55 -- gives up at this share of the starting health
@@ -40,7 +41,8 @@ return function(M: any)
     }
 
     local function text_has_gun(item: any): boolean
-        return type(item) == "table" and type(item.text) == "string" and string.find(string.lower(item.text), "gun", 1, true) ~= nil
+        local text = if type(item) == "table" and type(item.text) == "string" then item.text else ""
+        return string.find(text, "arme de poing", 1, true) ~= nil or string.find(text, "fusil", 1, true) ~= nil
     end
 
     function V.is_armed(r: any): boolean
@@ -90,7 +92,7 @@ return function(M: any)
             s.stage, s.timer = "armed_exit", 0
             return
         end
-        if a.fight and C.ARMED_SHOOT and V.native_give ~= nil and not a.gave then
+        if a.fight and C.ARMED_SHOOT and not a.fists and V.native_give ~= nil and not a.gave then
             -- hand the suspect a pistol first; the fight starts when it is in hand (or after the wait)
             a.gave = true
             a.gave_at = s.timer
@@ -106,11 +108,11 @@ return function(M: any)
                 s.stage, s.timer, s.ai_timer = "armed_fight", 0, 0
                 a.hp0 = math.max(health(s.driver), 1)
                 log(string.format("armed: %s attacks, health %d", s.record.name, a.hp0))
-                hint("SUSPECT ARME", s.record.name .. " sort et vous attaque !", 6)
+                hint(if a.fists then "SUSPECT" else "SUSPECT ARME", s.record.name .. (if s.foot then " vous attaque !" else " sort et vous attaque !"), 6)
                 -- the patrol partner (an armed officer) engages the attacker too
                 -- (his own pistol may have no ammo: the plugin gives one and arm() fills it, then the fight starts)
                 local pt = V.partner
-                if pt ~= nil and valid((pt :: any).ped) and not is_dead((pt :: any).ped) and V.native_give ~= nil then
+                if pt ~= nil and not a.fists and valid((pt :: any).ped) and not is_dead((pt :: any).ped) and V.native_give ~= nil then
                     V.native_give((pt :: any).ped, "pistol", { fight = true, target = s.driver, seconds = 12 })
                     log("armed: partner gets a loaded pistol and engages")
                 end
@@ -137,7 +139,7 @@ return function(M: any)
 
     -- every tick of a stop; true = this stage is handled here (the caller stops)
     function V.update_armed(s: Stop, me: string, dt: number, d: number): boolean
-        if s.foot then
+        if s.foot and s.armed == nil then
             return false
         end
         if s.stage == "armed_exit" then
@@ -168,7 +170,7 @@ return function(M: any)
                 -- justified): only the fight timeout ends it. Fist fights still end at C.ARMED_GIVE_UP.
                 if hp <= s.armed.hp0 * C.ARMED_GIVE_UP and hp > 0 and not s.armed.gave then
                     give_up(s, string.format("subdued at health %d of %d", hp, s.armed.hp0))
-                elseif s.timer > C.ARMED_FIGHT_MAX_S then
+                elseif s.timer > (if s.armed.fists then C.ARMED_FISTS_MAX_S else C.ARMED_FIGHT_MAX_S) then
                     give_up(s, "fight timed out")
                 end
             else
@@ -188,7 +190,7 @@ return function(M: any)
         if s.stage ~= "stopped" or s.driver_out or s.armed_done or s.compliant or V.talk_open then
             return false
         end
-        if not V.is_armed(s.record) then
+        if s.armed == nil and not V.is_armed(s.record) then
             s.armed_done = true
             return false
         end

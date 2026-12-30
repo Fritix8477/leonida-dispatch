@@ -7,6 +7,27 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.48
+
+### Imprévus
+
+- Fin de poursuite : le suspect arrêté peut se rendre, redémarrer (deux fois au plus), sortir en tirant ou fuir à pied. Braquez-le et faites-lui lever les mains pour l'en empêcher.
+- Conducteurs armés : ils peuvent de nouveau sortir leur arme lors d'un contrôle.
+- Suspects à pied : un homme armé peut dégainer, une personne ivre ou agressive peut frapper.
+- Appels en voiture : le central peut annoncer du nouveau en route (refus de s'arrêter, arme vue dans la voiture, conducteur recherché).
+- Fusillades : des renforts ennemis peuvent arriver, aussi en patrouille classique.
+- Accidents : le conducteur en tort peut s'enfuir à pied, surtout s'il a bu.
+
+### Central
+
+- Les demandes d'aide des collègues (poursuite, policier en détresse, patrouille ou NOOSE sous le feu) sont proposées deux fois plus souvent, les infractions routières presque deux fois moins.
+- Une mission lancée depuis la radio peut encore être proposée ensuite par le central.
+
+### Corrections
+
+- Transport de détenus, dépanneuse et ambulance : le véhicule repart une fois le travail fini, puis disparaît. Il ne reste plus au milieu de la route.
+- Carte : le soutien aérien a sa propre icône d'hélicoptère.
+
 ## FR 1.1.12-fr.3.47
 
 ### Corrections

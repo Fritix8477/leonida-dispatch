@@ -18,11 +18,11 @@ return function(M: any)
     -- the driver to help with, his car, and whether he is attacking; nil when nobody is needed
     function V.help_target(): (string?, string?, boolean)
         local s = M.stop()
-        if s == nil or s.foot or s.cuffed or s.driver == nil or not valid(s.driver) or is_dead(s.driver) then
+        if s == nil or s.cuffed or s.driver == nil or not valid(s.driver) or is_dead(s.driver) then
             return nil, nil, false
         end
-        local fights = s.stage == "armed_fight" and s.armed ~= nil and s.armed.fight == true
-        local held = (s.stage == "halting" or s.stage == "stopped") and s.record.evaded == true
+        local fights = s.stage == "armed_fight" and s.armed ~= nil and s.armed.fight == true and not s.armed.fists
+        local held = not s.foot and (s.stage == "halting" or s.stage == "stopped") and s.record.evaded == true
         if not fights and not held then return nil, nil, false end
         return s.driver, s.vehicle, fights
     end

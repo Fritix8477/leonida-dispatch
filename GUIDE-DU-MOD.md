@@ -93,6 +93,7 @@ Tous ces dossiers sont dans `scripts/lib/leonida_dispatch/`.
 | `foot` | Appels à pied et fuites à pied |
 | `mind` | Stress et signes avant une fuite |
 | `armed` | Conducteurs armés ou violents après un contrôle |
+| `imprevus` | Événements au hasard : nouvelle fuite, tirs, bagarre, délit de fuite |
 
 ### `renforts/` : les autres unités
 

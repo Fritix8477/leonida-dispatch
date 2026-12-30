@@ -2894,5 +2894,12 @@
   "ORIGINAL": "ORIGINAL",
   "CURRENT": "AKTUELL",
   "Sirene avec les feux": "Sirene mit Blaulicht",
-  "Les gyrophares allument aussi la sirene.": "Das Blaulicht schaltet auch die Sirene ein."
+  "Les gyrophares allument aussi la sirene.": "Das Blaulicht schaltet auch die Sirene ein.",
+  "Le suspect redemarre ! La poursuite reprend.": "Der Verdächtige fährt wieder los! Die Verfolgung geht weiter.",
+  " vous attaque !": " greift dich an!",
+  "{1} vous attaque !": "{1} greift dich an!",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Update: Der Fahrer will nicht anhalten. Rechne mit einer Flucht.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Update: Ein Zeuge hat eine Waffe im Auto gesehen.",
+  "Mise a jour : le conducteur est recherche.": "Update: Der Fahrer wird gesucht.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "Der Unfallverursacher flieht zu Fuß! Eine andere Einheit kümmert sich um den Unfall."
 }

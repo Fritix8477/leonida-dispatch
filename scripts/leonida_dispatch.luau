@@ -1605,11 +1605,12 @@ end
 -- mood }): dispatch passes on a new report, the record or mood changes. One per
 -- call, while the suspect is being located, after `after` seconds (default 20).
 function V.update_twist(s: Stop, dt: number)
-    if s.twist_done or s.stage ~= "locate" or type(s.kind.twists) ~= "table" then
+    local twists = s.kind.twists or V.any_twist(s)
+    if s.twist_done or s.stage ~= "locate" or type(twists) ~= "table" then
         return
     end
     s.twist_timer = (s.twist_timer or 0) + dt
-    for _, t in s.kind.twists do
+    for _, t in twists do
         if s.twist_timer >= (t.after or 20) then
             s.twist_done = true
             if rand() < (t.chance or 0.3) then
@@ -2138,7 +2139,7 @@ require("leonida_dispatch/suspects/suspect")({ C = C, V = V, log = log, call = c
 require("leonida_dispatch/renforts/air_support")({ V = V, log = log, call = call, hint = hint, pos = pos, valid = valid,
     is_dead = is_dead, dist_between = dist_between, vehicle_of = vehicle_of, nearby_vehicles = nearby_vehicles,
     on_duty = function() return on_duty end, stop = function() return stop end,
-    mark = function(car: string) return follow_blip(car, C.COLOR_WHITE, "backup") end, remove_blip = remove_blip })
+    mark = function(car: string) return follow_blip(car, C.COLOR_WHITE, "helicopter") end, remove_blip = remove_blip })
 require("leonida_dispatch/renforts/roadblock")({ C=C,V=V,log=log,call=call,hint=hint,pos=pos,valid=valid,speed=speed,handle_buf=handle_buf,
     vehicle_of=vehicle_of,driver_of=driver_of,nearby_vehicles=nearby_vehicles,on_duty=function()return on_duty end,stop=function()return stop end,
     mark=function(p)return GameUI.blip({coords={x=p.x,y=p.y,z=p.z},style=C.BLIP_STYLE_WAYPOINT,color=C.BLIP_YELLOW,icon="backup"})end,remove_blip=remove_blip })
@@ -2618,7 +2619,7 @@ local function update_stop(me: string, dt: number)
     V.update_twist(s, dt)
     if s.foot then
         V.update_foot_stop(s, me, dt, d)
-        if stop ~= s or s.stage ~= "stopped" then
+        if stop ~= s or (s.stage ~= "stopped" and s.armed == nil) then
             return
         end
     end
@@ -2693,10 +2694,14 @@ local function update_stop(me: string, dt: number)
             s.lost_timer = 0
         end
         if disabled or (s.boxed_timer > 3 and V.type_boxed_ok(s)) or V.type_scared(s, d) or not still_driving then
-            pursuits_won += 1
-            V.store.set("pursuits_won", pursuits_won)
-            add_xp(50, "poursuite terminee")
-            V.note("pursuit")
+            if not s.pursuit_paid then -- once per suspect, also when he drives off again
+                s.pursuit_paid = true
+                pursuits_won += 1
+                V.store.set("pursuits_won", pursuits_won)
+                add_xp(50, "poursuite terminee")
+                V.note("pursuit")
+            end
+            if still_driving then V.after_pursuit(s, not disabled) end
             s.stage = "halting"
             s.timer = 0
             s.ai_ok = false
@@ -2750,6 +2755,8 @@ local function update_stop(me: string, dt: number)
             s.stage = "stopped"
             s.timer = 0
         end
+    elseif s.stage == "stopped" and V.update_surprise(s, me, dt, d) then
+        return
     elseif s.stage == "stopped" and s.mood == "flee_late" and not s.mood_done and not s.driver_out and not s.foot and not s.cuffed
         and not V.talk_open and vehicle_of(me) == nil and d <= C.FLOOR_IT_M then
         s.mood_done = true
@@ -3089,6 +3096,10 @@ C.STAGE_NEXT = {
 require("leonida_dispatch/suspects/armed")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, is_dead = is_dead,
     dist_between = dist_between, vehicle_of = vehicle_of, rand = rand, pick = pick, add_xp = add_xp, clear_stop = clear_stop })
 
+require("leonida_dispatch/suspects/imprevus")({ C = C, V = V, log = log, hint = hint, valid = valid, is_dead = is_dead, rand = rand,
+    dist_between = dist_between, vehicle_of = vehicle_of, stop = function() return stop end, start_pursuit = start_pursuit,
+    release_vehicle = release_vehicle, remove_prompt = remove_prompt })
+
 -- Driver types (how they flee and give up): lib/leonida_dispatch/suspects/types.luau
 require("leonida_dispatch/suspects/types")({ C = C, V = V, log = log, hint = hint, call = call, valid = valid, vehicle_of = vehicle_of,
     dist_between = dist_between, pos = pos, rand = rand, clock = function() return clock_s end })
@@ -3405,7 +3416,7 @@ function V.run_test(me: string)
     if t.dispatch or t.mood == "far" or kind.require_place then
         local place = V.pick_call_place(me, kind.places, kind.require_place)
         if place ~= nil then
-            V.dispatch_rotation.record(kind, place)
+            V.dispatch_rotation.record(kind, place, true)
             V.begin_respond(me, kind, place)
             return
         end

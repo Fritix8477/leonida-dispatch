@@ -247,6 +247,7 @@ return function(M: any)
         if V.opener ~= nil then
             hint(string.upper(s.record.name), V.opener(s.record), 5)
         end
+        V.foot_surprise(s)
     end
 
     -- every tick for a stop on foot; the main update_stop does the rest

@@ -2894,5 +2894,12 @@
   "ORIGINAL": "ORİJİNAL",
   "CURRENT": "MEVCUT",
   "Sirene avec les feux": "Lambalarla birlikte siren",
-  "Les gyrophares allument aussi la sirene.": "Lambalar açılınca siren de çalar."
+  "Les gyrophares allument aussi la sirene.": "Lambalar açılınca siren de çalar.",
+  "Le suspect redemarre ! La poursuite reprend.": "Şüpheli yeniden kaçıyor! Takip sürüyor.",
+  " vous attaque !": " sana saldırıyor!",
+  "{1} vous attaque !": "{1} sana saldırıyor!",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Güncelleme: Sürücü durmayı reddediyor. Kaçmasını bekleyin.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Güncelleme: Bir tanık arabada silah gördü.",
+  "Mise a jour : le conducteur est recherche.": "Güncelleme: Sürücü aranıyor.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "Kusurlu sürücü yaya kaçıyor! Kazayla başka bir ekip ilgileniyor."
 }

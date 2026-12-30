@@ -104,6 +104,7 @@ return {
         [" soudainement recule dans ma voiture. je ne pouvais pas m'ecarter."] = " a reculé d'un coup dans ma voiture. Je n'ai pas pu l'éviter.",
         [" supprime."] = " supprimé.",
         [" vehicule signale vole."] = " Véhicule signalé volé.",
+        [" vous attaque !"] = " vous attaque !",
         [" vous avez besoin d'un rang "] = " Il vous faut le grade ",
         [" xp"] = " XP",
         ["\"je n'ai pas besoin de te parler.\" demandez a nouveau, fermement."] = "« Je n'ai rien à vous dire. » Insistez, plus fermement.",
@@ -1277,6 +1278,7 @@ return {
         ["le conducteur blesse a ete soigne sur place."] = "Le conducteur blessé a été soigné sur place.",
         ["le conducteur cherche quelque chose dans la console"] = "le conducteur cherche quelque chose dans la console",
         ["le conducteur continue de te regarder dans le miroir"] = "le conducteur vous surveille dans le rétroviseur",
+        ["le conducteur en tort s'enfuit a pied ! une autre unite s'occupe de l'accident."] = "Le conducteur en tort s'enfuit à pied ! Une autre unité s'occupe de l'accident.",
         ["le conducteur le met au sol !"] = "Le conducteur écrase l'accélérateur !",
         ["le conducteur s'est arrete dans la voie."] = "Le conducteur s'est arrêté sur la voie.",
         ["le conducteur semble confus, possible ivresse."] = "Le conducteur semble confus, possible ivresse.",
@@ -1317,6 +1319,7 @@ return {
         ["le suspect est trop proche. barrage annule."] = "Le suspect est trop proche. Barrage annulé.",
         ["le suspect n'a pas survecu"] = "le suspect n'a pas survécu",
         ["le suspect prend la fuite : belier ou caisse dans la voiture pour l'arreter."] = "Le suspect prend la fuite : percutez ou bloquez la voiture pour l'arrêter.",
+        ["le suspect redemarre ! la poursuite reprend."] = "Le suspect redémarre ! La poursuite reprend.",
         ["le suspect s'enfuit ! roulez la voiture jusqu'a ce qu'elle soit desactivee, ou placez-la dedans."] = "Le suspect s'enfuit ! Percutez la voiture jusqu'à l'immobiliser, ou bloquez-la.",
         ["le suspect s'est arrete ! approchez-vous et parlez au chauffeur, puis arretez-le."] = "Le suspect s'est arrêté ! Approchez-vous, parlez au conducteur, puis arrêtez-le.",
         ["le suspect s'est enfui"] = "le suspect s'est enfui",
@@ -1458,8 +1461,11 @@ return {
         ["mis a disposition"] = "DISPONIBLE",
         ["mise a jour : l'homme est agite et toujours arme. abordez avec precaution."] = "Mise à jour : l'homme est agité et toujours armé. Approchez avec prudence.",
         ["mise a jour : la voiture volee a ete utilisee dans un vol. attendez-vous a ce que le suspect s'enfuie."] = "Mise à jour : la voiture volée a servi à un cambriolage. Attendez-vous à une fuite.",
+        ["mise a jour : le conducteur est recherche."] = "Mise à jour : le conducteur est recherché.",
+        ["mise a jour : le conducteur refuse de s'arreter. attendez-vous a une fuite."] = "Mise à jour : le conducteur refuse de s'arrêter. Attendez-vous à une fuite.",
         ["mise a jour : le proprietaire confirme que la voiture a ete volee."] = "Mise à jour : le propriétaire confirme que la voiture a été volée.",
         ["mise a jour : le suspect serait arme. soyez prudent."] = "Mise à jour : le suspect serait armé. Soyez prudent.",
+        ["mise a jour : un temoin a vu une arme dans la voiture."] = "Mise à jour : un témoin a vu une arme dans la voiture.",
         ["missile"] = "MISSILE",
         ["missile en approche ! virage serre ou leurres."] = "Missile en approche ! Virage serré ou leurres.",
         ["missile evite."] = "Missile évité.",
@@ -2496,13 +2502,6 @@ return {
         ["vous avez quitte l'intervention."] = "Vous avez quitté l'intervention.",
         ["vous avez tire sans sommation."] = "Vous avez tiré sans sommation.",
         ["vous avez tire sur un avion civil sans autorisation."] = "Vous avez tiré sur un avion civil sans autorisation.",
-        ["vous avez tire sur un suspect en fuite qui ne presentait pas de menace mortelle."] = "Vous avez tiré sur un suspect en fuite qui ne présentait pas de menace mortelle.",
-        ["vous avez tire sur un suspect qui ne presentait pas de menace."] = "Vous avez tiré sur un suspect qui ne présentait pas de menace.",
-        ["vous avez tire sur un touriste."] = "Vous avez tiré sur un touriste.",
-        ["vous avez trouve "] = "Vous avez trouvé ",
-        ["vous comptez pour quelqu'un. posons cet avion ensemble."] = "Vous comptez pour quelqu'un. Posons cet avion ensemble.",
-        ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Vous connaissez les bases. Retrouvez les touches dans Commandes, au vestiaire.",
-        ["vous donne une armure corporelle."] = "Vous donne un gilet pare-balles.",
     },
     prefixes = {
         [" "] = {
@@ -2766,6 +2765,7 @@ return {
     suffixes = {
         ["!"] = {
             { "^(.-) sort et vous attaque !$", " sort et vous attaque !", "{1} sort et vous attaque !" },
+            { "^(.-) vous attaque !$", " vous attaque !", "{1} vous attaque !" },
         },
         [")"] = {
             { "^(.-) %(je ne peux pas nommer le proprietaire%)$", " (je ne peux pas nommer le proprietaire)", "{1} (ne sait pas dire à qui elle est)" },

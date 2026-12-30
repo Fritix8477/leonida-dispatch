@@ -218,18 +218,18 @@ local calls = {
         twists = { { chance = 0.3, text = "Le conducteur semble confus, possible ivresse.", record = { bac = 0.12, dui = true } } },
     },
     {
-        id = "officerdown", title = "11-99 - Policier en detresse", weight = 1.1, high_risk = true, officerdown = true,
+        id = "officerdown", title = "11-99 - Policier en detresse", weight = 2.2, high_risk = true, officerdown = true,
         brief = "Alarme de detresse ! Des policiers essuient des tirs. Renfort immediat demande.",
         shootout = { 5, 0 }, weapons = { "rifle", "smg", "shotgun", "pistol" }, require_place = true,
     },
     {
-        id = "patrol_ambush", title = "Embuscade contre une patrouille", weight = 1.35, high_risk = true,
+        id = "patrol_ambush", title = "Embuscade contre une patrouille", weight = 1.7, high_risk = true,
         brief = "Une patrouille est prise sous le feu de plusieurs suspects. Portez assistance aux policiers pieges.",
         require_place = true, shootout = { 5, 0 }, weapons = { "rifle", "smg", "shotgun", "pistol" }, scene_support = "police",
         places = { "auto", "gas", "shop", "bar" },
     },
     {
-        id = "swat_assist", title = "Renfort tactique NOOSE", weight = 1.25, high_risk = true,
+        id = "swat_assist", title = "Renfort tactique NOOSE", weight = 1.5, high_risk = true,
         brief = "Des agents du NOOSE sont engages contre un groupe lourdement arme. Renforcez leur dispositif.",
         require_place = true, shootout = { 6, 0 }, weapons = { "rifle", "smg", "shotgun", "rifle", "pistol" }, scene_support = "swat",
         places = { "bank", "auto", "shop", "bar" },

@@ -1,5 +1,12 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "¿Está loco? ¡Se apaga todo! ... Arranca otra vez.",
+        ["vous etes maintenant l'officier. ne sauvegardez pas la partie avant d'avoir quitte votre service."] = "Ahora es el agente. No guarde la partida hasta terminar su servicio.",
+        ["vous etes trop pres d'une base. partez a la rame."] = "Está demasiado cerca de una base. Váyase remando.",
+        ["vous l'avez vu vous-meme. +"] = "Tú mismo lo viste. +",
+        ["vous n'avez aucun prisonnier en attente de transport."] = "No tiene ningún detenido a la espera de transporte.",
+        ["vous n'avez pas de collegue pour le moment."] = "No tiene compañero en este momento.",
+        ["vous n'etes pas en service. prenez d'abord votre service ("] = "Estás fuera de servicio. Vaya de servicio primero (",
         ["vous ne possedez pas encore de vehicule de patrouille. achetez-en un au magasin de vehicules de patrouille d'abord."] = "Aún no tiene ningún coche patrulla. Compre uno en el garaje de policía.",
         ["vous ne pouvez pas changer d'uniforme pour le moment."] = "No puedes cambiarte de uniforme en este momento.",
         ["vous ne pouvez pas changer de tenue pour le moment."] = "No puedes cambiarte de ropa en este momento.",

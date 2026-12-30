@@ -68,7 +68,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         call("VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS", "h,b->", car, true)
     end
 
-    local function end_unit(u: any, gone: boolean)
+    local function end_unit(u: any, gone: boolean, passenger: string?)
         if u.dress ~= nil then V.shop_dress_cancel(u.dress) end
         remove_blip(u.blip)
         for _, m in { u.model, u.ped_model } do
@@ -76,15 +76,12 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
                 call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", m)
             end
         end
-        if gone or not u.ready or u.car == nil or u.ped == nil or not valid(u.car) or not valid(u.ped) then
+        if gone or u.car == nil or u.ped == nil or not valid(u.car) or not valid(u.ped) then
             delete(u.ped)
             delete(u.car)
         else
             call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", u.car, false)
-            V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", u.ped, u.car, 12.0, C.STYLE_NORMAL, false)
-            V.keep_driver(u.ped, false)
-            call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle_buf(u.ped))
-            call("ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED", "buf->", handle_buf(u.car))
+            V.retire_service(u.car, u.ped, passenger)
         end
     end
 
@@ -418,7 +415,7 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
                     end
                     sc.picked_up()
                     log("transport: prisoner taken, car leaving")
-                    end_unit(u, false)
+                    end_unit(u, false, if valid(p) then p else nil)
                     u.phase = "done"
                     u.car, u.ped = nil, nil
                 end
@@ -1037,6 +1034,10 @@ C.VAN_PARTS = { { 0xFDB508CB, 0xBF536A49 }, { 0x3F7F3587, 0x5264ED3A }, { 0xD418
         end
         for _, u in sc.units do
             update_unit(sc, u, me, dt)
+        end
+        V.scene_surprise(sc, me)
+        if V.scene ~= sc then
+            return
         end
         -- which driver is the player next to (on foot)
         local near = nil

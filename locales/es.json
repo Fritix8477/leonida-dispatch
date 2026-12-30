@@ -2894,5 +2894,12 @@
   "ORIGINAL": "ORIGINAL",
   "CURRENT": "ACTUAL",
   "Sirene avec les feux": "Sirena con las luces",
-  "Les gyrophares allument aussi la sirene.": "Al encender las luces también suena la sirena."
+  "Les gyrophares allument aussi la sirene.": "Al encender las luces también suena la sirena.",
+  "Le suspect redemarre ! La poursuite reprend.": "¡El sospechoso arranca de nuevo! La persecución continúa.",
+  " vous attaque !": " te ataca.",
+  "{1} vous attaque !": "¡{1} te ataca!",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Actualización: el conductor se niega a parar. Prepárate para una fuga.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Actualización: un testigo vio un arma en el coche.",
+  "Mise a jour : le conducteur est recherche.": "Actualización: el conductor está en busca y captura.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "¡El conductor culpable huye a pie! Otra unidad se ocupa del accidente."
 }

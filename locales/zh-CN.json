@@ -2894,5 +2894,12 @@
   "ORIGINAL": "原厂",
   "CURRENT": "当前",
   "Sirene avec les feux": "警笛随警灯开启",
-  "Les gyrophares allument aussi la sirene.": "开启警灯时，警笛也会响起。"
+  "Les gyrophares allument aussi la sirene.": "开启警灯时，警笛也会响起。",
+  "Le suspect redemarre ! La poursuite reprend.": "嫌疑人再次驾车逃跑！追捕继续。",
+  " vous attaque !": "正在攻击你！",
+  "{1} vous attaque !": "{1}正在攻击你！",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "最新消息：司机拒绝停车，可能会逃跑。",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "最新消息：有目击者看到车内有枪。",
+  "Mise a jour : le conducteur est recherche.": "最新消息：该司机正被通缉。",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "肇事司机徒步逃跑！事故由其他警员处理。"
 }

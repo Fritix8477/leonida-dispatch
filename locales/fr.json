@@ -2894,5 +2894,12 @@
   "ORIGINAL": "D'ORIGINE",
   "CURRENT": "ACTUELLE",
   "Sirene avec les feux": "Sirène avec les feux",
-  "Les gyrophares allument aussi la sirene.": "Les gyrophares allument aussi la sirène."
+  "Les gyrophares allument aussi la sirene.": "Les gyrophares allument aussi la sirène.",
+  "Le suspect redemarre ! La poursuite reprend.": "Le suspect redémarre ! La poursuite reprend.",
+  " vous attaque !": " vous attaque !",
+  "{1} vous attaque !": "{1} vous attaque !",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Mise à jour : le conducteur refuse de s'arrêter. Attendez-vous à une fuite.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Mise à jour : un témoin a vu une arme dans la voiture.",
+  "Mise a jour : le conducteur est recherche.": "Mise à jour : le conducteur est recherché.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "Le conducteur en tort s'enfuit à pied ! Une autre unité s'occupe de l'accident."
 }

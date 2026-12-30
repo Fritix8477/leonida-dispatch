@@ -2894,5 +2894,12 @@
   "ORIGINAL": "ЗАВОДСКОЙ",
   "CURRENT": "ТЕКУЩИЙ",
   "Sirene avec les feux": "Сирена вместе с огнями",
-  "Les gyrophares allument aussi la sirene.": "При включении огней включается и сирена."
+  "Les gyrophares allument aussi la sirene.": "При включении огней включается и сирена.",
+  "Le suspect redemarre ! La poursuite reprend.": "Подозреваемый снова уезжает! Погоня продолжается.",
+  " vous attaque !": " нападает на вас!",
+  "{1} vous attaque !": "{1} нападает на вас!",
+  "Mise a jour : le conducteur refuse de s'arreter. Attendez-vous a une fuite.": "Новые данные: водитель отказывается остановиться. Ждите побега.",
+  "Mise a jour : un temoin a vu une arme dans la voiture.": "Новые данные: свидетель видел оружие в машине.",
+  "Mise a jour : le conducteur est recherche.": "Новые данные: водитель в розыске.",
+  "Le conducteur en tort s'enfuit a pied ! Une autre unite s'occupe de l'accident.": "Виновник аварии убегает пешком! Аварией займётся другой экипаж."
 }

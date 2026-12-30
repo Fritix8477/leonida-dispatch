@@ -1,5 +1,13 @@
 -- Generated from locales/*.json. Edit the JSON and rebuild.
 return {
+        ["vous connaissez les bases. retrouvez les touches dans commandes, au vestiaire."] = "Du kennst die Grundlagen. Die Tasten findest du im Umkleideraum unter Steuerung.",
+        ["vous donne une armure corporelle."] = "Gibt dir eine Schutzweste.",
+        ["vous etes dans un commissariat. commencez votre service ici."] = "Du bist in einer Polizeiwache. Tritt hier deinen Dienst an.",
+        ["vous etes deja a la base."] = "Du bist schon am Stützpunkt.",
+        ["vous etes deja en vol."] = "Du bist schon in der Luft.",
+        ["vous etes en zone militaire. faites demi-tour."] = "Militärisches Sperrgebiet. Drehen Sie um.",
+        ["vous etes fou ? tout s'eteint ! ... ca redemarre."] = "Sind Sie verrückt? Alles geht aus! ... Es startet wieder.",
+        ["vous etes maintenant l'officier. ne sauvegardez pas la partie avant d'avoir quitte votre service."] = "Du bist jetzt der Officer. Speichere nicht, bevor du den Dienst beendet hast.",
         ["vous etes trop pres d'une base. partez a la rame."] = "Sie sind zu nah an einem Stützpunkt. Rudern Sie weg.",
         ["vous l'avez vu vous-meme. +"] = "Du hast es selbst gesehen. +",
         ["vous n'avez aucun prisonnier en attente de transport."] = "Kein Gefangener wartet auf den Transport.",

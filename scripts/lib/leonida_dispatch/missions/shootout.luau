@@ -226,7 +226,7 @@ return function(M: any)
         local team_two = if kind.shootout[2] == 0 or count == 1 then 0
             else math.clamp(math.round(count * kind.shootout[2] / planned), 1, count - 1)
         local swat = V.duty_mode == "swat"
-        local reserve = if swat then math.min(2, math.max(0, #spots - count - allies)) else 0
+        local reserve = if swat or M.rand() < 0.35 then math.min(2, math.max(0, #spots - count - allies)) else 0
         local support = kind.scene_support or (if kind.officerdown then "police" elseif allies > 0 and M.rand() < 0.4 then "swat" else "police")
         V.shootout = { kind = kind, place = place, street = street, spots = spots, actors = {}, elapsed = 0, phase = "prepare",
             left = 0, team_two = team_two, goal = count + allies, attempt = 0, prep_time = 0, prep_done = false,
