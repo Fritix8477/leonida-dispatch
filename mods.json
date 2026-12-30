@@ -217,16 +217,19 @@
     "scripts/lib/leonida_dispatch/langues/lang_fr.luau",
     "scripts/lib/leonida_dispatch/langues/lang_fr_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_en.luau",
+    "scripts/lib/leonida_dispatch/langues/lang_en_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_es.luau",
     "scripts/lib/leonida_dispatch/langues/lang_es_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_de.luau",
     "scripts/lib/leonida_dispatch/langues/lang_de_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_zh_cn.luau",
+    "scripts/lib/leonida_dispatch/langues/lang_zh_cn_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_ru.luau",
     "scripts/lib/leonida_dispatch/langues/lang_ru_2.luau",
     "scripts/lib/leonida_dispatch/langues/lang_uk.luau",
     "scripts/lib/leonida_dispatch/langues/lang_uk_2.luau",
-    "scripts/lib/leonida_dispatch/langues/lang_tr.luau"
+    "scripts/lib/leonida_dispatch/langues/lang_tr.luau",
+    "scripts/lib/leonida_dispatch/langues/lang_tr_2.luau"
   ],
   "requires_libs": [
     "game_ui",
