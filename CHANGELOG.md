@@ -56,7 +56,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ### Launcher
 
-- Le mod se met à jour sans changer de launcher.
+- Le launcher sait mettre à jour le mod seul, sans télécharger un nouveau launcher, quand la version publiée le permet.
 - Choix de la version du mod : si la nouvelle vous pose problème, choisissez une version précédente (à partir de la FR.3.37) à côté du bouton d'installation. Votre carrière est gardée, avec une copie faite avant le retour.
 - « Depuis un ZIP » installe le mod à partir d'une archive.
 - Les jeux installés avec Americas Launcher sont trouvés tout seuls.
