@@ -251,5 +251,9 @@
   "Depuis un ZIP": "Aus einer ZIP",
   "Choisir le ZIP du mod": "ZIP der Mod auswählen",
   "Ce ZIP ne contient pas Leonida Dispatch.": "Diese ZIP enthält Leonida Dispatch nicht.",
-  "Mise à jour du mod disponible": "Mod-Update verfügbar"
+  "Mise à jour du mod disponible": "Mod-Update verfügbar",
+  "Version du mod à installer": "Zu installierende Mod-Version",
+  " (conseillée)": " (empfohlen)",
+  "Installer cette version": "Diese Version installieren",
+  "Copie de votre carrière : ": "Kopie deiner Karriere: "
 }

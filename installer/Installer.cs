@@ -1,7 +1,7 @@
 // Leonida Dispatch Launcher: one self-contained, custom-drawn window.
 // The mod files and the logo are embedded. Finds the VISE folder, installs or
 // removes the mod, sets the vise.ini values it needs and starts the game runner.
-// Silent use: LeonidaDispatchLauncher.exe -Target "D:\Game" [-Uninstall]
+// Silent use: LeonidaDispatchLauncher.exe -Target "D:\Game" [-Uninstall | -Package <mod .zip>]
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -672,6 +672,7 @@ public sealed class ReleaseAsset
     public string browser_download_url { get; set; }
     public string digest { get; set; }
     public long size { get; set; }
+    public bool estimated; // size only good for a progress bar
 }
 
 public sealed class LauncherRelease
@@ -683,7 +684,7 @@ public sealed class LauncherRelease
     public ReleaseAsset[] assets { get; set; }
 
     public const string Repo = "https://github.com/Fritix8477/leonida-dispatch";
-    const string Api = "https://api.github.com/repos/Fritix8477/leonida-dispatch/releases/latest";
+    const string Api = "https://api.github.com/repos/Fritix8477/leonida-dispatch/releases";
 
     static int[] Parts(string version)
     {
@@ -703,6 +704,8 @@ public sealed class LauncherRelease
         return 0;
     }
 
+    public static bool Older(string a, string b) { try { return Compare(a, b) < 0; } catch (FormatException) { return false; } }
+
     static HttpWebRequest Request(string url)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -712,18 +715,33 @@ public sealed class LauncherRelease
         return req;
     }
 
-    public static LauncherRelease Fetch()
+    static T Read<T>(string url)
     {
-        var req = Request(Api);
+        var req = Request(url);
         req.Accept = "application/vnd.github+json";
         using (var response = req.GetResponse())
         using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-        {
-            var release = new JavaScriptSerializer().Deserialize<LauncherRelease>(reader.ReadToEnd());
-            Parts(release.tag_name);
-            return release;
-        }
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<T>(reader.ReadToEnd());
     }
+
+    public static LauncherRelease Fetch()
+    {
+        var release = Read<LauncherRelease>(Api + "/latest");
+        Parts(release.tag_name);
+        return release;
+    }
+
+    // Published versions the player can go back to, newest first. Up to FR.3.36 the mod had another name and other folders.
+    // shortcut: the last 100 releases, read the next page when there are more
+    public static LauncherRelease[] FetchOlder(string than)
+    {
+        return Read<LauncherRelease[]>(Api + "?per_page=100")
+            .Where(r => Older("1.1.12-fr.3.36", r.tag_name) && Older(r.tag_name, than) && r.Installer() != null)
+            .OrderByDescending(r => r, Comparer<LauncherRelease>.Create((a, b) => Compare(a.tag_name, b.tag_name))).ToArray();
+    }
+
+    public static string Label(string version) { return LauncherLocale.T("Version ") + version.Substring(version.IndexOf('-') + 1).ToUpperInvariant(); }
+    public override string ToString() { return Label(tag_name); }
 
     public ReleaseAsset Installer()
     {
@@ -742,6 +760,13 @@ public sealed class LauncherRelease
             && a.browser_download_url == Repo + "/releases/download/" + tag_name + "/" + name);
     }
 
+    // The files of this version as GitHub zips them, plugins included: same content as the ones in its launcher, for every release.
+    // GitHub makes it on demand and gives neither size nor digest: the ZIP is checked when it is opened and unpacked.
+    public ReleaseAsset Files()
+    {
+        return new ReleaseAsset { browser_download_url = Repo + "/archive/refs/tags/" + tag_name + ".zip", size = Installer().size * 7 / 10, estimated = true };
+    }
+
     public static void Download(ReleaseAsset asset, string destination, Action<int> progress)
     {
         string tmp = destination + ".part-" + Guid.NewGuid().ToString("N");
@@ -756,12 +781,12 @@ public sealed class LauncherRelease
                 while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     total += n;
-                    if (total > asset.size) throw new IOException(LauncherLocale.T("La taille du fichier ne correspond pas à GitHub."));
+                    if (total > asset.size && !asset.estimated) throw new IOException(LauncherLocale.T("La taille du fichier ne correspond pas à GitHub."));
                     output.Write(buffer, 0, n);
-                    int pct = (int)(100 * total / asset.size);
+                    int pct = (int)Math.Min(100, 100 * total / asset.size);
                     if (pct != previous) { progress(pct); previous = pct; }
                 }
-                if (total != asset.size) throw new IOException(LauncherLocale.T("Téléchargement incomplet."));
+                if (total != asset.size && !asset.estimated) throw new IOException(LauncherLocale.T("Téléchargement incomplet."));
             }
             if (!string.IsNullOrEmpty(asset.digest))
                 using (var sha = SHA256.Create())
@@ -1111,7 +1136,7 @@ class MainForm : Form
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string list);
 
-    DarkCombo folders = new DarkCombo(false);
+    DarkCombo folders = new DarkCombo(false), versions = new DarkCombo(true);
     PBtn btnSearch = new PBtn(), btnBrowse = new PBtn(), btnInstall = new PBtn(), btnZip = new PBtn(), btnRemove = new PBtn(),
         btnStart = new PBtn();
     Chip chip = new Chip();
@@ -1356,10 +1381,12 @@ class MainForm : Form
         folders.HandleCreated += (s, e) => SendMessage(folders.Handle, 0x1703, IntPtr.Zero, LauncherLocale.T("Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA")); // CB_SETCUEBANNER: shown while empty
         btnBrowse.Text = LauncherLocale.T("Parcourir"); btnBrowse.Glyph = "\uE838"; btnBrowse.Font = fBtn; btnBrowse.SetBounds(774, 45, 190, 38);
         btnSearch.Text = LauncherLocale.T("Détecter"); btnSearch.Glyph = "\uE721"; btnSearch.Font = fBtn; btnSearch.SetBounds(972, 45, 190, 38);
-        btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(22, 92, 742, 44);
+        btnInstall.Text = LauncherLocale.T("Installer le mod"); btnInstall.Glyph = "\uE896"; btnInstall.Font = fBtnBig; btnInstall.SetBounds(274, 92, 490, 44);
+        versions.Font = fBtn; versions.ItemHeight = 38; versions.SetBounds(22, 92, 240, 44); versions.AccessibleName = LauncherLocale.T("Version du mod à installer");
+        ListVersions(new LauncherRelease[0]);
         btnZip.Text = LauncherLocale.T("Depuis un ZIP"); btnZip.Glyph = "\uE8B7"; btnZip.Font = fBtn; btnZip.SetBounds(774, 92, 190, 44);
         btnRemove.Text = LauncherLocale.T("Désinstaller"); btnRemove.Glyph = "\uE74D"; btnRemove.Font = fBtn; btnRemove.SetBounds(972, 92, 190, 44);
-        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, btnInstall, btnZip, btnRemove });
+        gameCard.Controls.AddRange(new Control[] { folders, btnBrowse, btnSearch, versions, btnInstall, btnZip, btnRemove });
 
         var modeCard = Card(p, Pad, HeroH + 170, Half, 72);
         rowSeriesS.Title = LauncherLocale.T("Mode Series S"); rowSeriesS.Desc = LauncherLocale.T("Pour les runners utilisant launch.ps1. Désactivé = Series X.");
@@ -1376,7 +1403,8 @@ class MainForm : Form
 
         btnSearch.Click += (s, e) => StartSearch();
         btnBrowse.Click += (s, e) => Browse();
-        btnInstall.Click += (s, e) => Install();
+        btnInstall.Click += (s, e) => { if (Chosen == null) Install(); else InstallVersion(Chosen); };
+        versions.SelectedIndexChanged += (s, e) => UpdateState();
         btnZip.Click += (s, e) => BrowseZip();
         btnRemove.Click += (s, e) => { if (MessageBox.Show(this, LauncherLocale.T("Désinstaller Leonida Dispatch de ce dossier ? Vos données de carrière seront conservées."), LauncherLocale.T("Désinstallation"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Remove(); };
         folders.TextChanged += (s, e) => UpdateState();
@@ -1498,6 +1526,17 @@ class MainForm : Form
         releaseNotes.ScrollToCaret();
     }
 
+    LauncherRelease Chosen { get { return versions.SelectedItem as LauncherRelease; } } // null: the recommended one, already here
+
+    void ListVersions(LauncherRelease[] older)
+    {
+        string kept = Chosen == null ? null : Chosen.tag_name;
+        versions.Items.Clear();
+        versions.Items.Add(LauncherRelease.Label(ModPackage.Version) + LauncherLocale.T(" (conseillée)"));
+        versions.Items.AddRange(older);
+        versions.SelectedIndex = 1 + Array.FindIndex(older, r => r.tag_name == kept);
+    }
+
     void CheckForUpdates()
     {
         if (checkingUpdate || downloading) return;
@@ -1512,8 +1551,11 @@ class MainForm : Form
             {
                 var release = LauncherRelease.Fetch();
                 int comparison = LauncherRelease.Compare(release.tag_name, ModPackage.Version);
+                var older = new LauncherRelease[0];
+                try { older = LauncherRelease.FetchOlder(ModPackage.Version); } catch { } // the update matters more than this list
                 RunOnUi(() =>
                 {
+                    if (!installing) ListVersions(older);
                     latestRelease = release;
                     RenderNotes(release.body);
                     latestVersion.Text = release.tag_name;
@@ -1598,7 +1640,7 @@ class MainForm : Form
             catch (Exception ex) { downloadDetail.Text = LauncherLocale.T("Impossible d'ouvrir le fichier : ") + ex.Message; }
             return;
         }
-        if (downloading || checkingUpdate || latestRelease == null) return;
+        if (downloading || installing || checkingUpdate || latestRelease == null) return;
         var asset = latestRelease.Installer();
         if (latestRelease.Mod() != null) { DownloadMod(latestRelease.Mod(), latestRelease.tag_name); return; }
         if (asset == null) return;
@@ -2052,7 +2094,7 @@ class MainForm : Form
         bool installed = vise && (File.Exists(Path.Combine(Target, "scripts", "leonida_dispatch.luau")) || File.Exists(Path.Combine(Target, "scripts", OldName + ".luau")));
         btnInstall.Enabled = ok && !installing;
         btnRemove.Enabled = installed && !installing;
-        btnZip.Enabled = btnInstall.Enabled;
+        btnZip.Enabled = versions.Enabled = btnInstall.Enabled;
         btnBrowse.Enabled = btnSearch.Enabled = folders.Enabled = !installing;
         btnHelpLog.Enabled = vise;
         btnHelpFolder.Enabled = ok;
@@ -2060,16 +2102,18 @@ class MainForm : Form
         rowSeriesS.Enabled = ok && GameFolder.LaunchScript(Target) != null; rowSeriesS.Invalidate();
         btnStart.Enabled = !installing && ok && (GameFolder.Starter(Target) != null || GameFolder.LaunchScript(Target) != null);
         string version = installed ? InstalledVersion(Target) : null;
-        bool current = version == ModPackage.Version;
+        bool latest = version == ModPackage.Version, current = Chosen == null ? latest : version == Chosen.tag_name.TrimStart('v');
+        bool good = latest || current; // an older version the player chose is not one to update
         gameInfo.ForeColor = Target.Length == 0 ? Theme.Amber : !ok ? Theme.Red : Theme.Muted;
         if (Target.Length == 0) { SetChip(LauncherLocale.T("Dossier à sélectionner"), Theme.Muted); gameInfo.Text = GameFolder.Problem(Target); }
         else if (!ok) { SetChip(LauncherLocale.T("Dossier non reconnu"), Theme.Red); gameInfo.Text = GameFolder.Problem(Target); }
         else if (GameFolder.ViseProblem(Target) != null) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Amber); gameInfo.Text = GameFolder.ViseProblem(Target); }
         else if (!File.Exists(Path.Combine(Target, "vise_core.dll"))) { SetChip(LauncherLocale.T("VISE à installer"), Theme.Sky); gameInfo.Text = LauncherLocale.T("VISE et le mod seront installés automatiquement."); }
-        else if (installed) { SetChip(current ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), current ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
+        else if (installed) { SetChip(good ? LauncherLocale.T("Mod prêt à jouer") : LauncherLocale.T("Mod à mettre à jour"), good ? Theme.Green : Theme.Amber); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod ") + (version ?? LauncherLocale.T("version non identifiée")); }
         else { SetChip(LauncherLocale.T("Prêt à installer"), Theme.Sky); gameInfo.Text = "VISE " + (ViseVersion(Target) ?? LauncherLocale.T("détecté")) + LauncherLocale.T("  ·  Mod absent"); }
         if (installed && GameFolder.NeedsSuspect(Target)) gameInfo.Text = LauncherLocale.T("Lancez le jeu depuis le launcher de Suspect.");
-        btnInstall.Text = installed ? (current ? LauncherLocale.T("Réinstaller le mod") : LauncherLocale.T("Mettre à jour le mod")) : LauncherLocale.T("Installer le mod");
+        btnInstall.Text = installed && current ? LauncherLocale.T("Réinstaller le mod") : Chosen != null ? LauncherLocale.T("Installer cette version")
+            : installed ? LauncherLocale.T("Mettre à jour le mod") : LauncherLocale.T("Installer le mod");
         bool ready = installed && current && GameFolder.ViseReady(Target);
         btnInstall.Kind = ready ? PBtn.K.Secondary : PBtn.K.Primary;
         btnStart.Kind = ready ? PBtn.K.Primary : PBtn.K.Secondary;
@@ -2254,6 +2298,24 @@ class MainForm : Form
         return true;
     }
 
+    void InstallVersion(LauncherRelease release)
+    {
+        if (installing || downloading) return;
+        operationFailed = false;
+        if (GameRunning(Target)) { operationFailed = true; Say(LauncherLocale.T("Fermez le jeu avant d'installer ou de mettre à jour le mod.")); return; }
+        string zip = Path.Combine(Path.GetTempPath(), "ld-version-" + Guid.NewGuid().ToString("N") + ".zip");
+        try
+        {
+            installing = true; UpdateState();
+            Say(LauncherLocale.T("Téléchargement en cours…"));
+            try { Unfrozen(() => LauncherRelease.Download(release.Files(), zip, pct => RunOnUi(() => bar.Value = pct / 100f))); }
+            finally { installing = false; }
+            InstallZip(zip);
+        }
+        catch (Exception ex) { operationFailed = true; bar.Value = 0; Say(LauncherLocale.T("Échec du téléchargement. Réessayez.") + " " + ex.Message); }
+        finally { try { File.Delete(zip); } catch { } UpdateState(); }
+    }
+
     void InstallZip(string zip)
     {
         if (installing) return;
@@ -2297,6 +2359,13 @@ class MainForm : Form
                 else { Directory.CreateDirectory(data); File.Copy(Path.Combine(before, career), Path.Combine(data, career)); }
             }
             MoveStore(target);
+            // Going back to an older version: it may not know everything in the career file, so the current one is kept beside it.
+            string had = InstalledVersion(target), saved = Path.Combine(data, "leonida_dispatch.json");
+            if (had != null && LauncherRelease.Older(ModPackage.Version, had) && File.Exists(saved))
+            {
+                File.Copy(saved, saved + "." + had, true);
+                Say(LauncherLocale.T("Copie de votre carrière : ") + saved + "." + had);
+            }
             // Beside the installed mod first: a launcher closed during the copy leaves the previous version whole.
             string fresh = Path.Combine(scripts, ".leonida-dispatch");
             if (Directory.Exists(fresh)) Unfrozen(() => Directory.Delete(fresh, true));

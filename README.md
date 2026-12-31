@@ -109,6 +109,7 @@ Le mod limite son travail à chaque image et la mémoire vidéo de ses menus. Si
 
 - Installe, met à jour ou retire le mod en conservant votre carrière.
 - Met à jour le mod seul, ou l'installe depuis une archive ZIP.
+- Permet de revenir à une version précédente du mod (à partir de la FR.3.37), avec une copie de votre carrière.
 - Trouve le dossier de votre build (LARP, Vodka…) et explique quoi choisir si le dossier ne convient pas.
 - Garde **Lancer le jeu**, l'état du mod et les langues sous la main sur toutes les pages.
 - Règle les options, les raccourcis clavier, la langue des textes et celle des voix.

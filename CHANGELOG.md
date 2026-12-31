@@ -51,6 +51,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 ### Launcher
 
 - Le mod se met à jour sans changer de launcher.
+- Choix de la version du mod : si la nouvelle vous pose problème, choisissez une version précédente (à partir de la FR.3.37) à côté du bouton d'installation. Votre carrière est gardée, avec une copie faite avant le retour.
 - « Depuis un ZIP » installe le mod à partir d'une archive.
 - Le chargement des scripts de VISE est activé s'il était coupé.
 - Vodka Continued : si VISE, `vise-luau.asi` ou `vise-menu.asi` est éteint, le launcher vous le dit et l'installation les rallume. Sans eux, le mod était installé mais ne démarrait pas.

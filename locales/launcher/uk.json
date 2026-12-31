@@ -251,5 +251,9 @@
   "Depuis un ZIP": "Із ZIP",
   "Choisir le ZIP du mod": "Виберіть ZIP мода",
   "Ce ZIP ne contient pas Leonida Dispatch.": "У цьому ZIP немає Leonida Dispatch.",
-  "Mise à jour du mod disponible": "Доступне оновлення мода"
+  "Mise à jour du mod disponible": "Доступне оновлення мода",
+  "Version du mod à installer": "Версія мода для встановлення",
+  " (conseillée)": " (рекомендовано)",
+  "Installer cette version": "Встановити цю версію",
+  "Copie de votre carrière : ": "Копія вашої кар'єри: "
 }

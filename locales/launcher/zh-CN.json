@@ -251,5 +251,9 @@
   "Depuis un ZIP": "从 ZIP 安装",
   "Choisir le ZIP du mod": "选择模组 ZIP",
   "Ce ZIP ne contient pas Leonida Dispatch.": "此 ZIP 中没有 Leonida Dispatch。",
-  "Mise à jour du mod disponible": "模组有更新"
+  "Mise à jour du mod disponible": "模组有更新",
+  "Version du mod à installer": "要安装的模组版本",
+  " (conseillée)": "（推荐）",
+  "Installer cette version": "安装此版本",
+  "Copie de votre carrière : ": "职业存档副本："
 }

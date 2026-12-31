@@ -58,6 +58,12 @@ try {
     $depuis = Join-Path $base "depuis"; $refus = Join-Path $base "refus"
     foreach ($d in $depuis, $refus) { Copy-Item $deja $d -Recurse; [IO.File]::WriteAllText("$d\vise.ini", "[vise]`r`nenable_luau_watch = false`r`n") }
 
+    # 5. retour a une version plus ancienne (le meme ZIP) depuis une version plus recente
+    $retour = Join-Path $base "retour"; Copy-Item $deja $retour -Recurse
+    New-Item -ItemType Directory "$retour\scripts\leonida_dispatch" | Out-Null
+    [IO.File]::WriteAllText("$retour\scripts\leonida_dispatch\fritix-version.txt", "1.1.12-fr.3.50")
+
+    $f = Launch $retour $zip
     $a = Launch $neuf; $b = Launch $deja; $c = Launch $coupe; $d = Launch $depuis $zip; $e = Launch $refus (Join-Path $root "installer\vise-bundle.zip")
     Is "sans VISE, Windows par defaut : installe" (Done $a) 0
     Is "sans VISE : chargeur en place" (Test-Path "$neuf\xinput1_4.dll") $true
@@ -78,6 +84,16 @@ try {
     Is "mauvais ZIP : refuse" (Done $e) 1
     Is "mauvais ZIP : rien d'installe" (Test-Path "$refus\scripts\leonida_dispatch.luau") $false
 
+    Is "ancienne version : installee" (Done $f) 0
+    Is "ancienne version : la bonne" (Get-Content "$retour\scripts\leonida_dispatch\fritix-version.txt" -ErrorAction SilentlyContinue) "1.1.12-fr.3.1"
+    Is "ancienne version : carriere gardee" ([IO.File]::ReadAllText("$retour\scripts\.data\leonida_dispatch.json") -match '"xp":\s*1234') $true
+    Is "ancienne version : copie de la carriere" (Test-Path "$retour\scripts\.data\leonida_dispatch.json.1.1.12-fr.3.50") $true
+
+    # les versions proposees au retour en arriere : vraie liste de GitHub, seulement si elle repond
+    $rel = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe)).GetType("LauncherRelease")
+    $old = try { @($rel.GetMethod("FetchOlder").Invoke($null, @("1.1.12-fr.3.50"))) } catch { "(GitHub ne repond pas : liste non verifiee)" }
+    if ($old -and $old[0].tag_name) { Is "versions proposees : de la plus recente a la premiere possible" "$($old[0].tag_name) $($old[-1].tag_name)" "v1.1.12-fr.3.45 v1.1.12-fr.3.37" } else { $old }
+
     # la plus recente des versions connues : celle du launcher ou celle deja telechargee
     $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe)); $any = [Reflection.BindingFlags]"Public,NonPublic,Static,Instance"
     $pkg = $asm.GetType("ModPackage")
@@ -85,7 +101,7 @@ try {
         $pkg.GetField("Cache", $any).SetValue($null, [string]$case[0]); $pkg.GetMethod("Reset", $any).Invoke($null, @())
         Is $case[2] $pkg.GetProperty("Version", $any).GetValue($null) $case[1]
     }
-    if ($script:bad) { foreach ($r in $a, $b, $c, $d, $e) { "--- $($r.Target)"; Get-Content $r.Log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 15 } }
+    if ($script:bad) { foreach ($r in $a, $b, $c, $d, $e, $f) { "--- $($r.Target)"; Get-Content $r.Log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 15 } }
 }
 finally {
     if ($lock) { $lock.Dispose() }

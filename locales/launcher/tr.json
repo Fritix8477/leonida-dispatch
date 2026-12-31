@@ -251,5 +251,9 @@
   "Depuis un ZIP": "ZIP'ten",
   "Choisir le ZIP du mod": "Mod ZIP dosyasını seçin",
   "Ce ZIP ne contient pas Leonida Dispatch.": "Bu ZIP Leonida Dispatch içermiyor.",
-  "Mise à jour du mod disponible": "Mod güncellemesi var"
+  "Mise à jour du mod disponible": "Mod güncellemesi var",
+  "Version du mod à installer": "Kurulacak mod sürümü",
+  " (conseillée)": " (önerilen)",
+  "Installer cette version": "Bu sürümü kur",
+  "Copie de votre carrière : ": "Kariyerinizin kopyası: "
 }
