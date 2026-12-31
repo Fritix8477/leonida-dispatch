@@ -337,9 +337,6 @@ return function(M: any)
             if V.calmed ~= nil then
                 V.calmed[h] = true -- V.calm_cops leaves them alone
             end
-            if V.give_armour ~= nil then
-                V.give_armour(h)
-            end
         end
         if w.opts.on_made ~= nil then
             w.opts.on_made(h)

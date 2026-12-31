@@ -223,7 +223,7 @@ return function(M: any): any
         call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", back, false, false)
         call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", back, x, y, (z :: number) + 0.05, false, false, false, 0.0)
         if ok_h and type(hdg) == "number" then
-            call("ENTITY::SET_ENTITY_HEADING", "h,f32->", back, hdg)
+            call("ENTITY::SET_ENTITY_HEADING", "h,f32->", back, math.deg(hdg)) -- read in radians, set in degrees
         end
         log(string.format("morph: brought the story character to (%.1f, %.1f)", x :: number, y :: number))
     end

@@ -250,19 +250,29 @@ return function(M: any)
         log(string.format("cuffs: %s call %s", if on then "on" else "off", if ok then "ok" else "FAILED"))
     end
 
-    -- put the person where the pair clip expects them
-    local function place(me: string, ped: string)
-        local mx, my = pos(me)
+    -- Put the person where the pair clip expects them, turned as it expects, at the officer's height (somebody who lies
+    -- there would stand half in the ground). share: this much of the way that is left, 1 = there at once.
+    -- GET_ENTITY_HEADING gives radians, SET_ENTITY_HEADING takes degrees: read as degrees the two stood back to back
+    -- (31/12/2026). As in Leonida Patrol 1.2.0.
+    local function place(me: string, ped: string, share: number)
+        local mx, my, mz = pos(me)
         local px, py, pz = pos(ped)
-        local ok, hdg = call("ENTITY::GET_ENTITY_HEADING", "h->f32", me)
-        if not ok or type(hdg) ~= "number" or mx == nil or px == nil then
+        local ok, h = call("ENTITY::GET_ENTITY_HEADING", "h->f32", me)
+        local ok_p, ph = call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped)
+        if not ok or type(h) ~= "number" or not ok_p or type(ph) ~= "number" or mx == nil or px == nil then
             return
         end
-        local h = math.rad(hdg)
         local x = (mx :: number) + C.ARREST_SIDE * math.cos(h) - C.ARREST_AHEAD * math.sin(h)
         local y = (my :: number) + C.ARREST_SIDE * math.sin(h) + C.ARREST_AHEAD * math.cos(h)
-        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, x, y, pz, false, false, false, 0.0)
-        call("ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, (hdg + C.ARREST_TURN) % 360)
+        local mine, theirs = V.ground_z(mx :: number, my :: number, mz :: number), V.ground_z(x, y, mz :: number)
+        local step = if mine ~= nil and theirs ~= nil then theirs - mine else 0 -- a kerb between the two
+        local z = (mz :: number) + (if math.abs(step) < 0.6 then step else 0)
+        local fx, fy = px :: number, py :: number
+        local fz = if (pz :: number) < z - 0.5 then z else pz :: number -- never slowly up through the ground
+        local turn = (math.deg(h - ph) + C.ARREST_TURN + 180) % 360 - 180 -- the short way round
+        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, fx + (x - fx) * share, fy + (y - fy) * share,
+            fz + (z - fz) * share, false, false, false, 0.0)
+        call("ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, (math.deg(ph) + turn * share) % 360)
     end
 
     -- where the wrists are now, in the person's own frame, and the right hand's bone
@@ -283,11 +293,10 @@ return function(M: any)
             bone = bone or b
         end
         local px, py, pz = pos(ped)
-        local ok, hdg = call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped)
-        if not ok or type(hdg) ~= "number" or px == nil then
+        local ok, h = call("ENTITY::GET_ENTITY_HEADING", "h->f32", ped) -- radians
+        if not ok or type(h) ~= "number" or px == nil then
             return nil
         end
-        local h = math.rad(hdg)
         local dx = (at[1][1] + at[2][1]) / 2 - (px :: number)
         local dy = (at[1][2] + at[2][2]) / 2 - (py :: number)
         return dx * math.cos(h) + dy * math.sin(h), -dx * math.sin(h) + dy * math.cos(h),
@@ -390,6 +399,7 @@ return function(M: any)
             log(string.format("arrest pos: t=%.1f unreadable", t))
             return
         end
+        mh, ph = math.deg(mh), math.deg(ph)
         local to = math.deg(math.atan2((mx :: number) - (px :: number), (py :: number) - (my :: number)))
         log(string.format("arrest pos: t=%.1f dist=%.2f head_diff=%.0f turn=%.0f officer=%.2f,%.2f,%.2f person=%.2f,%.2f,%.2f",
             t, dist_between(me, ped), (to - mh + 180) % 360 - 180, (ph - mh + 180) % 360 - 180,
@@ -401,7 +411,7 @@ return function(M: any)
         log(string.format("arrest weapon: %s armed=%s", when, if ok then tostring(armed) else "?"))
     end
 
-    local function arrest_step(me: string, ped: string, e: any)
+    local function arrest_step(me: string, ped: string, e: any, dt: number)
         local on_foot = vehicle_of(me) == nil
         if e.stage == "wait" then
             if vehicle_of(ped) == nil then
@@ -444,10 +454,13 @@ return function(M: any)
                     local put = call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", me, unarmed, true, 0,
                         false, false, 0)
                     log("arrest weapon: put away call " .. (if put then "ok" else "FAILED"))
-                    place(me, ped) -- turned early: a heading set in the clip's own tick did not stick (in game)
+                    call("TASK::CLEAR_PED_TASKS", "h,b->", ped, true) -- the raised hands turn them back to the officer
                     e.holster_t = e.t
                 end
                 if near and e.t - e.holster_t < C.ARREST_HOLSTER_S then
+                    -- glides into place while the gun goes away: a heading set in the clip's own tick did not stick
+                    V.ai("apart", "ENTITY::SET_ENTITY_NO_COLLISION_ENTITY", "h,h,b->", me, ped, true)
+                    place(me, ped, math.clamp(dt / (C.ARREST_HOLSTER_S - (e.t - e.holster_t)), 0, 1))
                     return
                 end
                 log(string.format("arrest weapon: branch %s (on_foot=%s dist=%.2f)", if near then "on" else "off",
@@ -455,7 +468,7 @@ return function(M: any)
                 log_weapon("at clip start", me)
                 if near then
                     log_pos(-C.ARREST_HOLSTER_S, me, ped) -- did the early turn stick? (turn should be C.ARREST_TURN)
-                    place(me, ped) -- the person is set in front of the hands
+                    place(me, ped, 1) -- the person is set in front of the hands
                 end
                 log_pos(0, me, ped)
                 local vic = play(ped, C.ARREST_DICT, C.ARREST_VIC, 6033, 0)
@@ -496,7 +509,7 @@ return function(M: any)
                 V.cuff_want[ped] = nil
             else
                 e.t += dt
-                arrest_step(me, ped, e)
+                arrest_step(me, ped, e, dt)
             end
         end
     end

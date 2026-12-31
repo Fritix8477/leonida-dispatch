@@ -121,3 +121,62 @@ T.test("tenue: seule la reponse positive du plugin confirme l'uniforme", functio
         T.equal(V.uniform_sure, ok)
     end
 end)
+
+local function dressed(health: { hp: number }, around: any): any
+    local C: any, V: any = {}, { nearby_peds = function() return { "npc" } end }
+    require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = function() end, hint = function() end,
+        vehicle_of = function() end, valid = function() return true end, dist_between = function() return around.d end,
+        is_dead = function(h) return h == "me" and health.hp <= 0 end,
+        call = function(name)
+            if name == "ENTITY::GET_ENTITY_HEALTH" then return true, health.hp end
+            if name == "PED::IS_PED_PERFORMING_MELEE_ACTION" then return true, around.melee end
+            return false
+        end, on_duty = function() return true end })
+    V.outfit_copy = function() return 30 end
+    V.outfit_release = function() end
+    V.own_coll, V.uniform_worn = 11, true
+    V.asked = 0
+    V.take_queued = function() if V.look_want then V.asked += 1; V.look_want = false end return false end
+    function V.run(s) for _ = 1, s * 10 do V.update_uniform("me", 0.1) end end
+    return V
+end
+
+T.test("tenue: apres des coups, l'uniforme est remis une fois, quand la bagarre est finie", function()
+    local health, around = { hp = 180 }, { d = 1, melee = true }
+    local V = dressed(health, around)
+    V.run(1)
+    for _ = 1, 3 do health.hp -= 10; V.run(2) end
+    T.equal(V.asked, 0, "pas pendant les coups")
+    V.run(3)
+    T.equal(V.asked, 1)
+    V.run(20)
+    T.equal(V.asked, 1, "une seule fois")
+
+    around.melee = false -- blesse sans bagarre, puis par quelqu'un de trop loin
+    health.hp -= 10
+    V.run(20)
+    around.melee, around.d = true, 30
+    health.hp -= 10
+    V.run(20)
+    T.equal(V.asked, 1)
+
+    health.hp = 0 -- mort, puis reveil : le jeu a remis la tenue de l'histoire
+    V.run(5)
+    health.hp = 180
+    V.run(4)
+    T.equal(V.asked, 2)
+end)
+
+T.test("tenue: l'essai de l'option officier ne coupe plus l'uniforme, et une ancienne coupure est reparee une fois", function()
+    local store = require("leonida_dispatch/technique/store")
+    local function enabled(morph, on, fixed)
+        for key, value in { morph_on_duty = morph, uniform_on_duty = on, fix_uniform_morph = fixed } do
+            if value == "absent" then store.remove(key) else store.set(key, value) end
+        end
+        return dressed({ hp = 100 }, { d = 1 }).uniform_enabled
+    end
+    T.equal(enabled(false, false, "absent"), true, "la sauvegarde de Fritix")
+    T.equal(enabled(false, false, true), false, "coupe ensuite par le joueur : respecte")
+    T.equal(enabled("absent", false, "absent"), false, "coupe par le joueur, option officier jamais touchee")
+    for _, key in { "morph_on_duty", "uniform_on_duty", "fix_uniform_morph" } do store.remove(key) end
+end)

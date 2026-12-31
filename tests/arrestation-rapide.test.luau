@@ -54,3 +54,27 @@ T.test("arrestation rapide: l'ordre choisi dans la radio reste un ordre", functi
     w.press()
     T.equal({ w.cuffed, w.said }, { 0, 1 })
 end)
+
+T.test("menottage: la personne est placee et tournee par rapport au policier, quel que soit son sens", function()
+    for _, facing in { 0, math.pi / 2, -3 } do
+        local at = { me = { 10, 20, 3, facing }, ped = { 10.5, 20.5, 2.2, facing + math.pi } }
+        local C: any, V: any = {}, { ai = function() return true end, ground_z = function() return 2 end }
+        require("leonida_dispatch/controles/command")({ C = C, V = V, log = function() end, hint = function() end,
+            call = function(name, _, h, a, b, c)
+                if name == "ENTITY::GET_ENTITY_HEADING" then return true, at[h][4] end -- radians
+                if name == "ENTITY::SET_ENTITY_HEADING" then at[h][4] = math.rad(a) end -- degres
+                if name == "ENTITY::SET_ENTITY_COORDS_NO_OFFSET" then at[h][1], at[h][2], at[h][3] = a, b, c end
+                return true, true
+            end,
+            pos = function(h) return at[h][1], at[h][2], at[h][3] end, valid = function() return true end,
+            is_dead = function() return false end, vehicle_of = function() return nil end,
+            dist_between = function() return 1 end, rand = function() return 0 end, stop = function() return nil end })
+        V.cuff_ped("ped")
+        for _ = 1, 12 do V.update_cuffs("me", 0.1) end
+        local dx, dy = at.ped[1] - 10, at.ped[2] - 20
+        T.near(dx * math.cos(facing) + dy * math.sin(facing), C.ARREST_SIDE, 0.001)
+        T.near(-dx * math.sin(facing) + dy * math.cos(facing), C.ARREST_AHEAD, 0.001)
+        T.near((math.deg(at.ped[4] - facing) + 360) % 360, C.ARREST_TURN, 0.01)
+        T.equal({ at.me[1], at.me[2], at.me[4], at.ped[3] }, { 10, 20, facing, 3 }, "le policier ne bouge pas, la personne est debout")
+    end
+end)

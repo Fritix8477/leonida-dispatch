@@ -23,6 +23,15 @@ return function(M: any)
     -- Off duty: put the own copy back on. The officer copy is kept for the session.
     -- Collection ids survive a script reload (storage), so a hot reload in uniform
     -- can still give the own clothes back later.
+    -- The F4 switch "play as an officer" turned the uniform off for good, even when it was switched off again at once
+    -- (31/12/2026). Its key is only in the save when it was used: those players get their uniform back, once.
+    if store.get("fix_uniform_morph") ~= true then
+        store.set("fix_uniform_morph", true)
+        if store.get("uniform_on_duty") == false and store.get("morph_on_duty") ~= nil then
+            store.set("uniform_on_duty", true)
+            log("uniform: on again, the officer switch had turned it off")
+        end
+    end
     V.uniform_enabled = store.get("uniform_on_duty") ~= false -- preserve the FR setting, including the launcher
     V.uniform_off = false -- an outfit native failed: off until the game restarts
     V.own_coll = store.get("uniform_own_coll") -- number?: the player's own clothes
@@ -44,12 +53,6 @@ return function(M: any)
         store.remove("uniform_own_coll")
         store.remove("uniform_head_coll")
         store.set("uniform_worn", false)
-    end
-    -- the two are exclusive; when both are on (older save) the uniform wins
-    if V.uniform_enabled and V.morph_enabled then
-        V.morph_enabled = false
-        store.set("morph_on_duty", false)
-        log("uniform on duty is on: 'become a station officer' switched off")
     end
     V.dress = nil -- the outfit being loaded: { coll, req, waited, what }
     -- NOOSE and military pilot: the donor's complete outfit, not a mix with the player's own clothes
@@ -691,7 +694,7 @@ return function(M: any)
 
     function V.wear_uniform(me: string)
         local swat = whole_outfit()
-        if (not swat and not V.uniform_enabled) or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
+        if (not swat and (not V.uniform_enabled or V.morph_enabled)) or V.uniform_off or V.uniform_worn or V.story_ped ~= nil or V.dress ~= nil or V.head_job ~= nil or V.fetch ~= nil then
             return
         end
         if V.own_coll == nil then
@@ -781,9 +784,57 @@ return function(M: any)
         end
     end
 
+    -- After a beating the player stood there naked under the vest, or in the clothes of the story (31/12/2026): the game
+    -- builds the outfit again and leaves out the uniform, whose items only exist while such an officer is loaded. So it
+    -- goes on again like a pick in the shop, once nobody has landed a blow for a moment. Idea of Leonida Patrol 1.2.0.
+    -- shortcut: the game does not tell what he wears, so every beating counts; ask it once a native for that is known
+    C.REDRESS_QUIET_S, C.REDRESS_PAUSE_S, C.BLOW_M = 3, 10, 3
+    local last_life: number?, hurt_t: number?, redress_wait = nil, nil, 0
+    local function blow(me: string): boolean -- somebody right here is fighting
+        for _, p in V.nearby_peds(me) do
+            if M.dist_between(me, p) <= C.BLOW_M and not is_dead(p) then
+                local ok, yes = call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h->b", p)
+                if not ok or yes ~= true then
+                    ok, yes = call("PED::IS_PED_IN_COMBAT", "h,h->b", p, me)
+                end
+                if ok and yes == true then return true end
+            end
+        end
+        return false
+    end
+    local function update_redress(me: string, dt: number)
+        redress_wait = math.max(redress_wait - dt, 0)
+        if not V.uniform_worn or V.own_vest or not M.on_duty() then
+            last_life, hurt_t = nil, nil
+            return
+        end
+        local ok, hp = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", me)
+        if not ok or type(hp) ~= "number" then return end
+        local ok_a, armour = call("PED::_GET_PED_TOTAL_ARMOUR", "h->f32", me)
+        local life = hp + (if ok_a and type(armour) == "number" then armour else 0) -- the vest takes the first blows
+        if is_dead(me) or (last_life ~= nil and life < last_life and blow(me)) then
+            hurt_t = 0
+        elseif hurt_t ~= nil then
+            hurt_t += dt
+        end
+        last_life = life
+        if hurt_t == nil or hurt_t <= C.REDRESS_QUIET_S or redress_wait > 0 or V.uniform_off or vehicle_of(me) ~= nil
+            or V.dress ~= nil or V.fetch ~= nil or V.head_job ~= nil or V.look_want then
+            return
+        end
+        log("uniform: on again after a beating")
+        hurt_t, redress_wait = nil, C.REDRESS_PAUSE_S
+        if V.custom_coll ~= nil and not whole_outfit() then
+            if V.outfit_put_on(V.custom_coll :: number, "uniform") then V.dress.custom = true end
+        else
+            V.look_want, V.look_t = true, 0.0
+        end
+    end
+
     -- every tick: finishes a load, retries finding an officer while on duty
     function V.update_uniform(me: string, dt: number)
         V.uniform_owner(me, V.voice_seen)
+        update_redress(me, dt)
         for i = #stale_fetches, 1, -1 do
             local j = stale_fetches[i]
             j.left -= dt

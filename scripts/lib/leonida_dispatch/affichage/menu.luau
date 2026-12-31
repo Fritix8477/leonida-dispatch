@@ -185,10 +185,6 @@ return function(M: any)
         switch(settings, "morph", "Jouez en tant qu'officier (experimental)", "Vous prenez le relais d'un officier de service a proximite. Peut planter le jeu ; n'economisez pas pendant que vous etes l'officier.", V.morph_enabled, function(on: boolean)
             V.morph_enabled = on
             store.set("morph_on_duty", on)
-            if on and V.uniform_enabled then
-                V.uniform_enabled = false
-                store.set("uniform_on_duty", false)
-            end
         end)
         switch(settings, "dev", "Afficher les menus de tests", "Affiche les cas forces et outils de diagnostic.", V.dev_menus, function(on: boolean)
             V.dev_menus = on

@@ -62,6 +62,10 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 ### Corrections
 
 - Un détenu monte de nouveau dans votre voiture quand une place se libère.
+- L'uniforme se remet tout seul à la prise de service : essayer « Jouez en tant qu'officier » dans le menu F4 le coupait pour de bon.
+- Après des coups ou un réveil à l'hôpital, votre uniforme est remis au bout de quelques secondes.
+- Menottage : la personne est bien placée devant vous, dans le bon sens.
+- Le message « Pas encore de gilet pare-balles » n'apparaît plus en pleine patrouille.
 - Pointer votre arme n'annule plus la réaction d'un suspect sur le point d'agir.
 - Ce que disent les gens s'affiche dans votre langue, et non plus en anglais.
 - Fusillades : les tireurs ne restent plus figés, et une fusillade bloquée finit toujours par se terminer.
