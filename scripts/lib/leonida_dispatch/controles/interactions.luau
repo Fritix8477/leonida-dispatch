@@ -152,6 +152,9 @@ function V.search_tick(s: Stop, me: string, dt: number)
     else
         V.result("RECHERCHE", if junk ~= nil then "Seulement " .. junk .. ". Continuez la fouille." else "Rien dans cette partie. Continuez la fouille.")
     end
+    if job.area == "trunk" and V.trunk_gun ~= nil and V.trunk_gun(me, s.vehicle, r) then
+        V.result("RECHERCHE", "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.")
+    end
 end
 
 function V.vehicle_search_menu(s: Stop, reopen: any)

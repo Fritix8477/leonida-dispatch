@@ -17,6 +17,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Prise d'otage : le suspect tient son otage en joue et sa patience baisse. Parlez-lui, interrogez ses proches, offrez-lui une voiture ou donnez l'assaut avec vos collègues.
 - Négociez avec les forcenés, interrogez les témoins. La prise d'otage et la descente se débloquent à 50 de réputation.
 - Patrouille SWAT : les plus dangereux de ces appels arrivent aussi en service SWAT.
+- La voiture d'un suspect est placée sur une vraie route dès que vous acceptez l'appel, et le repère y va. Le but : que le central ne perde plus sa trace avant votre arrivée (expérimental).
 
 ### Suspects
 
@@ -33,6 +34,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - Nouvelles questions selon la situation, mensonges à confronter, choix de calmer ou d'avertir.
 - Voitures garées : contrôle, amende et fourrière. Amende pour véhicule dangereux.
 - Demandez ses papiers à un passant. Ramassez les armes tombées au sol.
+- Une arme trouvée dans le coffre pendant la fouille est une preuve : saisissez-la. Elle justifie l'arrestation et compte au tribunal (expérimental).
 
 ### Patrouille
 
@@ -48,11 +50,16 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 - Nouvelle personnalisation : une seule voiture par modèle, avec toutes ses pièces (rampe, pare-buffle, feux, sirène, ordinateur, coffre, livrée, peinture). Votre dernière configuration est gardée.
 
+### Vestiaire
+
+- Tenues : gauche et droite pour choisir, valider pour mettre la tenue, retour pour annuler.
+
 ### Launcher
 
 - Le mod se met à jour sans changer de launcher.
 - Choix de la version du mod : si la nouvelle vous pose problème, choisissez une version précédente (à partir de la FR.3.37) à côté du bouton d'installation. Votre carrière est gardée, avec une copie faite avant le retour.
 - « Depuis un ZIP » installe le mod à partir d'une archive.
+- Les jeux installés avec Americas Launcher sont trouvés tout seuls.
 - Le chargement des scripts de VISE est activé s'il était coupé.
 - Vodka Continued : si VISE, `vise-luau.asi` ou `vise-menu.asi` est éteint, le launcher vous le dit et l'installation les rallume. Sans eux, le mod était installé mais ne démarrait pas.
 - Réinstaller le mod ne crée plus de « conflit de fichiers » avec des plugins éteints.

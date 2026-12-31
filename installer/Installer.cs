@@ -2146,7 +2146,7 @@ class MainForm : Form
         Say(LauncherLocale.T("Recherche de votre build en cours…"));
         var t = new Thread(() =>
         {
-            var found = new List<string>();
+            var found = GameFolder.Americas(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AmericasLauncher", "config.json"));
             foreach (var drv in DriveInfo.GetDrives())
             {
                 try
@@ -2159,6 +2159,7 @@ class MainForm : Form
             // Suspect keeps its engines in the player's hidden data, deeper than the walk above goes
             foreach (string home in new[] { "Suspect", "VIctorySuspect" })
                 Walk(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), home), 1, found);
+            found = found.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             found.RemoveAll(d => File.Exists(Path.Combine(d, "Install-VISE.cmd")) || d.ToLowerInvariant().Contains("backup"));
             found.Sort((a, b) => File.Exists(Path.Combine(b, "vise.log")).CompareTo(File.Exists(Path.Combine(a, "vise.log"))));
             try

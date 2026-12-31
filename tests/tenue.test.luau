@@ -180,3 +180,34 @@ T.test("tenue: l'essai de l'option officier ne coupe plus l'uniforme, et une anc
     T.equal(enabled("absent", false, "absent"), false, "coupe par le joueur, option officier jamais touchee")
     for _, key in { "morph_on_duty", "uniform_on_duty", "fix_uniform_morph" } do store.remove(key) end
 end)
+
+T.test("tenue: gauche et droite choisissent seulement, valider met la tenue, revenir oublie le choix", function()
+    local C: any, V: any = {}, { nearby_peds = function() return {} end }
+    require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = function() end, hint = function() end,
+        vehicle_of = function() end, is_dead = function() return false end, valid = function() return true end,
+        call = function() return false end, on_duty = function() return true end })
+    V.take_queued = function() return false end
+    local worn, at = V.uniform_pick, V.piece_label("full")
+    V.shop_pick = { row = C.SHOP[1], dir = 1 }
+    V.update_uniform("me", 0.1)
+    V.shop_pick = { row = C.SHOP[2], dir = -1 } -- sans coiffe
+    V.update_uniform("me", 0.1)
+    T.truthy(V.piece_label("full") ~= at)
+    T.equal({ V.piece_label("hat"), V.uniform_pick, next(V.pieces) == nil, V.look_want }, { "Aucun", worn, true, false }, "rien n'est mis")
+    V.draft = nil -- retour
+    T.equal({ V.piece_label("full"), V.piece_label("hat") }, { at, "Standard" })
+    V.shop_pick = { row = C.SHOP[1], dir = 1 }
+    V.update_uniform("me", 0.1)
+    local chosen = V.piece_label("full")
+    V.shop_pick = {}
+    V.update_uniform("me", 0.1)
+    T.equal({ V.piece_label("full"), V.uniform_pick ~= worn, V.look_want, V.draft == nil }, { chosen, true, true, true })
+    -- la tenue NOOSE garde son propre choix
+    local police = V.uniform_pick
+    V.duty_mode = "swat"
+    local heavy = V.swat_uniform_pick
+    V.change_piece("me", V.uniform_rows()[1], 1)
+    T.equal(V.swat_uniform_pick, heavy)
+    V.equip_pieces()
+    T.equal({ V.swat_uniform_pick ~= heavy, V.uniform_pick }, { true, police })
+end)

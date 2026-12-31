@@ -71,6 +71,11 @@ try {
     Is "plugin eteint par le joueur : laisse" (Test-Path (At "vise\plugins\.disabled\vise-mnk.asi")) $true
     [GameFolder]::Wake((At "coupe")) | Out-Null
     Is "chargeur d'un autre mod : jamais rallume" (Test-Path (At "coupe\xinput1_4.dll.off")) $true
+    Tree "amer" "a\darner.exe", "b\target\release\foxhound.exe", "c\lisezmoi.txt"
+    $json = '{ "Lang": "fr", "RunnerInstallFolders": { "darner": "' + (At "amer\a").Replace("\", "\\") + '", "fox": "' + (At "amer\b").Replace("\", "\\") + '\\", "vide": "' + (At "amer\c").Replace("\", "\\") + '" }, "Autre": "x" }'
+    [IO.File]::WriteAllText((At "amer\config.json"), $json)
+    Is "Americas Launcher : ses runners sont trouves" ([GameFolder]::Americas((At "amer\config.json")) -join "|") ((At "amer\a") + "|" + (At "amer\b\target\release"))
+    Is "Americas Launcher absent" ([GameFolder]::Americas((At "amer\rien.json"))).Count 0
     Tree "Suspect" "versions\v3.1.0\suspect-classic.exe", "versions\v2.4.0\victory-suspect.exe", "native\suspect-native.exe", "native\native\suspect-native-maker.exe", "native\native\suspect-native.exe"
     foreach ($m in @("versions\v3.1.0", "suspect-classic"), @("versions\v2.4.0", "victory-suspect"), @("native", "suspect-native"), @("native\native", "suspect-native")) {
         $d = "Suspect\" + $m[0]

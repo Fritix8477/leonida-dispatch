@@ -1823,7 +1823,7 @@ local function self_initiated_stop(me: string)
         try_pull_over(me)
         return
     end
-    if (V.search ~= nil or V.sp ~= nil) then
+    if V.search ~= nil or (V.sp ~= nil and not (V.sp :: any).wait) then
         return -- a search is already running
     end
     if not start_search(me, "ahead", C.SELF_STOP) then

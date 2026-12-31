@@ -119,7 +119,7 @@ return function(M: any)
                 return false -- close the preview so the kit can be issued immediately
             end
             if p.id == "shop" then
-                V.shop_pick = { row = item, dir = 1 }
+                V.shop_pick = {} -- put on what is chosen
                 return true
             end
             local owned = p.id == "store" and V.armory.owned[item.id]
@@ -201,7 +201,7 @@ return function(M: any)
         V.put("PAIEMENT DES DROITS", x + 8, 896, 13, "condensed", C.UI_DIM)
         local short = p.shake ~= nil and M.clock_s() - p.shake < 0.8
         V.put(V.money(V.pay), x + 8, 922, 32, "condensed", if short then C.UI_HOT else WHITE)
-        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then (if item.id == "reapply" then "Equiper" else "Suivant") elseif item.price ~= nil then "Acheter" else "Selectionnez" }, x + 8, 992, 30)
+        local pw = V.draw_prompt({ key = "ui_ok", label = if p.id == "shop" then "Equiper" elseif item.price ~= nil then "Acheter" else "Selectionnez" }, x + 8, 992, 30)
         V.draw_prompt({ key = "ui_back", label = if p.id == "locker" then "Partir" else "Retour" }, x + 42 + pw, 992, 30)
         Draw.set_alpha(1)
     end
@@ -386,6 +386,7 @@ return function(M: any)
         if not ready() or (V.panel == nil and V.UI.busy()) then
             return false
         end
+        V.draft = nil -- a uniform chosen but not put on is forgotten
         local rows = if which == "store" then (if V.armory_rows ~= nil then V.armory_rows() else C.ARMORY) elseif which == "shop" then (if V.uniform_rows ~= nil then V.uniform_rows() else C.SHOP) else (if V.locker_rows ~= nil then V.locker_rows() else C.LOCKER)
         local sel = 1
         if which == "store" and V.duty_mode == "swat" then

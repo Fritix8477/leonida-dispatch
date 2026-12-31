@@ -522,7 +522,7 @@ return function(M: any): any
     end
 
     local function arrest_justified(r: any): boolean
-        return r.warrant or r.stolen or r.dui or r.evaded or r.drugs == true or r.lied == true or r.attacked == true
+        return r.warrant or r.stolen or r.dui or r.evaded or r.drugs == true or r.lied == true or r.attacked == true or r.gun_in_car == true
             or (r.contraband ~= nil and r.contraband.arrest)
             or (r.carry ~= nil and r.carry.arrest)
             or (r.thrown ~= nil and r.thrown.arrest)

@@ -1,6 +1,7 @@
 -- Leonida Dispatch: guns that suspects drop are evidence (user 2026-12-26). The officer does not pick them up (the game's
 -- PICKUP button is off next to one) but secures them: kneels down (scenario picked by the user), the gun is gone and
 -- counts in court.
+-- A gun the game itself put into a trunk counts too, once the officer searches it: V.trunk_gun.
 -- VISE has no list of what lies on the ground, so everybody armed near the officer is watched: when the gun leaves the
 -- hand, the object of the same model at their feet is the one. In Luau because the prompt and the court are here.
 
@@ -18,6 +19,44 @@ return function(M: any)
     C.GUN_KEEP_S = 420
     C.GUN_MOST = 8
     C.GUN_XP = 15
+    C.TRUNK_BACK_M, C.TRUNK_FIND_M = 2.0, 1.8 -- from the middle of the car to the trunk, and around that point
+    -- the models of all firearms (Library, Weapon-archive.csv)
+    C.GUN_MODELS = {
+        "0x27D5C6BDEFB1AF03", -- ar_adb_01 (vise-validate: model-hash)
+        "0x7D7E76F580E5B0AD", -- ar_duke_01 (vise-validate: model-hash)
+        "0xB45DEEC511C857C9", -- ar_hillinger_01 (vise-validate: model-hash)
+        "0xAAC40D680213EE2E", -- ar_kozlov_01 (vise-validate: model-hash)
+        "0x54BFADCC1C647716", -- ar_vomfeuer_01 (vise-validate: model-hash)
+        "0x86130770C297AEE1", -- lr_deever_01 (vise-validate: model-hash)
+        "0xA28C51B248EBEF6E", -- lr_flaregun_01 (vise-validate: model-hash)
+        "0xCCDDBDC6E0ED4047", -- lr_hauners_01 (vise-validate: model-hash)
+        "0x42F99A348B6639D3", -- lr_hauners_02 (vise-validate: model-hash)
+        "0xEB2BD2FDC46365C1", -- lr_hillinger_01 (vise-validate: model-hash)
+        "0x1902D153EBBEC3C0", -- mg_adb_01 (vise-validate: model-hash)
+        "0x51B3A7EB5425D87D", -- mg_goodwin_01 (vise-validate: model-hash)
+        "0x2DF6DCC030BA4177", -- pi_duke_01 (vise-validate: model-hash)
+        "0x394F215F3A4A7652", -- pi_fairview_01 (vise-validate: model-hash)
+        "0xAF1C624C4834319E", -- pi_girardi_01 (vise-validate: model-hash)
+        "0xE612820E3BE5E777", -- pi_klose_01 (vise-validate: model-hash)
+        "0x5F30E9013E4F3A27", -- pi_schlamm_01 (vise-validate: model-hash)
+        "0xB072BC680CD105C7", -- pi_scorpio_01 (vise-validate: model-hash)
+        "0x0BE5535DA83B4E8E", -- pi_shocker_frame_01 (vise-validate: model-hash)
+        "0xF006B89951EDF9D9", -- rv_duke_01 (vise-validate: model-hash)
+        "0xE3F15E7E559AC304", -- rv_hawklittle_01 (vise-validate: model-hash)
+        "0x2C3D72B061950B3F", -- rv_hawklittle_02 (vise-validate: model-hash)
+        "0xC21CB44DED839C29", -- rv_scorpio_01 (vise-validate: model-hash)
+        "0x5314D4B7F89AC9B6", -- rv_wortham_01 (vise-validate: model-hash)
+        "0xA2C91E1C8673D80E", -- sg_fortune_01 (vise-validate: model-hash)
+        "0x35A39A5691F27572", -- sg_girardi_01 (vise-validate: model-hash)
+        "0xC589CFE18F9B9EB5", -- sg_goodwin_01 (vise-validate: model-hash)
+        "0xEC0EE9FA1F12059A", -- sg_kozlov_01 (vise-validate: model-hash)
+        "0x59CD9B07039AD206", -- sg_masonkeen_01 (vise-validate: model-hash)
+        "0xE10D67C17FD3861C", -- sg_shrewsbury_01 (vise-validate: model-hash)
+        "0x929CB32451F689F1", -- sr_fairview_01 (vise-validate: model-hash)
+        "0xCF06C41D07F30975", -- sr_fairview_02 (vise-validate: model-hash)
+        "0x093FDC89077CCA07", -- sr_fortune_01 (vise-validate: model-hash)
+        "0xFBF35760EE283748", -- sr_shrewsbury_01 (vise-validate: model-hash)
+    }
     local PICKUP = 0xE6360A8E
 
     local held: { [string]: any } = {} -- person -> { gun, model, lost = seconds since it left the hand }
@@ -154,12 +193,44 @@ return function(M: any)
         end
     end
 
+    -- the trunk of this car was searched: is one of the game's guns in it? Then it is evidence against its driver
+    function V.trunk_gun(me: string, car: string, r: any): boolean
+        local x, y, z = pos(car)
+        local ok, fx, fy = call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", car)
+        if x == nil or not ok or type(fx) ~= "number" or type(fy) ~= "number" then
+            return false
+        end
+        local people = table.clone(V.nearby_peds(me)) -- the list may be shared this tick
+        table.insert(people, me)
+        local function carried(gun: string): boolean -- in a hand or a holster
+            for _, h in people do
+                if in_hand(gun, h) then
+                    return true
+                end
+            end
+            return false
+        end
+        local tx, ty = x - fx * C.TRUNK_BACK_M, y - fy * C.TRUNK_BACK_M
+        for _, model in C.GUN_MODELS do
+            for _, mission in { true, false } do
+                local ok_o, gun = call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", tx, ty, z, C.TRUNK_FIND_M, model, 0, mission)
+                if ok_o and type(gun) == "string" and valid(gun) and not carried(gun) and not known(gun) then
+                    log("evidence: a gun in the trunk, model " .. model .. ", " .. r.name)
+                    r.gun_in_car, r.gun_secured = true, false
+                    table.insert(guns, { h = gun, r = r, t = 0, trunk = true })
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
     local function start(me: string, g: any)
         local x, y = pos(me)
         if x ~= nil then
             call("ENTITY::SET_ENTITY_HEADING", "h,f32->", me, math.deg(math.atan2(-(g.x - (x :: number)), g.y - (y :: number))))
         end
-        V.pose(me, C.GUN_POSE, C.GUN_SECURE_S)
+        V.pose(me, if g.trunk then 0xA23C560A else C.GUN_POSE, C.GUN_SECURE_S) -- in the trunk: the pose of the search
         securing, g.left = g, C.GUN_SECURE_S
         hint("EVIDENCE", "Securing the weapon ...", C.GUN_SECURE_S)
     end

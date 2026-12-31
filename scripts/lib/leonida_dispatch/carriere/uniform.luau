@@ -605,51 +605,45 @@ return function(M: any)
         V.uniform_retry = if V.uniform_off then -1 else C.UNIFORM_RETRY_S
     end
 
+    -- the shop's selection: { pick, pieces }, nil = as worn. Only V.equip_pieces saves it and puts it on
+    V.draft = nil :: any
+    local function draft_of(): any
+        return V.draft or { pick = if whole_outfit() then V.swat_uniform_pick else V.uniform_pick, pieces = table.clone(V.pieces) }
+    end
+
     function V.piece_label(id: string): string
+        local d = draft_of()
         if id == "full" then
-            return C.UNIFORMS[base_dept("m")].name
+            return C.UNIFORMS[d.pick].name
         end
         if id == "reapply" and whole_outfit() then return "Reequiper" end
-        local dept = V.pieces[id]
+        local dept = d.pieces[id]
         return if dept == nil then "Standard" elseif dept == 0 then "Aucun" else C.UNIFORMS[dept].name
     end
 
-    -- uniform shop: the next (dir 1) or previous (-1) choice of a row, shown at once, put on by the tick
+    -- uniform shop: the next (dir 1) or previous (-1) choice of a row, only shown in the list
     function V.change_piece(me: string, row: any, dir: number)
+        local d = draft_of()
+        V.draft = d
         if whole_outfit() then
-            if V.uniform_off or V.story_ped ~= nil then
-                hint("UNIFORME", "Vous ne pouvez pas changer de tenue pour le moment.", 3)
-                return
-            end
             if row.id == "full" then
-                local at = table.find(swat_departments, V.swat_uniform_pick) or 1
-                V.swat_uniform_pick = swat_departments[(at - 1 + dir) % #swat_departments + 1]
-                store.set("swat_uniform_pick", V.swat_uniform_pick)
-            elseif row.id ~= "reapply" then
-                return
+                local at = table.find(swat_departments, d.pick) or 1
+                d.pick = swat_departments[(at - 1 + dir) % #swat_departments + 1]
             end
-            V.look_want, V.look_t = true, 0.0
             return
         end
-        if V.uniform_off or V.story_ped ~= nil or V.morph_enabled then
-            hint("UNIFORME", "Vous ne pouvez pas changer d'uniforme pour le moment.", 3)
-            return
-        end
-        local pending = V.look_want or V.fetch ~= nil or V.head_job ~= nil or V.dress ~= nil
         local sex = sex_of(me)
-        if row.id == "full" and not V.uniform_worn and not pending then
-            -- still in own clothes: first put on the saved pick
-        elseif row.id == "full" then
+        if row.id == "full" then
             repeat
-                V.uniform_pick = (V.uniform_pick - 1 + dir) % #C.UNIFORMS + 1
-            until not C.UNIFORMS[V.uniform_pick].swat_only and model_of(V.uniform_pick, sex) ~= nil
-            V.pieces = {}
-            store.set("uniform_pick", V.uniform_pick)
+                d.pick = (d.pick - 1 + dir) % #C.UNIFORMS + 1
+            until not C.UNIFORMS[d.pick].swat_only and model_of(d.pick, sex) ~= nil
+            d.pieces = {}
         else
+            local base = if model_of(d.pick, sex) ~= nil then d.pick else 1
             -- choices: nil (as the whole uniform), each other department, 0 (left off)
             local list: { any } = { "std" }
             for dept = 1, #C.UNIFORMS do
-                if not C.UNIFORMS[dept].swat_only and dept ~= base_dept(sex) and model_of(dept, sex) ~= nil
+                if not C.UNIFORMS[dept].swat_only and dept ~= base and model_of(dept, sex) ~= nil
                     and (row.only == nil or C.UNIFORMS[dept].tac or C.UNIFORMS[dept][row.only]) then
                     table.insert(list, dept)
                 end
@@ -657,11 +651,30 @@ return function(M: any)
             if row.optional then
                 table.insert(list, 0)
             end
-            local at = table.find(list, V.pieces[row.id] or "std") or 1
+            local at = table.find(list, d.pieces[row.id] or "std") or 1
             local nxt = list[(at - 1 + dir) % #list + 1]
-            V.pieces[row.id] = if nxt == "std" then nil else nxt
+            d.pieces[row.id] = if nxt == "std" then nil else nxt
         end
-        store.set("uniform_pieces", V.pieces)
+    end
+
+    -- the selection is saved, and put on by the tick
+    function V.equip_pieces()
+        local swat = whole_outfit()
+        if V.uniform_off or V.story_ped ~= nil or (not swat and V.morph_enabled) then
+            hint("UNIFORME", if swat then "Vous ne pouvez pas changer de tenue pour le moment."
+                else "Vous ne pouvez pas changer d'uniforme pour le moment.", 3)
+            return
+        end
+        local d = V.draft
+        V.draft = nil
+        if d ~= nil and swat then
+            V.swat_uniform_pick = d.pick
+            store.set("swat_uniform_pick", d.pick)
+        elseif d ~= nil then
+            V.uniform_pick, V.pieces = d.pick, d.pieces
+            store.set("uniform_pick", d.pick)
+            store.set("uniform_pieces", d.pieces)
+        end
         V.look_want, V.look_t = true, 0.0
     end
 
@@ -853,7 +866,11 @@ return function(M: any)
         if V.shop_pick ~= nil then
             local pick = V.shop_pick
             V.shop_pick = nil
-            V.change_piece(me, pick.row, pick.dir)
+            if pick.dir ~= nil then
+                V.change_piece(me, pick.row, pick.dir)
+            else
+                V.equip_pieces()
+            end
         end
         if V.look_t ~= nil then
             V.look_t += dt

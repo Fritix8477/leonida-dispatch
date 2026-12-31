@@ -282,6 +282,32 @@ return function(M: any)
         return nil
     end
 
+    -- The road nearest to a place, also where no ground is loaded. The game looks only some 20 m around a point, and a place is
+    -- mostly the middle of a building: rings around it (rings of Leonida Patrol 1.2.2, which measured 36 of 38 places with them).
+    local function node_spot(me: string, place: any): (number?, number?, number?, number?)
+        local node = V.road_node(place.x, place.y, place.z)
+        for _, r in { 15, 30, 45, 60, 90 } do
+            for i = 0, 11 do
+                node = node or V.road_node(place.x + math.cos(i * 0.5236) * r, place.y + math.sin(i * 0.5236) * r, place.z)
+            end
+        end
+        if node == nil then
+            return nil
+        end
+        local nx, ny = node[1], node[2]
+        local px, py = pos(me)
+        if px == nil or (nx - px) ^ 2 + (ny - (py :: number)) ^ 2 < 28 ^ 2 then
+            return nil -- not in front of the officer
+        end
+        for _, v in nearby_vehicles(me) do
+            local x, y = pos(v)
+            if x ~= nil and (x - nx) ^ 2 + ((y :: number) - ny) ^ 2 < 7 ^ 2 then
+                return nil
+            end
+        end
+        return nx, ny, node[3] + 0.5, math.rad(node[4])
+    end
+
     -- The POI marker can sit above street level. Use the officer's ground and, when available,
     -- a vehicle already driving on the road near the scene to follow the local slope.
     function V.foot_street_z(me: string, place: any?): number?
@@ -437,17 +463,28 @@ return function(M: any)
             return false
         end
         local foot = kind.on_foot == true
+        local far = wait == true and place ~= nil and V.place_dist(me, place) > C.SPAWN_PREP_M
         local x, y, z, h
+        local node = false
         if foot then
             x, y, z, h = foot_spot(me, place, wait)
         else
-            x, y, z, h = car_spot(me, place)
+            if not far then
+                x, y, z, h = car_spot(me, place)
+            end
+            if x == nil and place ~= nil then
+                x, y, z, h = node_spot(me, place)
+                node = x ~= nil
+            end
         end
         V.pre_failed = false
         local ped_model = pick_ped()
         local model = if foot then nil else pick_car(kind)
         if x == nil or ped_model == nil or (not foot and model == nil) then
-            log("suspect: no spot or model, old search")
+            if not far or V.no_road ~= place then -- far away it is asked again and again: said once
+                V.no_road = place
+                log("suspect: no spot or model" .. (if far then " yet, asked again on the way" else ", old search"))
+            end
             return false
         end
         call("STREAMING::REQUEST_MODEL", "u64->", ped_model)
@@ -455,7 +492,7 @@ return function(M: any)
             call("STREAMING::REQUEST_MODEL", "u64->", model)
         end
         V.sp = { kind = kind, place = place, foot = foot, model = model, ped_model = ped_model, x = x, y = y, z = z, h = h,
-            phase = "load", t = 0.0, known = {}, wait = wait == true }
+            phase = "load", t = 0.0, known = {}, wait = wait == true, node = node }
         log(string.format("suspect: spawning %s%s at (%.0f, %.0f)", if foot then "a person" else "a car ", tostring(model or ""), x :: number, y :: number))
         return true
     end
@@ -518,8 +555,13 @@ return function(M: any)
                 call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", car, true, true)
                 -- the car may have snapped to a lane: the driver appears beside where it really is
                 local cx, cy, cz = pos(car)
+                if j.node and cx ~= nil then -- made on a road node: no ground is loaded there yet, it is falling
+                    call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", car, true)
+                    call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", car, cx, cy, j.z, false, false, false, 0.0)
+                    cz = j.z
+                end
                 if cx == nil or cy == nil or cz == nil or math.abs(cz - j.z) > C.SPAWN_GROUND_MAX_M
-                    or not V.is_on_road(cx, cy, cz) then
+                    or not (j.node or V.is_on_road(cx, cy, cz)) then
                     fail(me, j, "spawned car did not settle on the road")
                     return
                 end
@@ -612,10 +654,14 @@ return function(M: any)
                 call("VEHICLE::SET_VEHICLE_HANDBRAKE", "h,b->", j.car, true)
                 release_models(j)
                 V.sp = nil
-                V.pre = { kind = j.kind, car = j.car, ped = j.ped, zref = j.z, mates = j.mates }
+                V.pre = { kind = j.kind, car = j.car, ped = j.ped, zref = j.z, mates = j.mates, node = j.node }
                 call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.car, true)
                 log(string.format("suspect: car waits at the place, model %s", tostring(j.model)))
                 return
+            end
+            if j.node then
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", j.car, false)
+                call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", j.car, false, 0, false)
             end
             local sporty = C.SPAWN_SPORTY[j.kind.id] == true
             V.ai("release", "TASK::TASK_VEHICLE_DRIVE_WANDER", "h,h,f32,u32,b->", j.ped, j.car, if sporty then 30.0 else 17.0, C.STYLE_NORMAL, false)
@@ -643,9 +689,13 @@ return function(M: any)
         if x == nil or mx == nil then
             return
         end
+        local away = math.sqrt(((x :: number) - (mx :: number)) ^ 2 + ((y :: number) - (my :: number)) ^ 2)
+        if not force and away > C.SPAWN_PREP_M then
+            return -- the world is not loaded far from the officer
+        end
         call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", x, y, z)
         local snap_distance = if p.kind.join_pursuit then 90 else C.PRE_SNAP_M
-        if not force and math.sqrt(((x :: number) - (mx :: number)) ^ 2 + ((y :: number) - (my :: number)) ^ 2) > snap_distance then
+        if not force and away > snap_distance then
             return
         end
         -- the ground under the waiting suspect, looked for from the height of the place (not from the roof / the tree top above):
@@ -692,7 +742,7 @@ return function(M: any)
         V.snap_pre(me, true)
         if p.car ~= nil and valid(p.car) then
             local x, y, z = pos(p.car)
-            if x == nil or y == nil or z == nil or not V.is_on_road(x, y, z) then
+            if x == nil or y == nil or z == nil or not (p.node or V.is_on_road(x, y, z)) then
                 V.drop_pre_suspect()
                 return false
             end
@@ -708,6 +758,19 @@ return function(M: any)
         M.found(me, kind, p.car, p.ped)
         V.mates_found(p.mates)
         return true
+    end
+
+    -- still there and alive? If not, what is left of it goes away and another one can be made
+    function V.pre_waits(): boolean
+        local p = V.pre
+        if p == nil then
+            return false
+        elseif valid(p.ped) and not is_dead(p.ped) and (p.foot or valid(p.car)) then
+            return true
+        end
+        log("suspect: the waiting suspect is gone")
+        V.drop_pre_suspect()
+        return false
     end
 
     -- the call is over before the officer arrived: the waiting suspect goes away

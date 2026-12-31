@@ -768,6 +768,7 @@ return function(M: any)
         if item.id == "uniform" then
             if not (V.open_panel ~= nil and V.open_panel("shop", 0)) then
                 V.change_piece(me, C.SHOP[1], 1) -- no panels: just the next whole uniform
+                V.equip_pieces()
             end
             return
         end

@@ -205,6 +205,21 @@ return function(M: any)
         V.next_call_in()
     end
 
+    C.CALL_CAR_TRIES, C.CALL_CAR_POLL_S = 4, 3
+    -- the car of the call stands on a road near the place: the marker, the route and the distances go there
+    local function move_call(r: any, x: number, y: number, z: number)
+        r.place = table.clone(r.place)
+        r.place.x, r.place.y, r.place.z = x, y, z
+        r.near = nil
+        if r.blip ~= nil then
+            call("MAP::SET_BLIP_COORDS", "i32,v3->b", r.blip, x, y, z)
+        end
+        if V.route ~= nil then
+            V.set_route(x, y, z)
+        end
+        log(string.format("respond: the car stands at (%.0f, %.0f)", x, y))
+    end
+
     function V.update_respond(me: string, dt: number)
         local r = V.respond
         if r == nil then
@@ -243,11 +258,24 @@ return function(M: any)
         end
         local t = type_of(r.kind)
         if t == nil then
-            local prep_distance = if r.kind.on_foot then C.SPAWN_PREP_FOOT_M else C.SPAWN_PREP_M
+            -- a car is made as soon as the call is taken, a person only when the ground there is loaded
+            local car = not r.kind.on_foot
+            if car and r.pre and V.sp == nil and not V.pre_waits() then
+                r.pre = (r.makes or 0) >= C.CALL_CAR_TRIES
+            end
             if not r.kind.scene and not r.pre and V.sp == nil and V.search == nil and V.spawn_suspect ~= nil
-                and distance <= prep_distance and r.pre_poll <= 0 then
-                r.pre_poll = 0.75
+                and (car or distance <= C.SPAWN_PREP_FOOT_M) and r.pre_poll <= 0 then
+                r.pre_poll = if distance > C.SPAWN_PREP_M then C.CALL_CAR_POLL_S else 0.75
                 r.pre = V.spawn_suspect(me, r.kind, r.place, true)
+                r.makes = (r.makes or 0) + (if r.pre then 1 else 0)
+            end
+            if car and V.pre ~= nil and V.pre ~= r.at and V.pre.kind == r.kind then
+                r.at = V.pre
+                local x, y, z = pos(V.pre.car)
+                if x ~= nil then
+                    move_call(r, x, y :: number, z :: number)
+                    return
+                end
             end
             if V.snap_pre ~= nil then
                 V.snap_pre(me)

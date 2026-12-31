@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 // Where the mod goes. The folder a player picks is often one level off: LARP MORE BETTER runs from bin up to 0.8 and
 // from its root since 0.9. This picks the same folder as VISE's Install-VISE.cmd (its $RUNNER_PATTERNS).
@@ -38,6 +39,24 @@ static class GameFolder
             if (NotRunner.Any(n.Contains)) return false;
             return Common.Any(n.StartsWith) || (!search && (Others.Any(n.StartsWith) || Exact.Contains(n)));
         });
+    }
+
+    // Americas Launcher writes down where it installed each runner; one built from source has its exe in target\release
+    public static List<string> Americas(string config)
+    {
+        var found = new List<string>();
+        try
+        {
+            var all = Regex.Match(File.ReadAllText(config), "\"RunnerInstallFolders\"\\s*:\\s*\\{([^}]*)\\}");
+            foreach (Match m in Regex.Matches(all.Groups[1].Value, ":\\s*\"((?:[^\"\\\\]|\\\\.)*)\""))
+            {
+                string d = Regex.Unescape(m.Groups[1].Value).TrimEnd('\\');
+                string dir = new[] { Resolve(d), Path.Combine(d, @"target\release") }.FirstOrDefault(p => Runtime(p) != null);
+                if (dir != null) found.Add(dir);
+            }
+        }
+        catch { } // not installed, or a file we cannot read: the disks are searched anyway
+        return found;
     }
 
     public static bool HasVise(string dir) { return dir.Length > 0 && Directory.Exists(dir) && (Has(dir, "vise_core.dll") || Has(dir, "vise.ini")); }

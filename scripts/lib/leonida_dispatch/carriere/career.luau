@@ -204,6 +204,9 @@ return function(M: any)
         if r.gun_dropped then
             add("Armed with a firearm", "gun_secured", "secured weapon")
         end
+        if r.gun_in_car then
+            add("Unregistered firearm in the car", "gun_secured", "secured weapon")
+        end
         if r.crime_arrest == true and r.crime ~= nil then
             add(if r.crime == "theft" then "Theft" else "Crime reported by a witness: " .. r.crime, nil, nil)
         end
