@@ -255,5 +255,6 @@
   "Version du mod à installer": "Mod version to install",
   " (conseillée)": " (recommended)",
   "Installer cette version": "Install this version",
-  "Copie de votre carrière : ": "Copy of your career: "
+  "Copie de votre carrière : ": "Copy of your career: ",
+  "Fichiers de VISE manquants, réinstallation : ": "VISE files are missing, installing VISE again: "
 }

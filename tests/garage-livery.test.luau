@@ -299,3 +299,21 @@ T.test("garage: full police look puts every lamp on, one row after the other", f
     T.truthy(most <= 6)
     for _, slot in { 0x3B15E7E2, 0x3DAFD9EE, 0xC8027E7E, 0x1B69FD33, 0x42A54BA9, 0xAACA74E4, 0x89FF4ACF, 0x7057084C } do T.truthy(w.parts[slot] ~= nil) end
 end)
+
+T.test("garage: tant qu'il est ouvert, le telephone du jeu reste range", function()
+    local off, C, V = 0, { RANKS = { { name = "Recrue", xp = 0 } } }, { police_models = {}, hex = function(s) return s end, unhex = function(s) return s end }
+    local M = { C = C, V = V, log = function() end, hint = function() end, valid = function() return true end, is_dead = function() return false end,
+        vehicle_of = function() return nil end, dist_between = function() return 0 end, is_cop_quiet = function() return false end,
+        pos = function() return 0, 0, 0 end, on_duty = function() return true end, hex = function(h) return h end,
+        call = function(name, _, _, h)
+            if name == "PAD::DISABLE_CONTROL_ACTION" and h == 0x4CF871D0 then off += 1 end -- INPUT_PHONE
+            return true, 0
+        end }
+    require("leonida_dispatch/technique/native")(M)
+    require("leonida_dispatch/garage/showroom")(M)
+    V.update_showroom("me", 0.05)
+    T.equal(off, 0, "garage ferme : le telephone marche")
+    V.show = { phase = "catalogue", t = 0, usual = 0, usual_n = 0, lag_ready = 0, lag_build = 0, build_n = 0 }
+    for _ = 1, 3 do V.update_showroom("me", 0.05) end
+    T.equal(off, 3, "a chaque image")
+end)

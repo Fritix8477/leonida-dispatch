@@ -255,5 +255,6 @@
   "Version du mod à installer": "Версія мода для встановлення",
   " (conseillée)": " (рекомендовано)",
   "Installer cette version": "Встановити цю версію",
-  "Copie de votre carrière : ": "Копія вашої кар'єри: "
+  "Copie de votre carrière : ": "Копія вашої кар'єри: ",
+  "Fichiers de VISE manquants, réinstallation : ": "Бракує файлів VISE, перевстановлення: "
 }

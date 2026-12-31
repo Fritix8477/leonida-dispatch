@@ -53,6 +53,12 @@ static class GameFolder
     // The mod is a script: vise-luau runs it, and vise-menu draws its screens once a frame generation module is loaded (VODKA).
     // shortcut: the default plugins folder only; read plugins_dir in vise.ini if a player ever changes it
     static readonly string[] Engine = { @"plugins\vise-luau.asi", @"plugins\vise-menu.asi" };
+    // VISE's own scripts the mod loads, directly or not: one missing and the mod does not start ("missing module (game_ui)").
+    // Only a reason to install VISE again, never to refuse: a later VISE may do without one of them.
+    static readonly string[] Lib = { "body_prop", "game_ui", "game_ui_native", "list_menu_helpers", "menu_bridge", "prompt_helpers", "spawn_hooks",
+        "ui_kit", "ui_kit_alert", "ui_kit_cards", "ui_kit_draw", "ui_kit_extras", "ui_kit_font", "ui_kit_game", "ui_kit_input", "ui_kit_look",
+        "ui_kit_page", "ui_kit_parts", "ui_kit_pause", "ui_kit_pieces", "ui_kit_world" };
+    public static string[] MissingLib(string dir) { return Lib.Select(n => n + ".luau").Where(n => !Has(dir, @"scripts\lib\" + n)).ToArray(); }
     // the ways a mod manager (Vodka Continued's Mods page, VISE Manager) or a player turns a file off
     public static IEnumerable<string> Parked(string file)
     {

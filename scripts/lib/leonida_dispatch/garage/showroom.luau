@@ -1164,6 +1164,7 @@ return function(M: any)
         if s == nil then
             return
         end
+        V.block_controls() -- the garage reads the buttons itself: D-pad up also took out the phone
         if is_dead(me) or vehicle_of(me) ~= nil then
             V.close_showroom(false)
             return

@@ -20,7 +20,7 @@ function Launch($name) {
     [pscustomobject]@{ Name = $name; Log = "$tmp\leonida-installer.log"; Process = [Diagnostics.Process]::Start($i) }
 }
 $ours = "leonida_native.asi", "leonida_rs.asi", "leonida_fr_swat.asi", "leonida_ui.asi"
-$needed = @("xinput1_4.dll", "vise_core.dll", "plugins\vise-luau.asi", "scripts\leonida_dispatch.luau", "scripts\lib\ui_kit.luau") + ($ours | ForEach-Object { "plugins\$_" })
+$needed = @("xinput1_4.dll", "vise_core.dll", "plugins\vise-luau.asi", "scripts\leonida_dispatch.luau", "scripts\lib\ui_kit.luau", "scripts\lib\game_ui.luau") + ($ours | ForEach-Object { "plugins\$_" })
 # une meme chose presente deux fois : Vodka Continued la declare en conflit et bloque son bouton et les profils
 function Twice($dir) {
     foreach ($sub in "plugins", "scripts") {
@@ -53,6 +53,7 @@ try {
     Rename-Item "$base\suffixe\scripts\leonida_dispatch.luau" "leonida_dispatch.luau.off"
     New-Item -ItemType Directory -Force "$base\double\plugins\.disabled" | Out-Null
     foreach ($n in @("vise-luau.asi") + $ours) { Copy-Item "$base\double\plugins\$n" "$base\double\plugins\.disabled\$n" }
+    Remove-Item "$base\double\scripts\lib\game_ui.luau" # VISE a jour mais incomplet : le mod ne demarrait pas
     $runs = @("profil", "suffixe", "double" | ForEach-Object { Launch $_ })
     foreach ($r in $runs) { if (-not $r.Process.WaitForExit(240000)) { $r.Process.Kill(); throw "toujours ouvert : $($r.Name)" }; Is "$($r.Name) : installe" $r.Process.ExitCode 0 }
 

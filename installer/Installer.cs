@@ -1952,6 +1952,8 @@ class MainForm : Form
     {
         WakeVise(target);
         bool has = GameFolder.ViseReady(target);
+        string[] missing = has && IsRunner(target) ? GameFolder.MissingLib(target) : new string[0];
+        if (missing.Length > 0) { has = false; Say(LauncherLocale.T("Fichiers de VISE manquants, réinstallation : ") + string.Join(", ", missing)); }
         string ver = has ? ViseVersion(target) : null; // no version file: put there by hand or by another tool, and still working
         bool usable = has && (ver == null || CompareVersion(ver, MinVise) >= 0);
         if (!IsRunner(target))

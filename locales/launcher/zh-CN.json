@@ -255,5 +255,6 @@
   "Version du mod à installer": "要安装的模组版本",
   " (conseillée)": "（推荐）",
   "Installer cette version": "安装此版本",
-  "Copie de votre carrière : ": "职业存档副本："
+  "Copie de votre carrière : ": "职业存档副本：",
+  "Fichiers de VISE manquants, réinstallation : ": "缺少 VISE 文件，正在重新安装："
 }

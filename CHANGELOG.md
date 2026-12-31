@@ -65,6 +65,9 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 - L'uniforme se remet tout seul à la prise de service : essayer « Jouez en tant qu'officier » dans le menu F4 le coupait pour de bon.
 - Après des coups ou un réveil à l'hôpital, votre uniforme est remis au bout de quelques secondes.
 - Menottage : la personne est bien placée devant vous, dans le bon sens.
+- Garage : la croix haut et la flèche haut ne sortent plus le téléphone.
+- Vodka Continued : les voix de la radio étaient muettes. Le mod les cherche maintenant au bon endroit.
+- Launcher : si des fichiers de VISE manquent, il réinstalle VISE. Sans eux, le mod ne démarrait pas.
 - Le message « Pas encore de gilet pare-balles » n'apparaît plus en pleine patrouille.
 - Pointer votre arme n'annule plus la réaction d'un suspect sur le point d'agir.
 - Ce que disent les gens s'affiche dans votre langue, et non plus en anglais.

@@ -13,6 +13,26 @@ use std::thread::JoinHandle;
 unsafe extern "system" {
     fn PlaySoundW(sound: *const u8, module: *const u8, flags: u32) -> i32;
 }
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetModuleHandleExW(flags: u32, address: *const u8, module: *mut *mut u8) -> i32;
+    fn GetModuleFileNameW(module: *mut u8, out: *mut u16, len: u32) -> u32;
+}
+const FROM_ADDRESS_UNCHANGED_REFCOUNT: u32 = 0x4 | 0x2;
+
+/// `<runner>\plugins\leonida_rs.asi`: the game's exe can lie anywhere (Vodka Continued starts a copy in its cache).
+fn this_file() -> Option<PathBuf> {
+    let (mut module, mut buf) = (std::ptr::null_mut(), [0u16; 1024]);
+    // SAFETY: an address inside this module, and a buffer with its length
+    let n = unsafe {
+        if GetModuleHandleExW(FROM_ADDRESS_UNCHANGED_REFCOUNT, this_file as *const () as *const u8, &mut module) == 0 {
+            return None;
+        }
+        GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) as usize
+    };
+    (n > 0 && n < buf.len()).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..n])))
+}
+
 const SND_ASYNC_NODEFAULT_MEMORY: u32 = 0x1 | 0x2 | 0x4;
 const RATE: u32 = 48_000;
 
@@ -71,8 +91,7 @@ impl crate::Module for State {
     }
 
     fn resolve(&mut self, _host: &Host) -> Result<(), &'static str> {
-        // the game process runs from the runner's folder, scripts\ lies beside it
-        let scripts = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("scripts"))).ok_or("scripts folder")?;
+        let scripts = this_file().and_then(|asi| Some(asi.parent()?.parent()?.join("scripts"))).ok_or("scripts folder")?;
         let (tx, rx) = channel::<String>();
         let failed = self.failed.clone();
         self.worker = Some(std::thread::spawn(move || {
@@ -123,6 +142,11 @@ impl Drop for State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_its_own_file() {
+        assert_eq!(this_file(), std::env::current_exe().ok()); // the test program is this module
+    }
 
     #[test]
     fn decodes_a_radio_clip() {

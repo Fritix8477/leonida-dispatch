@@ -255,5 +255,6 @@
   "Version du mod à installer": "Kurulacak mod sürümü",
   " (conseillée)": " (önerilen)",
   "Installer cette version": "Bu sürümü kur",
-  "Copie de votre carrière : ": "Kariyerinizin kopyası: "
+  "Copie de votre carrière : ": "Kariyerinizin kopyası: ",
+  "Fichiers de VISE manquants, réinstallation : ": "VISE dosyaları eksik, yeniden kuruluyor: "
 }
