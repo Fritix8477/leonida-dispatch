@@ -20,7 +20,7 @@ return function(M: any)
     C.VOICE_DIR = "leonida_dispatch/voice/"
     C.VOICE_GAP_S = 0.06
     -- shortcut: no recordings in these languages yet, dispatch speaks English. Remove a line once its pack exists.
-    C.VOICE_AS = { ru = "en", uk = "en", tr = "en" }
+    C.VOICE_AS = { uk = "en", tr = "en" }
     -- The officer's own lines ("j_" ids) come from VOICE_DIR/<jason|lucia>/ when that clip is listed here
     -- with its measured length; every other clip stays the one in VOICE_DIR. Never list a guessed length.
     C.VOICE_LEN_CHAR = {

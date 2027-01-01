@@ -22,7 +22,7 @@ T.test("voice: each language has its own files and measured queue durations", fu
         hint = function() end })
     handlers["lp.rs.pong"]("voice")
 
-    for _, code in { "fr", "en", "es", "de", "zh-CN" } do
+    for _, code in { "fr", "en", "es", "de", "ru", "zh-CN" } do
         language = code
         V.say({ "intro_1", "kind_gang_crossfire_3", "j_end" })
         V.update_voice(1)
@@ -38,7 +38,7 @@ T.test("voice: each language has its own files and measured queue durations", fu
     end
 
     -- languages without recordings: dispatch speaks English
-    for _, code in { "ru", "uk", "tr" } do
+    for _, code in { "uk", "tr" } do
         language = code
         V.say({ "intro_1" })
         V.update_voice(20)
@@ -47,7 +47,7 @@ T.test("voice: each language has its own files and measured queue durations", fu
     end
 
     -- a chosen voice language wins over the language of the texts
-    V.voice_language, language = "de", "ru"
+    V.voice_language, language = "de", "uk"
     V.say({ "intro_1" })
     V.update_voice(20)
     T.equal(emitted[#emitted], "leonida_dispatch/voice/de/intro_1.opus")

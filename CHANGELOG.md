@@ -18,6 +18,10 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 - À la fin de chaque service de police, ce que vous avez gagné est versé sur BuckMe. S'il est plein, le reste va dans votre portefeuille. L'argent de service pour l'armurerie et le garage ne change pas.
 
+### Voix
+
+- La radio parle russe : central, Jason, Lucia, patrouilles et missions militaires. Ces voix se lancent seules si vos textes sont en russe, et se choisissent à part dans Radio → Paramètres → Langue des voix.
+
 ### Réglages
 
 - Nouvelle page « HUD et repères » dans les paramètres de la radio : taille du HUD (70 à 115 %), coin de l'écran, repères des suspects à l'écran et icônes des commissariats.

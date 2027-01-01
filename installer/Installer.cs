@@ -1013,7 +1013,7 @@ class SetupForm : Form
             if (follow) voice = GamePreferences.VoiceOf(code);
         });
         voiceHead.SetBounds(Edge, 446, 250, 20); voiceNote.SetBounds(Edge + 250, 446, W - 2 * Edge - 250, 20); voiceNote.TextAlign = ContentAlignment.TopRight;
-        Row(voices, 5, 470, 44, LauncherLanguages.Voices, code => voice = code);
+        Row(voices, 6, 470, 44, LauncherLanguages.Voices, code => voice = code);
         keyboardHead.SetBounds(Edge, 534, W - 2 * Edge, 20);
         Row(keyboards, 2, 558, 44, new[] { "azerty", "qwerty" }, code => azerty = code == "azerty");
         later.SetBounds(Edge, H - 74, 420, 48); later.TextAlign = ContentAlignment.MiddleLeft;

@@ -26,7 +26,7 @@ try {
     $form = New-Setup
     Assert-Equal (Get-Value $form "update") $false "premier lancement : bienvenue"
     Invoke-Click $form "languages" ([Array]::IndexOf($codes, "ru"))
-    Assert-Equal (Get-Value $form "voice") "en" "textes russes : voix anglaises proposees"
+    Assert-Equal (Get-Value $form "voice") "ru" "textes russes : voix russes proposees"
     Invoke-Click $form "voices" 3
     Invoke-Click $form "languages" ([Array]::IndexOf($codes, "uk"))
     Assert-Equal (Get-Value $form "voice") "de" "voix choisie : gardee quand les textes changent"

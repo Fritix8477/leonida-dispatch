@@ -4,7 +4,7 @@
   <img src=".github/banner-leonida-dispatch.jpg" alt="Bannière de Leonida Dispatch" width="100%">
 </p>
 
-**Leonida Dispatch** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en cinq langues.
+**Leonida Dispatch** est un mod police gratuit pour **GTA 6 (GTA VI) sur PC**, développé et maintenu par **Fritix**. Incarnez un policier dans l'État de Leonida, avec des interventions variées et une radio doublée en six langues.
 
 Prenez votre service, équipez-vous au commissariat, partez en patrouille et gérez les incidents selon la situation. Vous pouvez également intégrer une unité SWAT du NOOSE pour les interventions les plus dangereuses.
 
@@ -99,7 +99,7 @@ En poursuite, demandez un barrage avec herses ou le suivi d'un hélicoptère dep
 
 ### Immersion multilingue : huit langues
 
-Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol, allemand, chinois simplifié, russe, ukrainien et turc. Le central, votre agent et les autres unités disposent de voix radio préenregistrées. La langue des voix se choisit à part : français, anglais, espagnol, allemand ou chinois (anglais par défaut en russe, ukrainien et turc).
+Les menus, notifications, objectifs, interactions et appels du central sont disponibles en français, anglais, espagnol, allemand, chinois simplifié, russe, ukrainien et turc. Le central, votre agent et les autres unités disposent de voix radio préenregistrées. La langue des voix se choisit à part : français, anglais, espagnol, allemand, russe ou chinois (anglais par défaut en ukrainien et turc).
 
 ### Fluidité et petits PC
 
@@ -178,7 +178,7 @@ Les raccourcis clavier sont personnalisables dans **Radio → Paramètres → Ra
 
 Le français est utilisé par défaut. L'anglais, l'espagnol, l'allemand, le chinois simplifié, le russe, l'ukrainien et le turc sont également disponibles. Changez de langue depuis **Radio → Paramètres → Langue**, le menu F4 ou le bouton **Langue et clavier** du launcher.
 
-Les voix suivent la langue des textes (anglais en russe, ukrainien et turc). Pour une autre langue : **Radio → Paramètres → Langue des voix**, le menu F4 ou le launcher. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
+Les voix suivent la langue des textes (anglais en ukrainien et turc). Pour une autre langue : **Radio → Paramètres → Langue des voix**, le menu F4 ou le launcher. Le central, les protagonistes et les unités de renfort disposent de répliques audio préenregistrées. Aucune synthèse vocale ni connexion supplémentaire n'est nécessaire pendant le jeu.
 
 Les contributeurs peuvent ajouter une langue en utilisant les [catalogues de traduction](locales/README.md).
 
