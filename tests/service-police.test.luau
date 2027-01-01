@@ -21,6 +21,38 @@ T.test("police: hors service, les agents ne sont calmes qu'autour des postes", f
     T.equal(deaf.cop, false)
 end)
 
+T.test("police: un collegue du mod qui se retourne contre le joueur est arrete et repart sur les suspects", function()
+    local fights, deaf, cleared, again = { allie = "me", renfort = "me", conduit = "me", groupe = "me", loyal = "suspect" }, {}, {}, {}
+    local V: any = { cop_scan_timer = 0, cops_here = {}, group_ped = "groupe", nearby_peds = function() return { "allie", "renfort", "conduit", "groupe", "loyal" } end,
+        scene_friendly = { allie = true, renfort = true, conduit = true, loyal = true },
+        native_fights = { { ped = "renfort" }, { ped = "loyal" } },
+        backups = { assist = { scene_orders = { renfort = { target = "suspect" }, loyal = { target = "suspect" } } } },
+        shootout = { actors = { { ped = "allie", refresh = 99 }, { ped = "loyal", refresh = 99 } } },
+        stage_again = function(h) again[h] = true end }
+    V.ai = function(_, _, _, h, on) deaf[h] = on; return true end
+    require("leonida_dispatch/renforts/partner")({ C = { COP_TALK_M = 4 }, V = V, log = function() end, valid = function() return true end,
+        is_dead = function() return false end, is_cop_quiet = function() return true end, dist_between = function() return 20 end,
+        vehicle_of = function(h) return if h == "conduit" then "car" else nil end, remove_prompt = function() end,
+        officer_spots = function() return {} end, scan_officers = function() return {} end,
+        call = function(name, _, h, who)
+            if name == "PED::IS_PED_IN_COMBAT" then return true, fights[h] == who end
+            if string.find(name, "CLEAR_PED_TASKS") then cleared[h] = string.find(name, "IMMEDIATELY") ~= nil; fights[h] = nil end
+            return true, true
+        end })
+    V.scan_cop_near = function() end
+    V.update_partner("me", 0.1) -- reperes
+    T.equal(cleared, { allie = true, renfort = true, conduit = false }, "a pied tout de suite, au volant sans le sortir de la voiture")
+    T.equal({ deaf.allie, deaf.renfort, deaf.loyal == nil }, { true, true, true })
+    T.equal({ V.shootout.actors[1].refresh, V.shootout.actors[2].refresh }, { 0, 99 })
+    T.equal({ #V.native_fights, V.native_fights[1].ped }, { 1, "loyal" })
+    T.equal({ V.backups.assist.scene_orders.renfort == nil, V.backups.assist.scene_orders.loyal ~= nil }, { true, true })
+    T.equal({ again.allie, again.loyal }, { true })
+    -- pas besoin d'attendre le prochain tour complet (1,5 s)
+    fights.allie, cleared = "me", {}
+    V.update_partner("me", 0.3)
+    T.equal(cleared, { allie = true })
+end)
+
 T.test("police: un personnage quitte en service est de nouveau vu par la police", function()
     local C: any, V: any, blind, gone = {}, {}, {}, { ancien = true }
     require("leonida_dispatch/carriere/uniform")({ C = C, V = V, log = function() end, hint = function() end,

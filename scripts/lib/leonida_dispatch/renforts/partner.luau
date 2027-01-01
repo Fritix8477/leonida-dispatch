@@ -262,6 +262,43 @@ return function(M: any)
     C.CALM_COP_M = 45
     C.CALM_FREE_M = 90
     V.calmed = {} :: { [string]: boolean }
+
+    -- back to the suspects: the shoot-out, the backup orders and the stage each order again what they see idle
+    local function fights_on(h: string)
+        local fights = V.native_fights or {}
+        for i = #fights, 1, -1 do
+            if fights[i].ped == h then table.remove(fights, i) end
+        end
+        for _, b in V.backups or {} do
+            if b.scene_orders ~= nil then b.scene_orders[h] = nil end
+        end
+        for _, actor in (if V.shootout ~= nil then V.shootout.actors else nil) or {} do
+            if actor.ped == h then actor.refresh = 0 end
+        end
+        if V.stage_again ~= nil then V.stage_again(h) end
+    end
+
+    -- An officer who turns on the player is stopped at once and deaf from then on. Ours too: a fight gives the backup and
+    -- the officers of a call their ears back, and the player firing beside them made them shoot at the player (2027-01-01).
+    C.HOLD_FIRE_S = 0.25 -- they need longer than this to aim
+    local hold_t = 0
+    function V.cops_hold_fire(me: string)
+        for h in V.calmed do
+            if h == V.group_ped or (V.partner ~= nil and h == V.partner.ped) or not valid(h) or is_dead(h) then continue end
+            local ok, fighting = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, me)
+            if not ok or fighting ~= true then continue end
+            local ours = V.scene_friendly ~= nil and V.scene_friendly[h] == true
+            V.ai("keep", "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true)
+            if ours and vehicle_of(h) ~= nil then
+                call("TASK::CLEAR_PED_TASKS", "h,b->", h, true) -- the immediate one throws them out of the car
+            else
+                call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", h, false, false)
+            end
+            fights_on(h)
+            log("calm cops: " .. (if ours then "one of ours" else "an officer") .. " turned on the player, stopped")
+        end
+    end
+
     function V.calm_cops(me: string)
         if V.nearby_peds_broken then
             return
@@ -284,10 +321,6 @@ return function(M: any)
                             V.calmed[h] = true
                         end
                     end
-                    local ok, fighting = call("PED::IS_PED_IN_COMBAT", "h,h->b", h, me)
-                    if ok and fighting == true then
-                        call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", h, false, false)
-                    end
                 end
             end
         end
@@ -299,6 +332,7 @@ return function(M: any)
                 V.calmed[h] = nil
             end
         end
+        V.cops_hold_fire(me)
         if fresh > 0 then
             local n = 0
             for _ in V.calmed do
@@ -445,6 +479,11 @@ return function(M: any)
     local cop_prompt_t = 0
     function V.update_partner(me: string, dt: number)
         V.cop_scan_timer -= dt
+        hold_t -= dt
+        if hold_t <= 0 then
+            hold_t = C.HOLD_FIRE_S
+            V.cops_hold_fire(me)
+        end
         if V.cop_scan_timer <= 0 then
             V.cop_scan_timer = 1.5
             V.scan_cop_near(me)

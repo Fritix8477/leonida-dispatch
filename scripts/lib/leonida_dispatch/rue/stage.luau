@@ -423,6 +423,8 @@ return function(M: any)
         if not valid(a.ped) or is_dead(a.ped) or e.sides[a.ped] == nil then
             return
         end
+        e.armed = e.armed or {}
+        e.armed[a.ped] = a
         if fight_ready then
             V.native_give(a.ped, a.weapon, { on_done = function()
                 if e.engaged and e.sides[a.ped] ~= nil then
@@ -436,6 +438,17 @@ return function(M: any)
         local target = if a.on_player then me else old_target(me, e, a.side)
         if target ~= nil then
             V.native_give(a.ped, a.weapon, { fight = true, target = target, seconds = 180 })
+        end
+    end
+
+    -- their fight was broken off (V.cops_hold_fire): the weapon and the next enemy once more
+    function V.stage_again(h: string)
+        for e in live do
+            local a = if e.armed ~= nil then e.armed[h] else nil
+            if a ~= nil then
+                e.armed[h] = nil
+                table.insert(e.arms, 1, a)
+            end
         end
     end
 

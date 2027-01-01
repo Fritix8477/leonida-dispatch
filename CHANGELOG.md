@@ -13,6 +13,7 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 - Hors service, passer près d'un commissariat n'efface plus vos étoiles : la police continue de vous chercher.
 - Partie fermée en plein service, ou sauvegarde rechargée hors service : la police redevient normale.
+- En service, un collègue (renfort ou policier déjà sur place) qui se retourne contre vous est arrêté aussitôt et repart contre les suspects *(experimental)*.
 
 ### Salaire
 
