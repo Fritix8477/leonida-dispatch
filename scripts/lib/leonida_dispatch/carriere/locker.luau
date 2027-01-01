@@ -32,6 +32,25 @@ return function(M: any)
         return cash
     end
 
+    -- The pay of a shift goes to the player's money in the story: BuckMe first, the wallet for what does not fit there.
+    -- The duty pay above stays what the lockers and the garage take. Signatures as VISE's vise_helpers and wardrobe_shop.
+    C.WALLET = 0x96F2DE61
+    function V.pay_salary(amount: number)
+        amount = math.floor(amount)
+        if amount < 1 then return end
+        local ok, bank = call("VISE::_BANK_CREDIT", "i64->i64", amount)
+        bank = if ok and type(bank) == "number" and bank > 0 then math.min(bank, amount) else 0
+        local cash = 0
+        if bank < amount then
+            local ok_w, held = call("VISE::_ADD_CASH", "u32,i64->i64", C.WALLET, amount - bank)
+            cash = if ok_w and type(held) == "number" and held >= 0 then amount - bank else 0
+        end
+        log(string.format("salary: $%d earned, $%d on BuckMe, $%d in the wallet", amount, bank, cash))
+        if bank + cash > 0 then
+            hint("SALAIRE", string.format(if bank > 0 then "$%d verses sur BuckMe." else "$%d verses dans votre portefeuille.", bank + cash), 7)
+        end
+    end
+
     local function charge(price: number, what: string, head: string?): boolean
         if V.pay < price then
             hint(head or "VESTIAIRE", string.format("%s coute $%d, vous avez $%d. Gagnez plus en patrouille.", what, price, V.pay), 5)

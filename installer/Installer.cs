@@ -1194,7 +1194,9 @@ class MainForm : Form
         new[] { "command", LauncherLocale.T("Donner un ordre en visant"), "Alt+G", "X" },
         new[] { "hud", LauncherLocale.T("Afficher / masquer le HUD"), "Alt+H", LauncherLocale.T("Menu F4") },
         new[] { "lights", LauncherLocale.T("Gyrophares"), KeyboardLayout.Azerty ? "A" : "Q", LauncherLocale.T("L3 / RB + croix haut") },
+        new[] { "siren", LauncherLocale.T("Sirène"), "G", LauncherLocale.T("RB + croix bas") },
         new[] { "pattern", LauncherLocale.T("Changer le mode lumineux"), KeyboardLayout.Azerty ? "Shift+A" : "Shift+Q", LauncherLocale.T("Radio → Véhicule") },
+        new[] { "back", LauncherLocale.T("Retour dans les menus"), "BACKSPACE", "B" },
     };
     KeyRow[] keyRows = new KeyRow[KeyDefs.Length];
     // C.RADIO_PADS in commandes/controls.luau, same order
@@ -1447,11 +1449,11 @@ class MainForm : Form
         PlaceLabel(p, LauncherLocale.T("ACTION"), fLabel, Theme.Sky, Pad + 24, 86, 300, 18);
         PlaceLabel(p, LauncherLocale.T("CLAVIER"), fLabel, Theme.Sky, Pad + 6 + KeyRow.CapX, 86, KeyRow.CapW, 18);
         PlaceLabel(p, LauncherLocale.T("MANETTE"), fLabel, Theme.Sky, Pad + 6 + KeyRow.PadX, 86, 270, 18);
-        var table = Card(p, Pad, 108, ContentW, KeyDefs.Length * 35 + 14);
+        var table = Card(p, Pad, 108, ContentW, KeyDefs.Length * 30 + 14);
         for (int i = 0; i < KeyDefs.Length; i++)
         {
             var r = new KeyRow { Title = KeyDefs[i][1], Default = KeyDefs[i][2], Binding = KeyDefs[i][2], Pad = KeyDefs[i][3] };
-            r.SetBounds(6, 8 + i * 35, ContentW - (i == 0 ? 26 : 12), 35); r.Line = i < KeyDefs.Length - 1; r.AccessibleName = r.Title; keyRows[i] = r; table.Controls.Add(r);
+            r.SetBounds(6, 8 + i * 30, ContentW - (i == 0 ? 26 : 12), 30); r.Line = i < KeyDefs.Length - 1; r.AccessibleName = r.Title; keyRows[i] = r; table.Controls.Add(r);
             if (KeyDefs[i][0] == "radio") r.PadChoices = new[] { KeyDefs[i][3], "LB + R3", "LB + View" };
             r.Changed += (s, e) => CheckConflicts();
         }
@@ -2618,7 +2620,7 @@ class MainForm : Form
         }
         btnKeySave.Enabled = !any && IsVise(Target);
         if (any) SetNote(keyNote, LauncherLocale.T("Deux actions utilisent le même raccourci. Modifiez l’une d’elles."), Theme.Red);
-        else SetNote(keyNote, LauncherLocale.T("Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas."), Theme.Muted);
+        else SetNote(keyNote, LauncherLocale.T("Cliquez sur la manette de la radio pour changer ses boutons."), Theme.Muted);
     }
 
     void SaveSettings()

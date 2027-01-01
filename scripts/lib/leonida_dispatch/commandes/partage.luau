@@ -39,6 +39,7 @@ return function(M: any)
     end
 
     local tamed: any = nil
+    local back_key = "BACKSPACE" -- what the kit reads now
     local closed_at: number? = nil
     -- every tick once the kit is there: the kit calls Input.block_game through its table
     function V.share_controls()
@@ -54,6 +55,11 @@ return function(M: any)
             end
         end
         local input = V.UI ~= nil and V.UI.input
+        local back = if V.binds ~= nil then V.binds.back.key else back_key
+        if input and back ~= back_key and type(input.bind) == "function" then
+            back_key = back
+            input.bind("back", if back == "BACKSPACE" then { "BACK" } else { "BACK", back }, nil, if back == "BACKSPACE" then "Backspace" else back)
+        end
         if not input or input == tamed or type(input.block_game) ~= "function" then return end
         tamed = input
         local block = input.block_game

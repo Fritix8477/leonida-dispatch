@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "Він тут працював. Минулого тижня його звільнили.",
   "He pushes her away and runs to a car!": "Він відштовхує її та біжить до машини!",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "Ви знайшли зброю в багажнику. Вилучіть її як доказ.",
-  "Unregistered firearm in the car": "Незареєстрована зброя в машині"
+  "Unregistered firearm in the car": "Незареєстрована зброя в машині",
+  "HUD et reperes": "HUD і мітки",
+  "Visibilite, taille et place a l'ecran.": "Видимість, розмір і місце на екрані.",
+  "Taille du HUD": "Розмір HUD",
+  "Validez pour changer la taille.": "Підтвердьте, щоб змінити розмір.",
+  "Place du HUD": "Місце HUD",
+  "Validez pour changer de coin.": "Підтвердьте, щоб змінити кут.",
+  "Reperes des suspects": "Мітки підозрюваних",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "Червоний трикутник на екрані. Карта не змінюється.",
+  "HAUT DROITE": "ЗВЕРХУ СПРАВА",
+  "HAUT GAUCHE": "ЗВЕРХУ ЗЛІВА",
+  "BAS DROITE": "ЗНИЗУ СПРАВА",
+  "SALAIRE": "ЗАРПЛАТА",
+  "${1} verses sur BuckMe.": "${1} зараховано на BuckMe.",
+  "${1} verses dans votre portefeuille.": "${1} додано до гаманця."
 }

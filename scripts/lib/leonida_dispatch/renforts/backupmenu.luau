@@ -76,7 +76,7 @@ return function(M: any)
             return inp.pad_just_pressed(pad) or inp.just_pressed(key)
         end
         if not on_duty or V.panel ~= nil or V.show ~= nil or clock() - m.t0 > C.BK_CLOSE_S
-            or hit("B", "BACKSPACE") or inp.pad_just_pressed("DPAD_DOWN") then
+            or V.back_hit() or inp.pad_just_pressed("DPAD_DOWN") then
             V.bk = nil
             return
         end

@@ -1053,7 +1053,7 @@ return function(M: any)
     local function catalogue_step(s: any)
         local inp = vise.input
         local group = s.groups[s.group]
-        if inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
+        if V.back_hit() then
             V.close_showroom(false)
         elseif inp.pad_just_pressed("RB") or inp.just_pressed("RIGHT") or inp.pad_just_pressed("DPAD_RIGHT") then
             s.group = s.group % #s.groups + 1
@@ -1103,7 +1103,7 @@ return function(M: any)
             return
         end
         local inp = vise.input
-        if s.t >= C.SHOW_INPUT_DELAY_S and (inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE")) then
+        if s.t >= C.SHOW_INPUT_DELAY_S and V.back_hit() then
             back_to_catalogue(s)
             return
         end

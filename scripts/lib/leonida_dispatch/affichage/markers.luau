@@ -217,7 +217,7 @@ return function(M: any): any
             V.suspect_draw = nil
             return
         end
-        if st == nil or not valid(st.vehicle) then
+        if st == nil or not valid(st.vehicle) or V.suspect_marks == false then
             V.suspect_draw = nil
             return
         end

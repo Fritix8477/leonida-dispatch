@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "Il travaillait ici. On l'a renvoyé la semaine dernière.",
   "He pushes her away and runs to a car!": "Il la repousse et court vers une voiture !",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "Vous avez trouvé une arme dans le coffre. Saisissez-la comme preuve.",
-  "Unregistered firearm in the car": "Arme à feu non enregistrée dans la voiture"
+  "Unregistered firearm in the car": "Arme à feu non enregistrée dans la voiture",
+  "HUD et reperes": "HUD et repères",
+  "Visibilite, taille et place a l'ecran.": "Visibilité, taille et place à l'écran.",
+  "Taille du HUD": "Taille du HUD",
+  "Validez pour changer la taille.": "Validez pour changer la taille.",
+  "Place du HUD": "Place du HUD",
+  "Validez pour changer de coin.": "Validez pour changer de coin.",
+  "Reperes des suspects": "Repères des suspects",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "Le triangle rouge à l'écran. La carte ne change pas.",
+  "HAUT DROITE": "HAUT DROITE",
+  "HAUT GAUCHE": "HAUT GAUCHE",
+  "BAS DROITE": "BAS DROITE",
+  "SALAIRE": "SALAIRE",
+  "${1} verses sur BuckMe.": "{1} $ versés sur BuckMe.",
+  "${1} verses dans votre portefeuille.": "{1} $ versés dans votre portefeuille."
 }

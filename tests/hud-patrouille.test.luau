@@ -122,3 +122,35 @@ T.test("hud: une erreur de dessin rend la main a l'ancien affichage sans couper 
     w.frame()
     T.equal(w.plain, 2)
 end)
+
+T.test("hud: taille et coin au choix, tout reste dans l'ecran", function()
+    local V, w = fixture()
+    local Draw = V.UI.draw
+    w.hud({ prompt = { key = "accept", label = "Accepter" }, prompt2 = { key = "decline", label = "Refuser" } })
+    local real, box = { image = Draw.image, text = Draw.text }, {}
+    Draw.image = function(p, x, y, wide, high, ...)
+        box = { math.min(box[1] or x, x), math.min(box[2] or y, y), math.max(box[3] or 0, x + wide), math.max(box[4] or 0, y + high) }
+        return real.image(p, x, y, wide, high, ...)
+    end
+    local mine = Draw.image
+    local W, H = Draw.width(), Draw.height()
+    local function see(size: number, place: string): { number }
+        V.hud_size, V.hud_place, box = size, place, {}
+        w.frame()
+        T.equal({ w.plain, Draw.image == mine, Draw.text == real.text }, { 0, true, true }, "le dessin est rendu comme avant")
+        return box
+    end
+    local normal = see(1, "right")
+    T.truthy(V.unit_bottom ~= nil)
+    local wide = normal[3] - normal[1]
+    for _, size in V.hud_sizes do
+        for _, place in { "right", "left", "low" } do
+            local b = see(size, place)
+            T.truthy(math.abs((b[3] - b[1]) - wide * size) < 2, place .. " " .. size .. " : largeur")
+            T.truthy(b[1] >= 0 and b[2] >= 0 and b[3] <= W + 30 and b[4] <= H, string.format("%s %.2f : %.0f %.0f %.0f %.0f", place, size, b[1], b[2], b[3], b[4]))
+            if place == "left" then T.truthy(b[3] < W / 2 and b[1] < 60) end
+            if place == "low" then T.truthy(b[2] > H / 2) end
+        end
+    end
+    Draw.image = real.image
+end)

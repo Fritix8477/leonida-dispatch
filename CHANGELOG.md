@@ -7,6 +7,29 @@ Le mod s'appelait « Leonida Patrol FR » jusqu'à la version FR.3.35. Les ancie
 Things marked *(experimental)* use game functions that are not fully verified
 yet: if something misbehaves, please open an issue with your `vise.log`.
 
+## FR 1.1.12-fr.3.52
+
+### Police
+
+- Hors service, passer près d'un commissariat n'efface plus vos étoiles : la police continue de vous chercher.
+- Partie fermée en plein service, ou sauvegarde rechargée hors service : la police redevient normale.
+
+### Salaire
+
+- À la fin de chaque service de police, ce que vous avez gagné est versé sur BuckMe. S'il est plein, le reste va dans votre portefeuille. L'argent de service pour l'armurerie et le garage ne change pas.
+
+### Réglages
+
+- Nouvelle page « HUD et repères » dans les paramètres de la radio : taille du HUD (70 à 115 %), coin de l'écran, repères des suspects à l'écran et icônes des commissariats.
+- La touche de la sirène se change, par exemple N. G reste celle du jeu. Avec « Sirène avec les feux », une seule touche allume les deux.
+- La touche Retour des menus se change. Effacer marche toujours.
+- Les deux touches sont aussi dans la page Commandes du launcher.
+- En chinois, les noms des commissariats sont traduits sur la carte *(experimental)*.
+
+### Launcher
+
+- Darner : quand VISE est à la racine et dans le dossier `native`, le mod va dans celui que le jeu lit *(experimental)*.
+
 ## FR 1.1.12-fr.3.51
 
 ### Interventions

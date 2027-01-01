@@ -1042,7 +1042,7 @@ return function(M: any)
             end
         elseif inp.pad_just_pressed("X") or inp.just_pressed("SPACE") then
             pay(me, s, shop)
-        elseif inp.pad_just_pressed("B") or inp.just_pressed("BACKSPACE") then
+        elseif V.back_hit() then
             local car = shop.car
             local undo = V.shop_revert(s)
             s.orbit = nil

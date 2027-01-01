@@ -243,7 +243,6 @@
   "Vérifiez la langue des textes, celle des voix et votre clavier.": "Prüfe die Sprache der Texte, die der Stimmen und deine Tastatur.",
   "Voix enregistrées dans ces langues seulement.": "Stimmen gibt es nur in diesen Sprachen.",
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "Später änderbar über „Sprache und Tastatur“.",
-  "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Klicke auf die Controller-Tasten des Funkgeräts, um sie zu ändern. Sirene: G oder RB + Steuerkreuz unten.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Beispiel: D:\\Spiele\\LARP oder D:\\Spiele\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "Starte das Spiel über den Launcher von Suspect.",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq und Kelvaroq brauchen VISE-Hook: Installiere es mit dem VISE Manager und wähle hier den Ordner mit vise_kelvaroq_hook.dll.",
@@ -256,5 +255,9 @@
   " (conseillée)": " (empfohlen)",
   "Installer cette version": "Diese Version installieren",
   "Copie de votre carrière : ": "Kopie deiner Karriere: ",
-  "Fichiers de VISE manquants, réinstallation : ": "VISE-Dateien fehlen, VISE wird neu installiert: "
+  "Fichiers de VISE manquants, réinstallation : ": "VISE-Dateien fehlen, VISE wird neu installiert: ",
+  "Cliquez sur la manette de la radio pour changer ses boutons.": "Klicke auf die Controller-Tasten des Funkgeräts, um sie zu ändern.",
+  "Sirène": "Sirene",
+  "Retour dans les menus": "Zurück in den Menüs",
+  "RB + croix bas": "RB + Steuerkreuz unten"
 }

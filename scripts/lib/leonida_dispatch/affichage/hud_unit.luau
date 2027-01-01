@@ -607,9 +607,71 @@ return function(M: any)
         break_lines = break_lines,
         slope = K, sprites = A.sprites, blue = BLUE, olive = OLIVE, red = RED, amber = AMBER, soft = SOFT, dim = DIM, white = WHITE }
 
+    -- size and corner chosen by the player: every piece of the HUD is drawn smaller or bigger, somewhere else
+    V.hud_sizes = { 1, 1.15, 0.7, 0.85 }
+    C.HUD_PLACES = { right = "HAUT DROITE", left = "HAUT GAUCHE", low = "BAS DROITE" }
+    local NEXT = { right = "left", left = "low", low = "right" }
+    V.hud_size = if table.find(V.hud_sizes, store.get("hud_size")) ~= nil then store.get("hud_size") else 1
+    V.hud_place = if C.HUD_PLACES[store.get("hud_place") or ""] ~= nil then store.get("hud_place") else "right"
+    function V.hud_next(what: string): string
+        if what == "hud_size" then
+            V.hud_size = V.hud_sizes[table.find(V.hud_sizes, V.hud_size) % #V.hud_sizes + 1]
+        else
+            V.hud_place = NEXT[V.hud_place]
+        end
+        store.set(what, V[what])
+        return "Parametre enregistre."
+    end
+
+    local LEFT_PART = 40 + BW + 50 -- the blades with their slant, from the right edge of the screen
+    local DEEP = 262 -- the lowest line the HUD and its buttons reach
+    local function placed(draw: () -> ())
+        local k, place = V.hud_size, V.hud_place
+        if k == 1 and place == "right" then
+            draw()
+            return
+        end
+        local Draw = V.UI.draw
+        local W = Draw.width()
+        local from = if place == "left" then W - LEFT_PART else W
+        local to = if place == "left" then 20 else W
+        local down = if place == "low" then Draw.height() - 20 - DEEP * k else 0
+        local real, inside = {}, false
+        -- the kit draws some pieces with others: only the outer call is moved
+        local function outer(name: string, move: (any, ...any) -> ...any)
+            local fn = Draw[name]
+            real[name] = fn
+            Draw[name] = function(...)
+                if inside then return fn(...) end
+                inside = true
+                local a, b = move(fn, ...)
+                inside = false
+                return a, b
+            end
+        end
+        for _, name in { "image", "icon", "shape" } do
+            outer(name, function(fn, what, x, y, w, h, ...) return fn(what, to + (x - from) * k, down + y * k, w * k, h * k, ...) end)
+        end
+        outer("rect", function(fn, x, y, w, h, ...) return fn(to + (x - from) * k, down + y * k, w * k, h * k, ...) end)
+        outer("round_rect", function(fn, x, y, w, h, r, c) return fn(to + (x - from) * k, down + y * k, w * k, h * k, r * k, c) end)
+        outer("text", function(fn, text, x, y, opts)
+            local o = table.clone(opts or {})
+            o.size = (o.size or 24) * k
+            for _, key in { "max_width", "tracking", "wrap", "line_gap" } do
+                if o[key] ~= nil then o[key] *= k end
+            end
+            local w, h = fn(text, to + (x - from) * k, down + y * k, o)
+            return w / k, h / k
+        end)
+        local ok, err = pcall(draw)
+        for name, fn in real do Draw[name] = fn end
+        V.unit_bottom = if place == "right" and V.unit_bottom ~= nil then V.unit_bottom * k else nil -- a document goes under it
+        if not ok then error(err, 0) end
+    end
+
     function V.draw_unit()
         if ready() then
-            local ok, err = pcall(draw_blades)
+            local ok, err = pcall(placed, draw_blades)
             if ok then
                 return
             end
@@ -617,6 +679,6 @@ return function(M: any)
             picture = false -- an error here must not take the radio and the messages down with it
             M.log("hud: plain card from now on: " .. tostring(err))
         end
-        plain_card()
+        placed(plain_card)
     end
 end

@@ -243,7 +243,6 @@
   "Vérifiez la langue des textes, celle des voix et votre clavier.": "请确认文字语言、语音语言和键盘布局。",
   "Voix enregistrées dans ces langues seulement.": "语音仅有这些语言。",
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "之后可通过“语言和键盘”更改。",
-  "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "点击电台的手柄按键即可更改。警笛：G 或 RB + 十字键下。",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "例如：D:\\Games\\LARP 或 D:\\Games\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "请从 Suspect 启动器启动游戏。",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq 和 Kelvaroq 需要 VISE-Hook：请用 VISE Manager 安装，然后在这里选择 vise_kelvaroq_hook.dll 所在的文件夹。",
@@ -256,5 +255,9 @@
   " (conseillée)": "（推荐）",
   "Installer cette version": "安装此版本",
   "Copie de votre carrière : ": "职业存档副本：",
-  "Fichiers de VISE manquants, réinstallation : ": "缺少 VISE 文件，正在重新安装："
+  "Fichiers de VISE manquants, réinstallation : ": "缺少 VISE 文件，正在重新安装：",
+  "Cliquez sur la manette de la radio pour changer ses boutons.": "点击电台的手柄按键即可更改。",
+  "Sirène": "警笛",
+  "Retour dans les menus": "菜单中返回",
+  "RB + croix bas": "RB + 方向键下"
 }

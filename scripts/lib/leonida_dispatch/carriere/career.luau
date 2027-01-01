@@ -331,8 +331,11 @@ return function(M: any)
                 if not V.resuming then -- a script reload keeps the shift going
                     V.shift = new_shift()
                 end
-            elseif sh.xp ~= 0 or sh.arrests + sh.citations + sh.releases + sh.pursuits > 0 then
-                V.shift_report()
+            else
+                V.pay_salary(sh.pay)
+                if sh.xp ~= 0 or sh.arrests + sh.citations + sh.releases + sh.pursuits > 0 then
+                    V.shift_report()
+                end
             end
         elseif event == "arrest" then
             if a then

@@ -790,6 +790,7 @@ local want_transport = false
 V.want_lights = false
 V.want_siren = false
 V.siren_with_lights = V.store.get("siren_with_lights") == true
+V.suspect_marks = V.store.get("suspect_marks") ~= false -- the red mark on a suspect, on screen
 V.want_pattern = false
 local want_add_station: string? = nil -- "police" | "sheriff"
 local want_remove_station = false
@@ -905,6 +906,9 @@ local function set_station_labels()
         if imp ~= nil and not used[imp.label] then
             used[imp.label] = true
             local words = station_name(s)
+            if V.locale.current() == "zh-CN" and imp.full == nil then
+                words = imp.place .. " " .. V.locale.text(department(s.kind)) -- the place stays readable without Chinese letters in the game
+            end
             local ok, shown = pcall(vise.native.call, "VISE::_SET_TEXT_LABEL", "u32,buf->b", imp.label, text_buffer(words))
             if ok then
                 table.insert(set_labels, imp.label)
@@ -3006,6 +3010,7 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
         elseif id == "preset" then return V.binding_layout(value)
         elseif id == "radio_pad" then return V.set_radio_pad(value)
         elseif id == "reset" then return V.reset_bindings()
+        elseif id == "hud_size" or id == "hud_place" then return V.hud_next(id)
         elseif id == "toggle" then
             if value == "callouts" then
                 callouts_enabled = not callouts_enabled
@@ -3020,6 +3025,9 @@ require("leonida_dispatch/radio/radio")({ C = C, V = V, log = log, GameUI = Game
             elseif value == "hud" then
                 show_hud = not show_hud
                 V.store.set("show_hud", show_hud)
+            elseif value == "suspect_marks" then
+                V.suspect_marks = not V.suspect_marks
+                V.store.set("suspect_marks", V.suspect_marks)
             elseif value == "siren_lights" then
                 V.siren_with_lights = not V.siren_with_lights
                 V.store.set("siren_with_lights", V.siren_with_lights)
@@ -3366,6 +3374,7 @@ V.tick_body = function(dt: number)
         V.want_language = nil
         if V.locale.select(id) then
             V.locale_changed = true
+            set_station_labels()
             for _, prompt in station_prompts do remove_prompt(prompt) end
             station_prompts = {}
             if stop ~= nil and stop.prompt then remove_prompt(stop.prompt); stop.prompt = nil end
@@ -3448,7 +3457,7 @@ V.tick_body = function(dt: number)
             elseif V.bind_hit("lights") then V.want_lights = true end
         end
         if pad_chord_rb("DPAD_UP") then V.want_lights = true end
-        if (C.ALT_SIREN and siren_tap and in_car) or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
+        if (((C.ALT_SIREN and siren_tap) or V.siren_hit()) and in_car) or pad_chord_rb("DPAD_DOWN") then V.want_siren = true end
         if vise.input.pad_just_pressed("L3") then
             V.l3_taps += 1
             V.l3_timer = C.DOUBLE_TAP_S

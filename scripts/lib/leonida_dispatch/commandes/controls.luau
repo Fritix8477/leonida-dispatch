@@ -4,6 +4,8 @@ return function(M: any)
     C.KEYBIND_DEFAULTS = {
         radio = "F6", duty = "Alt+P", accept = "Alt+Y", decline = "Alt+N", stop = "Alt+R", finish = "Alt+X",
         backup = "Alt+B", transport = "Alt+T", command = "Alt+G", hud = "Alt+H", lights = "A", pattern = "Shift+A",
+        siren = "G", -- the game's own siren key: the mod only reads another one
+        back = "BACKSPACE",
     }
 
     -- `A` is a free key on AZERTY and "steer left" on QWERTY: there the light bar went on and off in the bends. The
@@ -40,6 +42,7 @@ return function(M: any)
     local supported = {}
     for _, key in C.CHORD_KEYS do supported[key] = true end
     supported.F4 = nil -- VISE owns F4
+    supported.BACKSPACE = true
 
     function V.parse_bind(text: any): any
         if type(text) ~= "string" then return nil end
@@ -64,9 +67,15 @@ return function(M: any)
     local function install(name: string, text: string)
         local b = V.parse_bind(text)
         if b == nil then b = V.parse_bind(C.KEYBIND_DEFAULTS[name]) end
+        if name == "back" then b.alt, b.ctrl, b.shift = false, false, false end -- the menus of the kit read one key
         texts[name], V.binds[name] = format(b), b
         if C.CONTROLS[name] ~= nil then C.CONTROLS[name][1] = texts[name] end
         if name == "stop" and C.CONTROLS.talk ~= nil then C.CONTROLS.talk[1] = texts[name] end
+        if name == "back" then
+            for _, prompt in { "ui_back", "shop_back" } do
+                if C.CONTROLS[prompt] ~= nil then C.CONTROLS[prompt][1] = if b.key == "BACKSPACE" then "Backspace" else b.key end
+            end
+        end
     end
     local saved = vise.storage.get("keybinds")
     for name, def in C.KEYBIND_DEFAULTS do
@@ -96,7 +105,7 @@ return function(M: any)
             if C.KEYBIND_DEFAULTS[name] == nil then return false, "Commande inconnue." end
             local b = V.parse_bind(text)
             if b == nil then return false, "Touche indisponible (F4 est reserve a VISE)." end
-            candidate[name] = format(b)
+            candidate[name] = if name == "back" then b.key else format(b)
         end
         for name in changes do
             for other, text in candidate do
@@ -162,6 +171,15 @@ return function(M: any)
             end
         end
         return nil
+    end
+
+    -- "back" outside the kit's menus. Backspace always works: a badly chosen key must not lock a menu.
+    function V.back_hit(): boolean
+        local input = vise.input
+        return input.pad_just_pressed("B") or input.just_pressed("BACKSPACE") or input.just_pressed(V.binds.back.key)
+    end
+    function V.siren_hit(): boolean
+        return V.binds.siren.key ~= "G" and V.bind_hit("siren")
     end
 
     -- Exact modifiers preserve the familiar shortcuts. The Shift release grace is retained for mapped keys.

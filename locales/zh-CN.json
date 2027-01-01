@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "他以前在这儿工作，上周被开除了。",
   "He pushes her away and runs to a car!": "他推开她，跑向一辆车！",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "你在后备箱里发现了一把枪。请将其作为证据收缴。",
-  "Unregistered firearm in the car": "车内有未登记的枪支"
+  "Unregistered firearm in the car": "车内有未登记的枪支",
+  "HUD et reperes": "HUD 与标记",
+  "Visibilite, taille et place a l'ecran.": "显示、大小和屏幕位置。",
+  "Taille du HUD": "HUD 大小",
+  "Validez pour changer la taille.": "确认以更改大小。",
+  "Place du HUD": "HUD 位置",
+  "Validez pour changer de coin.": "确认以更换角落。",
+  "Reperes des suspects": "嫌疑人标记",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "屏幕上的红色三角。地图不变。",
+  "HAUT DROITE": "右上",
+  "HAUT GAUCHE": "左上",
+  "BAS DROITE": "右下",
+  "SALAIRE": "工资",
+  "${1} verses sur BuckMe.": "${1} 已存入 BuckMe。",
+  "${1} verses dans votre portefeuille.": "${1} 已放入钱包。"
 }

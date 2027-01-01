@@ -71,6 +71,12 @@ try {
     Is "plugin eteint par le joueur : laisse" (Test-Path (At "vise\plugins\.disabled\vise-mnk.asi")) $true
     [GameFolder]::Wake((At "coupe")) | Out-Null
     Is "chargeur d'un autre mod : jamais rallume" (Test-Path (At "coupe\xinput1_4.dll.off")) $true
+    Tree "darner" "darner.exe", "native\darner.exe", "xinput1_4.dll", "vise_core.dll"
+    Resolves "Darner, VISE a la racine" "darner" "darner"
+    Tree "darner" "native\xinput1_4.dll", "native\vise_core.dll"
+    Resolves "Darner, VISE aux deux endroits : le jeu lit native" "darner" "darner\native"
+    Resolves "Darner, native choisi" "darner\native" "darner\native"
+    Is "Darner, jeu lance par l'exe de la racine" ([GameFolder]::Starter((At "darner\native"))) (At "darner\darner.exe")
     Tree "amer" "a\darner.exe", "b\target\release\foxhound.exe", "c\lisezmoi.txt"
     $json = '{ "Lang": "fr", "RunnerInstallFolders": { "darner": "' + (At "amer\a").Replace("\", "\\") + '", "fox": "' + (At "amer\b").Replace("\", "\\") + '\\", "vide": "' + (At "amer\c").Replace("\", "\\") + '" }, "Autre": "x" }'
     [IO.File]::WriteAllText((At "amer\config.json"), $json)

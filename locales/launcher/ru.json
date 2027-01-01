@@ -243,7 +243,6 @@
   "Vérifiez la langue des textes, celle des voix et votre clavier.": "Проверьте язык текста, язык голосов и клавиатуру.",
   "Voix enregistrées dans ces langues seulement.": "Голоса записаны только на этих языках.",
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "Можно изменить позже кнопкой «Язык и клавиатура».",
-  "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Нажмите на кнопки геймпада для рации, чтобы изменить их. Сирена: G или RB + крестовина вниз.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Пример: D:\\Games\\LARP или D:\\Games\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "Запускайте игру через лаунчер Suspect.",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Для Coroq и Kelvaroq нужен VISE-Hook: установите его через VISE Manager, затем выберите здесь папку с vise_kelvaroq_hook.dll.",
@@ -256,5 +255,9 @@
   " (conseillée)": " (рекомендуется)",
   "Installer cette version": "Установить эту версию",
   "Copie de votre carrière : ": "Копия вашей карьеры: ",
-  "Fichiers de VISE manquants, réinstallation : ": "Не хватает файлов VISE, переустановка: "
+  "Fichiers de VISE manquants, réinstallation : ": "Не хватает файлов VISE, переустановка: ",
+  "Cliquez sur la manette de la radio pour changer ses boutons.": "Нажмите на кнопки геймпада для рации, чтобы изменить их.",
+  "Sirène": "Сирена",
+  "Retour dans les menus": "Назад в меню",
+  "RB + croix bas": "RB + крестовина вниз"
 }

@@ -20,10 +20,10 @@ return function(M: any)
     local categories = {
         central = "CENTRAL ET MISSIONS", citizen = "INTERACTION CITOYEN",
         support = "RENFORTS ET SECOURS", duty = "SERVICE ET EQUIPEMENT",
-        vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER", pads = "RACCOURCI MANETTE",
+        vehicle = "VEHICULE", settings = "PARAMETRES", bindings = "RACCOURCIS CLAVIER", pads = "RACCOURCI MANETTE", display = "AFFICHAGE",
         missions = "CHOISIR UNE MISSION", codes = "CODES RADIO", orders = "ORDRES AU SUSPECT", languages = "LANGUES", voices = "LANGUE DES VOIX", transmissions = "TRANSMISSIONS RADIO",
     }
-    local parents = { languages = "settings", voices = "settings", bindings = "settings", pads = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
+    local parents = { languages = "settings", voices = "settings", bindings = "settings", pads = "settings", display = "settings", missions = "central", codes = "central", orders = "citizen", transmissions = "central" }
     for id, title in V.central_titles or {} do categories[id] = title end
     for id, title in V.mil_titles or {} do categories[id] = title end
     for id, parent in V.central_parents or {} do parents[id] = parent end
@@ -40,7 +40,8 @@ return function(M: any)
         { "accept", "Accepter un appel" }, { "decline", "Refuser un appel" }, { "stop", "Faire ranger / interagir" },
         { "finish", "Terminer une intervention" }, { "command", "Donner un ordre" },
         { "backup", "Renforts" }, { "transport", "Transport de detenus" },
-        { "lights", "Gyrophares" }, { "pattern", "Mode lumineux" }, { "hud", "Afficher le HUD" },
+        { "lights", "Gyrophares" }, { "siren", "Sirene" }, { "pattern", "Mode lumineux" }, { "hud", "Afficher le HUD" },
+        { "back", "Retour" },
     }
 
     local function row(label: string, id: string, description: string, enabled: boolean?, value: any?, badge: string?): any
@@ -155,22 +156,30 @@ return function(M: any)
                 row("Raccourci manette", "page", "Choisir les boutons qui ouvrent la radio.", true, "pads"),
                 row("Langue", "page", "Choisir la langue du mod.", true, "languages"),
                 row("Langue des voix", "page", "Choisir la langue des voix.", true, "voices"),
+                row("HUD et reperes", "page", "Visibilite, taille et place a l'ecran.", true, "display"),
                 row("Clavier AZERTY", "preset", "Gyrophares A, mode lumineux Shift+A.", true, "azerty"),
                 row("Clavier QWERTY", "preset", "Gyrophares Q, mode lumineux Shift+Q.", true, "qwerty"),
                 row("Appels automatiques", "toggle", "Activer les appels du central.", true, "callouts", if s.callouts then "ON" else "OFF"),
                 row("Voix du central", "toggle", "Activer les voix de la radio.", true, "voice", if V.voice_enabled then "ON" else "OFF"),
                 row("Trafic radio", "toggle", "Ecouter les autres unites.", true, "chatter", if V.radio_chatter then "ON" else "OFF"),
-                row("Interface de patrouille", "toggle", "Afficher le HUD.", true, "hud", if s.hud then "ON" else "OFF"),
                 row("Sirene avec les feux", "toggle", "Les gyrophares allument aussi la sirene.", true, "siren_lights", if V.siren_with_lights then "ON" else "OFF"),
                 row("Priorite de passage", "toggle", "Les vehicules font place aux gyrophares.", true, "yield", if C.YIELD_ON then "ON" else "OFF"),
                 row("Uniforme de service", "toggle", "Equiper automatiquement l'uniforme au debut du service.", true, "uniform", if V.uniform_enabled then "ON" else "OFF"),
                 row("Generer les suspects", "toggle", "Creer des suspects pour les interventions.", true, "suspects", if C.SUSPECT_OWN then "ON" else "OFF"),
                 row("Evenements de patrouille", "toggle", "Rencontres et incidents au hasard dans la rue, sans repere.", true, "world", if V.world_on then "ON" else "OFF"),
-                row("Icones des commissariats", "toggle", "Afficher les reperes des postes.", true, "icons", if s.icons then "ON" else "OFF"),
                 row("Filtrer les animaux", "toggle", "Empecher leur nouvelle apparition en service.", true, "animals", if V.animal_filter then "ON" else "OFF"),
                 row("Mode petit PC", "toggle", "Moins de suspects et de renforts, jeu plus fluide.", true, "light", if V.light_mode then "ON" else "OFF"),
                 row("Diagnostic performances", "toggle", "Activer le journal facultatif au prochain lancement.", true, "performance", if s.performance then "ON" else "OFF"),
                 row("Aide et commandes", "help", "Consulter toutes les commandes du mod.", true),
+            }
+        elseif category == "display" then
+            return {
+                row("Interface de patrouille", "toggle", "Afficher le HUD.", true, "hud", if s.hud then "ON" else "OFF"),
+                row("Taille du HUD", "hud_size", "Validez pour changer la taille.", true, nil, string.format("%d %%", V.hud_size * 100 + 0.5)),
+                row("Place du HUD", "hud_place", "Validez pour changer de coin.", true, nil, C.HUD_PLACES[V.hud_place]),
+                row("Reperes des suspects", "toggle", "Le triangle rouge a l'ecran. La carte ne change pas.", true, "suspect_marks",
+                    if V.suspect_marks then "ON" else "OFF"),
+                row("Icones des commissariats", "toggle", "Afficher les reperes des postes.", true, "icons", if s.icons then "ON" else "OFF"),
             }
         elseif category == "languages" then
             local list = {}

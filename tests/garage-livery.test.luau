@@ -93,7 +93,7 @@ local function shop_world(preset: boolean, model: string?)
     local key = model or "D879B1C4"
     local w: any = { parts = {}, queue = {}, slot_of = {}, hexed = function(n) return string.format("%08X", n) end, said = {}, charged = 0 }
     local C, V
-    C, V = { SHOW_INPUT_DELAY_S = 0 }, { pay = 5000, hex = function(s) return s end, unhex = function(s) return s end, show_aim = function() end,
+    C, V = { SHOW_INPUT_DELAY_S = 0 }, { pay = 5000, back_hit = function() return vise.input.pad_just_pressed("B") end, hex = function(s) return s end, unhex = function(s) return s end, show_aim = function() end,
         shop_offer = function() return { name = "Voiture" } end, take_show_car = function() w.taken = true end,
         close_showroom = function() end, charge = function(n) w.charged += n return true end }
     w.C, w.V, w.key = C, V, key

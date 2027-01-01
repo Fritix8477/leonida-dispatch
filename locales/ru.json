@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "Он здесь работал. На прошлой неделе его уволили.",
   "He pushes her away and runs to a car!": "Он отталкивает её и бежит к машине!",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "Вы нашли оружие в багажнике. Изымите его как улику.",
-  "Unregistered firearm in the car": "Незарегистрированное оружие в машине"
+  "Unregistered firearm in the car": "Незарегистрированное оружие в машине",
+  "HUD et reperes": "HUD и метки",
+  "Visibilite, taille et place a l'ecran.": "Видимость, размер и место на экране.",
+  "Taille du HUD": "Размер HUD",
+  "Validez pour changer la taille.": "Подтвердите, чтобы изменить размер.",
+  "Place du HUD": "Место HUD",
+  "Validez pour changer de coin.": "Подтвердите, чтобы сменить угол.",
+  "Reperes des suspects": "Метки подозреваемых",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "Красный треугольник на экране. Карта не меняется.",
+  "HAUT DROITE": "СВЕРХУ СПРАВА",
+  "HAUT GAUCHE": "СВЕРХУ СЛЕВА",
+  "BAS DROITE": "СНИЗУ СПРАВА",
+  "SALAIRE": "ЗАРПЛАТА",
+  "${1} verses sur BuckMe.": "${1} зачислено на BuckMe.",
+  "${1} verses dans votre portefeuille.": "${1} добавлено в кошелёк."
 }

@@ -123,6 +123,8 @@ static class GameFolder
     {
         // an upgraded LARP keeps its old bin: the program at the root is the one that runs
         if (IsLarp(dir) && !Has(dir, "larp.exe") && Has(dir, @"bin\larp.exe")) return Path.Combine(dir, "bin");
+        // Darner starts the game from native: a VISE there is the one that loads, whatever lies at the root
+        if (Has(dir, "darner.exe") && Has(dir, @"native\xinput1_4.dll") && Has(dir, @"native\vise_core.dll")) return Path.Combine(dir, "native");
         if (Direct(dir)) return dir;
         return Inside.Select(sub => Path.Combine(dir, sub)).FirstOrDefault(d => Runtime(d) != null);
     }
@@ -179,6 +181,6 @@ static class GameFolder
         {
             string n = Path.GetFileNameWithoutExtension(f).ToLowerInvariant();
             return n.Contains("launcher") && !n.Contains("setup") && !n.Contains("install") && !n.Contains("updat") && Common.Concat(Others).Any(n.StartsWith) && !n.StartsWith("leonida");
-        }) ?? Runtime(dir);
+        }) ?? Package(dir).Select(d => Path.Combine(d, "darner.exe")).LastOrDefault(File.Exists) ?? Runtime(dir); // Darner: the one at the root, not native's
     }
 }

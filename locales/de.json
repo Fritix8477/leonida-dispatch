@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "Er hat hier gearbeitet. Letzte Woche wurde er gefeuert.",
   "He pushes her away and runs to a car!": "Er stößt sie weg und rennt zu einem Auto!",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "Du hast eine Waffe im Kofferraum gefunden. Sichere sie als Beweis.",
-  "Unregistered firearm in the car": "Nicht registrierte Schusswaffe im Auto"
+  "Unregistered firearm in the car": "Nicht registrierte Schusswaffe im Auto",
+  "HUD et reperes": "HUD und Markierungen",
+  "Visibilite, taille et place a l'ecran.": "Sichtbarkeit, Größe und Platz auf dem Bildschirm.",
+  "Taille du HUD": "HUD-Größe",
+  "Validez pour changer la taille.": "Bestätigen, um die Größe zu ändern.",
+  "Place du HUD": "HUD-Position",
+  "Validez pour changer de coin.": "Bestätigen, um die Ecke zu wechseln.",
+  "Reperes des suspects": "Markierungen der Verdächtigen",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "Das rote Dreieck auf dem Bildschirm. Die Karte bleibt gleich.",
+  "HAUT DROITE": "OBEN RECHTS",
+  "HAUT GAUCHE": "OBEN LINKS",
+  "BAS DROITE": "UNTEN RECHTS",
+  "SALAIRE": "GEHALT",
+  "${1} verses sur BuckMe.": "{1} $ auf BuckMe überwiesen.",
+  "${1} verses dans votre portefeuille.": "{1} $ in deine Brieftasche gelegt."
 }

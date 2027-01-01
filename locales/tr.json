@@ -3906,5 +3906,19 @@
   "He used to work here. They fired him last week.": "Eskiden burada çalışıyordu. Geçen hafta kovuldu.",
   "He pushes her away and runs to a car!": "Onu itip bir arabaya koşuyor!",
   "Vous avez trouve une arme dans le coffre. Saisissez-la comme preuve.": "Bagajda bir silah buldun. Delil olarak el koy.",
-  "Unregistered firearm in the car": "Arabada kayıtsız ateşli silah"
+  "Unregistered firearm in the car": "Arabada kayıtsız ateşli silah",
+  "HUD et reperes": "HUD ve işaretler",
+  "Visibilite, taille et place a l'ecran.": "Görünürlük, boyut ve ekrandaki yer.",
+  "Taille du HUD": "HUD boyutu",
+  "Validez pour changer la taille.": "Boyutu değiştirmek için onaylayın.",
+  "Place du HUD": "HUD konumu",
+  "Validez pour changer de coin.": "Köşeyi değiştirmek için onaylayın.",
+  "Reperes des suspects": "Şüpheli işaretleri",
+  "Le triangle rouge a l'ecran. La carte ne change pas.": "Ekrandaki kırmızı üçgen. Harita değişmez.",
+  "HAUT DROITE": "SAĞ ÜST",
+  "HAUT GAUCHE": "SOL ÜST",
+  "BAS DROITE": "SAĞ ALT",
+  "SALAIRE": "MAAŞ",
+  "${1} verses sur BuckMe.": "BuckMe hesabına ${1} yatırıldı.",
+  "${1} verses dans votre portefeuille.": "Cüzdanınıza ${1} eklendi."
 }

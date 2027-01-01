@@ -562,7 +562,7 @@ return function(M: any)
                 table.insert(list, row("Bilan du service", "page", "Les chiffres du service en cours.", s.duty, "figures"))
             elseif category == "vehicle" then
                 table.insert(list, row("Itineraires GPS", "page", "Commissariats et intervention en cours.", true, "routes"))
-            elseif category == "settings" then
+            elseif category == "display" then
                 table.insert(list, row("HUD discret en patrouille", "toggle", "Replier le HUD quand rien ne se passe.", true, "hud_quiet",
                     if V.hud_discreet then "ON" else "OFF"))
             end

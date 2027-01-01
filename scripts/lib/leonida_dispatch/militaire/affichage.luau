@@ -50,7 +50,8 @@ return function(M: any)
         local shown = 0
         for _, e in A.list do
             local alive = not e.dead or (e.hit_at ~= nil and M.clock() - e.hit_at < 1.2) -- detruit : le cadre reste un instant, « TOUCHE »
-            if alive and shown < 6 and (e.hostile or (cur ~= nil and cur.goal ~= nil and cur.goal.e == e) or e.owner == "wing") then
+            local locked = lock ~= nil and lock.t == e
+            if alive and shown < 6 and (V.suspect_marks ~= false or not e.hostile or locked) and (e.hostile or (cur ~= nil and cur.goal ~= nil and cur.goal.e == e) or e.owner == "wing") then
                 local x, y, z = pos(e.h)
                 if x ~= nil then
                     shown += 1

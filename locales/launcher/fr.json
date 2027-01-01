@@ -243,7 +243,6 @@
   "Vérifiez la langue des textes, celle des voix et votre clavier.": "Vérifiez la langue des textes, celle des voix et votre clavier.",
   "Voix enregistrées dans ces langues seulement.": "Voix enregistrées dans ces langues seulement.",
   "Modifiable plus tard avec le bouton « Langue et clavier ».": "Modifiable plus tard avec le bouton « Langue et clavier ».",
-  "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.": "Cliquez sur la manette de la radio pour changer ses boutons. Sirène : G ou RB + croix bas.",
   "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA": "Exemple : D:\\Jeux\\LARP ou D:\\Jeux\\VODKA",
   "Lancez le jeu depuis le launcher de Suspect.": "Lancez le jeu depuis le launcher de Suspect.",
   "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.": "Coroq et Kelvaroq demandent VISE-Hook : installez-le avec VISE Manager, puis choisissez ici le dossier de vise_kelvaroq_hook.dll.",
@@ -256,5 +255,9 @@
   " (conseillée)": " (conseillée)",
   "Installer cette version": "Installer cette version",
   "Copie de votre carrière : ": "Copie de votre carrière : ",
-  "Fichiers de VISE manquants, réinstallation : ": "Fichiers de VISE manquants, réinstallation : "
+  "Fichiers de VISE manquants, réinstallation : ": "Fichiers de VISE manquants, réinstallation : ",
+  "Cliquez sur la manette de la radio pour changer ses boutons.": "Cliquez sur la manette de la radio pour changer ses boutons.",
+  "Sirène": "Sirène",
+  "Retour dans les menus": "Retour dans les menus",
+  "RB + croix bas": "RB + croix bas"
 }
