@@ -1032,6 +1032,13 @@ return function(M: any)
         V.police_ignore_on, V.police_ignore_ped = false, me
     end
 
+    -- Off duty on a body the mod did not hand back itself: a save was loaded, or the last shift was cut short.
+    function V.police_back(me: string, normal_cap: number)
+        V.police_sees(me)
+        local ok, cap = call("PLAYER::GET_MAX_WANTED_LEVEL", "->i32")
+        if ok and cap == 0 then call("PLAYER::SET_MAX_WANTED_LEVEL", "i32->", normal_cap) end
+    end
+
     function V.keep_duty_protection(me: string, dt: number, force: boolean?)
         V.protection_t = (V.protection_t or 0) - dt
         if not force and V.protection_ped == me and V.protection_t > 0 then return end
@@ -1065,6 +1072,14 @@ return function(M: any)
         if ok and yes == true then return true end
         ok, yes = call("PED::IS_PED_PERFORMING_MELEE_ACTION", "h->b", me)
         return ok and yes == true
+    end
+
+    -- Already wanted on the way in: the calm of the station wiped the stars of anyone driving past one (2027-01-01).
+    -- Not at the military base, where the stars come from walking in.
+    local function arrives_wanted(me: string): boolean
+        if V.station_cap ~= nil or (V.mil_area ~= nil and V.mil_area(me)) then return false end
+        local ok, level = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+        return ok and type(level) == "number" and level > 0
     end
 
     -- The game's Criminal Profile (-100 Psycho .. +10 Professional, kept in the story save, per character) takes the
@@ -1122,9 +1137,9 @@ return function(M: any)
         V.keep_gate(me, on, dt)
         if on or not near then
             V.station_attack = false
-        elseif not V.station_attack and attacks(me) then
+        elseif not V.station_attack and (arrives_wanted(me) or attacks(me)) then
             V.station_attack = true
-            log("station: the player attacks, the police answer again")
+            log("station: the player is wanted or attacks, the police answer")
         end
         near = near and not V.station_attack
         V.station_area = near
