@@ -114,55 +114,6 @@ T.test("police: au poste hors service, une attaque rend les etoiles jusqu'au dep
     T.equal(step(true, true), 0, "en service, jamais d'etoiles")
 end)
 
-T.test("police: passer devant un poste en etant recherche ne fait pas disparaitre les etoiles", function()
-    local V: any, cap, stars, base, ignored = {}, 5, 3, false, false
-    V.mil_area = function() return base end
-    require("leonida_dispatch/carriere/uniform")({ C = {}, V = V, log = function() end, hint = function() end,
-        vehicle_of = function() end, is_dead = function() return false end, on_duty = function() return false end,
-        valid = function() return true end,
-        call = function(name, a, b, c)
-            if name == "PLAYER::SET_MAX_WANTED_LEVEL" then cap = b; stars = math.min(stars, cap) end
-            if name == "PLAYER::GET_MAX_WANTED_LEVEL" then return true, cap end
-            if name == "PLAYER::GET_PLAYER_WANTED_LEVEL" then return true, stars end
-            if name == "PLAYER::CLEAR_PLAYER_WANTED_LEVEL" then stars = 0 end
-            if name == "PLAYER::SET_POLICE_IGNORE_PLAYER" then ignored = c end
-            return true, false
-        end })
-    local function step(near: boolean, on: boolean): { any }
-        V.keep_station_area("me", near, on, 1)
-        return { cap, stars, ignored }
-    end
-    T.equal(step(true, false), { 5, 3, false }, "la poursuite continue devant le poste")
-    T.equal(step(true, false), { 5, 3, false })
-    stars = 0
-    T.equal(step(false, false), { 5, 0, false })
-    T.equal(step(true, false), { 0, 0, true }, "sans etoile, le poste est calme")
-    T.equal(step(false, false), { 5, 0, false }, "et la police redevient normale en partant")
-    stars = 3
-    T.equal(step(true, true), { 0, 0, true }, "en service, jamais d'etoiles")
-    T.equal(step(false, false)[1], 0, "la fin de service rend la limite, pas la zone")
-    cap, stars, base = 5, 2, true
-    T.equal(step(true, false), { 0, 0, true }, "a la base militaire, l'acces reste libre")
-end)
-
-T.test("police: une partie fermee en plein service rend la police normale au retour", function()
-    local V: any, cap, ignored = {}, 0, true
-    require("leonida_dispatch/carriere/uniform")({ C = {}, V = V, log = function() end, hint = function() end,
-        vehicle_of = function() end, is_dead = function() return false end, on_duty = function() return false end,
-        valid = function() return true end,
-        call = function(name, _, a, b)
-            if name == "PLAYER::SET_MAX_WANTED_LEVEL" then cap = a end
-            if name == "PLAYER::GET_MAX_WANTED_LEVEL" then return true, cap end
-            if name == "PLAYER::SET_POLICE_IGNORE_PLAYER" then ignored = b end
-            return true, 0
-        end })
-    V.police_back("me", 4)
-    T.equal({ cap, ignored }, { 4, false })
-    cap = 2
-    V.police_back("me", 5)
-    T.equal(cap, 2, "une limite posee par le jeu reste en place")
-end)
-
 local function station()
     T.fake("CAMERA::IS_SCREEN_FADED_IN", "b", true)
     T.fake("PLAYER::PLAYER_PED_ID", "h", 1)

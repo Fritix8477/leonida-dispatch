@@ -9,11 +9,6 @@ yet: if something misbehaves, please open an issue with your `vise.log`.
 
 ## FR 1.1.12-fr.3.52
 
-### Police
-
-- Hors service, passer près d'un commissariat n'efface plus vos étoiles : la police continue de vous chercher.
-- Partie fermée en plein service, ou sauvegarde rechargée hors service : la police redevient normale.
-
 ### Salaire
 
 - À la fin de chaque service de police, ce que vous avez gagné est versé sur BuckMe. S'il est plein, le reste va dans votre portefeuille. L'argent de service pour l'armurerie et le garage ne change pas.

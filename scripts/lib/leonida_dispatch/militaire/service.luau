@@ -886,7 +886,6 @@ return function(M: any)
                     begin(me, true)
                 else
                     store.set("mil_on_saved", false)
-                    if not M.on_duty() then V.police_back(me, tonumber(store.get("mil_cap")) or 5) end
                     store.remove("mil_cap")
                 end
             end

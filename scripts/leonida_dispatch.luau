@@ -3597,10 +3597,6 @@ V.tick_body = function(dt: number)
         end
         if not V.resume_duty then
             V.join_police(me, false) -- a reload that ended off duty left the police settings on
-            if V.store.get("duty_max_wanted") ~= nil then -- the game was closed on duty
-                V.police_back(me, saved_max_wanted)
-                V.store.remove("duty_max_wanted")
-            end
         end
         V.stamp_session()
         if V.resume_duty then
@@ -3641,8 +3637,6 @@ V.tick_body = function(dt: number)
             V.forget_uniform()
             if on_duty then
                 V.wear_uniform(me)
-            elseif not V.mil_on then
-                V.police_back(me, saved_max_wanted)
             end
         end
     end
